@@ -953,6 +953,8 @@ fun LauncherScreen(
             val cameraInsets = rememberHiddenCameraInsets()
             val topInset = with(density) { maxOf(safeDrawing.getTop(density), cameraInsets.getTop(density)).toDp().value }
             val bottomInset = with(density) { maxOf(safeDrawing.getBottom(density), cameraInsets.getBottom(density)).toDp().value }
+            val leftInset = with(density) { maxOf(safeDrawing.getLeft(density), cameraInsets.getLeft(density)).toDp().value }
+            val rightInset = with(density) { maxOf(safeDrawing.getRight(density), cameraInsets.getRight(density)).toDp().value }
             // Liquid glass: the status Side Bar floats over the page — the pager runs the whole width
             // under it, while the app grid keeps its own lane clear of the bar (see homeGeometry's gridWidth).
             val geometry = homeGeometry(maxWidth.value, maxHeight.value, preset, state.labels, dockSlots = shownDock.size,
@@ -1055,6 +1057,13 @@ fun LauncherScreen(
             // page box and the rows in it agree; the Preview bar gets a clear gap above it.
             val controlsSpace = homeControlsSpace(isDefaultHome, bottomControlsHeight.value).dp
             val bottomSpace = controlsSpace + if (geometry.horizontalDock) (geometry.dockBarHeight + 16f).dp else 0.dp
+            // The upright inner screen (step 13b): the Duo centers its page, its bottom bar and its page
+            // controls on the whole screen, not on this box. The box is padded by the hidden camera's
+            // keep-out on one side (37 dp on the Fold8 upright), so what centers in the box lands that
+            // far off the screen's center; half the inset difference moves it back. The status capsule
+            // keeps its corner — the centering is struck regardless of where it sits.
+            val uprightInner = geometry.horizontalDock && !geometry.expanded && !geometry.splitColumns && contentWidth >= 600.dp
+            val screenCenterShift = if (uprightInner) ((rightInset - leftInset) / 2f).dp else 0.dp
             val workspaceMotion = if (geometry.expanded) remember(firstHome, visibleHomePages, pagerWidth, homeStride, density) {
                 WorkspacePageMotion(firstHome, visibleHomePages, with(density) { pagerWidth.toPx() }, with(density) { homeStride.toPx() })
             } else null
@@ -1220,7 +1229,7 @@ fun LauncherScreen(
                         // the bar instead of centering into the width the pager gained. Left-handed mirrors the lane.
                         // With the dock at the bottom there is no lane beside the page, so the page centers in the
                         // window even under a vertical status capsule (the upright inner screen).
-                        Row(Modifier.fillMaxSize().testTag("home-surface"), horizontalArrangement = if (state.verticalStatus && !geometry.horizontalDock) (if (state.leftHanded) Arrangement.End else Arrangement.Start) else Arrangement.Center) {
+                        Row(Modifier.fillMaxSize().testTag("home-surface").offset(x = screenCenterShift), horizontalArrangement = if (state.verticalStatus && !geometry.horizontalDock) (if (state.leftHanded) Arrangement.End else Arrangement.Start) else Arrangement.Center) {
                             Box(Modifier.pageEffect(pageEffect, nativePager, physicalPage)) {
                                 HomePagePane(page, state, previewLayout.slots, previewLayout.leadingSlots, previewLayout.widgetPlacements, appsById, geometry, contentHeight,
                                     bottomSpace, widgets, drag, target, insertionTarget, showLargeWidget = false,
@@ -1335,6 +1344,7 @@ fun LauncherScreen(
                             end = if (state.leftHanded) ((pagerWidth + FolioSpace.LARGE.dp - dockBarWidthShown) / 2).coerceAtLeast(0.dp) else 0.dp)
                     else Modifier.align(Alignment.BottomCenter))
                     .padding(bottom = controlsSpace + FolioSpace.SMALL.dp + caseFitInset)
+                    .offset(x = screenCenterShift)
                     .width(dockBarWidthShown).height(geometry.dockBarHeight.dp)
                 else Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = dockTopShown.dp)
                     .width(preset.dockWidth.dp).height(dockRailHeightShown.dp)).graphicsLayer {
@@ -1371,6 +1381,7 @@ fun LauncherScreen(
             // page's width is held out of the row, leaving it centred on Home on both screens.
             val besideHome = if (geometry.expanded) panelWidth.coerceAtLeast(0.dp) else 0.dp
             OwnMethod { Column(Modifier.align(if (state.leftHanded) Alignment.BottomEnd else Alignment.BottomStart).width(pagerWidth)
+                .offset(x = screenCenterShift)
                 .onSizeChanged { bottomControlsHeight = with(density) { it.height.toDp() } }
                 // In edit mode the page is pushed down for the bar, so these controls drop a little to stay clear of the last row.
                 // Not on a window whose page scrolls: the last row is reached by scrolling, and a dropped shelf would run into the

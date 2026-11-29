@@ -32,10 +32,19 @@ internal object DuoBalanceDebug {
 /**
  * The same for the unfolded screen held upright (the bottom dock bar): one Duo owner's inner screen measured 19.6 mm rows (plus
  * or minus 0.3 mm) there, with the icon still 9.9 mm, so the room goes to spacing. PROVISIONAL (one owner's setup): 19.9 mm over
- * 0.15875 mm per dp, and a gain of up to 30 percent over Folio's own pitch. A design choice between the two measurements.
+ * 0.15875 mm per dp, and a gain of up to 34 percent over Folio's own pitch, which lands the rows on the iOS 27 UI Kit's
+ * upright pitch (118 pt on a 951 pt screen). A design choice between the two measurements.
  */
 const val DUO_PORTRAIT_ROW_PITCH_MAX_DP = 125.4f
-const val DUO_PORTRAIT_ROW_GAIN_CAP = 0.30f
+const val DUO_PORTRAIT_ROW_GAIN_CAP = 0.34f
+
+/**
+ * The upright screen's column pitch as a share of its width, from the iOS 27 UI Kit's upright Duo screen:
+ * a 106.11 pt pitch on a 669 pt wide screen. The upright grid takes its width from the pitch, the way the
+ * Duo's columns keep their rhythm whatever the screen, instead of from the dock's width, which the upright
+ * screen's bottom bar does not use.
+ */
+const val DUO_PORTRAIT_COLUMN_FRACTION = 0.1586f
 
 /**
  * DUO_PANE_GAP (see FeatureGate): on the unfolded screen, how close the left page's grid sits to the right one's when the phone is
@@ -489,7 +498,9 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     val fullWidth = horizontalDock && !tallRegular
     val expanded = width * classScale >= 650f && height * classScale >= HOME_REGULAR_MIN_HEIGHT_DP && !tallRegular
     val homeWidth = if (expanded) minOf(460f, width * 0.56f, if (foldAtCenter) width / 2f else Float.MAX_VALUE) else width
-    val dockBarHeight = if (horizontalDock) dockIconSize(p.iconSize) * p.dockSize + 28f else 0f
+    // The upright screen's bar holds the Home apps at their own size (the Duo's upright bar does; its rail
+    // and the cover's bar hold them at the usual share), so the bar is as tall as that takes.
+    val dockBarHeight = if (horizontalDock) (if (tallRegular) p.iconSize else dockIconSize(p.iconSize)) * p.dockSize + 28f else 0f
     val homeBottomSpace = bottomSpaceIn + if (horizontalDock) dockBarHeight + 16f else 0f
     // Columns about as wide as an icon and its breathing room, centered, instead of stretching across a big screen.
     // Status sits in the top-right corner, so the same margin is kept on both sides and the grid stays centered.
@@ -500,7 +511,7 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // tapped — the same split the iPhone dock makes, where pages and wallpaper flow under the glass but the app
     // grid keeps its own territory. Only the pager went full width (LauncherScreen), so these reservations stand
     // exactly as they do with the bar shown; a Side Bar dock keeps its column with or without the bar, too.
-    var gridWidth = if (tallRegular && horizontalDock) minOf(width - 2f * (p.dockWidth + 56f), 4f * p.iconSize * 2.6f).coerceAtLeast(4f * (p.iconSize + 16f))
+    var gridWidth = if (tallRegular && horizontalDock) minOf(4f * width * DUO_PORTRAIT_COLUMN_FRACTION, width - 112f, 4f * p.iconSize * 2.6f).coerceAtLeast(4f * (p.iconSize + 16f))
         else if (tallRegular) minOf(width - p.dockWidth - 44f, 4f * p.iconSize * 2.6f).coerceAtLeast(192f)
         else if (fullWidth) (homeWidth - 32f).coerceAtLeast(192f)
         else (homeWidth - p.dockWidth - 44f).coerceAtLeast(192f)
@@ -710,7 +721,9 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // still holds them with margin, so every fit rule keeps working.
     val oldDockIcon = dockIconSize(icon, legible = scrolls)
     val dockIconRoom = if (horizontalDock) minOf(dockBarHeight - 22f, (barRoom - 16f) / slots - 22f) else minOf(p.dockWidth - 12f, dockRowHeight - 4f)
-    val roomyDockIcon = if (!duoSpacing) oldDockIcon else maxOf(oldDockIcon, minOf(icon * DUO_DOCK_RATIO, dockIconRoom))
+    // The upright bar's apps are the Home apps at full size (see dockBarHeight); every other dock keeps the 80% share.
+    val duoDockRatio = if (tallRegular && horizontalDock) 1f else DUO_DOCK_RATIO
+    val roomyDockIcon = if (!duoSpacing) oldDockIcon else maxOf(oldDockIcon, minOf(icon * duoDockRatio, dockIconRoom))
     // Dock › Size: smaller is smaller; larger grows only as far as the dock has room (never below what it had), so it always fits.
     val sizedDockIcon = if (p.dockSize <= 1f) roomyDockIcon * p.dockSize
         else minOf(roomyDockIcon * p.dockSize, maxOf(roomyDockIcon, dockIconRoom))

@@ -107,7 +107,10 @@ class DuoSpacingTest {
                     val on = homeGeometry(w, h, pr, labels, statusHeight = 160f, dockSlots = slots, duoSpacing = true)
                     val t = "$tag icon=$icon dockW=$dockWidth slots=$slots $placement"
                     assertTrue("$t never smaller", on.dockIcon >= dockIconSize(on.iconSize, h < TIER_A_MIN_HEIGHT) - 0.001f)
-                    assertTrue("$t at most 80%", on.dockIcon <= on.iconSize * DUO_DOCK_RATIO + 0.001f)
+                    // The upright inner screen's bottom bar holds its apps at the Home size (the Duo's upright bar
+                    // does); every other dock is held to the 80% share.
+                    val dockShare = if (h > w && fitsRegularHomeLayout(w, h)) 1f else DUO_DOCK_RATIO
+                    assertTrue("$t at most the Duo's dock share", on.dockIcon <= on.iconSize * dockShare + 0.001f)
                     if (!on.horizontalDock) {
                         assertTrue("$t fits its row", on.dockIcon <= maxOf(dockIconSize(on.iconSize, h < TIER_A_MIN_HEIGHT), on.dockRowHeight - 4f) + 0.001f)
                         assertTrue("$t fits its pill", on.dockIcon <= maxOf(dockIconSize(on.iconSize, h < TIER_A_MIN_HEIGHT), dockWidth - 12f) + 0.001f)
