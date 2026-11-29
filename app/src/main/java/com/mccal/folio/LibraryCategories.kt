@@ -266,7 +266,22 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                                 kotlinx.coroutines.delay(LIBRARY_MENU_HOLD_MS)
                                                 if (draggingAppId == app.id && !carrying && !menuFired[0] &&
                                                     dragOffset == androidx.compose.ui.geometry.Offset.Zero) {
-                                                    menuFired[0] = true; latestActions(app)
+                                                    menuFired[0] = true
+                                                    // The menu lifts the app's icon where it stands, from
+                                                    // IconBounds — a map only Home's tiles record in, so a
+                                                    // folder app was lifted at its Home tile's place, or at
+                                                    // the map's fallback near the top of the screen. Record
+                                                    // this tile's bounds: toHome puts them in Home's root
+                                                    // coordinates, and the root's own place in its window
+                                                    // is the last shift into the map's coordinates.
+                                                    childBounds[app.id]?.let { cell ->
+                                                        val dragState = carryDrag
+                                                        val shift = if (dragState == null) androidx.compose.ui.geometry.Offset.Zero
+                                                            else dragState.landing.rootInWindow
+                                                        IconBounds.update(app.id, androidx.compose.ui.geometry.Rect(
+                                                            toHome(cell.topLeft) + shift, cell.size).toAndroidBounds())
+                                                    }
+                                                    latestActions(app)
                                                 }
                                             } },
                                         onDragEnd = {

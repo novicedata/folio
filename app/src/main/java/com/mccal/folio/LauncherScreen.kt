@@ -647,8 +647,10 @@ fun LauncherScreen(
         // already underneath it, so there is no page to turn to and the gap is smaller than the turn ever was.
         // A carry out of an open category (LIBRARY_CATEGORY_SCOPE) is the one exception: its folder is a
         // Dialog hosted by the overlay, so the overlay must not close here — it fades instead and only
-        // closes when the carry lands (see the overlay's own block below).
-        if (drag.active && drag.moved && source?.target is DropTarget.Library && source.folderId == null && source.scope == null) {
+        // closes when the carry lands (see the overlay's own block below). Every other library source
+        // closes it, the overlay's own tiles included: they register under LIBRARY_OVERLAY_SCOPE, so a
+        // condition that only let an unscoped source through left the overlay standing over the drag.
+        if (drag.active && drag.moved && source?.target is DropTarget.Library && source.folderId == null && source.scope != LIBRARY_CATEGORY_SCOPE) {
             withFrameNanos { }
             if (expandedWorkspace) pager.scrollToPage(lastHomePage.coerceIn(0, homePages - 1)) else libraryOpen = false
         }
@@ -663,7 +665,15 @@ fun LauncherScreen(
             source?.target is DropTarget.Library && source.folderId == null && source.scope != LIBRARY_CATEGORY_SCOPE &&
             source.appId != null) {
             delay(LIBRARY_MENU_HOLD_MS)
-            if (drag.active && !drag.moved && overlays.menu == null) overlays.menu = source.appId
+            if (drag.active && !drag.moved && overlays.menu == null) source?.let { src ->
+                // The menu lifts the app's icon where it stands, from IconBounds — a map only Home's
+                // tiles record in, so a library app was lifted at its Home tile's place, or at the
+                // map's fallback near the top of the screen when it has no Home tile. The source is
+                // the tile the finger is on: record its bounds, shifted from Home's root coordinates
+                // into the window coordinates the map keeps (FolderOrRoom's shift above, reversed).
+                src.appId?.let { IconBounds.update(it, src.bounds.translate(drag.landing.rootInWindow).toAndroidBounds()) }
+                overlays.menu = src.appId
+            }
         }
     }
     // A light tick each time the dragged item snaps to a new spot.
@@ -840,6 +850,11 @@ fun LauncherScreen(
             if (returnToLibrary && !expandedWorkspace) libraryOpen = true
             pager.scrollToPage(if (returnToLibrary && expandedWorkspace) model.state.value.homePages else page.coerceIn(0, model.state.value.homePages - 1))
             if (!moved && !cancelled) {
+                // A library hold let go before the still-hold timer fired opens its menu below instead
+                // of from the timer; record the pressed tile's bounds first, the same as the timer
+                // does, so the menu lifts the icon where it stands.
+                if (source.target is DropTarget.Library && source.folderId == null && source.scope != LIBRARY_CATEGORY_SCOPE)
+                    source.appId?.let { IconBounds.update(it, source.bounds.translate(drag.landing.rootInWindow).toAndroidBounds()) }
                 // A held dock app already shows its menu; only an empty slot opens the app chooser.
                 if (source.target is DropTarget.Dock) { if (source.appId == null) { dockSlot = source.target.index; sheet = "dock" } else overlays.menu = source.appId }
                 else if (source.target is DropTarget.Widget) { if (focusLock != null) lockNotice++ else { picker.slot = source.target.index; sheet = "widgetActions" } }
