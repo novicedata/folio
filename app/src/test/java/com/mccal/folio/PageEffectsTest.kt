@@ -184,7 +184,7 @@ class PageEffectsTest {
         val calls = Regex("""\.pageEffect\(pageEffect, nativePager, physicalPage\)""").findAll(screen).count()
         assertEquals("Discover, the App Library and Home should each turn", 3, calls)
         assertTrue("the page on Home's left should turn",
-            ".fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage))" in screen)
+            ".fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift))" in screen)
         // Outside the library's own layer, so the page turns as a whole and the two stack rather than fight.
         assertTrue("the library's effect belongs outside its libraryBack layer",
             screen.substringAfter("onActions = { overlays.menu = it.id }, modifier = Modifier.fillMaxSize()")
