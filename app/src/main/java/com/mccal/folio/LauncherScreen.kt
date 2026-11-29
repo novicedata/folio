@@ -1066,6 +1066,10 @@ fun LauncherScreen(
             // keeps its corner — the centering is struck regardless of where it sits.
             val uprightInner = geometry.horizontalDock && !geometry.expanded && !geometry.splitColumns && contentWidth >= 600.dp
             val screenCenterShift = if (uprightInner) ((rightInset - leftInset) / 2f).dp else 0.dp
+            // At rest the upright screen stacks the Duo's way: the apps, then the page controls, then the
+            // dock bar at the very bottom. Editing keeps today's stack: the bar stays over the edit shelf
+            // and the dock's drag handle keeps reading the geometry's dock.
+            val dockUnderControls = uprightInner && !homeEdit.active
             val workspaceMotion = if (geometry.expanded) remember(firstHome, visibleHomePages, pagerWidth, homeStride, density) {
                 WorkspacePageMotion(firstHome, visibleHomePages, with(density) { pagerWidth.toPx() }, with(density) { homeStride.toPx() })
             } else null
@@ -1202,21 +1206,23 @@ fun LauncherScreen(
                     if (page == -1) {
                         // Every page in this pager turns, not only Home: a cube whose neighbour slides in flat is not
                         // a cube, and this is the page on Home's left.
-                        leftPageContent(if (state.verticalStatus) (preset.dockWidth + 28f).dp else 0.dp,
-                            Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage))
+                        leftPageContent(if (uprightInner) 0.dp else if (state.verticalStatus) (preset.dockWidth + 28f).dp else 0.dp,
+                            Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift))
                     } else if (page == visibleHomePages) {
                         AppLibrary(state, libraryQuery, { libraryQuery = it }, onLaunch, model::setPinned,
-                            // Unfolded portrait: the Side Bar's status capsule sits in the top corner, so the library keeps
-                            // the same side margin Home does instead of running underneath it.
+                            // Unfolded portrait (step 13c): the library spans the window the way Home does — the
+                            // same margin on both sides, centered on the whole screen — instead of keeping a lane
+                            // clear for the status capsule in the corner.
                             onActions = { overlays.menu = it.id }, modifier = Modifier.fillMaxSize()
                                 // The page effect turns the whole page, so it goes outside the library's own layer:
                                 // that one pushes the library back as Home returns, and the two stack rather than fight.
                                 .pageEffect(pageEffect, nativePager, physicalPage)
                                 .graphicsLayer { val b = libraryBack; scaleX = 1f - .14f * b; scaleY = scaleX; alpha = 1f - .35f * b; translationX = size.width * .08f * b }
                                 .padding(top = FolioSpace.LARGE.dp, bottom = bottomSpace)
-                                .padding(libraryEdges((geometry.horizontalDock && !geometry.dockBesideRail && state.verticalStatus) ||
-                                    (state.verticalStatus && !geometry.horizontalDock), preset.dockWidth, state.leftHanded,
-                                    spansWindow = geometry.horizontalDock && !geometry.dockBesideRail)).testTag("library-page"),
+                                .padding(libraryEdges(!uprightInner && ((geometry.horizontalDock && !geometry.dockBesideRail && state.verticalStatus) ||
+                                    (state.verticalStatus && !geometry.horizontalDock)), preset.dockWidth, state.leftHanded,
+                                    spansWindow = uprightInner || (geometry.horizontalDock && !geometry.dockBesideRail)))
+                                .offset(x = screenCenterShift).testTag("library-page"),
                             drag = drag, page = visibleHomePages, onLaunchFrom = onLaunchFrom, onTurnOnWork = { model.turnOnWork(it) }, place = libraryPlace)
                     } else {
                         // Centered beside the rail when the grid is narrower than the space (short, wide windows).
@@ -1345,7 +1351,7 @@ fun LauncherScreen(
                         .padding(start = if (state.leftHanded) 0.dp else ((pagerWidth + FolioSpace.LARGE.dp - dockBarWidthShown) / 2).coerceAtLeast(0.dp),
                             end = if (state.leftHanded) ((pagerWidth + FolioSpace.LARGE.dp - dockBarWidthShown) / 2).coerceAtLeast(0.dp) else 0.dp)
                     else Modifier.align(Alignment.BottomCenter))
-                    .padding(bottom = controlsSpace + FolioSpace.SMALL.dp + caseFitInset)
+                    .padding(bottom = if (dockUnderControls) FolioSpace.SNUG.dp + caseFitInset else controlsSpace + FolioSpace.SMALL.dp + caseFitInset)
                     .offset(x = screenCenterShift)
                     .width(dockBarWidthShown).height(geometry.dockBarHeight.dp)
                 else Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = dockTopShown.dp)
@@ -1384,13 +1390,17 @@ fun LauncherScreen(
             val besideHome = if (geometry.expanded) panelWidth.coerceAtLeast(0.dp) else 0.dp
             OwnMethod { Column(Modifier.align(if (state.leftHanded) Alignment.BottomEnd else Alignment.BottomStart).width(pagerWidth)
                 .offset(x = screenCenterShift)
-                .onSizeChanged { bottomControlsHeight = with(density) { it.height.toDp() } }
+                // Under the Duo stack the column also carries the dock bar's room below it; that room is
+                // subtracted back out here, so the controls space the geometry was laid out for — and the
+                // page resting on it — stays exactly what it was.
+                .onSizeChanged { bottomControlsHeight = with(density) { it.height.toDp() } - if (dockUnderControls) (geometry.dockBarHeight + 16f).dp else 0.dp }
                 // In edit mode the page is pushed down for the bar, so these controls drop a little to stay clear of the last row.
                 // Not on a window whose page scrolls: the last row is reached by scrolling, and a dropped shelf would run into the
                 // system gesture bar and sit under a widget's remove badge.
                 .offset(y = animateDpAsState(if (!homeEdit.active || geometry.controlShelf) 0.dp else if (geometry.expanded) JIGGLE_BAR_CONTROLS_DROP else JIGGLE_BAR_CONTROLS_DROP_FOLDED, label = "controls drop").value)
                 .padding(start = if (state.leftHanded) 0.dp else besideHome + FolioSpace.LARGE.dp,
-                    end = if (state.leftHanded) besideHome + FolioSpace.LARGE.dp else 0.dp, bottom = FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    end = if (state.leftHanded) besideHome + FolioSpace.LARGE.dp else 0.dp,
+                    bottom = FolioSpace.SNUG.dp + if (dockUnderControls) (geometry.dockBarHeight + 16f).dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (!isDefaultHome && !homeEdit.active && !drag.active) PreviewBar(onUseAsHome = { sheet = ""; onMakeDefault() },
                     onExit = { launcherActivity.moveTaskToBack(true) })
                 // A page that scrolls runs under these controls, so on such a window they rest on a glass shelf tinted against Home's
