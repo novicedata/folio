@@ -227,13 +227,16 @@ class LayoutModelTest {
         assertEquals(1f, classScale(0, 420))
     }
 
-    @Test fun `unfolded portrait fills the width between the side margins at a zoomed-out Screen zoom (issue 10)`() {
+    @Test fun `unfolded portrait takes its grid width from the Duo column pitch at a zoomed-out Screen zoom (issue 10)`() {
         val p = LayoutPreset()
         // Fold8 inner screen in portrait: 1848 px wide at the stock 420 dpi (704 dp), and at a zoomed-out 360 dpi (821 dp).
+        // The grid used to fill whatever the dock's width left between the side margins, which made the
+        // columns' rhythm depend on the dock; since step 13b the upright grid is four columns at the Duo's
+        // upright pitch (DUO_PORTRAIT_COLUMN_FRACTION of the width), at either zoom.
         for (width in listOf(704f, 821f)) {
             val g = homeGeometry(width, width * 2448f / 1848f, p, true)
             assertTrue(g.horizontalDock)
-            assertEquals(width - 2f * (duoSizedPreset(p, true, width, width * 2448f / 1848f).dockWidth + 56f), g.gridWidth, .5f)
+            assertEquals(4f * width * DUO_PORTRAIT_COLUMN_FRACTION, g.gridWidth, .5f)
         }
     }
 
