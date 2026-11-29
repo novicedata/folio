@@ -600,12 +600,18 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // balance over a pinned page top: the cover's own default preset pins its page to the top, and leaving the
     // pin in charge would leave every Duo rule below unapplied on exactly the screen it was measured on.
     val duoCapped = fillSpace && !splitColumns && !tallRegular && layoutRows == BASE_APP_ROWS && fitRows > BASE_APP_ROWS
+    // The upright inner screen's counterpart: its Automatic page is not capped (the tall window spends its free
+    // height on the portrait pitch below, not on margins alone), but a pinned page top would leave the fill and
+    // the pitch gain unapplied and the page stuck to the top with the free height empty below it, so an upright
+    // Automatic page follows the Duo portrait spacing over the pin, the way a capped page follows the Duo
+    // balance over its own.
+    val duoUpright = fillSpace && !splitColumns && tallRegular && layoutRows == BASE_APP_ROWS && fitRows > BASE_APP_ROWS
     val rowBeforeFill = rowFor(icon, gap)
     val duoPitchMax = if (tallRegular) DUO_PORTRAIT_ROW_PITCH_MAX_DP else DUO_ROW_PITCH_MAX_DP
     // Automatic rows fill the height: leftover space (less than a row) is shared out as even space between rows
     // instead of a wide empty margin, capped so pages never look stretched; the rest stays as the centering margin.
     // (Not in windows so short the spacing was already squeezed to fit.)
-    if (fillSpace && !duoCapped && !splitColumns && !p.pageTop && gap >= tightGap) {
+    if (fillSpace && !duoCapped && !splitColumns && (!p.pageTop || duoUpright) && gap >= tightGap) {
         // Filled widgets grow with the gap too (two rows each), so the share is over the rows the page really has.
         val taken = if (widgetsFillRows) (layoutRows + 2) * rowFor(icon, gap) else widget + 18f + layoutRows * rowFor(icon, gap)
         val leftover = fitHeight - realExtra - taken
@@ -620,7 +626,7 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // DUO_SPACING: the Duo's rows are about 17% further apart than Folio's on the cover (an iPhone's, about 16 mm). Any window
     // and any row count, whose spacing was not squeezed to fit, and only out of height that is really free, never past
     // [DUO_ROW_GAIN_CAP]: a bigger window gets more rows (Automatic) rather than stretched ones.
-    if (duoSpacing && !splitColumns && (!p.pageTop || duoCapped) && gap >= p.rowGap) {
+    if (duoSpacing && !splitColumns && (!p.pageTop || duoCapped || duoUpright) && gap >= p.rowGap) {
         val taken = if (duoCapped) cappedWidget + 18f + layoutRows * rowFor(icon, gap)
             else if (widgetsFillRows) (layoutRows + 2) * rowFor(icon, gap) else widget + 18f + layoutRows * rowFor(icon, gap)
         val leftover = fitHeight - realExtra - taken
@@ -648,7 +654,7 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // controls' whole stack is tall enough to eat the entire balance and pin the page where it already sat.
     val duoContentTop = if (duoCapped) minOf((height - (pageHeight - gap) + bottomInset - topInset) / 2f, height - homeBottomSpace - (pageHeight - gap))
         else (height - (pageHeight - gap) - homeBottomSpace - realExtra) / 2f
-    val contentTop = if (p.pageTop && !(duoCapped && duoSpacing)) 16f else if (duoSpacing && !splitColumns) duoContentTop.coerceAtLeast(16f)
+    val contentTop = if (p.pageTop && !((duoCapped || duoUpright) && duoSpacing)) 16f else if (duoSpacing && !splitColumns) duoContentTop.coerceAtLeast(16f)
         else ((height - pageHeight - homeBottomSpace) / 2f).coerceIn(16f, maxOf(72f, height * .18f))
     // Search reclaims the redundant bottom controls' space for all four dock apps.
     // Extremely short windows still scroll rather than reduce touch targets below 48dp.

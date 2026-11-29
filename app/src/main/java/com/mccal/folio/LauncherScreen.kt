@@ -1218,7 +1218,9 @@ fun LauncherScreen(
                         // the empty margin, instead of on the seam the pane shares with its neighbour.
                         // Floating rail: the pane keeps to the leading edge, so the grid stays in its lane beside
                         // the bar instead of centering into the width the pager gained. Left-handed mirrors the lane.
-                        Row(Modifier.fillMaxSize().testTag("home-surface"), horizontalArrangement = if (state.verticalStatus) (if (state.leftHanded) Arrangement.End else Arrangement.Start) else Arrangement.Center) {
+                        // With the dock at the bottom there is no lane beside the page, so the page centers in the
+                        // window even under a vertical status capsule (the upright inner screen).
+                        Row(Modifier.fillMaxSize().testTag("home-surface"), horizontalArrangement = if (state.verticalStatus && !geometry.horizontalDock) (if (state.leftHanded) Arrangement.End else Arrangement.Start) else Arrangement.Center) {
                             Box(Modifier.pageEffect(pageEffect, nativePager, physicalPage)) {
                                 HomePagePane(page, state, previewLayout.slots, previewLayout.leadingSlots, previewLayout.widgetPlacements, appsById, geometry, contentHeight,
                                     bottomSpace, widgets, drag, target, insertionTarget, showLargeWidget = false,
