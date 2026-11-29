@@ -368,10 +368,12 @@ internal fun HomePagePane(
             (if (geometry.splitColumns) maxOf(geometry.widgetHeight + 18f + 2f * geometry.rowHeight, 3f * geometry.rowHeight)
             else geometry.widgetHeight + 18f + geometry.appRows * geometry.rowHeight) - geometry.rowGap
         val pageScrolls = pageVisibleEnd > (contentHeight - bottomSpace).value + 0.5f
-        // Expanded compaction (see compactPageMap): on the unfolded screen a page's apps draw pulled up into its
-        // gaps at rest. A preview in flight — the varied copy of the slots a drag or a widget session works on —
-        // turns it off here, and SharedHomeGrid turns it off while dragging or editing as well.
-        val compact = geometry.expanded && previewSlots == state.homeSlots && previewLeadingSlots == state.leadingSlots
+        // Compaction (see compactPageMap): a page's apps draw pulled up into its gaps at rest, on every screen —
+        // the layout is one layout everywhere (the iOS way), so the pulling is too. The two-column split layout
+        // is the one exception: its rows do not stack, so the map's row arithmetic does not hold there. A preview
+        // in flight — the varied copy of the slots a drag or a widget session works on — turns it off here, and
+        // SharedHomeGrid turns it off while dragging or editing as well.
+        val compact = !geometry.splitColumns && previewSlots == state.homeSlots && previewLeadingSlots == state.leadingSlots
         // The page was pushed down by the edit room, so its last row would sit under the page controls at rest. The page gets that much
         // more height (the controls below are small in edit mode), instead of a bottom row cut off until you scroll.
         Column(Modifier.layout { measurable, constraints ->

@@ -58,7 +58,7 @@ fun shownHomeRows(appRows: Int, cells: List<String?>, widgets: List<WidgetPlacem
 }
 
 /**
- * Where a page's items draw when the unfolded screen pulls them up into the gaps (expanded compaction, a drawing
+ * Where a page's items draw when Home pulls them up into the gaps (compaction, a drawing
  * choice only — the stored layout is never touched). [cells] are the page's local cells and [widgets] its widgets.
  */
 data class CompactPageMap(
