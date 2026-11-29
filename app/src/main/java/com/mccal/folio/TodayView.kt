@@ -71,8 +71,12 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
             val cell = (columnsWidth - gap) / 2
             val todayScroll = rememberScrollState()
             // Widgets scroll under Home's page controls, so the bottom edge fades toward them rather than running through the icons.
-            Column(Modifier.fillMaxSize().edgeFade(todayScroll).verticalScroll(todayScroll).padding(horizontal = FolioSpace.LARGE.dp).padding(top = FolioSpace.MEDIUM.dp, bottom = bottomPadding), // clear of Home's page controls, and of the Preview bar before Folio is Home
-                horizontalAlignment = if (railLane > 0.dp) (if (state.leftHanded) Alignment.End else Alignment.Start) else Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
+            Column(Modifier.fillMaxSize().edgeFade(todayScroll).verticalScroll(todayScroll)
+                // The floating bar is a wall (step 13e): its lane comes off the bar's side and the column
+                // centres in what remains, instead of hugging the opposite edge.
+                .padding(start = if (state.leftHanded) railLane else 0.dp, end = if (state.leftHanded) 0.dp else railLane)
+                .padding(horizontal = FolioSpace.LARGE.dp).padding(top = FolioSpace.MEDIUM.dp, bottom = bottomPadding), // clear of Home's page controls, and of the Preview bar before Folio is Home
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
                 Column(Modifier.width(columnsWidth), verticalArrangement = Arrangement.spacedBy(gap)) {
                     // Search capsule
                     val ink = LocalHomeInk.current
