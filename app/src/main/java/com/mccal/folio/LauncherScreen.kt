@@ -79,6 +79,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
@@ -571,9 +572,10 @@ fun LauncherScreen(
     // App Library, predictive back: the library eases back as you swipe and returns to Home when you let go.
     var libraryBack by remember { mutableFloatStateOf(0f) }
     // The overlay's own coming and going (folded): springs in and out on the settling progress, so a close
-    // finishes fading before the overlay leaves composition.
+    // finishes fading before the overlay leaves composition. A snappier spring than the sheets use: the
+    // library is summoned by a gesture and should be there as the finger lifts, not drift in after it.
     val libraryProgress by rememberSettlingProgress(if (libraryOpen) 1f else 0f,
-        MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
+        MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMedium))
     val libraryBackActive = sheet.isEmpty() && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null &&
         libraryShown && !resize.active && !drag.active && overlays.menu == null && !homeEdit.active
     PredictiveBack(enabled = libraryBackActive, onProgress = { libraryBack = it }, onCancel = { libraryBack = 0f },
@@ -2181,8 +2183,34 @@ fun LauncherScreen(
             // the other overlays use. The library's own elements — its search pill and category cards —
             // carry the glass and float on the blur, as in iOS's App Library. Unfolded, the workspace still
             // carries the library as its last pane, so the overlay is folded-only for now.
+            // Full bleed: this box lives inside Home's window-inset padding (status, the hidden camera's
+            // keep-out, the island's strip), so an overlay that merely fills it stops that far short of the
+            // screen's edges — on the real device the blur sat visibly inset on the camera side and at the
+            // bottom. The overlay's ground is the whole screen: its root measures itself out by the very
+            // insets Home's padding is made of and sits on the window's own edges, while the library's
+            // elements keep the padding (below) and rest where they rested. The recorded backdrop is
+            // sampled by window position, so the blur still lines up with the Home it covers.
+            val libraryInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+                .union(rememberHiddenCameraInsets())
+                .union(rememberSideIslandInsets(state.island &&
+                    androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout().not()))
+            val libraryDensity = density
+            val libraryLayoutDirection = LocalLayoutDirection.current
             if (!geometry.expanded && (libraryOpen || libraryProgress > 0f)) {
                 Box(Modifier.fillMaxSize()
+                    .layout { measurable, constraints ->
+                        val left = libraryInsets.getLeft(libraryDensity, libraryLayoutDirection)
+                        val right = libraryInsets.getRight(libraryDensity, libraryLayoutDirection)
+                        val top = libraryInsets.getTop(libraryDensity)
+                        val bottom = libraryInsets.getBottom(libraryDensity)
+                        val width = constraints.maxWidth + left + right
+                        val height = constraints.maxHeight + top + bottom
+                        val placeable = measurable.measure(constraints.copy(
+                            minWidth = width, maxWidth = width, minHeight = height, maxHeight = height))
+                        // Report Home's size, so nothing around the overlay moves; the content itself is
+                        // the full window, placed back over the window's own top-left corner.
+                        layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-left, -top) }
+                    }
                     .semantics { stateDescription = launcherActivity.getString(R.string.all_apps)
                         // Polite: TalkBack says the library is showing, without cutting off what it was reading.
                         liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
@@ -2207,6 +2235,9 @@ fun LauncherScreen(
                                 scaleX = settle * (1f - .14f * b); scaleY = scaleX
                                 translationX = size.width * .08f * b
                             }
+                            // The root is full-bleed now; the elements keep Home's own inset padding, so
+                            // they rest where they rested when the overlay filled the padded box.
+                            .windowInsetsPadding(libraryInsets)
                             .padding(top = FolioSpace.LARGE.dp, bottom = bottomSpace)
                             // The same margin on both sides in every posture, like Home (the spans-window
                             // form): the capsule needs no lane kept clear of an overlay that covers it.

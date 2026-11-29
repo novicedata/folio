@@ -251,6 +251,16 @@ internal fun Modifier.onePageGestures(
                                             )
                                             trace?.release(position(), velocity, target, canceled)
                                             with(pager) { updateTargetPage(target) }
+                                            // What lives past an end opens on the release decision, while the
+                                            // pages settle — not after the settle has run its course. Waiting
+                                            // for the whole spring below left the App Library trailing the
+                                            // gesture by the settle's full length (plus its own fade-in).
+                                            if (!canceled && anchor == 0 && leadingDrag >= 72f * density) {
+                                                currentLeadingOverscroll?.invoke()
+                                            }
+                                            if (!canceled && anchor == pager.pageCount - 1 && trailingDrag <= -72f * density) {
+                                                currentTrailingOverscroll?.invoke()
+                                            }
                                             if (feel) {
                                                 settleFeel(pager, currentMotion, limits, target, velocity, size.width.toFloat(), stretchy = true,
                                                     spring = PagerFeel.settleSpring(velocity, 250f * density, limits.stretch != 0f, reduce = false))
@@ -274,12 +284,6 @@ internal fun Modifier.onePageGestures(
                                         trace?.motionCanceled(position(), visualOffset())
                                         if (!limits.holdStretch) limits.stretch = 0f
                                         throw failure
-                                    }
-                                    if (!canceled && anchor == 0 && leadingDrag >= 72f * density) {
-                                        currentLeadingOverscroll?.invoke()
-                                    }
-                                    if (!canceled && anchor == pager.pageCount - 1 && trailingDrag <= -72f * density) {
-                                        currentTrailingOverscroll?.invoke()
                                     }
                                 }
                                 channel.trySend(distance.x - dragSlopOffset)
