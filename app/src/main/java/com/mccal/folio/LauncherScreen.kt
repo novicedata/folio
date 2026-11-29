@@ -645,7 +645,10 @@ fun LauncherScreen(
         // (An app carried out of an open folder has a Library target too, but it is already on Home: it must not move the page.)
         // Unfolded, the workspace turns to the last Home page; folded, the overlay closes over the Home page
         // already underneath it, so there is no page to turn to and the gap is smaller than the turn ever was.
-        if (drag.active && drag.moved && source?.target is DropTarget.Library && source.folderId == null) {
+        // A carry out of an open category (LIBRARY_CATEGORY_SCOPE) is the one exception: its folder is a
+        // Dialog hosted by the overlay, so the overlay must not close here — it fades instead and only
+        // closes when the carry lands (see the overlay's own block below).
+        if (drag.active && drag.moved && source?.target is DropTarget.Library && source.folderId == null && source.scope == null) {
             withFrameNanos { }
             if (expandedWorkspace) pager.scrollToPage(lastHomePage.coerceIn(0, homePages - 1)) else libraryOpen = false
         }
@@ -2196,6 +2199,13 @@ fun LauncherScreen(
                     androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout().not()))
             val libraryDensity = density
             val libraryLayoutDirection = LocalLayoutDirection.current
+            // An app carried out of a category folder: the folder's window holds the finger and Home's
+            // drag has the app, so the overlay only steps aside — faded out, but composed, because the
+            // folder is hosted here and closing the overlay would tear its window down mid-carry. It
+            // fades back if the carry is cancelled, and closes for real when the app lands.
+            val libraryCarrying = drag.active && drag.source?.scope == LIBRARY_CATEGORY_SCOPE
+            val libraryCarryAlpha by animateFloatAsState(if (libraryCarrying) 0f else 1f,
+                FolioMotion.spring(FolioMotion.Quick), label = "library carry fade")
             if (!geometry.expanded && (libraryOpen || libraryProgress > 0f)) {
                 Box(Modifier.fillMaxSize()
                     .layout { measurable, constraints ->
@@ -2211,6 +2221,7 @@ fun LauncherScreen(
                         // the full window, placed back over the window's own top-left corner.
                         layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-left, -top) }
                     }
+                    .graphicsLayer { alpha = libraryCarryAlpha }
                     .semantics { stateDescription = launcherActivity.getString(R.string.all_apps)
                         // Polite: TalkBack says the library is showing, without cutting off what it was reading.
                         liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
@@ -2245,7 +2256,21 @@ fun LauncherScreen(
                         // Its tiles register against the Home page underneath, the page a drag out of the
                         // library lands on when the overlay closes.
                         drag = drag, page = pager.currentPage, onLaunchFrom = onLaunchFrom,
-                        onTurnOnWork = { model.turnOnWork(it) }, place = libraryPlace, overlay = true)
+                        onTurnOnWork = { model.turnOnWork(it) }, place = libraryPlace, overlay = true,
+                        // The same pick-up as carrying an app out of a Home folder, and the same end:
+                        // Home takes the drop, the category closes either way, and the overlay itself
+                        // only closes once the app has landed (on a cancel it fades back instead).
+                        onCarryStart = {
+                            focus.clearFocus(); keyboard?.hide(); haptic.perform(FolioHaptic.PickedUp)
+                            homeEdit.start()
+                        },
+                        onCarryFinish = { cancelled ->
+                            finishDrag(cancelled)
+                            libraryPlace.category = null
+                            if (!cancelled) libraryOpen = false
+                        },
+                        homeRootOnScreen = { val at = IntArray(2); homeView.getLocationOnScreen(at)
+                            androidx.compose.ui.geometry.Offset(at[0].toFloat(), at[1].toFloat()) })
                 }
             }
         }

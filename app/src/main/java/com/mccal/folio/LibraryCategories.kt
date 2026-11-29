@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +18,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,7 +95,9 @@ private fun spokenName(app: AppEntry): String = if (app.kind == ProfileKind.CLON
 
 /** iOS App Library tile: three big icons and a mini cluster that opens the whole category. */
 @Composable
-internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifier, labelColor: Color = Color.White, onLaunch: (AppEntry) -> Unit, onOpen: () -> Unit) {
+internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifier, labelColor: Color = Color.White,
+    drag: HomeDragState? = null, page: Int? = null,
+    onLaunch: (AppEntry) -> Unit, onOpen: () -> Unit) {
     val showAllText = stringResource(R.string.show_all_apps_in, apps.size, title)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(FolioRadius.PANEL.dp)).background(FolioGlass.card)
@@ -100,6 +112,7 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                         val index = row * 2 + col
                         when {
                             index < big.size -> AppIcon(big[index], spokenName(big[index]), Modifier.size(cell)
+                                .then(if (drag != null) Modifier.dropRegion(drag, DropTarget.Library(big[index].id), big[index].id, page) else Modifier)
                                 .clickable { onLaunch(big[index]) }, shape = RoundedCornerShape(cell * .24f))
                             index == 3 && rest.isNotEmpty() -> Box(Modifier.size(cell).clip(RoundedCornerShape(cell * .24f))
                                 .clickable(onClick = onOpen).semantics { contentDescription = showAllText }) {
@@ -125,10 +138,24 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     }
 }
 
+/**
+ * The drag source scope of an app carried out of an open library category. It tells the carried app
+ * apart from a plain library drag: Home leaves the library overlay standing (faded out) until the
+ * carry lands, because this folder is a Dialog hosted by that overlay — closing the overlay at the
+ * hand-over would tear the folder's window down and cancel the drag it is still feeding.
+ */
+internal const val LIBRARY_CATEGORY_SCOPE = "library-category"
+
 /** A category opened full size: a simple icon grid with labels. */
 /** An App Library category opened like an iOS folder: big title and a rounded glass card of every app, over a dimmed background. */
 @Composable
-internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -> Unit, onLaunch: (AppEntry) -> Unit, onActions: (AppEntry) -> Unit) {
+internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -> Unit, onLaunch: (AppEntry) -> Unit, onActions: (AppEntry) -> Unit,
+    drag: HomeDragState? = null, page: Int = 0,
+    /** Carrying an app out past the card's edge, FolderPanel's bridge: this window keeps the finger and
+     *  feeds Home's drag until the app is let go. Null turns the hand-over off (the pins sheet, the
+     *  unfolded pane) and the folder is tap-and-menu only, as it always was. */
+    onCarryStart: ((AppEntry) -> Unit)? = null, onCarryFinish: (cancelled: Boolean) -> Unit = {},
+    homeRootOnScreen: () -> androidx.compose.ui.geometry.Offset = { androidx.compose.ui.geometry.Offset.Zero }) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val solidGlass = LocalSolidGlass.current
@@ -138,8 +165,38 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
         // (battery saver, some emulators). Home's own blur works everywhere and follows Settings, and fades in with this folder (FolderBlur);
         // Reduce Transparency gets the stronger dim and no blur.
         FolioDialogWindow(dim = 0f)
-        RegisterFolderBlur { FolderBackdrop.blurLevel(appear.value * fade.value, solidGlass) }
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value * fade.value }.background(FolderBackdrop.scrim(solidGlass)).clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onDismiss)
+        // True from the moment an app is carried past the card's edge: the folder is drawn at zero
+        // opacity but stays, because its window has the finger and has to keep receiving it until the
+        // app is let go (FolderPanel's carry, word for word).
+        var carrying by remember { mutableStateOf(false) }
+        // Home has been told the carried app was let go. An ended drag can still be followed by its own
+        // cancel callback when this folder is torn down, and Home must hear about the end once.
+        val carryHandled = remember { booleanArrayOf(false) }
+        val carryFade by androidx.compose.animation.core.animateFloatAsState(if (carrying) 0f else 1f,
+            FolioMotion.spring(FolioMotion.Quick), label = "category carry fade")
+        RegisterFolderBlur { FolderBackdrop.blurLevel(appear.value * fade.value * carryFade, solidGlass) }
+        val view = androidx.compose.ui.platform.LocalView.current
+        val latestCarryStart by rememberUpdatedState(onCarryStart)
+        val latestCarryFinish by rememberUpdatedState(onCarryFinish)
+        val latestHomeOrigin by rememberUpdatedState(homeRootOnScreen)
+        // A point in this window, in Home's coordinates (both windows are full screen, but not
+        // necessarily at the same origin) — FolderPanel's conversion, unchanged.
+        fun toHome(windowPoint: androidx.compose.ui.geometry.Offset): androidx.compose.ui.geometry.Offset {
+            val onScreen = IntArray(2); val inWindow = IntArray(2)
+            view.getLocationOnScreen(onScreen); view.getLocationInWindow(inWindow)
+            return androidx.compose.ui.geometry.Offset((onScreen[0] - inWindow[0]).toFloat(), (onScreen[1] - inWindow[1]).toFloat()) +
+                windowPoint - latestHomeOrigin()
+        }
+        var draggingAppId by remember { mutableStateOf<String?>(null) }
+        var dragOffset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        // Where the dragged app's cell was centered when it was picked up: the finger is that plus how
+        // far it has moved, so the icon can follow the finger before the hand-over.
+        var dragStart by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        var cardBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+        val childBounds = remember { mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+        val carryDrag = if (onCarryStart != null) drag else null
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value * fade.value * carryFade }.background(FolderBackdrop.scrim(solidGlass)).clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onDismiss)
             .testTag("category-folder-scrim"))
         FoldAvoidingBox(Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing).padding(FolioSpace.XXL.dp)) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -148,7 +205,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                 // ~84dp per app: three or four columns on the cover, up to six unfolded.
                 val columns = evenColumnsOnHinge(((width - 40.dp) / 84.dp).toInt().coerceIn(3, 6), 3)
                 Column(Modifier.width(width).graphicsLayer {
-                    alpha = appear.value * fade.value; scaleX = .9f + .1f * appear.value; scaleY = scaleX
+                    alpha = appear.value * fade.value * carryFade; scaleX = .9f + .1f * appear.value; scaleY = scaleX
                 }) {
                     Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = FolioSpace.SMALL.dp, bottom = FolioSpace.MEDIUM.dp))
@@ -158,13 +215,69 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                         androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
                         Modifier.fillMaxWidth().heightIn(max = availableHeight - 64.dp).clip(RoundedCornerShape(36.dp))
                             .background(FolioColors.SheetSurface.copy(alpha = .96f)).border(FolioGlass.edge, RoundedCornerShape(36.dp))
+                            .onGloballyPositioned { cardBounds = it.boundsInWindow() }
                             .pointerInput(Unit) { detectTapGestures() }
                             .edgeFade(gridState).testTag("category-folder"),
                         state = gridState, contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
                         verticalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
                         items(apps.size, key = { apps[it].id }) { index ->
                             val app = apps[index]
-                            Column(Modifier.clip(RoundedCornerShape(FolioRadius.CARD.dp))
+                            Column(Modifier
+                                .onGloballyPositioned { childBounds[app.id] = it.boundsInWindow() }
+                                .then(if (carryDrag != null) Modifier.pointerInput(app.id) {
+                                    // Holding still is the menu (combinedClickable below, as always);
+                                    // holding and moving picks the app up, and past the card's edge
+                                    // Home's drag takes it over — FolderPanel's gesture, minus the
+                                    // reordering a category's sorted grid has no use for.
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { draggingAppId = app.id; dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                                            dragStart = childBounds[app.id]?.center ?: androidx.compose.ui.geometry.Offset.Zero },
+                                        onDragEnd = {
+                                            val wasCarrying = carrying
+                                            if (wasCarrying) { carryHandled[0] = true; latestCarryFinish(false) }
+                                            draggingAppId = null; dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                                        },
+                                        onDragCancel = {
+                                            if (carrying) { if (!carryHandled[0]) { carryHandled[0] = true; latestCarryFinish(true) } }
+                                            else if (draggingAppId == app.id) {
+                                                draggingAppId = null; dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                                            }
+                                        },
+                                    ) { change, amount ->
+                                        change.consume()
+                                        dragOffset += amount
+                                        val anchor = childBounds[app.id] ?: return@detectDragGesturesAfterLongPress
+                                        val point = dragStart + dragOffset
+                                        if (carrying) { carryDrag.pointer = toHome(point); return@detectDragGesturesAfterLongPress }
+                                        val carry = latestCarryStart
+                                        if (carry != null && cardBounds != androidx.compose.ui.geometry.Rect.Zero && !cardBounds.contains(point)) {
+                                            // Over the edge: hand the drag to Home, which draws the icon
+                                            // under the finger. The scope tells Home this one came from
+                                            // the folder, so the library overlay fades instead of closing.
+                                            val root = toHome(point)
+                                            val chip = toHome(anchor.topLeft)
+                                            carryDrag.source = DragRegion(DropTarget.Library(app.id),
+                                                androidx.compose.ui.geometry.Rect(chip, anchor.size),
+                                                app.id, page, scope = LIBRARY_CATEGORY_SCOPE)
+                                            carryDrag.origin = root; carryDrag.pointer = root
+                                            carryDrag.originPage = page; carryDrag.moved = true
+                                            carrying = true
+                                            haptic.perform(FolioHaptic.Step)
+                                            carry(app)
+                                            return@detectDragGesturesAfterLongPress
+                                        }
+                                    }
+                                } else Modifier)
+                                .graphicsLayer {
+                                    if (draggingAppId == app.id && !carrying) {
+                                        val cell = childBounds[app.id]?.center ?: dragStart
+                                        translationX = dragStart.x + dragOffset.x - cell.x
+                                        translationY = dragStart.y + dragOffset.y - cell.y
+                                        val s = 1.06f; scaleX = s; scaleY = s
+                                    }
+                                }
+                                .zIndex(if (draggingAppId == app.id) 1f else 0f)
+                                .clip(RoundedCornerShape(FolioRadius.CARD.dp))
                                 .combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app) }.padding(vertical = FolioSpace.TINY.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 AppIcon(app, null, Modifier.size(54.dp), shape = RoundedCornerShape(13.dp))

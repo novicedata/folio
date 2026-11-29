@@ -53,6 +53,9 @@ internal fun AppLibrary(
     place: LibraryPlace? = null,
     /** Over a blurred Home instead of on a page: no panel slab — the elements themselves carry the glass. */
     overlay: Boolean = false,
+    /** Carrying an app out of an open category folder (CategoryFolder's bridge to Home's drag). */
+    onCarryStart: ((AppEntry) -> Unit)? = null, onCarryFinish: (cancelled: Boolean) -> Unit = {},
+    homeRootOnScreen: () -> androidx.compose.ui.geometry.Offset = { androidx.compose.ui.geometry.Offset.Zero },
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
@@ -142,7 +145,12 @@ internal fun AppLibrary(
     // Like iOS, a category opens as an expanded folder over the library instead of replacing it.
     openCategory?.takeIf { browsing }?.let { category ->
         CategoryFolder(stringResource(category.title), categorized[category].orEmpty(), onDismiss = { openCategory = null },
-            onLaunch = { openCategory = null; onLaunchFrom(it, null) }, onActions = { openCategory = null; onActions(it) })
+            onLaunch = { openCategory = null; onLaunchFrom(it, null) },
+            // The menu opens over the still-open folder: clearing the category here would tear the
+            // folder down at the very moment a hold turns into a drag out of it.
+            onActions = onActions,
+            drag = drag, page = page ?: 0,
+            onCarryStart = onCarryStart, onCarryFinish = onCarryFinish, homeRootOnScreen = homeRootOnScreen)
     }
     // The body either way; only its ground changes. On a page (or in the pins sheet) it stands on the glass
     // panel slab; as an overlay the blurred Home behind it is the ground, so there is no slab and no sheen —
@@ -186,7 +194,7 @@ internal fun AppLibrary(
                     items(categorized.entries.toList().chunked(columns), key = { row -> "cat-" + row.first().key.name }) { row ->
                         Row(Modifier.fillMaxWidth().padding(bottom = FolioSpace.COMFY.dp), horizontalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
                             row.forEach { (cat, apps) ->
-                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = ink, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
+                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = ink, drag = drag, page = page, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
                             }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
