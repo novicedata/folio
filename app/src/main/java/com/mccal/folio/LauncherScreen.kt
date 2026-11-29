@@ -2281,9 +2281,14 @@ fun LauncherScreen(
                                 .fillMaxWidth(EXPANDED_LIBRARY_COLUMN_FRACTION)
                             else if (geometry.splitColumns) Modifier.fillMaxSize()
                             // Portrait: the body gathers in the middle (its width is set at the end of
-                            // the chain, inside the insets and the edge margins), centered the way Home
-                            // centers its page — on the upright screen that takes the same shift.
-                            else Modifier.align(Alignment.Center).fillMaxHeight().offset(x = screenCenterShift))
+                            // the chain, inside the insets and the edge margins). Home centers its page
+                            // inside the inset-padded box and then applies the upright shift; this body
+                            // is centered in the full-bleed window with the insets padding inside the
+                            // chain, which leaves it resting on the padded box's center — one shift
+                            // short of the screen center Home's grid lands on (measured on the upright
+                            // inner screen). The shift is counted twice here to close that gap; it is
+                            // zero in every other posture, so nothing else moves.
+                            else Modifier.align(Alignment.Center).fillMaxHeight().offset(x = screenCenterShift * 2))
                             .graphicsLayer {
                                 // The settling progress fades it in with a small settle scale; predictive
                                 // back pushes it back on the same terms the library page used.
