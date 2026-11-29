@@ -177,18 +177,14 @@ class PageEffectsTest {
         assertTrue("no alpha: it would cost an offscreen buffer per page", "alpha" !in effects.substringAfter("internal fun Modifier.pageEffect"))
     }
 
-    @Test fun `every page in the pager turns, including the two either side of Home`() {
-        // A cube whose neighbour slides in flat is not a cube, and the swipe from the last Home page to the App
-        // Library is the commonest one there is. So all three branches of the pager's page lambda carry the effect.
+    @Test fun `every page in the pager turns, including the one left of Home`() {
+        // A cube whose neighbour slides in flat is not a cube. The App Library is an overlay over Home now,
+        // not a page in this pager, so the two branches the pager's page lambda still has carry the effect.
         val screen = source("LauncherScreen.kt")
         val calls = Regex("""\.pageEffect\(pageEffect, nativePager, physicalPage\)""").findAll(screen).count()
-        assertEquals("Discover, the App Library and Home should each turn", 3, calls)
+        assertEquals("Discover and Home should each turn", 2, calls)
         assertTrue("the page on Home's left should turn",
             ".fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift))" in screen)
-        // Outside the library's own layer, so the page turns as a whole and the two stack rather than fight.
-        assertTrue("the library's effect belongs outside its libraryBack layer",
-            screen.substringAfter("onActions = { overlays.menu = it.id }, modifier = Modifier.fillMaxSize()")
-                .substringBefore("libraryBack").contains(".pageEffect("))
         // The layer wraps the pane, not the full-width Row: a cube pivoting on the Row would hinge on the window
         // edge whenever the grid is centred and narrower than the window.
         assertTrue("Home's effect should wrap the pane, not the Row",

@@ -51,6 +51,8 @@ internal fun AppLibrary(
     onTurnOnWork: (Long) -> Unit = {},
     /** Held by Home so a fold or an unfold, which builds this again for the other layout, keeps the place (LibraryPlace). */
     place: LibraryPlace? = null,
+    /** Over a blurred Home instead of on a page: no panel slab — the elements themselves carry the glass. */
+    overlay: Boolean = false,
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
@@ -142,12 +144,12 @@ internal fun AppLibrary(
         CategoryFolder(stringResource(category.title), categorized[category].orEmpty(), onDismiss = { openCategory = null },
             onLaunch = { openCategory = null; onLaunchFrom(it, null) }, onActions = { openCategory = null; onActions(it) })
     }
-    Surface(modifier, shape = RoundedCornerShape(FolioRadius.PANEL.dp),
-        color = if (glass) Glass.copy(alpha = .48f) else MaterialTheme.colorScheme.surface,
-        contentColor = ink,
-        border = if (glass) BorderStroke(1.dp, Color.White.copy(alpha = .38f)) else null) {
-        Column(Modifier.background(Brush.verticalGradient(if (glass)
-            listOf(Color.White.copy(alpha = .09f), Color.Transparent) else listOf(Color.Transparent, Color.Transparent)))
+    // The body either way; only its ground changes. On a page (or in the pins sheet) it stands on the glass
+    // panel slab; as an overlay the blurred Home behind it is the ground, so there is no slab and no sheen —
+    // the search pill, the category cards and the letter chips keep their own glass fills, as in iOS.
+    val body: @Composable (Modifier) -> Unit = { root ->
+        Column(root.then(if (glass && !overlay) Modifier.background(Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = .09f), Color.Transparent))) else Modifier)
             .padding(horizontal = FolioSpace.LARGE.dp).padding(top = 18.dp)) {
             // iOS App Library has no title bar, just its search field; choosing Home apps keeps a title and count.
             if (editing) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -246,6 +248,11 @@ internal fun AppLibrary(
             }
         }
     }
+    if (overlay) body(modifier)
+    else Surface(modifier, shape = RoundedCornerShape(FolioRadius.PANEL.dp),
+        color = if (glass) Glass.copy(alpha = .48f) else MaterialTheme.colorScheme.surface,
+        contentColor = ink,
+        border = if (glass) BorderStroke(1.dp, Color.White.copy(alpha = .38f)) else null) { body(Modifier) }
 }
 
 @Composable

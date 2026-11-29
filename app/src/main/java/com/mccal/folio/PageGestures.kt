@@ -107,6 +107,8 @@ internal fun Modifier.onePageGestures(
     canStartGesture: (Offset) -> Boolean = { true },
     onDownwardSwipe: ((ShadePanel) -> Unit)? = null,
     onLeadingOverscroll: (() -> Unit)? = null,
+    /** The mirror of [onLeadingOverscroll] at the far end: a pull past the last page, for what lives beyond it. */
+    onTrailingOverscroll: (() -> Unit)? = null,
     /** New motion: whether the first page stretches past its edge (not while Discover opens from there). */
     leadingStretch: Boolean = true,
 ) : Modifier {
@@ -115,6 +117,7 @@ internal fun Modifier.onePageGestures(
     val currentCanStartGesture by rememberUpdatedState(canStartGesture)
     val currentDownwardSwipe by rememberUpdatedState(onDownwardSwipe)
     val currentLeadingOverscroll by rememberUpdatedState(onLeadingOverscroll)
+    val currentTrailingOverscroll by rememberUpdatedState(onTrailingOverscroll)
     val currentLeadingStretch by rememberUpdatedState(leadingStretch)
     // New motion's pager feel: catching a settling page is feedback, so it stays under Reduce Motion; the rubber band
     // and the overshoot are spatial, so Reduce Motion keeps today's hard stop.
@@ -154,6 +157,7 @@ internal fun Modifier.onePageGestures(
                 var dragSlopOffset = 0f
                 var releaseVelocity = 0f
                 var leadingDrag = 0f
+                var trailingDrag = 0f
                 var canceled = false
                 var cancelReason: String? = null
                 try {
@@ -174,6 +178,7 @@ internal fun Modifier.onePageGestures(
                         // samples and its handling of the final finger-up event.
                         tracker.addPointerInputChange(change)
                         leadingDrag = maxOf(leadingDrag, change.position.x - down.position.x)
+                        trailingDrag = minOf(trailingDrag, change.position.x - down.position.x)
                         val terminalRelease = event.type == PointerEventType.Release && change.changedToUp()
                         if (dragPositions == null && (change.pressed || terminalRelease)) {
                             val distance = change.position - down.position
@@ -272,6 +277,9 @@ internal fun Modifier.onePageGestures(
                                     }
                                     if (!canceled && anchor == 0 && leadingDrag >= 72f * density) {
                                         currentLeadingOverscroll?.invoke()
+                                    }
+                                    if (!canceled && anchor == pager.pageCount - 1 && trailingDrag <= -72f * density) {
+                                        currentTrailingOverscroll?.invoke()
                                     }
                                 }
                                 channel.trySend(distance.x - dragSlopOffset)

@@ -196,6 +196,9 @@ fun LauncherScreen(
     // Each screen's own resting Home page, and the App Library's place: a fold or an unfold goes back to what that screen had.
     var homeMemory by rememberSaveable(stateSaver = HomePageMemory.Saver) { mutableStateOf(HomePageMemory()) }
     val libraryPlace = remember { LibraryPlace() }
+    // The App Library open over the folded Home (overlay stage 1): its open state, no longer a pager page.
+    // Unfolded, the workspace still carries the library as its last pane and this stays false there.
+    var libraryOpen by remember { mutableStateOf(false) }
     var revealFolderPage by remember { mutableStateOf<Int?>(null) }
     var libraryQuery by rememberSaveable { mutableStateOf("") }
     var pinQuery by rememberSaveable { mutableStateOf("") }
@@ -309,9 +312,13 @@ fun LauncherScreen(
         if (!discoverMode) LiveDiscover.setExternalResultPending(launcherActivity, "main", "today-view", true)
         onDispose { if (!discoverMode) LiveDiscover.setExternalResultPending(launcherActivity, "main", "today-view", false) }
     }
-    val pageCount = visibleHomePages + 1
+    // Folded, the pager is Home's pages only: the library is an overlay now, not a page. Unfolded, the
+    // workspace's shell pager still counts the library pane it carries at the end.
+    val pageCount = visibleHomePages + if (expandedWorkspace) 1 else 0
     val nativePager = rememberPagerState(initialPage = savedPage.coerceIn(-firstHome, pageCount - 1) + firstHome, pageCount = { pageCount + firstHome })
     val pager = remember(nativePager, firstHome) { LauncherPager(nativePager, firstHome) }
+    // The App Library is showing: as the overlay (folded), or as the workspace's last pane (unfolded).
+    val libraryShown = libraryOpen || (expandedWorkspace && pager.currentPage == visibleHomePages)
     // Opens the overview, unless a Focus is limiting the pages (turn it off first, like every other edit).
     val openPageOverview: () -> Unit = {
         if (focusLock?.mode != null) { haptic.perform(FolioHaptic.Refuse); lockNotice++ }
@@ -333,7 +340,8 @@ fun LauncherScreen(
             fun follow(index: Int) = if (index < 0) index else HomePages.followShownIndex(index, before, null, after)
             savedPage = follow(savedPage); lastHomePage = follow(lastHomePage)
             homeMemory = HomePageMemory(follow(homeMemory.cover), follow(homeMemory.inner))
-            // Past the last Home page is the Library, which stays the Library however many pages show before it.
+            // Past the last Home page is the Library (unfolded's pane), which stays the Library however many
+            // pages show before it; folded there is no page past the last one, so it lands on the last Home page.
             revealJump = if (onPage >= before.size) after.size else follow(onPage)
         }
     }
@@ -472,31 +480,35 @@ fun LauncherScreen(
     DisposableEffect(Unit) { Diagnostics.homeStatus = { homeStatusNow.value() }; onDispose { Diagnostics.homeStatus = null } }
     LaunchedEffect(homePages, state.editRevision) {
         if (homePages != previousHomePages && !drag.active) {
-            // Pin edits in the library keep the library selected; a completed drop stays on home.
+            // Pin edits in the library keep the library selected; a completed drop stays on home. Folded, the
+            // library is the overlay: it simply stays open, and only an out-of-range page is pulled back.
             if (state.editRevision == previousEditRevision) {
-                if (pager.currentPage == previousHomePages) pager.scrollToPage(homePages)
+                if (pager.currentPage == previousHomePages && expandedWorkspace) pager.scrollToPage(homePages)
                 else if (pager.currentPage >= pageCount) pager.scrollToPage(homePages - 1)
             } else if (pager.currentPage >= homePages) pager.scrollToPage(homePages - 1)
         }
         previousHomePages = homePages
         previousEditRevision = state.editRevision
     }
-    LaunchedEffect(pager.settledPage) { if (pager.settledPage != homePages) focus.clearFocus() }
-    // Paging away from the App Library, or the Home button taking you back, leaves its search behind like iOS does.
-    LaunchedEffect(pager.settledPage, visibleHomePages) {
-        if (pager.settledPage != visibleHomePages) { libraryPlace.clear(); if (libraryQuery.isNotEmpty()) libraryQuery = "" }
+    LaunchedEffect(pager.settledPage, libraryOpen) { if (pager.settledPage != homePages && !libraryOpen) focus.clearFocus() }
+    // Paging away from the App Library, closing its overlay, or the Home button taking you back, leaves its
+    // search behind like iOS does.
+    LaunchedEffect(pager.settledPage, visibleHomePages, libraryOpen) {
+        if (!libraryOpen && pager.settledPage != visibleHomePages) { libraryPlace.clear(); if (libraryQuery.isNotEmpty()) libraryQuery = "" }
     }
-    LaunchedEffect(pager.settledPage, visibleHomePages) { if (pager.settledPage !in 0 until visibleHomePages) homeEdit.stop() }
+    LaunchedEffect(pager.settledPage, visibleHomePages, libraryOpen) {
+        if (pager.settledPage !in 0 until visibleHomePages || libraryOpen) homeEdit.stop()
+    }
     LaunchedEffect(state.verticalStatus) { onStatusMode(state.verticalStatus) }
     LaunchedEffect(homeRequests) { if (homeRequests > 0) {
         // An app can pause Home after the destination is visible but before its settle completes.
         // A Focus with its own Home page brings Home back there, like iOS Focus pages.
         val active = state.focusModes.firstOrNull { it.id == state.activeFocus }
         val focusPage = focusLock?.let { FocusPages.openPage(active, it.realPages, it.shown) } ?: FocusModes.homePage(active, homePages)
-        // Something open on Home (a sheet, a menu, a folder, edit mode) is closed by this press and nothing more.
-        val somethingOpen = sheet.isNotEmpty() || homeEdit.active || widgetSession != null || resize.active || picker.packageName != null || overlays.anyOpen || pageOverview
+        // Something open on Home (a sheet, a menu, a folder, edit mode, the library overlay) is closed by this press and nothing more.
+        val somethingOpen = sheet.isNotEmpty() || homeEdit.active || widgetSession != null || resize.active || picker.packageName != null || overlays.anyOpen || pageOverview || libraryOpen
         val page = homePressPage(homeFromFront, somethingOpen, focusPage, pager.currentPage, homePages, lastHomePage)
-        drag.clear(); widgetSession = null; resize.stop(); sheet = ""; picker.packageName = null; pageOverview = false
+        drag.clear(); widgetSession = null; resize.stop(); sheet = ""; picker.packageName = null; pageOverview = false; libraryOpen = false
         picker.exactTarget = false; widgetPlacementMessage = null; overlays.closeAll(); homeEdit.stop()
         focus.clearFocus(); keyboard?.hide()
         pager.animateScrollToPage(page)
@@ -540,7 +552,10 @@ fun LauncherScreen(
     // trying again can't mend, so there it brings back the choices above.
     val onProblem = { if (model.layoutDamaged) problemDismissed = false else model.refresh() }
     LaunchedEffect(searchRequests) { if (searchRequests > 0) { drag.clear(); widgetSession = null; resize.stop(); sheet = ""; picker.packageName = null; picker.exactTarget = false; overlays.menu = null
-        if (!state.googleSearch || !onGoogleSearch(null)) pager.animateScrollToPage(homePages)
+        if (!state.googleSearch || !onGoogleSearch(null)) {
+            if (expandedWorkspace) pager.animateScrollToPage(homePages)
+            else { libraryOpen = true; librarySearchFocusRequests.intValue++ }
+        }
     } }
     val widgetPickerBack = {
         if (widgetSession != null) {
@@ -553,19 +568,30 @@ fun LauncherScreen(
     // Off while Spotlight or a top panel is open, so Back always closes those first, whatever order the handlers registered in.
     // App Library, predictive back: the library eases back as you swipe and returns to Home when you let go.
     var libraryBack by remember { mutableFloatStateOf(0f) }
+    // The overlay's own coming and going (folded): springs in and out on the settling progress, so a close
+    // finishes fading before the overlay leaves composition.
+    val libraryProgress by rememberSettlingProgress(if (libraryOpen) 1f else 0f,
+        MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
     val libraryBackActive = sheet.isEmpty() && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null &&
-        pager.currentPage == visibleHomePages && !resize.active && !drag.active && overlays.menu == null && !homeEdit.active
+        libraryShown && !resize.active && !drag.active && overlays.menu == null && !homeEdit.active
     PredictiveBack(enabled = libraryBackActive, onProgress = { libraryBack = it }, onCancel = { libraryBack = 0f },
-        onBack = { focus.clearFocus(); scope.launch { pager.animateScrollToPage(0); libraryBack = 0f } })
+        onBack = { focus.clearFocus(); if (libraryOpen && !expandedWorkspace) { libraryOpen = false; libraryBack = 0f }
+            else scope.launch { pager.animateScrollToPage(0); libraryBack = 0f } })
     BackHandler(enabled = sheet.isEmpty() && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null && !libraryBackActive) { if (resize.active) resize.stop() else if (drag.active) {
-        val destination = if (drag.source?.target is DropTarget.Library) homePages else drag.originPage.coerceAtMost(homePages - 1)
-        drag.clear(); scope.launch { pager.scrollToPage(destination) }
+        // Cancelling a carry out of the library goes back to the library: unfolded, its pane; folded, the
+        // overlay reopens (or simply stays, if the app never moved and it never closed).
+        val fromLibrary = drag.source?.target is DropTarget.Library
+        val destination = if (fromLibrary && expandedWorkspace) homePages
+            else if (fromLibrary) pager.currentPage else drag.originPage.coerceAtMost(homePages - 1)
+        drag.clear(); if (fromLibrary && !expandedWorkspace) libraryOpen = true
+        scope.launch { pager.scrollToPage(destination) }
     } else if (overlays.menu != null) overlays.menu = null else if (homeEdit.active) homeEdit.stop()
+        else if (libraryOpen && !expandedWorkspace) { focus.clearFocus(); libraryOpen = false }
         // Previewing (Folio isn't the Home app yet): Back on the first page leaves, like any other app.
         else if (!isDefaultHome && pager.currentPage == 0) launcherActivity.moveTaskToBack(true)
         else { focus.clearFocus(); scope.launch { pager.animateScrollToPage(0) } } }
     val openDiscover = { if (firstHome > 0) scope.launch { pager.animateScrollToPage(-1) } else if (discoverMode) onDiscover(); Unit }
-    val openLibrary = { scope.launch { pager.animateScrollToPage(homePages) }; Unit }
+    val openLibrary = { if (expandedWorkspace) scope.launch { pager.animateScrollToPage(homePages) } else libraryOpen = true; Unit }
     // The page controls under Home (and the Preview bar before Folio is the Home app), measured: the old guess
     // of 44dp, 88dp with the Preview bar, left the App Library's panel under the Preview bar sideways.
     // Declared here, above the pages, so Today View can stop its last widget above them too.
@@ -613,9 +639,11 @@ fun LauncherScreen(
         if (drag.active && drag.moved && id != null && overlays.menu == id) { overlays.menu = null; homeEdit.start() }
         // Dragging out of the App Library heads to Home only once the app actually moves (holding just shows the menu).
         // (An app carried out of an open folder has a Library target too, but it is already on Home: it must not move the page.)
+        // Unfolded, the workspace turns to the last Home page; folded, the overlay closes over the Home page
+        // already underneath it, so there is no page to turn to and the gap is smaller than the turn ever was.
         if (drag.active && drag.moved && source?.target is DropTarget.Library && source.folderId == null) {
             withFrameNanos { }
-            pager.scrollToPage(lastHomePage.coerceIn(0, homePages - 1))
+            if (expandedWorkspace) pager.scrollToPage(lastHomePage.coerceIn(0, homePages - 1)) else libraryOpen = false
         }
     }
     // A light tick each time the dragged item snaps to a new spot.
@@ -648,7 +676,7 @@ fun LauncherScreen(
     val widgetDraft = widgetSession?.let { session -> session.candidate ?: widgetRawTarget?.let { cell ->
         draftAt(session.targetIndex ?: cell.index, session.span, session.slot)
     } ?: session.targetIndex?.let { draftAt(it, session.span, session.slot) } }
-    val dropHomePage = if (pager.currentPage >= visibleHomePages)
+    val dropHomePage = if (libraryShown)
         lastHomePage.coerceIn(0, homePages - 1) else pager.currentPage.coerceIn(0, homePages)
     // Dropping one app onto another creates a folder with both (like iOS/Android), not a reorder - a drag out of
     // a folder is unaffected, that already goes through removeAppFromFolder in finishDrag regardless of target.
@@ -787,7 +815,10 @@ fun LauncherScreen(
             // Cleared only now, so a drop without a landing never shows the old copy for a frame.
             if (!lands) drag.landing.drop()
             withFrameNanos { }
-            pager.scrollToPage(if (returnToLibrary) model.state.value.homePages else page.coerceIn(0, model.state.value.homePages - 1))
+            // Back to the library the app came from: unfolded, its pane is the page past the last Home page;
+            // folded, the overlay reopens over the page the drop settled on.
+            if (returnToLibrary && !expandedWorkspace) libraryOpen = true
+            pager.scrollToPage(if (returnToLibrary && expandedWorkspace) model.state.value.homePages else page.coerceIn(0, model.state.value.homePages - 1))
             if (!moved && !cancelled) {
                 // A held dock app already shows its menu; only an empty slot opens the app chooser.
                 if (source.target is DropTarget.Dock) { if (source.appId == null) { dockSlot = source.target.index; sheet = "dock" } else overlays.menu = source.appId }
@@ -927,7 +958,7 @@ fun LauncherScreen(
             val boxHeightDp = maxHeight.value
             val preset = state.presetFor(layoutScreen)
             val density = LocalDensity.current
-            val inLibrary = pager.currentPage == visibleHomePages
+            val inLibrary = libraryShown
             var statusHeight by remember { mutableFloatStateOf(0f) }
             // While an app is dragged toward a full dock that can still grow, it shows one open place at the end: drop there
             // and the dock becomes a place bigger. Gone again as soon as the drag ends.
@@ -1101,7 +1132,7 @@ fun LauncherScreen(
                 canStartDownwardSwipe = { point ->
                     // App Library: like iOS, Notification Center and Control Center pull down from the top edge; lower
                     // down, a downward drag scrolls the library.
-                    if (pager.currentPage == visibleHomePages) point.y < libraryPullZone
+                    if (inLibrary) point.y < libraryPullZone
                     else if (pager.currentPage !in 0 until visibleHomePages) false
                     // Home's page gestures see a touch before the grabber does, so a pull down on it opened Spotlight and only
                     // drags upward reached it: "the dock handle rarely works" (#326).
@@ -1119,11 +1150,14 @@ fun LauncherScreen(
                             !nativeWidgetConsumesVerticalGesture(launcherRootView, screenPoint)
                     }
                 },
-                canStartGesture = { point -> geometry.expanded || homePages < 2 || !state.pageScrub || !scrubberBounds.contains(point + gestureOriginInRoot) },
+                // With the library overlay open, Home does not page under it: only the top pull zone keeps
+                // its gesture, for the shade the library lets through from its top edge.
+                canStartGesture = { point -> (geometry.expanded || homePages < 2 || !state.pageScrub || !scrubberBounds.contains(point + gestureOriginInRoot)) &&
+                    (expandedWorkspace || !libraryOpen || point.y < libraryPullZone) },
                 onDownwardSwipe = { panel ->
                     // The App Library has its own search field, so a pull from its top middle does nothing.
                     if (panel == ShadePanel.SEARCH) {
-                        if (pager.currentPage != visibleHomePages) when (state.swipeDownHome) {
+                        if (!inLibrary) when (state.swipeDownHome) {
                             "SPOTLIGHT" -> launcherActivity.openSpotlight()
                             // Notification Center, or Android's own shade when Folio's panels are off.
                             "NOTIFICATIONS" -> launcherActivity.openSystemShade(ShadePanel.NOTIFICATIONS)
@@ -1132,6 +1166,9 @@ fun LauncherScreen(
                     else launcherActivity.openSystemShade(panel)
                 },
                 onLeadingOverscroll = if (firstHome == 0 && discoverMode) onDiscover else null,
+                // One more pull past the last Home page opens the App Library overlay (unfolded, the
+                // workspace's own paging reaches its library pane, so the pull does nothing there).
+                onTrailingOverscroll = { if (!expandedWorkspace) libraryOpen = true },
                 // Discover opens with a pull from the first page (and is a live window when it is a page), so that
                 // edge keeps today's stop.
                 leadingStretch = !(firstHome == 0 && discoverMode),
@@ -1159,7 +1196,7 @@ fun LauncherScreen(
                                 (bounds.right - 16 * density.density).toInt(), (bounds.bottom - padding).toInt()), bounds.width)
                     }
                 }
-                .semantics { stateDescription = if (pager.currentPage == -1) launcherActivity.getString(R.string.discover) else if (pager.currentPage == visibleHomePages) launcherActivity.getString(R.string.all_apps) else launcherActivity.getString(R.string.home_page_1_d_of_2_d, pager.currentPage + 1, visibleHomePages)
+                .semantics { stateDescription = if (pager.currentPage == -1) launcherActivity.getString(R.string.discover) else if (expandedWorkspace && pager.currentPage == visibleHomePages) launcherActivity.getString(R.string.all_apps) else launcherActivity.getString(R.string.home_page_1_d_of_2_d, pager.currentPage + 1, visibleHomePages)
                     // Polite: TalkBack says the new page when a swipe lands, without cutting off what it was reading (A11Y-7).
                     liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
                 // New motion's rubber band at the first and last page: the pages slide as a drawn layer, read only
@@ -1202,7 +1239,7 @@ fun LauncherScreen(
                     // neighbors to avoid reinflating Home 2's RemoteViews during native exit.
                     beyondViewportPageCount = if (firstHome > 0) 2 else 1,
                     userScrollEnabled = !drag.active && !resize.active, flingBehavior = pageFling,
-                    key = { if (it < firstHome) "discover" else if (it - firstHome == visibleHomePages) "library" else "home-${it - firstHome}" }) { physicalPage ->
+                    key = { if (it < firstHome) "discover" else "home-${it - firstHome}" }) { physicalPage ->
                     val page = physicalPage - firstHome
                     if (page == -1) {
                         // Every page in this pager turns, not only Home: a cube whose neighbour slides in flat is not
@@ -1213,22 +1250,6 @@ fun LauncherScreen(
                         leftPageContent(if (!geometry.horizontalDock && state.verticalStatus) (preset.dockWidth + 28f).dp else 0.dp,
                             geometry.contentTop.dp,
                             Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift))
-                    } else if (page == visibleHomePages) {
-                        AppLibrary(state, libraryQuery, { libraryQuery = it }, onLaunch, model::setPinned,
-                            // Unfolded portrait (step 13c): the library spans the window the way Home does — the
-                            // same margin on both sides, centered on the whole screen — instead of keeping a lane
-                            // clear for the status capsule in the corner.
-                            onActions = { overlays.menu = it.id }, modifier = Modifier.fillMaxSize()
-                                // The page effect turns the whole page, so it goes outside the library's own layer:
-                                // that one pushes the library back as Home returns, and the two stack rather than fight.
-                                .pageEffect(pageEffect, nativePager, physicalPage)
-                                .graphicsLayer { val b = libraryBack; scaleX = 1f - .14f * b; scaleY = scaleX; alpha = 1f - .35f * b; translationX = size.width * .08f * b }
-                                .padding(top = FolioSpace.LARGE.dp, bottom = bottomSpace)
-                                .padding(libraryEdges(!uprightInner && ((geometry.horizontalDock && !geometry.dockBesideRail && state.verticalStatus) ||
-                                    (state.verticalStatus && !geometry.horizontalDock)), preset.dockWidth, state.leftHanded,
-                                    spansWindow = uprightInner || (geometry.horizontalDock && !geometry.dockBesideRail)))
-                                .offset(x = screenCenterShift).testTag("library-page"),
-                            drag = drag, page = visibleHomePages, onLaunchFrom = onLaunchFrom, onTurnOnWork = { model.turnOnWork(it) }, place = libraryPlace)
                     } else {
                         // Centered beside the rail when the grid is narrower than the space (short, wide windows).
                         // Page Effects turn the page as it goes by, and only here, where one page fills the window.
@@ -1525,7 +1546,7 @@ fun LauncherScreen(
                         }
                     }
                     IconButton(onClick = openLibrary, Modifier.size(FolioTouch.MIN.dp).testTag("library-page-link")) {
-                        Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, stringResource(R.string.all_apps_page), tint = LocalHomeInk.current.primary.copy(alpha = if (pager.currentPage == homePages) 1f else .6f), modifier = Modifier.size(geometry.controlGlyph.dp))
+                        Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, stringResource(R.string.all_apps_page), tint = LocalHomeInk.current.primary.copy(alpha = if (inLibrary) 1f else .6f), modifier = Modifier.size(geometry.controlGlyph.dp))
                     }
                 }
             } }
@@ -2149,6 +2170,49 @@ fun LauncherScreen(
                 widgetPlacementMessage?.let { message ->
                     Surface(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(FolioSpace.XL.dp),
                         color = Glass, shape = RoundedCornerShape(FolioRadius.FLOATING.dp)) { Text(message, Modifier.padding(FolioSpace.LARGE.dp), color = Ink) }
+                }
+            }
+            // The App Library over Home (overlay stage 1, folded postures): the last child of Home's box, so
+            // it covers the rail, the dock and the page controls — nothing of Home stays sharp above the blur,
+            // and the status capsule can no longer collide with the library the way the centred page did.
+            // Home itself blurs: the recorded layer the rail and the dock already sample, at the panel blur
+            // the other overlays use. The library's own elements — its search pill and category cards —
+            // carry the glass and float on the blur, as in iOS's App Library. Unfolded, the workspace still
+            // carries the library as its last pane, so the overlay is folded-only for now.
+            if (!geometry.expanded && (libraryOpen || libraryProgress > 0f)) {
+                Box(Modifier.fillMaxSize()
+                    .semantics { stateDescription = launcherActivity.getString(R.string.all_apps)
+                        // Polite: TalkBack says the library is showing, without cutting off what it was reading.
+                        liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
+                    .testTag("library-page")) {
+                    // A tap on the blur, anywhere the library's elements are not, dismisses it.
+                    Box(Modifier.fillMaxSize().then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
+                        effects = { vibrancy(); blur(with(density) { (state.panelBlur * 32).dp.toPx() }) },
+                        onDrawSurface = { drawRect(Color.Black.copy(alpha = .18f)) })
+                        // No render effects on this runtime: a plain dim stands in for the blur.
+                        else Modifier.background(Color.Black.copy(alpha = .45f)))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                            focus.clearFocus(); libraryOpen = false
+                        })
+                    AppLibrary(state, libraryQuery, { libraryQuery = it }, onLaunch, model::setPinned,
+                        onActions = { overlays.menu = it.id }, modifier = Modifier.fillMaxSize()
+                            .graphicsLayer {
+                                // The settling progress fades it in with a small settle scale; predictive
+                                // back pushes it back on the same terms the library page used.
+                                val b = libraryBack
+                                alpha = libraryProgress * (1f - .35f * b)
+                                val settle = .96f + .04f * libraryProgress
+                                scaleX = settle * (1f - .14f * b); scaleY = scaleX
+                                translationX = size.width * .08f * b
+                            }
+                            .padding(top = FolioSpace.LARGE.dp, bottom = bottomSpace)
+                            // The same margin on both sides in every posture, like Home (the spans-window
+                            // form): the capsule needs no lane kept clear of an overlay that covers it.
+                            .padding(libraryEdges(false, preset.dockWidth, state.leftHanded, spansWindow = true)),
+                        // Its tiles register against the Home page underneath, the page a drag out of the
+                        // library lands on when the overlay closes.
+                        drag = drag, page = pager.currentPage, onLaunchFrom = onLaunchFrom,
+                        onTurnOnWork = { model.turnOnWork(it) }, place = libraryPlace, overlay = true)
                 }
             }
         }
