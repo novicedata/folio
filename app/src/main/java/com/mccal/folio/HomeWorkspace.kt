@@ -114,8 +114,6 @@ internal fun ExpandedWorkspace(
     contentHeight: Dp,
     bottomSpace: Dp,
     geometry: HomeGeometry,
-    /** The Side Bar dock's width, so the App Library can keep its side margin beside the bar (libraryEdges). */
-    dockWidth: Float,
     state: LauncherState,
     previewSlots: List<String?>,
     previewLeadingSlots: List<String?>,
@@ -125,21 +123,12 @@ internal fun ExpandedWorkspace(
     drag: HomeDragState,
     target: DropTarget?,
     insertionTarget: DropTarget?,
-    libraryQuery: String,
-    onLibraryQuery: (String) -> Unit,
-    onLaunch: (AppEntry) -> Unit,
     onLaunchFrom: (AppEntry, android.graphics.Rect?) -> Unit,
-    onPinned: (String, Boolean) -> Unit,
-    onTurnOnWork: (Long) -> Unit,
     onActions: (AppEntry) -> Unit,
     onWidget: (Int) -> Unit,
     onFolder: (String) -> Unit,
     onEmptyWidget: (Int) -> Unit,
     onMove: (String, Int) -> Unit = { _, _ -> },
-    /** Back swipe progress over the App Library (predictive back), 0–1. */
-    libraryBack: () -> Float = { 0f },
-    /** Where the App Library was left, kept by Home across a fold or an unfold. */
-    libraryPlace: LibraryPlace? = null,
     /** A tap on the message Home shows when apps or the layout couldn't be loaded. */
     onProblem: () -> Unit,
 ) {
@@ -200,13 +189,6 @@ internal fun ExpandedWorkspace(
                 leadingX - scroll + homePaneWidth > -24f
         }
     }
-    val libraryPhysicalPage = firstHome + visibleHomePages
-    val showLibrary by remember(nativePager, libraryPhysicalPage) {
-        derivedStateOf(structuralEqualityPolicy()) {
-            nativePager.currentPage + nativePager.currentPageOffsetFraction >= libraryPhysicalPage - 1.25f
-        }
-    }
-
     Box(Modifier.fillMaxSize().clipToBounds().testTag("expanded-workspace")) {
         if (showDiscover) {
             key("discover-pane") {
@@ -249,23 +231,6 @@ internal fun ExpandedWorkspace(
                             onProblem = onProblem,
                         )
                     }
-                }
-            }
-        }
-
-        if (showLibrary) {
-            key("library-pane") {
-                Box(Modifier.place((visibleHomePages - 1) * stride + viewportWidth).fillMaxSize()) {
-                    AppLibrary(state, libraryQuery, onLibraryQuery, onLaunch, onPinned,
-                        onActions = onActions,
-                        modifier = Modifier.fillMaxSize()
-                            .graphicsLayer { val b = libraryBack(); scaleX = 1f - .14f * b; scaleY = scaleX; alpha = 1f - .35f * b; translationX = size.width * .08f * b }
-                            // The same side margin the folded library keeps beside the Side Bar (libraryEdges):
-                            // tiles stop at the bar's lane while the panel itself spans the window.
-                            .padding(libraryEdges(state.verticalStatus, dockWidth, state.leftHanded, spansWindow = true))
-                            .padding(top = FolioSpace.LARGE.dp, bottom = bottomSpace)
-                            .testTag("library-page"),
-                        drag = drag, page = visibleHomePages, onLaunchFrom = onLaunchFrom, onTurnOnWork = onTurnOnWork, place = libraryPlace)
                 }
             }
         }

@@ -20,6 +20,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+// NOTE (overlay stage 2): this class still models the library as a pager page — swiping left onto it and
+// right back off it. The library is an overlay on both screens now (opened by the pull past the last page,
+// dismissed by Back or a tap on the blur), and the folded overlay already broke the swipe-back half of
+// that model at stage 1. These four tests need an emulator pass to be re-based on the overlay's gestures;
+// the synthetic PageGestures coverage in the second class below is unaffected.
 class PagerGestureIntegrationTest {
     val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule val rules = org.junit.rules.RuleChain.outerRule(WithoutNativeFeed()).around(compose)

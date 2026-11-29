@@ -58,6 +58,9 @@ internal fun AppLibrary(
     homeRootOnScreen: () -> androidx.compose.ui.geometry.Offset = { androidx.compose.ui.geometry.Offset.Zero },
     /** The drag scope the tiles register under (the overlay's LIBRARY_OVERLAY_SCOPE); null elsewhere. */
     dragScope: String? = null,
+    /** A fixed category column count, where the layout asks for one (the unfolded overlay's right-hand
+     *  column runs two across, however wide the window is); null sizes the columns from the width. */
+    columnCount: Int? = null,
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
@@ -192,7 +195,7 @@ internal fun AppLibrary(
                 }
                 if (browsing && categorized.isNotEmpty()) {
                     // Tiles stay iPhone-sized: more columns on the wide inner screen instead of giant tiles.
-                    val columns = libraryColumns(libraryWidth.value)
+                    val columns = columnCount ?: libraryColumns(libraryWidth.value)
                     items(categorized.entries.toList().chunked(columns), key = { row -> "cat-" + row.first().key.name }) { row ->
                         Row(Modifier.fillMaxWidth().padding(bottom = FolioSpace.COMFY.dp), horizontalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
                             row.forEach { (cat, apps) ->

@@ -28,6 +28,9 @@ class LauncherIntegrationTest {
     private fun assertPage(value: String) = compose.onNodeWithTag("app-pager")
         .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value))
 
+    /** The App Library overlay is up: its own node carries the "All apps" state (the pager no longer does). */
+    private fun assertLibraryShown() = compose.onNode(hasStateDescription("All apps")).assertExists()
+
     private fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(
         InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
     ).bufferedReader().use { it.readText() }
@@ -61,7 +64,9 @@ class LauncherIntegrationTest {
                 shell("wm size $size")
                 compose.waitUntil(15000) { compose.activity.windowManager.currentWindowMetrics.bounds.width() == size.substringBefore('x').toInt() }
                 compose.waitForIdle()
-                assertPage("All apps")
+                // The library is the overlay on both screens now: it stays open across the resize,
+                // with its search intact, instead of resting on a pager page of its own.
+                assertLibraryShown()
                 compose.onNodeWithTag("library-search").assertTextContains("Clock")
                 org.junit.Assert.assertEquals(prior.order, model().state.value.order)
                 org.junit.Assert.assertEquals(prior.dock, model().state.value.dock)
@@ -76,16 +81,22 @@ class LauncherIntegrationTest {
         val before = compose.onNodeWithTag("dock").fetchSemanticsNode().boundsInRoot
         compose.onNodeWithTag("app-pager").performTouchInput { swipeLeft() }
         compose.waitForIdle()
-        val expected = if (pages == 1) "All apps" else "Home page 2 of $pages"
-        assertPage(expected)
+        // One Home page has nowhere to page to: the pull past it opens the App Library overlay instead,
+        // and the pager underneath stays on that page.
+        if (pages == 1) {
+            assertLibraryShown()
+            assertPage("Home page 1 of 1")
+            compose.onNodeWithTag("search").assertDoesNotExist()
+            compose.onNodeWithTag("settings").assertDoesNotExist()
+        } else assertPage("Home page 2 of $pages")
         org.junit.Assert.assertEquals(before, compose.onNodeWithTag("dock").fetchSemanticsNode().boundsInRoot)
         compose.activityRule.scenario.recreate()
         ready()
-        assertPage(expected)
-        if (expected == "All apps") {
-            compose.onNodeWithTag("search").assertDoesNotExist()
-            compose.onNodeWithTag("settings").assertDoesNotExist()
-        } else compose.onNodeWithTag("search").assertIsDisplayed()
+        if (pages == 1) {
+            // The overlay's open state is not a page, so recreation does not restore it: Home's page shows.
+            assertPage("Home page 1 of 1")
+        } else assertPage("Home page 2 of $pages")
+        compose.onNodeWithTag("search").assertIsDisplayed()
     }
 
     @Test fun keyboardSearchKeepsAllFourDockTargetsVisible() {
@@ -147,11 +158,11 @@ class LauncherIntegrationTest {
         }
     }
 
-    @Test fun searchOpensFinalPageAndFiltersInstalledApps() {
+    @Test fun searchOpensLibraryAndFiltersInstalledApps() {
         ready()
         compose.onNodeWithTag("library-page-link").performClick()
         compose.waitForIdle()
-        assertPage("All apps")
+        assertLibraryShown()
         compose.onNodeWithTag("library-search").performTextInput("zzzz-no-such-app-123")
         compose.onNodeWithText("No apps found").assertIsDisplayed()
         compose.onNodeWithContentDescription("Clear search").performClick()
@@ -288,7 +299,7 @@ class LauncherIntegrationTest {
             ready()
             compose.onNodeWithTag("add-home-apps").assertDoesNotExist()
             compose.onNodeWithTag("library-page-link").performClick()
-            assertPage("All apps")
+            assertLibraryShown()
         } finally { compose.runOnIdle { prior.forEach { model().setPinned(it, true) } } }
     }
 
