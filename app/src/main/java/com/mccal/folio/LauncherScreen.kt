@@ -1206,7 +1206,9 @@ fun LauncherScreen(
                     if (page == -1) {
                         // Every page in this pager turns, not only Home: a cube whose neighbour slides in flat is not
                         // a cube, and this is the page on Home's left.
-                        leftPageContent(if (uprightInner) 0.dp else if (state.verticalStatus) (preset.dockWidth + 28f).dp else 0.dp,
+                        // The widget page's column centres on the whole screen in every posture (step 13c/13d):
+                        // no lane is kept for the status capsule, which floats over the corner as it does on Home.
+                        leftPageContent(0.dp,
                             Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift))
                     } else if (page == visibleHomePages) {
                         AppLibrary(state, libraryQuery, { libraryQuery = it }, onLaunch, model::setPinned,

@@ -211,8 +211,9 @@ internal fun ExpandedWorkspace(
         if (showDiscover) {
             key("discover-pane") {
                 Box(Modifier.place(-viewportWidth).fillMaxSize()) { leftPageContent(
-                    // The floating bar's lane, the same dockWidth + 28 the App Library keeps beside it.
-                    if (state.verticalStatus) (dockWidth + 28f).dp else 0.dp, Modifier.fillMaxSize()) }
+                    // No lane for the floating bar: the widget page's column centres on the whole screen,
+                    // the same as the pager postures (step 13d).
+                    0.dp, Modifier.fillMaxSize()) }
             }
         }
 
