@@ -23,6 +23,11 @@ internal data class DragRegion(val target: DropTarget, val bounds: Rect, val app
 internal class HomeDragState {
     val regions = mutableStateMapOf<DropTarget, DragRegion>()
     private val regionOwners = mutableMapOf<DropTarget, Any>()
+    /** A library app tiled twice at once (a Suggestion and its own category) cannot share the one
+     *  region a target holds in [regions], so the second tile parks here: [hit] looks in both, and a
+     *  parked tile is promoted when the tile in [regions] leaves. Only library targets ever park —
+     *  everywhere else a target has exactly one tile by construction. */
+    private val parkedRegions = mutableStateMapOf<DropTarget, List<Pair<Any, DragRegion>>>()
     var source by mutableStateOf<DragRegion?>(null)
     var pointer by mutableStateOf(Offset.Zero)
     var origin by mutableStateOf(Offset.Zero)
@@ -44,7 +49,7 @@ internal class HomeDragState {
     }
     /** Pixels per second over the last [TRAIL_MS] of the drag; zero if the finger was still. */
     fun releaseVelocity(): Offset = releaseVelocity(trail.toList())
-    fun hit(point: Offset, pages: Set<Int>) = regions.values
+    fun hit(point: Offset, pages: Set<Int>) = (regions.values + parkedRegions.values.flatMap { parked -> parked.map { it.second } })
         .filter { (it.page == null || it.page in pages) && it.bounds.contains(point) &&
             (source != null || it.target !is DropTarget.Folder) && it.scope == activeSourceScope }
         .maxByOrNull(::dragRegionPriority)
@@ -72,6 +77,19 @@ internal class HomeDragState {
     fun clear() { source = null; moved = false; trail.clear(); mergePreview = null }
 
     fun register(owner: Any, region: DragRegion) {
+        if (regionOwners[region.target] == null || regionOwners[region.target] === owner) {
+            regionOwners[region.target] = owner
+            regions[region.target] = region
+            return
+        }
+        // Another live tile already holds this target: a library app shown twice parks instead of
+        // overwriting the other tile's bounds (the overwrite left one of the two icons hit-testing
+        // at the other's place, or nowhere). Anything else keeps the plain overwrite it always had.
+        if (region.target is DropTarget.Library) {
+            val parked = parkedRegions[region.target].orEmpty().filterNot { it.first === owner }
+            parkedRegions[region.target] = parked + (owner to region)
+            return
+        }
         regionOwners[region.target] = owner
         regions[region.target] = region
     }
@@ -81,6 +99,16 @@ internal class HomeDragState {
             if (it.appId != appId || it.widgetId != widgetId || it.page != page || it.folderId != folderId || it.scope != scope) {
                 regions[target] = it.copy(appId = appId, widgetId = widgetId, page = page, folderId = folderId, scope = scope)
             }
+            return
+        }
+        val parked = parkedRegions[target] ?: return
+        val index = parked.indexOfFirst { it.first === owner }
+        if (index < 0) return
+        val region = parked[index].second
+        if (region.appId != appId || region.widgetId != widgetId || region.page != page || region.folderId != folderId || region.scope != scope) {
+            parkedRegions[target] = parked.toMutableList().also {
+                it[index] = owner to region.copy(appId = appId, widgetId = widgetId, page = page, folderId = folderId, scope = scope)
+            }
         }
     }
 
@@ -88,7 +116,18 @@ internal class HomeDragState {
         if (regionOwners[target] === owner) {
             regionOwners.remove(target)
             regions.remove(target)
+            // A parked tile for the same target takes the place the leaving tile held.
+            val parked = parkedRegions[target].orEmpty()
+            if (parked.isNotEmpty()) {
+                if (parked.size == 1) parkedRegions.remove(target) else parkedRegions[target] = parked.drop(1)
+                regionOwners[target] = parked.first().first
+                regions[target] = parked.first().second
+            }
+            return
         }
+        val parked = parkedRegions[target] ?: return
+        val kept = parked.filterNot { it.first === owner }
+        if (kept.isEmpty()) parkedRegions.remove(target) else parkedRegions[target] = kept
     }
 }
 

@@ -32,11 +32,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 /** App Library categories, from the category apps declare plus simple package hints. */
 internal enum class LibraryCategory(@androidx.annotation.StringRes val title: Int) {
@@ -96,7 +98,7 @@ private fun spokenName(app: AppEntry): String = if (app.kind == ProfileKind.CLON
 /** iOS App Library tile: three big icons and a mini cluster that opens the whole category. */
 @Composable
 internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifier, labelColor: Color = Color.White,
-    drag: HomeDragState? = null, page: Int? = null,
+    drag: HomeDragState? = null, page: Int? = null, scope: String? = null,
     onLaunch: (AppEntry) -> Unit, onOpen: () -> Unit) {
     val showAllText = stringResource(R.string.show_all_apps_in, apps.size, title)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -112,7 +114,7 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                         val index = row * 2 + col
                         when {
                             index < big.size -> AppIcon(big[index], spokenName(big[index]), Modifier.size(cell)
-                                .then(if (drag != null) Modifier.dropRegion(drag, DropTarget.Library(big[index].id), big[index].id, page) else Modifier)
+                                .then(if (drag != null) Modifier.dropRegion(drag, DropTarget.Library(big[index].id), big[index].id, page, scope = scope) else Modifier)
                                 .clickable { onLaunch(big[index]) }, shape = RoundedCornerShape(cell * .24f))
                             index == 3 && rest.isNotEmpty() -> Box(Modifier.size(cell).clip(RoundedCornerShape(cell * .24f))
                                 .clickable(onClick = onOpen).semantics { contentDescription = showAllText }) {
@@ -145,6 +147,22 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
  * hand-over would tear the folder's window down and cancel the drag it is still feeding.
  */
 internal const val LIBRARY_CATEGORY_SCOPE = "library-category"
+
+/**
+ * The drag scope of the App Library overlay's own tiles. While the overlay stands, it is the root's
+ * active source scope, so a hold can only pick up the overlay's tiles: Home's cells lie exactly
+ * under them and outrank a library tile in the root's hit test (a Home cell scores 1, a library
+ * tile 0), which made a hold on a library icon pick the Home app beneath it — or nothing at all,
+ * over an empty cell. FolderPanel's scope discipline, applied to the overlay.
+ */
+internal const val LIBRARY_OVERLAY_SCOPE = "library-overlay"
+
+/**
+ * How long a picked-up library app must be held still before its menu follows; the pickup itself
+ * already waited out the long-press. Moving first makes it a drag and the menu never interrupts
+ * one — iOS's arbitration, one owner per gesture, on every library surface.
+ */
+internal const val LIBRARY_MENU_HOLD_MS = 400L
 
 /** A category opened full size: a simple icon grid with labels. */
 /** An App Library category opened like an iOS folder: big title and a rounded glass card of every app, over a dimmed background. */
@@ -179,6 +197,15 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
         val latestCarryStart by rememberUpdatedState(onCarryStart)
         val latestCarryFinish by rememberUpdatedState(onCarryFinish)
         val latestHomeOrigin by rememberUpdatedState(homeRootOnScreen)
+        val latestActions by rememberUpdatedState(onActions)
+        // One owner for a hold on a tile (iOS's arbitration): the drag detector below picks the app
+        // up, movement makes it a carry, and only a further still hold brings the menu — fired by
+        // this timer, never by a second long-press detector racing the first. Once the menu has
+        // fired it owns the gesture: later movement is swallowed, not carried.
+        val gestureScope = androidx.compose.runtime.rememberCoroutineScope()
+        var menuJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+        val menuFired = remember { booleanArrayOf(false) }
+        val appOptionsLabel = stringResource(R.string.app_options)
         // A point in this window, in Home's coordinates (both windows are full screen, but not
         // necessarily at the same origin) — FolderPanel's conversion, unchanged.
         fun toHome(windowPoint: androidx.compose.ui.geometry.Offset): androidx.compose.ui.geometry.Offset {
@@ -231,13 +258,25 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                     // reordering a category's sorted grid has no use for.
                                     detectDragGesturesAfterLongPress(
                                         onDragStart = { draggingAppId = app.id; dragOffset = androidx.compose.ui.geometry.Offset.Zero
-                                            dragStart = childBounds[app.id]?.center ?: androidx.compose.ui.geometry.Offset.Zero },
+                                            dragStart = childBounds[app.id]?.center ?: androidx.compose.ui.geometry.Offset.Zero
+                                            // The menu's one chance: a further still hold after the pickup.
+                                            // Any movement cancels the timer before it can fire.
+                                            menuFired[0] = false; menuJob?.cancel()
+                                            menuJob = gestureScope.launch {
+                                                kotlinx.coroutines.delay(LIBRARY_MENU_HOLD_MS)
+                                                if (draggingAppId == app.id && !carrying && !menuFired[0] &&
+                                                    dragOffset == androidx.compose.ui.geometry.Offset.Zero) {
+                                                    menuFired[0] = true; latestActions(app)
+                                                }
+                                            } },
                                         onDragEnd = {
+                                            menuJob?.cancel()
                                             val wasCarrying = carrying
                                             if (wasCarrying) { carryHandled[0] = true; latestCarryFinish(false) }
                                             draggingAppId = null; dragOffset = androidx.compose.ui.geometry.Offset.Zero
                                         },
                                         onDragCancel = {
+                                            menuJob?.cancel()
                                             if (carrying) { if (!carryHandled[0]) { carryHandled[0] = true; latestCarryFinish(true) } }
                                             else if (draggingAppId == app.id) {
                                                 draggingAppId = null; dragOffset = androidx.compose.ui.geometry.Offset.Zero
@@ -245,6 +284,9 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                         },
                                     ) { change, amount ->
                                         change.consume()
+                                        // The menu fired and owns this hold now: swallow the movement.
+                                        if (menuFired[0]) return@detectDragGesturesAfterLongPress
+                                        menuJob?.cancel()
                                         dragOffset += amount
                                         val anchor = childBounds[app.id] ?: return@detectDragGesturesAfterLongPress
                                         val point = dragStart + dragOffset
@@ -278,7 +320,15 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                 }
                                 .zIndex(if (draggingAppId == app.id) 1f else 0f)
                                 .clip(RoundedCornerShape(FolioRadius.CARD.dp))
-                                .combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app) }.padding(vertical = FolioSpace.TINY.dp),
+                                // With the carry detector live it owns the hold (see menuJob above), so
+                                // the click keeps only the tap; a second long-press detector here raced
+                                // it, and the menu opening mid-hold is what killed carries. Without the
+                                // detector (the pins sheet, the unfolded pane) the long-press menu is the
+                                // only hold there is, as before. Switch access keeps its long-click either way.
+                                .then(if (carryDrag != null) Modifier.combinedClickable { onLaunch(app) }
+                                    .semantics { onLongClick(appOptionsLabel) { onActions(app); true } }
+                                    else Modifier.combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app) })
+                                .padding(vertical = FolioSpace.TINY.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 AppIcon(app, null, Modifier.size(54.dp), shape = RoundedCornerShape(13.dp))
                                 Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,

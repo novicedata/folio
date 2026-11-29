@@ -653,6 +653,19 @@ fun LauncherScreen(
             if (expandedWorkspace) pager.scrollToPage(lastHomePage.coerceIn(0, homePages - 1)) else libraryOpen = false
         }
     }
+    // The App Library's menu, on iOS's arbitration: the hold picked the app up in onStart without a
+    // menu, and the menu only follows if the finger is still in place after a further still hold —
+    // moving first makes it a drag (the effect above then closes the library), and the menu never
+    // interrupts one. A carry out of an open category is excluded: that window runs its own hold.
+    LaunchedEffect(drag.active, drag.moved, drag.source) {
+        val source = drag.source
+        if (drag.active && !drag.moved && !homeEdit.active && overlays.menu == null &&
+            source?.target is DropTarget.Library && source.folderId == null && source.scope != LIBRARY_CATEGORY_SCOPE &&
+            source.appId != null) {
+            delay(LIBRARY_MENU_HOLD_MS)
+            if (drag.active && !drag.moved && overlays.menu == null) overlays.menu = source.appId
+        }
+    }
     // A light tick each time the dragged item snaps to a new spot.
     LaunchedEffect(insertionTarget) { if (insertionTarget != null && drag.moved) haptic.perform(FolioHaptic.Step) }
     // A full dock turns an app away out loud: a refusal tick, and the dock shakes its head. Reduce Motion keeps the tick.
@@ -864,8 +877,11 @@ fun LauncherScreen(
             drag.landing.begin(scope, carried, drag.pointer - drag.rootOrigin, FolioMotion.v2, dockReduceMotion)
             // iPhone: holding an app shows its menu right away (no Android-style pick-up). Moving while still
             // holding dismisses the menu, picks the app up and starts jiggle mode (see the effect below).
+            // The App Library is the exception: its menu waits for a further still hold (the effect
+            // below), so a hold there picks the app up first and moving makes it a drag, uninterrupted.
             drag.source?.let { src ->
-                if (!homeEdit.active && src.appId != null && !isFolderId(src.appId) && src.folderId == null && src.target !is DropTarget.Widget)
+                if (!homeEdit.active && src.appId != null && !isFolderId(src.appId) && src.folderId == null && src.target !is DropTarget.Widget
+                    && src.target !is DropTarget.Library)
                     overlays.menu = src.appId
             }
             if (drag.source?.folderId != null) overlays.folder = null
@@ -2207,6 +2223,14 @@ fun LauncherScreen(
             val libraryCarryAlpha by animateFloatAsState(if (libraryCarrying) 0f else 1f,
                 FolioMotion.spring(FolioMotion.Quick), label = "library carry fade")
             if (!geometry.expanded && (libraryOpen || libraryProgress > 0f)) {
+                // While the overlay stands, its tiles are the only sources a hold can pick up: Home's
+                // cells lie exactly under them and outrank a library tile in the root's hit test, so a
+                // hold on a library icon picked the Home app beneath it — or nothing, over an empty
+                // cell. FolderPanel's scope discipline, applied to the overlay and restored after it.
+                DisposableEffect(drag) {
+                    drag.activeSourceScope = LIBRARY_OVERLAY_SCOPE
+                    onDispose { if (drag.activeSourceScope == LIBRARY_OVERLAY_SCOPE) drag.activeSourceScope = null }
+                }
                 Box(Modifier.fillMaxSize()
                     .layout { measurable, constraints ->
                         val left = libraryInsets.getLeft(libraryDensity, libraryLayoutDirection)
@@ -2270,7 +2294,8 @@ fun LauncherScreen(
                             if (!cancelled) libraryOpen = false
                         },
                         homeRootOnScreen = { val at = IntArray(2); homeView.getLocationOnScreen(at)
-                            androidx.compose.ui.geometry.Offset(at[0].toFloat(), at[1].toFloat()) })
+                            androidx.compose.ui.geometry.Offset(at[0].toFloat(), at[1].toFloat()) },
+                        dragScope = LIBRARY_OVERLAY_SCOPE)
                 }
             }
         }
