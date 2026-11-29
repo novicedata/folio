@@ -572,19 +572,20 @@ fun LauncherScreen(
     var bottomControlsHeight by remember { mutableStateOf(0.dp) }
     // A Today page spans the whole pager now that the rail floats, so it takes the bar's lane as an argument
     // (the dockWidth + 28 the App Library keeps) and stops its column at it; beside Home it keeps the full pane.
-    val todayContent: @Composable (Dp, Modifier) -> Unit = { railLane, pageModifier ->
+    val todayContent: @Composable (Dp, Dp, Modifier) -> Unit = { railLane, topStart, pageModifier ->
         TodayView(state, widgets, pageModifier,
             onSearch = { launcherActivity.openSpotlight() }, onLaunch = onLaunch,
             onAddWidget = { picker.toToday = true; picker.anyApp(); sheet = "widgets" },
             onRemove = model::removeTodayWidget, onMove = model::moveTodayWidget,
             bottomPadding = todayBottomPadding(isDefaultHome, bottomControlsHeight.value).dp,
+            topPadding = topStart,
             railLane = railLane)
     }
-    val leftPageContent: @Composable (Dp, Modifier) -> Unit = { railLane, pageModifier ->
+    val leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit = { railLane, topStart, pageModifier ->
         when {
             !todayMode -> DiscoverContent(pageModifier.padding(start = FolioSpace.LARGE.dp, top = FolioSpace.LARGE.dp, bottom = FolioSpace.LARGE.dp))
             expandedWorkspace && state.todayUnfolded != "PAGE" -> Box(pageModifier)
-            else -> todayContent(railLane, pageModifier)
+            else -> todayContent(railLane, topStart, pageModifier)
         }
     }
 
@@ -1190,7 +1191,7 @@ fun LauncherScreen(
                         onProblem = onProblem,
                         libraryBack = { libraryBack }, libraryPlace = libraryPlace,
                         leftPageContent = leftPageContent,
-                        besideContent = if (todayMode && state.todayUnfolded == "BESIDE") ({ m: Modifier -> todayContent(0.dp, m) }) else null,
+                        besideContent = if (todayMode && state.todayUnfolded == "BESIDE") ({ m: Modifier -> todayContent(0.dp, geometry.contentTop.dp, m) }) else null,
                     )
                 }
             } else {
@@ -1210,6 +1211,7 @@ fun LauncherScreen(
                         // (the cover, step 13e); with a bottom dock there is no side lane, so it centres on
                         // the whole screen (step 13c). Unfolded landscape centres whole-screen in its pane.
                         leftPageContent(if (!geometry.horizontalDock && state.verticalStatus) (preset.dockWidth + 28f).dp else 0.dp,
+                            geometry.contentTop.dp,
                             Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift))
                     } else if (page == visibleHomePages) {
                         AppLibrary(state, libraryQuery, { libraryQuery = it }, onLaunch, model::setPinned,

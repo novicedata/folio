@@ -106,7 +106,7 @@ internal fun ExpandedWorkspace(
     nativePager: androidx.compose.foundation.pager.PagerState,
     motion: WorkspacePageMotion,
     firstHome: Int,
-    leftPageContent: @Composable (Dp, Modifier) -> Unit,
+    leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
     /** iPad-style Today View kept beside Home in place of the unfolded-only page. */
     besideContent: (@Composable (Modifier) -> Unit)? = null,
     visibleHomePages: Int,
@@ -212,8 +212,8 @@ internal fun ExpandedWorkspace(
             key("discover-pane") {
                 Box(Modifier.place(-viewportWidth).fillMaxSize()) { leftPageContent(
                     // No lane for the floating bar: the widget page's column centres on the whole screen,
-                    // the same as the pager postures (step 13d).
-                    0.dp, Modifier.fillMaxSize()) }
+                    // the same as the pager postures (step 13d), and starts where Home's apps start (13f).
+                    0.dp, geometry.contentTop.dp, Modifier.fillMaxSize()) }
             }
         }
 

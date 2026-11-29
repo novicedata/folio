@@ -44,6 +44,8 @@ import java.time.format.DateTimeFormatter
 internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier: Modifier = Modifier,
     onSearch: () -> Unit, onLaunch: (AppEntry) -> Unit, onAddWidget: () -> Unit,
     onRemove: (Int) -> Unit, onMove: (Int, Int) -> Unit, bottomPadding: Dp = TODAY_BOTTOM_PADDING_DP.dp,
+    /** Where the column starts: Home's content top, so the page begins where Home's apps begin (step 13f). */
+    topPadding: Dp = FolioSpace.MEDIUM.dp,
     /** Width of the floating Side Bar's lane to keep clear on the bar's side, as Home's grid and the App Library
      * keep it (0 = the column centres in the whole width, as before). */
     railLane: Dp = 0.dp) {
@@ -75,7 +77,7 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                 // The floating bar is a wall (step 13e): its lane comes off the bar's side and the column
                 // centres in what remains, instead of hugging the opposite edge.
                 .padding(start = if (state.leftHanded) railLane else 0.dp, end = if (state.leftHanded) 0.dp else railLane)
-                .padding(horizontal = FolioSpace.LARGE.dp).padding(top = FolioSpace.MEDIUM.dp, bottom = bottomPadding), // clear of Home's page controls, and of the Preview bar before Folio is Home
+                .padding(horizontal = FolioSpace.LARGE.dp).padding(top = topPadding, bottom = bottomPadding), // clear of Home's page controls, and of the Preview bar before Folio is Home
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
                 Column(Modifier.width(columnsWidth), verticalArrangement = Arrangement.spacedBy(gap)) {
                     // Search capsule
