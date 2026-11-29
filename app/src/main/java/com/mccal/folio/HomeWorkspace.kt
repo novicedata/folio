@@ -368,12 +368,6 @@ internal fun HomePagePane(
             (if (geometry.splitColumns) maxOf(geometry.widgetHeight + 18f + 2f * geometry.rowHeight, 3f * geometry.rowHeight)
             else geometry.widgetHeight + 18f + geometry.appRows * geometry.rowHeight) - geometry.rowGap
         val pageScrolls = pageVisibleEnd > (contentHeight - bottomSpace).value + 0.5f
-        // Compaction (see compactPageMap): a page's apps draw pulled up into its gaps at rest, on every screen —
-        // the layout is one layout everywhere (the iOS way), so the pulling is too. The two-column split layout
-        // is the one exception: its rows do not stack, so the map's row arithmetic does not hold there. A preview
-        // in flight — the varied copy of the slots a drag or a widget session works on — turns it off here, and
-        // SharedHomeGrid turns it off while dragging or editing as well.
-        val compact = !geometry.splitColumns && previewSlots == state.homeSlots && previewLeadingSlots == state.leadingSlots
         // The page was pushed down by the edit room, so its last row would sit under the page controls at rest. The page gets that much
         // more height (the controls below are small in edit mode), instead of a bottom row cut off until you scroll.
         Column(Modifier.layout { measurable, constraints ->
@@ -391,8 +385,7 @@ internal fun HomePagePane(
                 folders = state.folders, onLaunch = onLaunch, onActions = onActions, onWidget = onWidget,
                 onFolder = onFolder, onEmptyWidget = onEmptyWidget, onMove = onMove,
                 onEmptyDoubleTap = if (doubleTapAction == FolioAction.NONE) null else ({ FolioActions.run(context, doubleTapAction) }),
-                tabletop = TweakOptions.on(state.tweakOptions, DUET_ID, "tabletop"),
-                compact = compact)
+                tabletop = TweakOptions.on(state.tweakOptions, DUET_ID, "tabletop"))
             if (!state.homeReady) LinearProgressIndicator(Modifier.fillMaxWidth().padding(FolioSpace.LARGE.dp))
             if (state.error != null) Text(state.error, color = Color.White,
                 modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(R.string.fix_saved_layout), onClick = onProblem)
@@ -436,8 +429,6 @@ internal fun SharedHomeGrid(
     /** The Double Tap action, for empty cells: each cell takes its own taps, so the page behind never sees them. */
     onEmptyDoubleTap: (() -> Unit)? = null,
     tabletop: Boolean = false,
-    /** Expanded screens only: pull the page's apps up into its gaps at rest (see compactPageMap). */
-    compact: Boolean = false,
 ) {
     val rowHeight = geometry.rowHeight
     val edit = LocalHomeEdit.current
@@ -466,10 +457,8 @@ internal fun SharedHomeGrid(
     val pageWidgets = widgetPlacements.filter { it.page == page } + listOfNotNull(pending?.takeUnless { pendingIsReplacement })
     // Cells under a widget take no app, so they get no empty-cell hint during a drag (it showed through the widget).
     val widgetCells = remember(pageWidgets) { pageWidgets.flatMapTo(mutableSetOf()) { it.coveredIndices() } }
-    // The page's cells as drawn: the preview where a session varied them, the saved layout elsewhere.
-    val pageCells = pageRange.map { previewAt(it) ?: savedAt(it) }
     // More rows: the rows Home shows, or more where apps or widgets already sit lower; cells past them aren't drawn.
-    val shownRows = shownHomeRows(geometry.appRows, pageCells, pageWidgets)
+    val shownRows = shownHomeRows(geometry.appRows, pageRange.map { previewAt(it) ?: savedAt(it) }, pageWidgets)
     // The retained overflow widget (stored under the grid) draws right after the shown rows.
     fun displayRow(row: Int) = if (row >= GRID_ROWS) shownRows + row - GRID_ROWS else row
     val widgetRows = pageWidgets.map { displayRow(it.row) to it.spanY }
@@ -508,40 +497,13 @@ internal fun SharedHomeGrid(
     val foldShift by animateFloatAsState((fold?.second ?: 0f) + tabletopExtra, FolioMotion.spring(.85f to 380f), label = "fold shift")
     val foldRow = fold?.first ?: Int.MAX_VALUE
     fun rowTop(row: Int) = cells.y(row) + if (row >= foldRow) foldShift else 0f
-    // Compaction: at rest the page's apps and folders draw pulled up into its gaps (see compactPageMap). It is a
-    // drawing choice only — every drop target, tag and action keeps the stored index — and it steps aside for a
-    // drag, for editing and for a widget waiting to be placed, so arranging always works on the stored layout.
-    // A half fold is out as well: the fold's displacement is figured in stored rows, which compaction rearranges.
-    val compactMap = if (compact && !drag.active && !edit.active && widgets.pendingPlacement == null && hinge == null)
-        compactPageMap(pageCells, pageWidgets, cells.topPitch >= geometry.rowHeight) else null
-    // The top of each kept row under compaction: the kept rows' own pitches stacked from the top of the grid.
-    val compactTops = compactMap?.let { map ->
-        val tops = ArrayList<Float>(map.keptRows.size + 1)
-        var top = 0f
-        for (row in map.keptRows) { tops += top; top += cells.pitch(row) }
-        tops += top
-        tops
-    }
-    val gridHeight = compactTops?.last() ?: (cells.height(renderedRows) + foldShift)
-    /** The top a stored row draws at: under compaction, its place among the kept rows; elsewhere its own top. */
-    fun drawnRowTop(row: Int): Float =
-        if (compactMap != null && compactTops != null) compactMap.displayRowOf[row]?.let { compactTops[it] } ?: rowTop(row)
-        else rowTop(row)
     CompositionLocalProvider(LocalHomeIconSize provides geometry.iconSize) {
-    Box(Modifier.fillMaxWidth().height(gridHeight.dp)
+    Box(Modifier.fillMaxWidth().height((cells.height(renderedRows) + foldShift).dp)
         .onGloballyPositioned { gridTopDp = with(density) { it.boundsInWindow().top.toDp().value } }) {
         val cellWidth = cells.cellWidth.dp
         fun cellX(column: Int, row: Int) = cells.x(column, row).dp
 
-        // The cells that draw, each with the top it draws at: every shown row normally; under compaction only
-        // the kept rows, stacked from the top. The cells themselves keep their stored index either way.
-        val cellSpots: List<Pair<Int, Float>> = if (compactMap != null && compactTops != null) {
-            compactMap.keptRows.flatMapIndexed { displayRow, storedRow ->
-                (0 until GRID_COLUMNS).map { column -> (storedRow * GRID_COLUMNS + column) to compactTops[displayRow] }
-            }
-        } else (0 until shownRows * GRID_COLUMNS).map { localIndex -> localIndex to rowTop(localIndex / GRID_COLUMNS) }
-
-        cellSpots.forEach { (localIndex, topY) ->
+        repeat(shownRows * GRID_COLUMNS) { localIndex ->
             val globalIndex = pageStart + localIndex
             val cell = DropTarget.Home(globalIndex)
             val savedId = savedAt(globalIndex)
@@ -553,7 +515,7 @@ internal fun SharedHomeGrid(
             val gap = hiddenIndex == globalIndex
             val row = localIndex / GRID_COLUMNS
             val cellHeight = cells.spanHeight(row, 1)
-            Box(Modifier.offset(x = cellX(localIndex % GRID_COLUMNS, row), y = topY.dp)
+            Box(Modifier.offset(x = cellX(localIndex % GRID_COLUMNS, row), y = rowTop(row).dp)
                 .width(cellWidth).height(cellHeight.dp).testTag("home-cell-$globalIndex")
                 .dropRegion(drag, cell, savedApp?.id ?: savedFolder?.id, page)
                 // Keyboard and switch focus goes to the app or folder itself, not the empty cell behind it.
@@ -583,13 +545,10 @@ internal fun SharedHomeGrid(
             val app = appsById[id] ?: return@forEach
             key(id) {
                 val localIndex = renderIndex - pageStart
-                // Under compaction the tile draws at the cell the map dealt it; everything else about it — its
-                // identity, its remove and move actions — keeps the stored index.
-                val drawIndex = compactMap?.displayOf?.get(localIndex) ?: localIndex
-                val row = drawIndex / GRID_COLUMNS
+                val row = localIndex / GRID_COLUMNS
                 // Slide only while rearranging; a new screen size (folding) must place icons immediately.
                 val animatedOffset by animateIntOffsetAsState(
-                    with(density) { IntOffset(cellX(drawIndex % GRID_COLUMNS, row).toPx().roundToInt(), drawnRowTop(row).dp.toPx().roundToInt()) },
+                    with(density) { IntOffset(cellX(localIndex % GRID_COLUMNS, row).toPx().roundToInt(), rowTop(row).dp.toPx().roundToInt()) },
                     animationSpec = if (drag.active || edit.active || layoutSettling) FolioMotion.spring(FolioMotion.Snap, IntOffset(1, 1))
                         else androidx.compose.animation.core.snap(),
                     label = "home insertion $id", // english-only
@@ -617,10 +576,8 @@ internal fun SharedHomeGrid(
             val renderIndex = previewIndex?.takeIf { it in pageRange } ?: savedIndex?.takeIf { it in pageRange } ?: return@forEach
             key(folder.id) {
                 val localIndex = renderIndex - pageStart
-                // Under compaction the folder draws at the cell the map dealt it, like an app; its stored index stays.
-                val drawIndex = compactMap?.displayOf?.get(localIndex) ?: localIndex
-                val row = drawIndex / GRID_COLUMNS
-                val place = with(density) { IntOffset(cellX(drawIndex % GRID_COLUMNS, row).toPx().roundToInt(), drawnRowTop(row).dp.toPx().roundToInt()) }
+                val row = localIndex / GRID_COLUMNS
+                val place = with(density) { IntOffset(cellX(localIndex % GRID_COLUMNS, row).toPx().roundToInt(), rowTop(row).dp.toPx().roundToInt()) }
                 // With the motion pass, a folder pushed along by a drag slides with the apps around it, on the same stiff spring;
                 // without it, it jumps as it always did. Only while rearranging: a new screen size (folding) places it at once.
                 val slides = FolioMotion.v2 && (drag.active || edit.active || layoutSettling)
@@ -642,21 +599,11 @@ internal fun SharedHomeGrid(
                 // A freely placed widget drifts part of a cell from the cells it keeps; the two-column and half-folded
                 // layouts move rows around, so there it stays on its cells.
                 val free = !geometry.splitColumns && hinge == null
-                // Under compaction a widget keeps its cells; only its top follows the kept rows (the retained
-                // overflow widget still draws after them), and a free drift measures rows as they draw.
-                val compactTop = compactMap?.let { map ->
-                    if (placement.row < GRID_ROWS) map.displayRowOf[placement.row]?.let { displayRow -> compactTops?.get(displayRow) }
-                    else compactTops?.last()?.plus((placement.row - GRID_ROWS) * cells.rowHeight)
-                }
                 // The distance a whole row is on the side the offset goes: a clock nudged up from row 2 sits in the half-height rows above it.
-                val rowPitch = if (compactMap != null && compactTop != null && compactTops != null && placement.row < GRID_ROWS) {
-                    val displayRow = compactMap.displayRowOf.getValue(placement.row)
-                    if (placement.offsetY < 0f && displayRow > 0) compactTops[displayRow] - compactTops[displayRow - 1]
-                    else cells.pitch(placement.row)
-                } else if (placement.offsetY < 0f && row > 0) rowTop(row) - rowTop(row - 1)
+                val rowPitch = if (placement.offsetY < 0f && row > 0) rowTop(row) - rowTop(row - 1)
                     else if (row + 1 < GRID_ROWS) rowTop(row + 1) - rowTop(row) else rowTop(row) - rowTop(row - 1)
                 val x = cellX(placement.column, row) + 5.dp + if (free) cellWidth * placement.offsetX else 0.dp
-                val y = (compactTop ?: rowTop(row)) + if (free) rowPitch * placement.offsetY else 0f
+                val y = rowTop(row) + if (free) rowPitch * placement.offsetY else 0f
                 val height = (cells.spanHeight(row, placement.spanY) - 18f).coerceAtLeast(48f)
                 if (placement == pending) {
                     // TalkBack names the widget by what its app calls it, not by the class behind it.

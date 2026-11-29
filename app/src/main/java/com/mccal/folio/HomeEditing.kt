@@ -57,47 +57,6 @@ fun shownHomeRows(appRows: Int, cells: List<String?>, widgets: List<WidgetPlacem
     return maxOf(visibleHomeRows(appRows), lastApp, lastWidget).coerceAtMost(GRID_ROWS)
 }
 
-/**
- * Where a page's items draw when Home pulls them up into the gaps (compaction, a drawing
- * choice only — the stored layout is never touched). [cells] are the page's local cells and [widgets] its widgets.
- */
-data class CompactPageMap(
-    /** Stored local index → the local index the item draws at. */
-    val displayOf: Map<Int, Int>,
-    /** Stored rows that hold a widget or a drawn item, in order; every other row drops out of the drawing. */
-    val keptRows: List<Int>,
-    /** Stored row → its place in [keptRows]. */
-    val displayRowOf: Map<Int, Int>,
-)
-
-/**
- * Deals a page's items, in reading order, onto the first cells no widget covers, so the empty cells beside a
- * part-width widget and the empty rows in the middle of a page stop leaving it looking half empty. Widgets never
- * move: every row a widget touches is kept, and [CompactPageMap.displayRowOf] stacks the kept rows from the top.
- *
- * The two half-height widget rows (rows 0–1) are dealt onto only when [bandFillable] — their pitch fits a full app
- * row. Otherwise their free cells are dealt last, so an app stored up there still lands somewhere (below the band)
- * instead of nowhere, and two items never land on the same cell. A page whose items somehow outnumber its free
- * cells (apps stored under a widget) keeps its stored drawing rather than losing an item.
- */
-fun compactPageMap(cells: List<String?>, widgets: List<WidgetPlacement>, bandFillable: Boolean): CompactPageMap {
-    val covered = widgets.flatMapTo(mutableSetOf()) { placement -> placement.coveredIndices().map { homeCellLocal(it) } }
-    val widgetRows = widgets.filter { it.row < GRID_ROWS }
-        .flatMapTo(mutableSetOf()) { placement -> (placement.row until minOf(GRID_ROWS, placement.row + placement.spanY)).toList() }
-    fun rowPlaces(kept: List<Int>) = kept.withIndex().associate { (index, row) -> row to index }
-    val items = cells.indices.filter { cells[it] != null }
-    val free = cells.indices.filter { it !in covered }
-    val band = 0 until 2 * GRID_COLUMNS
-    val targets = if (bandFillable) free else free.filter { it !in band } + free.filter { it in band }
-    if (items.size > targets.size) {
-        val keptRows = (items.map { it / GRID_COLUMNS } + widgetRows).distinct().sorted()
-        return CompactPageMap(items.associateWith { it }, keptRows, rowPlaces(keptRows))
-    }
-    val displayOf = items.mapIndexed { index, stored -> stored to targets[index] }.toMap()
-    val keptRows = (targets.take(items.size).map { it / GRID_COLUMNS } + widgetRows).distinct().sorted()
-    return CompactPageMap(displayOf, keptRows, rowPlaces(keptRows))
-}
-
 /** Old 24-cell pages to 36-cell ones: rows 0–5 keep their local index, so page*24+local becomes page*36+local. */
 fun migrateLegacyHomeSlots(slots: List<String?>): List<String?> {
     if (slots.isEmpty()) return slots
