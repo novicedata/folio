@@ -103,7 +103,12 @@ fun removeAppFromFolder(layout: HomeLayout, folderId: String, appId: String, tar
     val remaining = folder.appIds.filterNot(appId::equals)
     var next = when (remaining.size) {
         0 -> layout.withoutShortcut(folderId).copy(folders = layout.folders.filterNot { it.id == folderId })
-        1 -> (folderCell?.let { layout.withSlot(it, remaining.single()) } ?: layout)
+        1 -> (folderCell?.let { layout.withSlot(it, remaining.single()) }
+            // A folder in the dock has no Home cell: its last app takes the dock place instead,
+            // so the place never keeps an id whose folder is gone.
+            ?: layout.dock.indexOf(folderId).takeIf { it >= 0 }?.let { dockIndex ->
+                layout.copy(dock = layout.dock.mapIndexed { i, id -> if (i == dockIndex) remaining.single() else id })
+            } ?: layout)
             .copy(folders = layout.folders.filterNot { it.id == folderId })
         else -> layout.copy(folders = layout.folders.map { if (it.id == folderId) it.copy(appIds = remaining) else it })
     }

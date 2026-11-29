@@ -1035,7 +1035,8 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         val folder = old.layout.folder(id)
         if (old.apps.none { it.id == id } && folder == null) return false
         if (target is DropTarget.Folder) return folder == null && addAppToFolder(target.id, id)
-        if (folder != null && target !is DropTarget.Home) return false
+        // A folder moves between Home and the dock only; it never lands anywhere else.
+        if (folder != null && target !is DropTarget.Home && target !is DropTarget.Dock) return false
         return commitLayout(dropApp(old.layout, id, target, old.homeAppRows, dockCapacity))
     }
 
@@ -2041,11 +2042,12 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
             }
             val children = loaded.flatMapTo(mutableSetOf(), FolderEntry::appIds)
             val folderIds = loaded.mapTo(mutableSetOf(), FolderEntry::id)
-            val rawFolderRefs = (rawSlots + rawLeadingSlots).filterNotNull().filter(::isReservedFolderId)
+            // A folder's one reference may sit on Home, the unfolded-only page, or in the dock.
+            val rawFolderRefs = (rawSlots + rawLeadingSlots + loadedDock).filterNotNull().filter(::isReservedFolderId)
             require(rawFolderRefs.all(::isFolderId))
             require(rawFolderRefs.size == folderIds.size && rawFolderRefs.toSet() == folderIds)
             require((rawSlots + rawLeadingSlots).none { it in children } &&
-                loadedDock.none { it in children || (it != null && isReservedFolderId(it)) })
+                loadedDock.none { it in children })
         }
     } else emptyList()
     if (schema >= 8) {

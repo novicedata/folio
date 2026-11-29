@@ -757,6 +757,9 @@ fun LauncherScreen(
             folderOrRoom && id != null && drag.moved -> when {
                 armedMerge != null -> state.layout
                 insertionTarget is DropTarget.Home && folderDropTarget(id, insertionTarget.index) != null -> state.layout
+                // A carried folder never merges or enters another folder, so the dock makes room
+                // for it at once, without the wait an app making a folder gets.
+                insertionTarget is DropTarget.Dock && isFolderId(id) -> dropApp(state.layout, id, insertionTarget, homeAppRows, model.dockCapacity)
                 roomTarget is DropTarget.Home || roomTarget is DropTarget.Dock -> dropApp(state.layout, id, roomTarget!!, homeAppRows, model.dockCapacity)
                 else -> state.layout
             }
@@ -850,8 +853,9 @@ fun LauncherScreen(
                 // does, so the menu lifts the icon where it stands.
                 if (source.target is DropTarget.Library && source.folderId == null && source.scope != LIBRARY_CATEGORY_SCOPE)
                     source.appId?.let { IconBounds.update(it, source.bounds.translate(drag.landing.rootInWindow).toAndroidBounds()) }
-                // A held dock app already shows its menu; only an empty slot opens the app chooser.
-                if (source.target is DropTarget.Dock) { if (source.appId == null) { dockSlot = source.target.index; sheet = "dock" } else overlays.menu = source.appId }
+                // A held dock app already shows its menu; only an empty slot opens the app chooser,
+                // and a held dock folder opens its panel, like a Home folder.
+                if (source.target is DropTarget.Dock) { if (source.appId == null) { dockSlot = source.target.index; sheet = "dock" } else if (source.appId?.let(::isFolderId) == true) overlays.folder = source.appId else overlays.menu = source.appId }
                 else if (source.target is DropTarget.Widget) { if (focusLock != null) lockNotice++ else { picker.slot = source.target.index; sheet = "widgetActions" } }
                 else if (source.appId?.let(::isFolderId) == true) overlays.folder = source.appId
                 else if (source.folderId == null) overlays.menu = source.appId
@@ -1434,6 +1438,7 @@ fun LauncherScreen(
                     DockAppColumn(if (geometry.horizontalDock) shownDock else shownDock.take(geometry.dockShownSlots), if (geometry.horizontalDock) previewLayout.dock else previewLayout.dock.take(geometry.dockShownSlots), appsById, dockPitchShown,
                         geometry.dockIcon, drag, insertionTarget,
                         onLaunch = onLaunchFrom, onChoose = { dockSlot = it; sheet = "dock" },
+                        folders = state.folders.associateBy { it.id }, onFolder = { overlays.folder = it },
                         magnify = FeatureScopes.on(state.featureScopes, "dockMagnify", state.dockMagnify, screenFor(wide)) &&
                             !LocalReduceMotion.current, leftHanded = state.leftHanded, horizontal = geometry.horizontalDock,
                         magnifyAmount = TweakOptions.magnifyAmount(state.tweakOptions), magnifyTick = TweakOptions.on(state.tweakOptions, "dockMagnify", "tick"))
@@ -2314,8 +2319,9 @@ fun LauncherScreen(
                         homeRootOnScreen = { val at = IntArray(2); homeView.getLocationOnScreen(at)
                             androidx.compose.ui.geometry.Offset(at[0].toFloat(), at[1].toFloat()) },
                         dragScope = LIBRARY_OVERLAY_SCOPE,
-                        // Unfolded, the column runs two categories across, however wide it measures.
-                        columnCount = if (geometry.expanded) 2 else null)
+                        // Two categories across in every posture, however wide the window measures
+                        // (the Duo's upright library runs two across too, not the width's own count).
+                        columnCount = 2)
                 }
             }
         }
