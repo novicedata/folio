@@ -2214,7 +2214,8 @@ fun LauncherScreen(
             // carry the glass and float on the blur, as in iOS's App Library. Unfolded, the library is no
             // longer a pane of the workspace: the same overlay stands over both Home pages, its content
             // kept to a column on the right half of the screen, two categories across, the left half left
-            // as empty blur — the iPhone's unfolded skeleton. Folded and upright keep the full-width body.
+            // as empty blur — the iPhone's unfolded skeleton. Folded and upright keep a centered body
+            // as wide as Home's four app columns, the blur empty on either side of it.
             // Full bleed: this box lives inside Home's window-inset padding (status, the hidden camera's
             // keep-out, the island's strip), so an overlay that merely fills it stops that far short of the
             // screen's edges — on the real device the blur sat visibly inset on the camera side and at the
@@ -2278,7 +2279,11 @@ fun LauncherScreen(
                             // blur ground still covers the whole window, only the content gathers right.
                             Modifier.align(Alignment.CenterEnd).fillMaxHeight()
                                 .fillMaxWidth(EXPANDED_LIBRARY_COLUMN_FRACTION)
-                            else Modifier.fillMaxSize())
+                            else if (geometry.splitColumns) Modifier.fillMaxSize()
+                            // Portrait: the body gathers in the middle (its width is set at the end of
+                            // the chain, inside the insets and the edge margins), centered the way Home
+                            // centers its page — on the upright screen that takes the same shift.
+                            else Modifier.align(Alignment.Center).fillMaxHeight().offset(x = screenCenterShift))
                             .graphicsLayer {
                                 // The settling progress fades it in with a small settle scale; predictive
                                 // back pushes it back on the same terms the library page used.
@@ -2299,7 +2304,13 @@ fun LauncherScreen(
                             // the rail's lane (its dock width plus the edge gap — together with the
                             // margin above, libraryEdges' own rail measure), so no card slides under it.
                             .then(if (geometry.expanded && state.verticalStatus && !state.leftHanded)
-                                Modifier.padding(end = (preset.dockWidth + 12f).dp) else Modifier),
+                                Modifier.padding(end = (preset.dockWidth + 12f).dp) else Modifier)
+                            // Portrait: inside the insets and the edge margins, the body is exactly as
+                            // wide as Home's four app columns (four column pitches). The search field,
+                            // the category cards and the A–Z list all live in this one body, so they
+                            // narrow together and the blur stands empty on both sides.
+                            .then(if (!geometry.expanded && !geometry.splitColumns)
+                                Modifier.width((4f * geometry.cellWidth).dp) else Modifier),
                         // Its tiles register against the Home page underneath, the page a drag out of the
                         // library lands on when the overlay closes.
                         drag = drag, page = pager.currentPage, onLaunchFrom = onLaunchFrom,
