@@ -1476,8 +1476,11 @@ fun LauncherScreen(
             // (step 13e, as on iPhone); the recorded height subtracts whatever room is currently
             // carried, so the controls space the geometry was laid out for — and the page resting on
             // it — stays exactly what it was in every state.
-            val stripDockRoom by animateDpAsState(if (dockUnderControls && !dockAwayForToday) (geometry.dockBarHeight + 16f).dp else 0.dp, label = "strip dock room")
-            OwnMethod { Column(Modifier.align(if (state.leftHanded) Alignment.BottomEnd else Alignment.BottomStart).width(pagerWidth)
+            val stripDockRoom by animateDpAsState(if (dockUnderControls && !dockAwayForToday) (geometry.dockBarHeight + 22f).dp else 0.dp, label = "strip dock room")
+            // On a window with a Side Bar the strip centres over the app grid rather than the whole window (step 5):
+            // the rail's lane (the same dockWidth + 28 the App Library keeps) comes off the strip's width.
+            val stripRailLane = if (!geometry.horizontalDock && state.verticalStatus) (preset.dockWidth + 28f).dp else 0.dp
+            OwnMethod { Column(Modifier.align(if (state.leftHanded) Alignment.BottomEnd else Alignment.BottomStart).width(pagerWidth - stripRailLane)
                 .offset(x = screenCenterShift)
                 .onSizeChanged { bottomControlsHeight = with(density) { it.height.toDp() } - stripDockRoom }
                 // In edit mode the page is pushed down for the bar, so these controls drop a little to stay clear of the last row.
@@ -1541,21 +1544,21 @@ fun LauncherScreen(
                         else if (view == StripView.EMPTY) Box(Modifier.height(FolioTouch.MIN.dp).widthIn(min = 120.dp))
                         // iOS's page control: the dots stay small and the strip around them takes the tap, so a
                         // finger has 48 dp of height without the dots spacing apart (A11Y-1).
-                        else Box(Modifier.height(FolioTouch.MIN.dp), contentAlignment = Alignment.Center) {
+                        else Box(Modifier.height(FolioTouch.MIN.dp).then(if (visibleHomePages <= 6) Modifier.width((28 + 17 * (visibleHomePages - 1)).dp) else Modifier), contentAlignment = Alignment.Center) {
                             // With the new motion on, the active dot is a worm drawn over the resting dots: it stretches toward the next
                             // page as the finger moves, read when drawing so a swipe recomposes nothing. Off, or with Reduce Motion, it is the dot it was.
                             val dotWorm = FolioMotion.v2 && !LocalReduceMotion.current && visibleHomePages <= 6
                             val dotDensity = LocalDensity.current
                             val dotInk = LocalHomeInk.current
                             Row(Modifier.heightIn(min = 30.dp).background(if (scrubbing) Color.White.copy(alpha = .18f) else Color.Transparent, CircleShape)
-                                .then(if (dotWorm) Modifier.dotWorm({ pager.position }, homePages, dotInk.primary, with(dotDensity) { 28.dp.toPx() },
-                                    with(dotDensity) { (if (scrubbing) FolioSpace.SNUG.dp else 0.dp).toPx() }, with(dotDensity) { 3.dp.toPx() }) else Modifier)
+                                .then(if (dotWorm) Modifier.dotWorm({ pager.position }, homePages, dotInk.primary, with(dotDensity) { 17.dp.toPx() },
+                                    with(dotDensity) { (if (scrubbing) FolioSpace.SNUG.dp else 0.dp).toPx() }, with(dotDensity) { 4.dp.toPx() }) else Modifier)
                                 .padding(horizontal = if (scrubbing) FolioSpace.SNUG.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (visibleHomePages <= 6) repeat(visibleHomePages) { index ->
-                                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(17.dp), contentAlignment = Alignment.Center) {
                                     if (index == homePages) Icon(Icons.Rounded.Add, null, tint = dotInk.primary, modifier = Modifier.size(14.dp))
-                                    else if (dotWorm) Box(Modifier.size(4.dp).background(dotInk.faint, CircleShape))
-                                    else Box(Modifier.size(if (index == pager.currentPage) 6.dp else 4.dp).background(if (index == pager.currentPage) LocalHomeInk.current.primary else LocalHomeInk.current.faint, CircleShape))
+                                    else if (dotWorm) Box(Modifier.size(8.dp).background(dotInk.faint, CircleShape))
+                                    else Box(Modifier.size(8.dp).background(if (index == pager.currentPage) LocalHomeInk.current.primary else LocalHomeInk.current.faint, CircleShape))
                                 }
                             } else {
                                 // Seven pages or more show "3 / 8" instead of dots, with no slice to press: the counter opens the Page overview
@@ -1573,12 +1576,12 @@ fun LauncherScreen(
                             }
                             }
                             // The taps live here, a slice per dot, the full height of the strip. Each slice keeps its
-                            // own name, so TalkBack still reads and activates one page at a time.
-                            if (visibleHomePages <= 6) Row(Modifier.matchParentSize()
-                                .padding(horizontal = if (scrubbing) FolioSpace.SNUG.dp else 0.dp)) {
+                            // own name, so TalkBack still reads and activates one page at a time. The dots sit 17 dp apart (step 5),
+                            // so each 28 dp slice is centred on its dot and reaches into the cells either side of it.
+                            if (visibleHomePages <= 6) Box(Modifier.matchParentSize()) {
                                 repeat(visibleHomePages) { index ->
                                     val dotLabel = if (index == homePages) stringResource(R.string.new_home_page) else stringResource(R.string.home_page, index + 1)
-                                    Box(Modifier.width(28.dp).fillMaxHeight()
+                                    Box(Modifier.width(28.dp).fillMaxHeight().offset(x = (17 * index).dp)
                                         .combinedClickable(
                                             role = Role.Button,
                                             onClickLabel = dotLabel,
