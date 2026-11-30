@@ -25,7 +25,7 @@ import java.security.MessageDigest
  * updates are set to Manual, and when you check. Folio Dev builds update from new builds instead, so this is off for them.
  */
 internal object SoftwareUpdate {
-    private const val LATEST = "https://api.github.com/repos/McCal-Codes/folio/releases/latest"
+    private const val LATEST = "https://api.github.com/repos/novicedata/folio/releases/latest"
 
     /*
      * Where betas come from: McCal-Codes/folio-beta, a repository of releases and no code, kept private (McCal's
@@ -38,7 +38,7 @@ internal object SoftwareUpdate {
      */
 
     // GitHub's "latest" skips pre-releases, so the beta channel reads the recent list and takes the newest.
-    private const val RECENT = "https://api.github.com/repos/McCal-Codes/folio/releases?per_page=15"
+    private const val RECENT = "https://api.github.com/repos/novicedata/folio/releases?per_page=15"
     /**
      * Supporters' betas live in a private repository, which GitHub won't show to an app with no credentials. This
      * worker is asked instead: it checks the supporter code's signature — the same check Folio makes offline — and
@@ -562,11 +562,11 @@ internal object SoftwareUpdate {
      */
     suspend fun betaTeaser(context: Context): BetaTeaser? = withContext(Dispatchers.IO) {
         runCatching {
-            val tags = org.json.JSONArray(get("https://api.github.com/repos/McCal-Codes/folio/tags?per_page=30"))
+            val tags = org.json.JSONArray(get("https://api.github.com/repos/novicedata/folio/tags?per_page=30"))
             val newest = (0 until tags.length()).map { tags.getJSONObject(it).getString("name").removePrefix("v") }
                 .filter { "-beta." in it }.reduceOrNull { a, b -> if (isNewer(b, a)) b else a }
             if (newest == null || !isNewer(newest, installedVersion(context))) return@runCatching null
-            val (shown, more) = betaHighlights(get("https://raw.githubusercontent.com/McCal-Codes/folio/main/docs/releases/$newest.md"))
+            val (shown, more) = betaHighlights(get("https://raw.githubusercontent.com/novicedata/folio/main/docs/releases/$newest.md"))
             if (shown.isEmpty()) null else BetaTeaser(newest, shown, more)
         }.getOrNull()
     }
