@@ -45,7 +45,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 
 /**
- * Folio's own background: the picture chosen in Settings, or a plain surface when there is none.
+ * Folio's own background: the picture chosen in Settings, or a plain surface when there is none. A kept copy of
+ * Android's wallpaper (see [SystemWallpaperCopyKeeper]) is drawn ahead of it, as that is the wallpaper actually
+ * behind Home; the chosen picture remains what is drawn when no copy is kept.
  *
  * Pass [scrim] to darken the top and bottom for the text above (Settings > Wallpaper > Darken behind text): it is
  * drawn into the same cached layer as the background, so it costs nothing per frame.
@@ -60,10 +62,16 @@ import androidx.compose.ui.unit.LayoutDirection
 internal fun DuneWallpaper(modifier: Modifier = Modifier, scrim: HomeScrim = HomeScrim.None) {
     val palette = LocalDuoPalette.current
     val context = LocalContext.current.applicationContext
-    val revision = LauncherBackgroundCache.revision.intValue
-    val initial = remember(revision) { LauncherBackgroundCache.bitmap?.takeUnless { it.isRecycled } }
+    // The copy of Android's wallpaper rides the same revision as Folio's own background, so a copy arriving, or a
+    // wallpaper change replacing it, fades in through the same machinery below. The copy is the material first:
+    // it is the wallpaper actually behind Home. Folio's own picture is what is drawn when no copy is kept.
+    val revision = LauncherBackgroundCache.revision.intValue + SystemWallpaperCache.revision.intValue
+    val initial = remember(revision) {
+        SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled }
+            ?: LauncherBackgroundCache.bitmap?.takeUnless { it.isRecycled }
+    }
     val photo = produceState(initialValue = initial, key1 = context, key2 = revision) {
-        value = withContext(Dispatchers.IO) { loadLauncherBackground(context) }
+        value = withContext(Dispatchers.IO) { loadSystemWallpaperCopy(context) ?: loadLauncherBackground(context) }
     }.value
     // A new picture arriving after this one was first drawn fades in over the old one (iOS does the same when the wallpaper is set).
     // The first picture of a cold start, found while the screen is already up, just appears: nothing was there to fade from.

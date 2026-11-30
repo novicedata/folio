@@ -96,7 +96,7 @@ internal fun rememberPhoneWallpaper(use: Boolean): ImageBitmap? {
     return image
 }
 
-private fun loadPhoneWallpaper(context: Context): ImageBitmap? = runCatching {
+internal fun loadPhoneWallpaper(context: Context): ImageBitmap? = runCatching {
     val manager = WallpaperManager.getInstance(context)
     if (manager.wallpaperInfo != null) return@runCatching null
     val source = (manager.getDrawable() as? BitmapDrawable)?.bitmap ?: return@runCatching null

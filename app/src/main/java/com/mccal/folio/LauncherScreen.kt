@@ -957,6 +957,9 @@ fun LauncherScreen(
         val wallpaperBackdrop = rememberLayerBackdrop()
         val pagerBackdrop = rememberLayerBackdrop()
         val homeBackdrop = rememberCombinedBackdrop(wallpaperBackdrop, pagerBackdrop)
+        // Keeps the copy of Android's wallpaper (SystemWallpaperCopy.kt) current, so the layer above can hold the
+        // wallpaper itself and not only the pages over it. Draws nothing.
+        SystemWallpaperCopyKeeper()
         // The scrim (iOS's legibility gradient, A11Y-9 and DES-16) rides inside the layer the background is already cached in, so it costs nothing per frame.
         if (!state.systemWallpaper || !launcherActivity.showsWallpaper) Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper(), scrim = scrim) }
         else {
