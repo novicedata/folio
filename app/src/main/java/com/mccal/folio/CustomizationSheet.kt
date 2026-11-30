@@ -199,7 +199,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
     initiallyUpright: Boolean = false,
     isDefaultHome: Boolean, page: CustomizationPage, onPage: (CustomizationPage) -> Unit,
     onMakeDefault: () -> Unit, onClose: () -> Unit, onEditPins: () -> Unit, onWidget: (Int) -> Unit,
-    onAddWidget: (Int) -> Unit, onRemoveWidget: (Int) -> Unit, onWallpaperPreview: () -> Unit,
+    onAddWidget: (Int) -> Unit, onRemoveWidget: (Int) -> Unit,
     onExportLayout: () -> Unit, onImportLayout: () -> Unit, onSaveLayoutToFolder: (String) -> Unit = {},
     appearance: AppearanceState, onAppearanceMode: (AppearanceMode) -> Unit, onAppearanceAccent: (AccentChoice) -> Unit = {},
     onAppearanceManual: (String, Double, Double) -> Unit, onAppearanceDeviceLocation: () -> Unit,
@@ -234,7 +234,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
     val bodyScroll = remember(page) { scroll.show(page) }
     val sidebarScroll = rememberScrollState(SettingsMemory.sidebarScroll)
     DisposableEffect(Unit) { onDispose { SettingsMemory.bodyScroll = scroll.state.value; SettingsMemory.sidebarScroll = sidebarScroll.value } }
-    val setupSteps = rememberSetupSteps(isDefaultHome, onMakeDefault, onShadeSetup, state.messagesApp, model::setMessagesApp, state.systemWallpaper, model::setSystemWallpaper)
+    val setupSteps = rememberSetupSteps(isDefaultHome, onMakeDefault, onShadeSetup, state.messagesApp, model::setMessagesApp)
     val setupLeft = setupSteps.count { it.required && !it.done }
     val onBack = { onPage(page.parent) }
     SettingsPageBack(page, onBack)
@@ -258,7 +258,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     SheetGroupLabel(stringResource(R.string.settings_group_launcher))
                     SheetGroup {
                         TweakRow(Icons.Rounded.Wallpaper, FolioColors.Value.CyanLight, stringResource(R.string.wallpaper_appearance), "customization-wallpaper",
-                            if (backgrounds.previewPending) stringResource(R.string.photo_ready) else null, selected = pick(CustomizationPage.WALLPAPER), chevron = !sidebar) { onPage(CustomizationPage.WALLPAPER) }
+                            selected = pick(CustomizationPage.WALLPAPER), chevron = !sidebar) { onPage(CustomizationPage.WALLPAPER) }
                         MenuDivider()
                         TweakRow(Icons.Rounded.GridView, FolioColors.Value.Blue, stringResource(R.string.home_screen_dock), "customization-home", selected = pick(CustomizationPage.HOME), chevron = !sidebar) { onPage(CustomizationPage.HOME) }
                         MenuDivider()
@@ -354,59 +354,10 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                 CustomizationPage.WHAT_TO_TEST -> WhatToTestPage(onOpenSetup = { onClose(); onShowWelcome() })
                 CustomizationPage.WALLPAPER -> {
                     val wallpaperContext = androidx.compose.ui.platform.LocalContext.current
-                    // The order is the one every well-regarded product uses, sourced in docs/mockups/wallpaper-page.html:
-                    // the preview first because it is what the rest edits, then the picture, then the mode that dims it,
-                    // then the colors, then the things drawn over it. App Icon lives on the Icons page. That is the
-                    // iOS Wallpaper flow's shape rather than a Folio invention (DES-1), built from Folio's own rows,
-                    // groups and cards (DES-9), with the preview standing in for iOS's chrome-on-preview.
-                    //
-                    // The preview shows the candidate when there is one, under Home's real chrome, which is what AOSP's
-                    // small preview and iOS's Lock Screen preview both do. Art and photos apply the same way: a tap
-                    // stages, Set writes.
-                    // "Once" means once: leaving the page ends the offer as well as taking it.
-                    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { backgrounds.offerTaken() } }
-                    val candidate = backgrounds.pendingArtBitmap ?: backgrounds.previewBitmap
-                    val staging = backgrounds.pendingArt != null || backgrounds.previewPending
-                    // Gated for 0.7.0: staged art opens full screen with Cancel and Set at the bottom.
-                    backgrounds.pendingArt?.takeIf { FeatureGate.WALLPAPER_PREVIEW.isOpen(wallpaperContext) }?.let { art ->
-                        WallpaperPreviewDialog(art.id, backgrounds.pendingArtBitmap, backgrounds.pendingArtPreviewBitmap, state, backgrounds::cancelPendingArt, backgrounds::setPendingArt, backgrounds.pendingTweaks, backgrounds::tweakPending)
-                    }
-                    // A photo opens full screen too, to frame and blur. That screen belongs to Home (LauncherScreen), so it also opens
-                    // without this page: from the Edit menu and from a shared photo.
-                    if (!state.systemWallpaper) {
-                        MiniHomePreview(candidate, state, 228.dp)
-                        if (staging) SheetGroup {
-                            IosActionRow(stringResource(R.string.set), "background-set",
-                                enabled = candidate != null || backgrounds.pendingArt != null,
-                                onClick = { if (backgrounds.previewPending) backgrounds.applyPreview() else backgrounds.setPendingArt() })
-                            MenuDivider()
-                            IosActionRow(stringResource(R.string.cancel), "background-cancel",
-                                onClick = { if (backgrounds.previewPending) backgrounds.cancelPreview() else backgrounds.cancelPendingArt() })
-                        } else if (backgrounds.justSet) SheetGroup {
-                            // Once, after a Set, and behind Android's own preview: the phone's wallpaper cannot be read
-                            // back at this targetSdk, so setting it cannot be undone from here.
-                            IosActionRow(stringResource(R.string.also_set_as_phone_wallpaper), "wallpaper-preview",
-                                onClick = { backgrounds.offerTaken(); onWallpaperPreview() })
-                            // A bare group doesn't pad its rows the way SettingsCard does, so the note brings its own.
-                            CardNote(stringResource(R.string.set_as_phone_wallpaper_note),
-                                Modifier.padding(start = FolioSpace.LARGE.dp, end = FolioSpace.LARGE.dp, bottom = FolioSpace.MEDIUM.dp))
-                        }
-                        if (backgrounds.loading) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("background-loading"))
-                    }
-                    SettingsCard(stringResource(R.string.wallpaper)) {
-                        IosSegmented(listOf(true to stringResource(R.string.android_wallpaper), false to stringResource(R.string.folio_background)),
-                            state.systemWallpaper, { system -> model.setSystemWallpaper(system); wallpaperContext.asActivity()?.applyWallpaperWindow(system) },
-                            Modifier.padding(vertical = FolioSpace.SNUG.dp), tag = "background-choice")
-                        if (state.systemWallpaper) CardAction(stringResource(R.string.change_android_wallpaper), onClick = {
-                            runCatching { wallpaperContext.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SET_WALLPAPER), wallpaperContext.getString(R.string.change_wallpaper))
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        }, modifier = Modifier.testTag("background-change-system"))
-                        // Only Android's wallpaper drifts now, and the system moves it, so the switch lives with the
-                        // wallpaper it moves. Folio's own picture has no spare width to slide (see DuneWallpaper).
-                        if (state.systemWallpaper) SettingsSwitch(stringResource(R.string.wallpaper_moves_with_pages), state.wallpaperMotion, model::setWallpaperMotion, "wallpaper-motion-switch")
-                        CardNote(if (state.systemWallpaper) stringResource(R.string.uses_the_same_wallpaper_as_your_phone_s)
-                            else stringResource(R.string.wallpaper_group_note))
-                    }
+                    // Folio keeps no picture of its own any more: Home's background is a standing copy of Android's
+                    // wallpaper (SystemWallpaperCopy.kt), read and refreshed on its own, so there is nothing here
+                    // to pick or switch. What remains on this page is the copy's status, then the look drawn over
+                    // the wallpaper: themes, the colors, the text, the glass and the screen's corners.
                     // A standing report, not a control: the copy of Android's wallpaper is kept on its own
                     // (SystemWallpaperCopy.kt), and this only says whether it is working, and why not when it
                     // isn't — a failed read names its ending in brackets, so it can be read off a screenshot.
@@ -432,12 +383,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             SettingsSwitch(stringResource(R.string.wallpaper_copy), copyState == WallpaperCopyState.ACTIVE, {}, "wallpaper-copy-status", enabled = false)
                         }
                         CardNote(copyNote)
-                    }
-                    if (!state.systemWallpaper) {
-                        BackgroundPicker(backgrounds)
-                        (backgrounds.errorMessage ?: backgrounds.successMessage)?.let { message ->
-                            TextButton(onClick = backgrounds::clearMessage, Modifier.fillMaxWidth().testTag("background-message")) { Text(message) }
-                        }
                     }
                     // Themes change the look as a set (wallpaper, accent, icons), so they open here, just before the colors.
                     SheetGroup {
@@ -1658,7 +1603,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.standby2_customize to CustomizationPage.FOLD,
     R.string.stay_awake_on_the_cover_screen to CustomizationPage.FOLD,
     R.string.text_color to CustomizationPage.WALLPAPER,
-    R.string.wallpaper_moves_with_pages to CustomizationPage.WALLPAPER,
     R.string.wallpaper_copy to CustomizationPage.WALLPAPER,
     R.string.reduce_transparency to CustomizationPage.ACCESSIBILITY,
     R.string.position to CustomizationPage.HOME,
@@ -1739,8 +1683,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.allow_do_not_disturb_access to CustomizationPage.FOCUS,
     R.string.allow_notification_access to CustomizationPage.ISLAND,
     R.string.put_the_island_back_at_the_camera to CustomizationPage.ISLAND,
-    R.string.also_set_as_phone_wallpaper to CustomizationPage.WALLPAPER,
-    R.string.change_android_wallpaper to CustomizationPage.WALLPAPER,
     R.string.check_for_updates to CustomizationPage.SOFTWARE_UPDATE,
     R.string.rollback_show to CustomizationPage.SOFTWARE_UPDATE,
     R.string.rollback_try_again to CustomizationPage.SOFTWARE_UPDATE,

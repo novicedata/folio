@@ -41,7 +41,7 @@ class CustomizationNavigationIntegrationTest {
         compose.onNodeWithTag("customization-wallpaper").assertDoesNotExist()
     }
 
-    @Test fun emptySpaceWallpaperOpensPhotoControlsWithoutChangingLayoutOrBindings() {
+    @Test fun emptySpaceWallpaperOpensWallpaperPageWithoutChangingLayoutOrBindings() {
         ready()
         val before = model().state.value.layout
         val idsBefore = model().state.value.widgetPlacements.map { it.slot to it.id }
@@ -50,8 +50,9 @@ class CustomizationNavigationIntegrationTest {
 
         compose.onNodeWithTag("home-cell-$empty").performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithTag("empty-space-wallpaper").performClick()
-        compose.onNodeWithTag("background-choose").assertIsDisplayed()
-        compose.onNodeWithTag("wallpaper-preview").assertExists()
+        // The Wallpaper page no longer picks a picture (Home's background is the system wallpaper's copy);
+        // what proves the page opened is the copy's status row.
+        compose.onNodeWithTag("wallpaper-copy-status").assertExists()
         assertEquals(before, model().state.value.layout)
         assertEquals(idsBefore, model().state.value.widgetPlacements.map { it.slot to it.id })
     }

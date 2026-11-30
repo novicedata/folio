@@ -147,7 +147,7 @@ fun LauncherScreen(
     state: LauncherState, model: LauncherModel, widgets: WidgetController, homeRequests: Int,
     homeFromFront: Boolean = false,
     onLaunch: (AppEntry) -> Unit, onMakeDefault: () -> Unit, onAppInfo: (AppEntry) -> Unit,
-    isDefaultHome: Boolean, deviceStatus: DeviceStatus, onStatusMode: (Boolean) -> Unit, onWallpaperPreview: () -> Unit,
+    isDefaultHome: Boolean, deviceStatus: DeviceStatus, onStatusMode: (Boolean) -> Unit,
     onDiscover: () -> Unit = {}, searchRequests: Int = 0, settingsRequests: Int = 0,
     onLaunchFrom: (AppEntry, android.graphics.Rect?) -> Unit = { app, _ -> onLaunch(app) },
     onGoogleSearch: (android.graphics.Rect?) -> Boolean = { false },
@@ -1827,7 +1827,7 @@ fun LauncherScreen(
                             onShowWhatsNew = { sheet = ""; onShowWhatsNew() },
                             backgrounds = launcherActivity.backgrounds,
                             onOpenMarket = { customizationPage = CustomizationPage.OVERVIEW; sheet = "market" },
-                            onWallpaperPreview = { sheet = ""; onWallpaperPreview() }, homePage = pager.currentPage.coerceIn(0, homePages - 1))
+                            homePage = pager.currentPage.coerceIn(0, homePages - 1))
                             }
                           }
                           if (sheet == "market") {
@@ -1911,10 +1911,6 @@ fun LauncherScreen(
                 // Full-screen, iOS Setup Assistant style; Back steps back, Skip Setup or Get Started finishes.
                 ModalBottomSheet(onDismissRequest = onFinishFirstRun, modifier = Modifier.testTag("first-run-setup"), fullScreen = true) {
                     Onboarding(isDefaultHome, onMakeDefault, onShadeSetup,
-                        systemWallpaper = state.systemWallpaper,
-                        onWallpaper = { value ->
-                            if (value != state.systemWallpaper) { model.setSystemWallpaper(value); launcherActivity.applyWallpaperWindow(value) }
-                        },
                         onFinish = onFinishFirstRun, state = state, model = model,
                         // The quiet step for a phone with Shizuku or root: setup closes and Settings opens on System Bridge.
                         onOpenBridge = {
