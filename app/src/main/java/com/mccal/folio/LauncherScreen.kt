@@ -1373,6 +1373,8 @@ fun LauncherScreen(
             val dockPitchShown by animateFloatAsState(if (geometry.horizontalDock) dockPitch else geometry.dockRowHeight, dockSpec, label = "dock pitch")
             val dockRailHeightShown by animateFloatAsState(dockHeightShown, dockSpec, label = "dock height")
             val dockBarWidthShown = animateFloatAsState(dockBarWidth.value, dockSpec, label = "dock width").value.dp
+            // The dock's corner follows its own size the Duo's way: a third of the bottom bar's height, just under half the Side Bar's width.
+            val dockCorner = if (geometry.horizontalDock) (geometry.dockBarHeight * DUO_BOTTOM_DOCK_RADIUS_FRACTION).dp else (preset.dockWidth * DUO_RAIL_RADIUS_FRACTION).dp
             // Like iPhone, the dock bar steps aside for Today View: it follows the swipe out, then leaves altogether so
             // it can't sit over Today's widgets and Edit button (#25). Only the bar; the Side Bar dock is beside Today.
             val dockStepsAsideForToday = todayMode && firstHome > 0 && geometry.horizontalDock
@@ -1452,7 +1454,7 @@ fun LauncherScreen(
                     // Composite the stationary dock independently of the shared pager layer (not while magnifying: it would clip).
                     compositingStrategy = if (state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
                         else androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                }.then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(FolioRadius.RAIL.dp) },
+                }.then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
                     effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                     highlight = { Highlight.Default },
                     shadow = { BackdropShadow.Default },
@@ -1460,8 +1462,8 @@ fun LauncherScreen(
                     // luminosity so the backdrop's colours survive inside the dock (Dock glass token).
                     onDrawSurface = { drawRect(dockGlassTint.copy(alpha = dockGlassAlpha), blendMode = BlendMode.Luminosity) })
                 // No render effects on this runtime: the dock keeps its flat frost instead of the glass.
-                else Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha), RoundedCornerShape(FolioRadius.RAIL.dp)))
-                .border(1.dp, LocalGlassLook.current.outlineColor, RoundedCornerShape(FolioRadius.RAIL.dp)).testTag("dock")) {
+                else Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha), RoundedCornerShape(dockCorner)))
+                .border(1.dp, LocalGlassLook.current.outlineColor, RoundedCornerShape(dockCorner)).testTag("dock")) {
                 Column(if (geometry.horizontalDock) (if (dockBarScrolls) Modifier.fillMaxHeight().horizontalEdgeFade(dockBarScroll).horizontalScroll(dockBarScroll) else Modifier.fillMaxSize()).padding(horizontal = FolioSpace.SMALL.dp) else Modifier.padding(vertical = FolioSpace.SMALL.dp).edgeFade(dockScroll).verticalScroll(dockScroll)) {
                     DockAppColumn(if (geometry.horizontalDock) shownDock else shownDock.take(geometry.dockShownSlots), if (geometry.horizontalDock) previewLayout.dock else previewLayout.dock.take(geometry.dockShownSlots), appsById, dockPitchShown,
                         geometry.dockIcon, drag, insertionTarget,
