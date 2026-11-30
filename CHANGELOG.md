@@ -13,6 +13,7 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ### Fixed
 - The new numbers read the same everywhere they are read — the changelog, the roadmap and the feature-gate checks — and the Duo bottom-bar gap now applies only while Duo spacing is on, as it was meant to. <!-- beta 4 -->
+- The Market checks a package's minimum Folio again on the new numbers, and the roadmap header keeps a version's own spelling — 27.b.1, not 27.B.1. <!-- beta 5 -->
 
 ## [0.7.0] - 2026-12-01
 
