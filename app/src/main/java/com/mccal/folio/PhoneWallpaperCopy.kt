@@ -108,7 +108,9 @@ internal fun rememberPhoneWallpaper(use: Boolean): ImageBitmap? {
 internal fun loadPhoneWallpaper(context: Context): ImageBitmap? {
     val read = runCatching {
         val manager = WallpaperManager.getInstance(context)
-        if (manager.wallpaperInfo != null) { lastWallpaperReadStage = "live"; return@runCatching null }
+        // One UI reports its wallpaper service even for a still picture, so a live report is not taken as the
+        // verdict: the read below is tried anyway, and only a read that finds no picture settles the matter.
+        val reportedLive = manager.wallpaperInfo != null
         val drawable = manager.getDrawable() ?: run { lastWallpaperReadStage = "nodraw"; return@runCatching null }
         // One UI hands the wallpaper back as its own drawable kind, not a BitmapDrawable, so anything that is not
         // already a bitmap is drawn onto one at its own size; the scale below still caps the long side afterwards.
@@ -126,7 +128,7 @@ internal fun loadPhoneWallpaper(context: Context): ImageBitmap? {
         val scale = minOf(1f, COPY_MAX_SIDE / max(source.width, source.height).toFloat())
         val soft = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
         val sized = if (scale < 1f) Bitmap.createScaledBitmap(soft, (soft.width * scale).roundToInt(), (soft.height * scale).roundToInt(), true) else soft
-        lastWallpaperReadStage = if (raster) "ok-raster ${sized.width}x${sized.height}" else "ok ${sized.width}x${sized.height}"
+        lastWallpaperReadStage = (if (raster) "ok-raster" else "ok") + (if (reportedLive) "-live" else "") + " ${sized.width}x${sized.height}"
         sized.asImageBitmap()
     }
     read.exceptionOrNull()?.let { lastWallpaperReadStage = "throw ${it.javaClass.simpleName}" }
