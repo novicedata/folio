@@ -186,7 +186,6 @@ fun LauncherScreen(
     // Held back for the beta until 0.6.9 (FeatureGate): the new ways to shape a folder, and the Big Clock's own menu rows.
     val homeView = androidx.compose.ui.platform.LocalView.current
     val folderEditing = rememberGateOpen(FeatureGate.FOLDER_EDITING)
-    val wallpaperFraming = rememberGateOpen(FeatureGate.WALLPAPER_PREVIEW)
     val newFolderTitle = stringResource(R.string.new_folder_name) // in the phone's language, not always English
     val clockCustomize = rememberGateOpen(FeatureGate.CLOCK_CUSTOMIZE)
     val overlays = rememberHomeOverlays()
@@ -232,26 +231,16 @@ fun LauncherScreen(
     // A kept copy of Android's wallpaper is Home's background in either mode (SystemWallpaperCopy.kt): while one
     // is in hand, the original must not show through the window as well, or the two would double.
     val copyInHand = rememberWallpaperCopyInHand()
-    // The setting says Android's wallpaper but the window was built without it: rebuild it once to match.
-    // A kept copy is the exception: the window was built without the wallpaper on purpose, because Home draws
-    // the copy instead, so there is nothing to repair. The copy kept on disk is what counts here, checked in
-    // the effect: the one in memory may not have been loaded yet this early, and the disk is what the theme
-    // choice in MainActivity went by.
-    LaunchedEffect(state.systemWallpaper) {
-        if (state.systemWallpaper && !launcherActivity.showsWallpaper && !WallpaperWindowRepair.tried &&
-            !wallpaperCopyKept(launcherActivity)) {
-            WallpaperWindowRepair.tried = true
-            launcherActivity.applyWallpaperWindow(true)
-        }
-    }
     // The copy arriving is what turns the original off: the window is covered where it stands, with no restart,
     // and nothing turns it back within the process (a copy in hand is never let go of), so the flag cannot
-    // flap. If a copy is ever not kept at a later start, the theme choice brings the original back then.
-    LaunchedEffect(copyInHand, state.systemWallpaper) {
-        if (state.systemWallpaper && copyInHand && launcherActivity.showsWallpaper) launcherActivity.hideWallpaperForCopy()
+    // flap. If a copy is ever not kept at a later start, the theme choice brings the original back then. No
+    // repair pass is needed any more: there is no setting left that could disagree with the window, which is
+    // built from the copy's standing at every start (MainActivity's theme choice).
+    LaunchedEffect(copyInHand) {
+        if (copyInHand && launcherActivity.showsWallpaper) launcherActivity.hideWallpaperForCopy()
     }
     val launcherRootView = LocalView.current.rootView
-    val marketSession = remember(model) { MarketSession(launcherActivity, ModelLauncher(model, launcherActivity)) }
+    val marketSession = remember(model) { MarketSession(launcherActivity, ModelLauncher(model)) }
     // Package recovery, as Home starts. First, an install the last process died in the middle of is put back. Then
     // Package Safe Mode: a package that was applied just before Folio crashed twice is turned off, so a bad one cannot
     // keep Home from opening. It counts only when the last run really crashed, never for a fold or an unfold. Last, a
@@ -972,11 +961,12 @@ fun LauncherScreen(
                 val panelsOn = FeatureScopes.on(state.featureScopes, "appPanels", state.appPanels, screenFor(panelWide))
                 if (panelsOn && !homeEdit.active) { app: AppEntry -> haptic.perform(FolioHaptic.Open); overlays.panel = app.id } else null
             }) {
-        // Folio's background unless Android's wallpaper is really behind the window: a see-through window with
-        // nothing behind it shows every earlier frame (#12, #35), so the worst case is a plain surface, never a
-        // smear. Only Android's wallpaper drifts now, and the system is what moves it (DYN-11: Reduce Motion leaves
-        // it still); a picture of Folio's has no spare width to slide, so it stays where it is.
-        val backgroundMoves = state.wallpaperMotion && !LocalReduceMotion.current
+        // Android's wallpaper is the background: drawn from Folio's kept copy of it, or showing through the
+        // window itself. A see-through window with nothing behind it shows every earlier frame (#12, #35), so
+        // the worst case is a plain surface, never a smear. Only the original drifts, and the system is what
+        // moves it (DYN-11: Reduce Motion leaves it still); the copy is a picture with no spare width to slide,
+        // so it stays where it is.
+        val backgroundMoves = !LocalReduceMotion.current
         // Floating-rail patch, step 5: the live backdrop the Side Bar's glass samples. The wallpaper and the
         // pager are recorded into separate layers and combined; the rail and the dock are never recorded, so
         // the glass cannot feed back on itself (MainActivity's homeLayer records the whole screen, rail
@@ -990,7 +980,7 @@ fun LauncherScreen(
         // wallpaper itself and not only the pages over it. Draws nothing.
         SystemWallpaperCopyKeeper()
         // The scrim (iOS's legibility gradient, A11Y-9 and DES-16) rides inside the layer the background is already cached in, so it costs nothing per frame.
-        if (!state.systemWallpaper || copyInHand || !launcherActivity.showsWallpaper) Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper(), scrim = scrim) }
+        if (copyInHand || !launcherActivity.showsWallpaper) Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper(), scrim = scrim) }
         else {
             if (backgroundMoves) SystemWallpaperParallax(nativePager)
             // Android's wallpaper is the system's to draw, so there is no cached layer of Folio's to bake the scrim
@@ -1184,7 +1174,7 @@ fun LauncherScreen(
                 widgetSession == null && !resize.active && sheet.isEmpty() && !showFirstRun && overlays.menu == null &&
                 overlays.folder == null && overlays.emptyCell == null && overlays.newFolder == null &&
                 launcherActivity.backups.preview == null && !launcherActivity.backups.pickerPending &&
-                !launcherActivity.backgrounds.pickerPending && widgets.setupStatus == null &&
+                widgets.setupStatus == null &&
                 widgets.reconfigureWidgetId == null
             val libraryPullZone = with(density) { 40.dp.toPx() }
             Box(Modifier.fillMaxSize().onGloballyPositioned {
@@ -1825,7 +1815,6 @@ fun LauncherScreen(
                             onShadeSetup = { sheet = ""; onShadeSetup() },
                             onShowWelcome = { sheet = ""; onShowWelcome() },
                             onShowWhatsNew = { sheet = ""; onShowWhatsNew() },
-                            backgrounds = launcherActivity.backgrounds,
                             onOpenMarket = { customizationPage = CustomizationPage.OVERVIEW; sheet = "market" },
                             homePage = pager.currentPage.coerceIn(0, homePages - 1))
                             }
@@ -2614,11 +2603,6 @@ fun LauncherScreen(
         appsById[overlays.rename]?.let { app ->
             RenameAppAlert(app, onDismiss = { overlays.rename = null }, onRename = { model.renameApp(app.id, it); overlays.rename = null })
         }
-        // A photo chosen for the wallpaper (picked on the Wallpaper page, shared to Folio, or from the Edit menu) opens full screen here to
-        // frame and blur, so Set and Cancel both land on Home. With the gate closed the Wallpaper page's own preview rows do it.
-        launcherActivity.backgrounds.previewBitmap?.takeIf { launcherActivity.backgrounds.previewPending && !state.systemWallpaper && wallpaperFraming }?.let { photo ->
-            PhotoFrameDialog(photo, state, launcherActivity.backgrounds::cancelPreview) { crop, adjust -> launcherActivity.backgrounds.applyPreview(crop, adjust) }
-        }
         if (customizeHome) CustomizeHomeSheet(sample = state.apps.firstOrNull(), style = state.iconStyle, tint = state.iconTint,
             tintFromWallpaper = state.iconTintFromWallpaper, onStyle = { model.setIconStyle(it, state.iconTint) },
             onTintFromWallpaper = { model.setIconTintFromWallpaper(true) },
@@ -2630,7 +2614,6 @@ fun LauncherScreen(
                     picker.targetIndex = index; picker.exactTarget = true; picker.slot = model.nextWidgetSlot(); picker.packageName = null; picker.profileSerial = null
                     sheet = "widgets"
                 }, onWallpaper = { sheet = "settings:wallpaper" },
-                onPhoto = { if (wallpaperFraming) launcherActivity.chooseWallpaperPhoto() else sheet = "settings:wallpaper" },
                 onLook = { customizeHome = true },
                 onCustomize = { sheet = "settings" },
                 onPageOverview = openPageOverview,
@@ -2761,13 +2744,6 @@ fun LauncherScreen(
                 modifier = Modifier.testTag("backup-picker-resume")) { Text(stringResource(R.string.resume)) } },
             dismissButton = { TextButton(onClick = launcherActivity.backups::cancelImport,
                 modifier = Modifier.testTag("backup-picker-cancel")) { Text(stringResource(R.string.cancel)) } })
-        if (launcherActivity.backgrounds.pickerPending && !launcherActivity.backgrounds.loading) AlertDialog(
-            onDismissRequest = {}, dismissible = false, title = { Text(stringResource(R.string.background_photo)) },
-            text = { Text(stringResource(R.string.the_photo_picker_was_interrupted_resume)) },
-            confirmButton = { TextButton(onClick = launcherActivity.backgrounds::choosePhoto,
-                modifier = Modifier.testTag("background-picker-resume")) { Text(stringResource(R.string.resume)) } },
-            dismissButton = { TextButton(onClick = launcherActivity.backgrounds::cancelPendingSelection,
-                modifier = Modifier.testTag("background-picker-cancel")) { Text(stringResource(R.string.cancel)) } })
         // A short confirmation ("Layout backup saved.") is a notice in Home's island, which nothing has to dismiss; a problem,
         // or a long message the person has to read (what a restore did, which widgets to reconnect), keeps its dialog.
         launcherActivity.backups.successMessage?.takeIf { launcherActivity.backups.errorMessage == null && it.length <= SHORT_CONFIRMATION }?.let { message ->

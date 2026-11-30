@@ -92,11 +92,6 @@
         <activity android:name=".DiscoverFeedActivity" android:theme="@style/Theme.Duo.Discover" android:exported="false" android:resizeableActivity="true" />
         <activity android:name=".LiveDiscoverActivity" android:theme="@style/Theme.Duo.LiveDiscover"
             android:exported="false" android:resizeableActivity="true" />
-        <service android:name=".DuneWallpaperService" android:label="@string/label_dune_wallpaper"
-            android:permission="android.permission.BIND_WALLPAPER" android:exported="true">
-            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
-            <meta-data android:name="android.service.wallpaper" android:resource="@xml/dune_wallpaper" />
-        </service>
         <activity android:name=".AssistPickerActivity" android:exported="true"
             android:theme="@style/Theme.Folio.FoldBridge" android:excludeFromRecents="true"
             android:taskAffinity="com.mccal.folio.assist" android:launchMode="singleTask"
@@ -243,17 +238,6 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/json" />
-            </intent-filter>
-        </activity>
-        <!-- Share a photo to Folio to try it as Home's background. SEND only, so Folio does not show up under "Open with"
-             for every picture; Home shows the preview and nothing changes until Set. -->
-        <activity android:name=".WallpaperShareActivity" android:exported="true" android:excludeFromRecents="true"
-            android:theme="@style/Theme.Folio.FoldBridge" android:taskAffinity="com.mccal.folio.wallpaper" android:noHistory="true"
-            android:label="@string/label_wallpaper_import">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
         <!-- A .foliopkg file opened or shared with Folio. It's unsigned, so the Market says so before anything runs. -->

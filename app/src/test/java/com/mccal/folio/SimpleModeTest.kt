@@ -29,7 +29,7 @@ class SimpleModeTest {
         leadingSlots = List(HOME_CELLS) { if (it == 1) "com.e/.E" else null }, minPages = 3,
         island = true, folioPanels = true, swipeDownHome = "SPOTLIGHT", islandEverywhere = true, dockEverywhere = true,
         standBy = true, standByCharging = true, standByTent = true, lockCover = true,
-        pageEffect = PageEffect.CUBE, foldEffect = true, wallpaperMotion = true, addNewAppsToHome = true,
+        pageEffect = PageEffect.CUBE, foldEffect = true, addNewAppsToHome = true,
         haptics = false, searchEngine = "DUCKDUCKGO",
     )
     private val apps = listOf("com.phone/.P", "com.msg/.M", "com.cam/.C")

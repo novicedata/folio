@@ -203,7 +203,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
     onExportLayout: () -> Unit, onImportLayout: () -> Unit, onSaveLayoutToFolder: (String) -> Unit = {},
     appearance: AppearanceState, onAppearanceMode: (AppearanceMode) -> Unit, onAppearanceAccent: (AccentChoice) -> Unit = {},
     onAppearanceManual: (String, Double, Double) -> Unit, onAppearanceDeviceLocation: () -> Unit,
-    onAppearanceClear: () -> Unit, backgrounds: LauncherBackgroundController, homePage: Int = 0,
+    onAppearanceClear: () -> Unit, homePage: Int = 0,
     onShadeSetup: () -> Unit = {},
     onOpenMarket: () -> Unit = {},
     onShowWelcome: () -> Unit = {},
@@ -328,7 +328,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                 CustomizationPage.OVERVIEW -> if (split) {
                     TweakBanner()
                     overviewActions()
-                    MiniHomePreview(backgrounds.previewBitmap, state, 260.dp)
+                    MiniHomePreview(state, 260.dp)
                 } else {
                     // Like iOS Settings: the header gets out of the way while searching.
                     // A short window (a flip's cover screen, a phone on its side) gets the banner as one line and no Home preview, so the
@@ -339,7 +339,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     if (settingsQuery.isNotBlank()) SettingsSearchResults(settingsQuery, onOpen = { page, row -> settingsQuery = ""; SettingsFocus.label = row; if (page == CustomizationPage.FOLD_TWEAK) tweakId = DUET_ID; onPage(page) }, onOpenTweak = { settingsQuery = ""; openTweak(it) })
                     else {
                         overviewActions()
-                        if (!short) MiniHomePreview(backgrounds.previewBitmap, state, 176.dp)
+                        if (!short) MiniHomePreview(state, 176.dp)
                         overviewRows(null, false)
                         }
                 }
@@ -404,8 +404,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         // Beside the text colour it exists for: the scrim is the other half of the same job, for a pale
                         // wallpaper that white text still has to read over.
                         SettingsSwitch(stringResource(R.string.darken_behind_text), state.homeScrim, model::setHomeScrim, "home-scrim-switch")
-                        // Only where it matters: Folio's own pictures are already read, Android's wallpaper needs this.
-                        if (state.systemWallpaper) SmartClockInkRow()
+                        SmartClockInkRow()
                         CardNote(stringResource(R.string.labels_status_page_dots_and_widget_text))
                     }
                     GlassCardSettings(state, model)
@@ -565,7 +564,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                 }
                 CustomizationPage.STATUS, CustomizationPage.ISLAND -> {
-                    if (page == CustomizationPage.STATUS && !split) MiniHomePreview(backgrounds.previewBitmap, state, 210.dp)
+                    if (page == CustomizationPage.STATUS && !split) MiniHomePreview(state, 210.dp)
                     val st = state.statusStyle
                     if (page == CustomizationPage.STATUS) AppIconCard(state, model, onChanged = { model.refresh() })
                     if (page == CustomizationPage.STATUS) SettingsCard(stringResource(R.string.app_icons)) {
@@ -1128,11 +1127,11 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                 CustomizationPage.ICON_ACTIONS -> IconActionsSettingsPage(model.state.collectAsStateWithLifecycle().value.apps, state.iconActions, model::setIconActions, model::setAllIconActions)
                 CustomizationPage.DEVELOPER -> DeveloperPage(onShowBuild = { onClose(); DevBuild.reopen.intValue++ }, onClose = onClose)
                 CustomizationPage.PERMISSIONS -> PermissionsPage(isDefaultHome, onMakeDefault, onShadeSetup)
-                CustomizationPage.THEMES -> ThemesPage(state, model, backgrounds.previewBitmap)
+                CustomizationPage.THEMES -> ThemesPage(state, model)
                 CustomizationPage.FOCUS -> FocusListPage(state, model) { focusId = it; onPage(CustomizationPage.FOCUS_MODE) }
                 CustomizationPage.FOCUS_MODE -> state.focusModes.firstOrNull { it.id == focusId }?.let { FocusModePage(it, state, model) }
                     ?: LaunchedEffect(Unit) { onPage(CustomizationPage.FOCUS) }
-                CustomizationPage.TWEAK, CustomizationPage.LIBRARY_TWEAK, CustomizationPage.FOLD_TWEAK -> TweakFeatures.firstOrNull { it.id == tweakId }?.let { tweak -> TweakPage(tweak, state, model, backgrounds.previewBitmap) }
+                CustomizationPage.TWEAK, CustomizationPage.LIBRARY_TWEAK, CustomizationPage.FOLD_TWEAK -> TweakFeatures.firstOrNull { it.id == tweakId }?.let { tweak -> TweakPage(tweak, state, model) }
                     ?: LaunchedEffect(Unit) { onPage(CustomizationPage.TWEAKS) }
             }
     }
@@ -1211,11 +1210,11 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                 Column(Modifier.weight(1f).edgeFade(bodyScroll).verticalScroll(bodyScroll).padding(bottom = FolioSpace.XL.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FolioSpace.COMPACT.dp)) {
                         // The space beside the list shows what the page changes, drawn from your real Home.
-                        if (page == CustomizationPage.HOME && wide) UnfoldedHomePreview(backgrounds.previewBitmap, state, 200.dp,
+                        if (page == CustomizationPage.HOME && wide) UnfoldedHomePreview(state, 200.dp,
                             // The sliders edit the upright layout when it is separate and chosen, so the preview shows that one.
                             state.presetFor(if (upright && state.portrait != null) LayoutScreen.INNER_UPRIGHT else LayoutScreen.INNER))
                         else if (page == CustomizationPage.HOME || page == CustomizationPage.STATUS)
-                            MiniHomePreview(backgrounds.previewBitmap, state, 240.dp)
+                            MiniHomePreview(state, 240.dp)
                         pageContent(page)
                     }
                 }
@@ -1936,7 +1935,7 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
  * effects, Duet's look, [TweakOptions]), where it runs, then About with Reset and Remove. Everything that depends on
  * the switch is dimmed while it is off ([tweakDependentAlpha]).
  */
-@Composable private fun TweakPage(tweak: TweakFeature, state: LauncherState, model: LauncherModel, previewBitmap: android.graphics.Bitmap? = null) {
+@Composable private fun TweakPage(tweak: TweakFeature, state: LauncherState, model: LauncherModel) {
     TweakPageHeader(tweak)
     // Not installed yet: just what it does and Get, like a package page. Its settings appear once it's installed.
     if (tweak.id !in state.installedTweaks) {
@@ -1955,7 +1954,7 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
     }
     if (tweak.id == "pageEffects") FlipbookEffects(state, model::setPageEffect, model::setPackagedEffect)
     // Duet's look, only while it's on, like the fold settings always were.
-    if (tweak.id == DUET_ID && on) DuetSettings(state, model, previewBitmap)
+    if (tweak.id == DUET_ID && on) DuetSettings(state, model)
     if (tweak.id == STANDBY2_ID && on) StandByVisualSettings(state, model)
     TweakOptionsCard(tweak, state, model, on)
     SettingsCard(stringResource(R.string.use_on)) {
@@ -2023,7 +2022,7 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
 }
 
 /** Themes (after SnowBoard): built-in looks with a live preview, plus saving and importing theme files. */
-@Composable private fun ThemesPage(state: LauncherState, model: LauncherModel, stagedBitmap: android.graphics.Bitmap?) {
+@Composable private fun ThemesPage(state: LauncherState, model: LauncherModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
@@ -2037,7 +2036,7 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
             else { model.applyTheme(theme); undo = true; message = context.getString(R.string.applied, theme.name) }
         }
     }
-    MiniHomePreview(stagedBitmap, state, 220.dp)
+    MiniHomePreview(state, 220.dp)
     SheetGroup {
         FolioTheme.PRESETS.forEachIndexed { index, theme ->
             if (index > 0) MenuDivider()
@@ -2358,10 +2357,11 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
 
 /**
  * Live preview of Home built from real data only: your Home and dock apps (with the current icon shape, pack,
- * tint, badges and live icons), your text, glass and dimming settings, and your background. Android's wallpaper
- * image can't be read by apps, so in that mode the preview uses the wallpaper's own reported colors and says so.
+ * tint, badges and live icons), your text, glass and dimming settings, and your background. The background is
+ * Folio's kept copy of Android's wallpaper, drawn as Home draws it; while no copy is kept, the wallpaper's own
+ * reported colors stand in for the picture and the preview says so.
  */
-@Composable internal fun MiniHomePreview(stagedBitmap: android.graphics.Bitmap?, state: LauncherState,
+@Composable internal fun MiniHomePreview(state: LauncherState,
     previewHeight: androidx.compose.ui.unit.Dp, framed: Boolean = true,
     /** The Side Bar (status, dock and search): off for the second page of an unfolded preview, which has one Side Bar. */
     sideBar: Boolean = true,
@@ -2371,10 +2371,9 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
     page: Int = LocalPreviewPage.current,
     /** Off when the caller draws the picture itself (the full-screen wallpaper preview), so only Home's own parts are drawn. */
     background: Boolean = true) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val backgroundRevision = LauncherBackgroundCache.revision.intValue
-    val committedBitmap = remember(backgroundRevision) { cachedLauncherBackground(context) }
-    val bitmap = stagedBitmap ?: committedBitmap
+    // Whether Folio's kept copy of the wallpaper is in hand: the preview draws it through DuneWallpaper, like Home.
+    val copyRevision = SystemWallpaperCache.revision.intValue
+    val copyInHand = remember(copyRevision) { SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } != null }
     val apps = remember(state.apps) { state.apps.associateBy { it.id } }
     val tone = LocalWallpaperTone.current
     val ink = homeInkFor(state.homeInk, tone.prefersDarkText)
@@ -2408,16 +2407,13 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
             .testTag("customization-home-preview").clearedDescription(R.string.preview_of_home), contentAlignment = Alignment.Center) {
             Box(Modifier.requiredSize(refW.dp, refH.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
                 if (background) {
-                if (state.systemWallpaper) Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
+                if (copyInHand) DuneWallpaper()
+                else Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
                     androidx.compose.ui.graphics.Color(tone.primary ?: 0xFF5A6B78.toInt()), androidx.compose.ui.graphics.Color(tone.secondary ?: tone.primary ?: 0xFF2E3A42.toInt())))))
-                else {
-                    DuneWallpaper()
-                    bitmap?.let { Image(it.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
-                }
                 val previewDim = if (state.dimWallpaperDark && basePalette.dark) .3f else 0f
                 if (previewDim > 0f) Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = previewDim)))
-                // Drawn over the background rather than inside it, because the preview lays the chosen photo over the
-                // background; on Home the same scrim is baked into the background's cached layer.
+                // Drawn over the background rather than inside it; on Home the same scrim is baked into the
+                // background's cached layer.
                 HomeScrim.of(state.homeScrim, ink.dark, previewDim).let { if (it.draws) Box(Modifier.matchParentSize().homeScrim(it)) }
                 }
                 CompositionLocalProvider(LocalHomeInk provides ink, LocalDuoPalette provides basePalette.copy(glass = glass), LocalHomeIconSize provides geometry.iconSize) {
@@ -2480,12 +2476,12 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
             }
         }
         }
-        if (framed && state.systemWallpaper) CardNote(stringResource(R.string.colors_from_your_android_wallpaper_apps), Modifier.padding(top = FolioSpace.SNUG.dp))
+        if (framed && !copyInHand) CardNote(stringResource(R.string.colors_from_your_android_wallpaper_apps), Modifier.padding(top = FolioSpace.SNUG.dp))
     }
 }
 
 /** Drag to see the fold effect at your Intensity without folding: two Home pages side by side, like the open screen. */
-@Composable private fun FoldEffectPreview(state: LauncherState, bitmap: android.graphics.Bitmap?,
+@Composable private fun FoldEffectPreview(state: LauncherState,
     /** Where to keep a copy of the clean Home pair, so Duet's style tiles can draw it instead of building their own. */
     record: DuetHome? = null) {
     var fold by rememberSaveable { mutableFloatStateOf(.5f) }
@@ -2503,8 +2499,8 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
                     if (record.size != record.layer.size) record.size = record.layer.size
                 } else Modifier)) {
                 // Two Home pages with one Side Bar, on the right (on the left in left-handed layouts), like the open Fold.
-                MiniHomePreview(bitmap, state, 150.dp, framed = false, sideBar = state.leftHanded, page = 0)
-                MiniHomePreview(bitmap, state, 150.dp, framed = false, sideBar = !state.leftHanded, page = 0)
+                MiniHomePreview(state, 150.dp, framed = false, sideBar = state.leftHanded, page = 0)
+                MiniHomePreview(state, 150.dp, framed = false, sideBar = !state.leftHanded, page = 0)
             }
         }
     }
@@ -2516,11 +2512,11 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
  * Duet's own settings: the preview, the style picker and the sliders that adjust the style (DuetOptions). Frost is
  * hidden for a style with none and Tilt for a style that doesn't tilt, rather than shown greyed out.
  */
-@Composable private fun DuetSettings(state: LauncherState, model: LauncherModel, bitmap: android.graphics.Bitmap?) {
+@Composable private fun DuetSettings(state: LauncherState, model: LauncherModel) {
     val duet = state.duet
     val look = duet.look
     val home = DuetHome(androidx.compose.ui.graphics.rememberGraphicsLayer())
-    SettingsCard(stringResource(R.string.preview)) { FoldEffectPreview(state, bitmap, home) }
+    SettingsCard(stringResource(R.string.preview)) { FoldEffectPreview(state, home) }
     SettingsCard(stringResource(R.string.duet_style)) {
         // Three to a row on the cover screen, all five across when there's room; a short last row keeps tile widths.
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -2553,7 +2549,7 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
             model.setDuet(duet.copy(frost = 1f, darkening = 1f, perspective = 1f)) }
     }
     // Android's wallpaper is the system's to draw: only with All files access can Duet blur it with the fold.
-    if (state.systemWallpaper && look.clip && android.os.Build.VERSION.SDK_INT >= 33) SettingsCard(stringResource(R.string.duet_wallpaper_title)) { PhoneWallpaperAccessRows() }
+    if (look.clip && android.os.Build.VERSION.SDK_INT >= 33) SettingsCard(stringResource(R.string.duet_wallpaper_title)) { PhoneWallpaperAccessRows() }
     SettingsCard(stringResource(R.string.duet_direction)) {
         IosSegmented(com.mccal.folio.duet.DuetDirection.entries.map { it to stringResource(it.label) }, duet.plays,
             { model.setDuet(duet.copy(direction = it.id)) }, Modifier.padding(vertical = FolioSpace.SNUG.dp), tag = "duet-direction")
@@ -3315,15 +3311,15 @@ private class DuetHome(val layer: androidx.compose.ui.graphics.layer.GraphicsLay
 }
 
 /** The open Fold for the Inner tab: two Home pages with one Side Bar, laid out with the inner screen's settings. */
-@Composable private fun UnfoldedHomePreview(bitmap: android.graphics.Bitmap?, state: LauncherState, height: androidx.compose.ui.unit.Dp, preset: LayoutPreset = state.expanded) {
+@Composable private fun UnfoldedHomePreview(state: LauncherState, height: androidx.compose.ui.unit.Dp, preset: LayoutPreset = state.expanded) {
     val corner = 18.dp
     val bezel = 5.dp
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Row(Modifier.clip(RoundedCornerShape(corner + bezel)).background(FolioColors.PreviewBezel)
             .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = .2f), RoundedCornerShape(corner + bezel)).padding(bezel)
             .clip(RoundedCornerShape(corner)).clearedDescription(R.string.preview_of_home_on_the_inner_screen)) {
-            MiniHomePreview(bitmap, state, height, framed = false, sideBar = state.leftHanded, preset = preset)
-            MiniHomePreview(bitmap, state, height, framed = false, sideBar = !state.leftHanded, preset = preset)
+            MiniHomePreview(state, height, framed = false, sideBar = state.leftHanded, preset = preset)
+            MiniHomePreview(state, height, framed = false, sideBar = !state.leftHanded, preset = preset)
         }
     }
 }

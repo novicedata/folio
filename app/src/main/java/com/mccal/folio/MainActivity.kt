@@ -57,8 +57,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var widgets: WidgetController
     internal lateinit var backups: BackupController
         private set
-    internal lateinit var backgrounds: LauncherBackgroundController
-        private set
     private val homeRequests = mutableIntStateOf(0)
     /** True when the Home press that made [homeRequests] count up found Folio already in front, with no overlay of its own open. */
     private val homeFromFront = mutableStateOf(false)
@@ -112,7 +110,7 @@ class MainActivity : ComponentActivity() {
         // The wallpaper theme must be chosen before the window exists (switching to it starts the screen again).
         // A copy of that wallpaper kept on disk is drawn by Folio instead, so the window is built opaque for it:
         // the original showing through as well would double the picture.
-        if (usesSystemWallpaper(this) && !wallpaperCopyKept(this)) setTheme(R.style.Theme_Duo_Wallpaper)
+        if (!wallpaperCopyKept(this)) setTheme(R.style.Theme_Duo_Wallpaper)
         intent.dropUnreadableExtras() // an extra from another app that Folio cannot unpack must not crash Home
         super.onCreate(savedInstanceState)
         FolioMotion.initialize(this)
@@ -131,7 +129,7 @@ class MainActivity : ComponentActivity() {
         // Updates staged by the daily refresh while Folio was not running go in a little after start, once Home is up.
         if (MarketAutoUpdate.enabled(this)) lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             kotlinx.coroutines.delay(20_000)
-            runCatching { MarketAutoUpdate.applyStaged(applicationContext, MarketSession(applicationContext, ModelLauncher(model, applicationContext))) }
+            runCatching { MarketAutoUpdate.applyStaged(applicationContext, MarketSession(applicationContext, ModelLauncher(model))) }
         }
         // USER_PRESENT is a protected system broadcast delivered to runtime receivers.
         androidx.core.content.ContextCompat.registerReceiver(this, unlockReceiver, android.content.IntentFilter(Intent.ACTION_USER_PRESENT),
@@ -154,9 +152,6 @@ class MainActivity : ComponentActivity() {
         backups = BackupController(this, model, widgets) { active ->
             LiveDiscover.setExternalResultPending(this, "main", "layout-backup", active)
         }.also { it.restore() }
-        backgrounds = LauncherBackgroundController(this) { active ->
-            LiveDiscover.setExternalResultPending(this, "main", "launcher-background", active)
-        }
         status = DeviceStatusMonitor(this).also { lifecycle.addObserver(it) }
         lifecycle.addObserver(IslandEvents.Observer(this))
         PrivateRecording.load(this)
@@ -174,7 +169,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && takeMarketLink(intent)) settingsRequests.intValue++
         intent.removeExtra("duo_destination")
         // A recreated activity (rotation, fold, process restart) keeps the pending alert; the launch intent is used once.
-        if (savedInstanceState == null) { takeSharedTheme(intent); takeSharedWallpaper(intent) }
+        if (savedInstanceState == null) { takeSharedTheme(intent) }
         else sharedTheme.value = savedInstanceState.getString(PENDING_THEME)?.let(FolioTheme::fromJson)
         setContent {
             val savedState = model.state.collectAsStateWithLifecycle().value
@@ -277,7 +272,7 @@ class MainActivity : ComponentActivity() {
             val panelOpen = topPanel.value != null
             // A picture is on its way (the same early exits as the capture below), so the panel shows frosted glass until it arrives.
             val panelStandIn = (panelOpen || panelSession) && panelBackdrop == null && !panelSnapshotFailed && !SafeMode.active &&
-                !(state.systemWallpaper && !copyInHand && this@MainActivity.showsWallpaper) &&
+                !(!copyInHand && this@MainActivity.showsWallpaper) &&
                 panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null, SafeMode.active)
             androidx.compose.runtime.LaunchedEffect(panelOpen) {
                 if (!panelOpen) return@LaunchedEffect
@@ -285,7 +280,7 @@ class MainActivity : ComponentActivity() {
                 // With Android's own wallpaper showing through, Home's layer is transparent around its icons and text: a picture of it would
                 // let the sharp Home show through, so that case keeps the live blur. A kept copy is drawn into the
                 // layer instead, so a picture of the layer holds the background like any other case.
-                if (state.systemWallpaper && !copyInHand && this@MainActivity.showsWallpaper) { panelSnapshotFailed = true; return@LaunchedEffect }
+                if (!copyInHand && this@MainActivity.showsWallpaper) { panelSnapshotFailed = true; return@LaunchedEffect }
                 // Safe Mode takes no pictures at all: the live blur stands in, as when a picture cannot be made.
                 if (SafeMode.active) { panelSnapshotFailed = true; return@LaunchedEffect }
                 if (!panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null, SafeMode.active)) return@LaunchedEffect
@@ -363,7 +358,7 @@ class MainActivity : ComponentActivity() {
             val badgeCounts = androidx.compose.runtime.remember(postedBadges, seenBadges) { BadgesWhenOpened.visible(postedBadges, seenBadges) }
             if (clearsBadgesWhenOpened) androidx.compose.runtime.LaunchedEffect(postedBadges) { model.trimBadgesSeen(postedBadges) }
             androidx.compose.runtime.SideEffect { latestNotifications = notificationItems }
-            val wallpaperTone = rememberWallpaperTone(state.systemWallpaper, LocalDuoPalette.current.dark)
+            val wallpaperTone = rememberWallpaperTone()
             // Re-read on every resume so turning Remove animations on/off applies without restarting.
             val reduceMotionState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(reduceMotionEnabled(this@MainActivity)) }
             androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { reduceMotionState.value = reduceMotionEnabled(this@MainActivity); onPauseOrDispose { } }
@@ -739,52 +734,12 @@ class MainActivity : ComponentActivity() {
         sharedTheme.value = raw.takeIf { it.length <= ThemeImportActivity.MAX_BYTES }?.let(FolioTheme::fromJson)
     }
 
-    /**
-     * A photo shared to Folio (WallpaperShareActivity): shown in the Wallpaper page's preview, with one Set. Any app can start
-     * Home with this extra, so the link is checked again and nothing is applied until Set. Showing the preview needs Folio's own
-     * background, so it switches to that and puts Android's wallpaper back if the photo is cancelled or cannot be read.
-     */
-    private fun takeSharedWallpaper(intent: Intent?) {
-        val raw = intent?.getStringExtra(WallpaperShareActivity.EXTRA_PHOTO) ?: return
-        intent.removeExtra(WallpaperShareActivity.EXTRA_PHOTO)
-        val uri = raw.takeIf { it.length <= 2_048 }?.let(Uri::parse)?.takeIf { WallpaperShareActivity.acceptable(it, packageName) } ?: return
-        val wasSystem = showsWallpaper
-        // The saved state may still be loading on a cold start, and a change made before it lands would be lost, so the
-        // setting waits for Home to be ready. The window itself is switched at once.
-        fun choose(system: Boolean) {
-            applyWallpaperWindow(system)
-            lifecycleScope.launch { model.state.first { it.homeReady }; model.setSystemWallpaper(system) }
-        }
-        if (wasSystem) choose(false)
-        backgrounds.stageSharedPhoto(uri, if (wasSystem) ({ choose(true) }) else null)
-        // The framing screen opens over Home; only without it does the Wallpaper page's own preview need to be showing.
-        if (!FeatureGate.WALLPAPER_PREVIEW.isOpen(this)) {
-            SettingsLink.page = CustomizationPage.WALLPAPER
-            settingsRequests.intValue++
-        }
-    }
-
-    /**
-     * The Edit menu's Wallpaper Photo row: the photo picker straight away, then the framing screen over Home. Like a shared photo, it
-     * shows Folio's own background for the preview, and puts Android's wallpaper back if the picker or the framing is cancelled.
-     */
-    fun chooseWallpaperPhoto() {
-        val wasSystem = showsWallpaper
-        fun choose(system: Boolean) {
-            applyWallpaperWindow(system)
-            lifecycleScope.launch { model.state.first { it.homeReady }; model.setSystemWallpaper(system) }
-        }
-        if (wasSystem) choose(false)
-        backgrounds.choosePhotoWith(if (wasSystem) ({ choose(true) }) else null)
-    }
-
     override fun onNewIntent(intent: Intent) {
         intent.dropUnreadableExtras()
         super.onNewIntent(intent)
 
         setIntent(intent)
         takeSharedTheme(intent)
-        takeSharedWallpaper(intent)
         FoldRenderExperiment.onNewIntent(this, intent)
         updateDefaultHome()
         if (intent.getStringExtra("duo_destination") == "search") searchRequests.intValue++

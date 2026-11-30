@@ -100,11 +100,11 @@ class DuoApplication : Application() {
      * way. So the tighter foreground levels are deliberately not handled here.
      *
      * Nothing is recycled, only let go of. A canvas or a RenderThread frame may still be drawing this bitmap, and
-     * [LauncherBackgroundCache] leaves collection to the garbage collector for that reason.
+     * [SystemWallpaperCache] leaves collection to the garbage collector for that reason.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN) LauncherBackgroundCache.changed(null)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) SystemWallpaperCache.changed(null)
     }
 }
 
@@ -394,9 +394,9 @@ private fun DiscoverDock(state: LauncherState, status: DeviceStatus, fullSize: S
     val preset = state.presetFor(layoutScreenFor(fullWidth, fullSize.height / density.density, classScale))
     val apps = remember(state.apps) { state.apps.associateBy { it.id } }
     val progress = DiscoverMotion.progress.floatValue
-    val backgroundRevision = LauncherBackgroundCache.revision.intValue
+    val backgroundRevision = SystemWallpaperCache.revision.intValue
     val backgroundPhoto = remember(backgroundRevision) {
-        LauncherBackgroundCache.bitmap?.takeUnless { it.isRecycled }?.asImageBitmap()
+        SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled }?.asImageBitmap()
     }
     DiscoverMotion.pageWidth = (fullWidth - preset.dockWidth - 28f) * density.density
     Box(Modifier.fillMaxSize().testTag("discover-chrome").semantics { testTagsAsResourceId = true }) {

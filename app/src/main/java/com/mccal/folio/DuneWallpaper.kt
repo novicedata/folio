@@ -1,16 +1,7 @@
 package com.mccal.folio
 
-import androidx.core.content.edit
 import kotlinx.coroutines.flow.conflate
 
-import android.service.wallpaper.WallpaperService
-import android.view.SurfaceHolder
-import android.content.SharedPreferences
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.Animatable
@@ -27,51 +18,38 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 
 /**
- * Folio's own background: the picture chosen in Settings, or a plain surface when there is none. A kept copy of
- * Android's wallpaper (see [SystemWallpaperCopyKeeper]) is drawn ahead of it, as that is the wallpaper actually
- * behind Home; the chosen picture remains what is drawn when no copy is kept.
+ * Home's background: the kept copy of Android's wallpaper (see [SystemWallpaperCopyKeeper]). Folio has no
+ * background picture of its own any more: while a copy is kept, this draws it; while none is kept, Android's
+ * wallpaper itself shows through Home's window and LauncherScreen composes this only for the window that
+ * cannot show it, where the flat surface below is the guard against a smeared frame (#12, #35).
  *
- * Pass [scrim] to darken the top and bottom for the text above (Settings > Wallpaper > Darken behind text): it is
- * drawn into the same cached layer as the background, so it costs nothing per frame.
+ * Pass [scrim] to darken the top and bottom for the text above (the Home scrim setting): it is drawn into the
+ * same cached layer as the background, so it costs nothing per frame.
  *
- * **There is no drift here any more.** Folio used to slide its own background a little as pages moved, which was
- * free while the background was a scene drawn in code: it could be drawn at any width. A picture cannot, so the
- * extra width had to come out of the picture's own pixels, and on the Fold8's inner screen that scaled the print
- * Folio ships up by 1.60x and showed less than a third of it. Android's own wallpaper still drifts, because the
- * system moves that one and can size it accordingly. See [SystemWallpaperParallax].
+ * **There is no drift here any more.** A picture cannot be drawn at any width the way a scene drawn in code
+ * could: the extra width had to come out of the picture's own pixels, and on the Fold8's inner screen that
+ * scaled the picture up by 1.60x and showed less than a third of it. Android's own wallpaper still drifts,
+ * because the system moves that one and can size it accordingly. See [SystemWallpaperParallax].
  */
 @Composable
 internal fun DuneWallpaper(modifier: Modifier = Modifier, scrim: HomeScrim = HomeScrim.None) {
     val palette = LocalDuoPalette.current
     val context = LocalContext.current.applicationContext
-    // The copy of Android's wallpaper rides the same revision as Folio's own background, so a copy arriving, or a
-    // wallpaper change replacing it, fades in through the same machinery below. The copy is the material first:
-    // it is the wallpaper actually behind Home. Folio's own picture is what is drawn when no copy is kept.
-    val revision = LauncherBackgroundCache.revision.intValue + SystemWallpaperCache.revision.intValue
-    val initial = remember(revision) {
-        SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled }
-            ?: LauncherBackgroundCache.bitmap?.takeUnless { it.isRecycled }
-    }
+    // The copy of Android's wallpaper is the only material: a copy arriving, or a wallpaper change replacing
+    // it, fades in through the machinery below.
+    val revision = SystemWallpaperCache.revision.intValue
+    val initial = remember(revision) { SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } }
     val photo = produceState(initialValue = initial, key1 = context, key2 = revision) {
-        value = withContext(Dispatchers.IO) { loadSystemWallpaperCopy(context) ?: loadLauncherBackground(context) }
+        value = withContext(Dispatchers.IO) { loadSystemWallpaperCopy(context) }
     }.value
     // A new picture arriving after this one was first drawn fades in over the old one (iOS does the same when the wallpaper is set).
     // The first picture of a cold start, found while the screen is already up, just appears: nothing was there to fade from.
@@ -102,11 +80,10 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier, scrim: HomeScrim = Hom
         .homeScrim(scrim)) {
         // Read here, in the draw phase, so the fade redraws this layer and nothing else (DYN-16).
         val progress = fade.value.coerceIn(0f, 1f)
-        // A copy of Android's wallpaper is placed where Android places it: cover, centred vertically, and across
-        // the spare width at the parallax position (drawPhoneWallpaper's formula, through drawLauncherBackground's
-        // fraction). Folio's own picture keeps the centred crop it has always had. The layers under a fade share
-        // the incoming picture's placement for the fade's length.
-        val horizontalFraction = if (photo != null && photo === SystemWallpaperCache.bitmap) WallpaperPlacement.fraction else .5f
+        // The copy is placed where Android places its wallpaper: cover, centred vertically, and across the
+        // spare width at the parallax position (drawPhoneWallpaper's formula, through drawLauncherBackground's
+        // fraction). The layers under a fade share the incoming picture's placement for the fade's length.
+        val horizontalFraction = WallpaperPlacement.fraction
         if (progress < 1f) {
             drawLauncherBackground(settled?.takeUnless { it.isRecycled }?.asImageBitmap(), palette.dark, horizontalFraction = horizontalFraction)
             layers.under.forEach { (bitmap, strength) -> if (!bitmap.isRecycled) drawLauncherBackground(bitmap.asImageBitmap(), palette.dark, alpha = strength, horizontalFraction = horizontalFraction) }
@@ -136,15 +113,15 @@ internal class BackgroundLayers<T : Any> {
     }
 }
 
-/** The flat surface Home draws with no picture chosen, in dark and in light appearance. Automatic ink reads these (see [flatBackgroundTone]). */
+/** The flat surface drawn when there is no picture at all, in dark and in light appearance. */
 internal val FLAT_BACKGROUND_DARK = Color(0xFF0B0B0C)
 internal val FLAT_BACKGROUND_LIGHT = Color(0xFFE9E9EC)
 
 internal fun DrawScope.drawLauncherBackground(photo: ImageBitmap?, dark: Boolean = false, alpha: Float = 1f, horizontalFraction: Float = .5f) {
     if (photo == null || photo.width <= 0 || photo.height <= 0) {
-        // No picture chosen. A flat surface rather than a scene: DES-2a says Folio does not draw backgrounds, and
-        // this is the absence of one. It still has to be opaque, because Home's window is see-through and a window
-        // with nothing behind it keeps showing the frame before (#12, #35).
+        // No picture. A flat surface rather than a scene: DES-2a says Folio does not draw backgrounds, and
+        // this is the absence of one. It still has to be opaque, because a see-through window with nothing
+        // behind it keeps showing the frame before (#12, #35).
         drawRect(if (dark) FLAT_BACKGROUND_DARK else FLAT_BACKGROUND_LIGHT, alpha = alpha)
         return
     }
@@ -170,112 +147,6 @@ internal fun DrawScope.drawLauncherBackground(photo: ImageBitmap?, dark: Boolean
         dstSize = IntSize(destinationWidth, destinationHeight),
         alpha = alpha,
     )
-}
-
-/** Folio's chosen background as the phone's wallpaper. Rendered on surface changes: no animation loop. */
-class DuneWallpaperService : WallpaperService() {
-    override fun onCreateEngine(): Engine = DuneEngine()
-
-    inner class DuneEngine : Engine(), SharedPreferences.OnSharedPreferenceChangeListener {
-        private val painter = CanvasDrawScope()
-        private val appearance = AppearanceStore(this@DuneWallpaperService)
-        private val appearancePrefs = getSharedPreferences("appearance", MODE_PRIVATE)
-        private val backgroundPrefs = launcherBackgroundPreferences(this@DuneWallpaperService)
-        private val loader = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        private var photo: ImageBitmap? = cachedLauncherBackground(this@DuneWallpaperService)?.asImageBitmap()
-        private var photoLoad = 0
-        private var photoLoading = false
-        private var photoFailed = false
-        private var visible = false
-        private var timeReceiverRegistered = false
-        private val timeReceiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                if (visible) { appearance.reloadFromPreferences(systemDark()); render(surfaceHolder) }
-            }
-        }
-        private fun registerTimeReceiver() {
-            if (timeReceiverRegistered) return
-            ContextCompat.registerReceiver(this@DuneWallpaperService, timeReceiver, IntentFilter().apply {
-                addAction(Intent.ACTION_TIME_TICK)
-                addAction(Intent.ACTION_TIME_CHANGED)
-                addAction(Intent.ACTION_TIMEZONE_CHANGED)
-                addAction(Intent.ACTION_DATE_CHANGED)
-                addAction(Intent.ACTION_CONFIGURATION_CHANGED)
-            }, ContextCompat.RECEIVER_NOT_EXPORTED)
-            timeReceiverRegistered = true
-        }
-        private fun unregisterTimeReceiver() {
-            if (!timeReceiverRegistered) return
-            unregisterReceiver(timeReceiver)
-            timeReceiverRegistered = false
-        }
-        override fun onSurfaceCreated(holder: SurfaceHolder) { super.onSurfaceCreated(holder); appearance.reloadFromPreferences(systemDark()); render(holder) }
-        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-            super.onSurfaceChanged(holder, format, width, height); appearance.reloadFromPreferences(systemDark()); render(holder)
-        }
-        override fun onVisibilityChanged(visible: Boolean) {
-            this.visible = visible
-            if (visible) {
-                photoLoad++
-                photoLoading = false
-                photoFailed = false
-                photo = cachedLauncherBackground(this@DuneWallpaperService)?.asImageBitmap()
-                appearancePrefs.registerOnSharedPreferenceChangeListener(this)
-                backgroundPrefs.registerOnSharedPreferenceChangeListener(this)
-                registerTimeReceiver()
-                appearance.reloadFromPreferences(systemDark()); render(surfaceHolder)
-            } else {
-                appearancePrefs.unregisterOnSharedPreferenceChangeListener(this)
-                backgroundPrefs.unregisterOnSharedPreferenceChangeListener(this)
-                unregisterTimeReceiver()
-            }
-        }
-        override fun onDestroy() {
-            photoLoad++
-            loader.cancel()
-            unregisterTimeReceiver()
-            appearancePrefs.unregisterOnSharedPreferenceChangeListener(this)
-            backgroundPrefs.unregisterOnSharedPreferenceChangeListener(this)
-            super.onDestroy()
-        }
-        override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
-            if (sharedPreferences === backgroundPrefs) {
-                photoLoad++
-                photo = cachedLauncherBackground(this@DuneWallpaperService)?.asImageBitmap()
-                photoLoading = false
-                photoFailed = false
-            }
-            if (visible) { appearance.reloadFromPreferences(systemDark()); render(surfaceHolder) }
-        }
-        private fun systemDark() = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
-        private fun render(holder: SurfaceHolder) {
-            if (!holder.surface.isValid) return
-            if (launcherBackgroundEnabled(this@DuneWallpaperService) && photo == null && !photoFailed) {
-                if (photoLoading) return
-                photoLoading = true
-                val request = ++photoLoad
-                loader.launch {
-                    val loaded = withContext(Dispatchers.IO) { loadLauncherBackground(this@DuneWallpaperService) }
-                    if (request == photoLoad) {
-                        photoLoading = false
-                        photo = loaded?.asImageBitmap()
-                        photoFailed = loaded == null
-                        if (visible) render(holder)
-                    }
-                }
-                return
-            }
-            if (!launcherBackgroundEnabled(this@DuneWallpaperService)) { photo = null; photoFailed = false }
-            val canvas = try { holder.lockCanvas() } catch (_: IllegalArgumentException) { null } ?: return
-            try {
-                painter.draw(Density(resources.displayMetrics.density), LayoutDirection.Ltr,
-                    androidx.compose.ui.graphics.Canvas(canvas), Size(canvas.width.toFloat(), canvas.height.toFloat())) {
-                        drawLauncherBackground(photo, appearance.state.dark)
-                    }
-            } finally { holder.unlockCanvasAndPost(canvas) }
-        }
-    }
 }
 
 /**
@@ -331,46 +202,12 @@ internal fun SystemWallpaperParallax(pager: androidx.compose.foundation.pager.Pa
 private const val MIN_PARALLAX_SPAN = 4
 
 /**
- * Switches Home between Android's wallpaper and Folio's own background.
- *
- * Turning it on needs the window itself, not just a flag on it: `android:windowShowWallpaper` belongs to the theme
- * the window was built from, and a window built opaque shows the wallpaper only through the relayout before covering
- * it again, which looked like the wallpaper flashing up and vanishing. The setting is saved here, at once, and
- * [MainActivity] picks the wallpaper theme from it, so starting the screen again is what actually turns it on.
- *
- * Turning it off needs no restart: an opaque background over the same window hides the wallpaper, as it always did.
- */
-/**
- * The activity behind a context. Compose inside a sheet or dialog hands out a wrapper rather than the activity, so
- * `context as? Activity` there is null and whatever it guarded silently never happens.
- */
-internal tailrec fun android.content.Context.asActivity(): android.app.Activity? = when (this) {
-    is android.app.Activity -> this
-    is android.content.ContextWrapper -> baseContext.asActivity()
-    else -> null
-}
-
-internal fun android.app.Activity.applyWallpaperWindow(system: Boolean) {
-    // Saved here and on its own before the screen starts again: the full state save can be held back (a first run
-    // still loading its apps), and the new window is built from what's saved. apply() is enough, since the new screen
-    // runs in this process and reads the same preferences in memory.
-    getSharedPreferences(SettingKeys.PREFS, 0).edit { putBoolean(SettingKeys.SYSTEM_WALLPAPER, system) }
-    if (system && !showsWallpaper) { startAgain(); return }
-    val background = if (system) android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
-        else obtainStyledAttributes(R.style.Theme_Duo, intArrayOf(android.R.attr.windowBackground)).let { it.getDrawable(0).also { _ -> it.recycle() } }
-    window.setBackgroundDrawable(background)
-    if (system) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-    else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-}
-
-/**
- * Covers the window so Android's wallpaper no longer shows through it, without touching the setting: a kept
- * copy of that wallpaper has arrived (SystemWallpaperCopy.kt) and Home draws the copy itself, so the original
- * showing through as well would double the picture. The same move as turning the setting off — an opaque
- * background over the window hides the wallpaper, and hiding never needed the screen to start again — minus
- * the saved switch: the setting still says Android's wallpaper, and if a copy is ever not kept, the next start
- * picks the wallpaper theme from that setting again (MainActivity reads [wallpaperCopyKept] alongside it).
- * Nothing in a process turns this back: a copy in hand is never let go of, so the flag cannot flap.
+ * Covers the window so Android's wallpaper no longer shows through it: a kept copy of that wallpaper has
+ * arrived (SystemWallpaperCopy.kt) and Home draws the copy itself, so the original showing through as well
+ * would double the picture. An opaque background over the window hides the wallpaper where it stands, with
+ * no restart. Nothing in a process turns this back: a copy in hand is never let go of, so the flag cannot
+ * flap. If a copy is ever not kept at a later start, the theme choice brings the original back then
+ * (MainActivity reads [wallpaperCopyKept]).
  */
 internal fun android.app.Activity.hideWallpaperForCopy() {
     val background = obtainStyledAttributes(R.style.Theme_Duo, intArrayOf(android.R.attr.windowBackground)).let { it.getDrawable(0).also { _ -> it.recycle() } }
@@ -379,26 +216,15 @@ internal fun android.app.Activity.hideWallpaperForCopy() {
 }
 
 /**
- * A new instance of this screen, with a new window. Not `recreate()`: Android keeps the old window across it, and a
- * window first made opaque stays opaque to the screen even after it asks for the wallpaper, so the wallpaper never
- * showed and every swipe piled onto the last frame (#12, #35). The same intent, so Settings opens again on top.
+ * Whether this window actually shows Android's wallpaper behind it.
  */
-private fun android.app.Activity.startAgain() {
-    startActivity(android.content.Intent(intent).addFlags(
-        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
-    finish()
-}
-
-/** Whether this window actually shows Android's wallpaper behind it, whatever the setting says. */
 internal val android.app.Activity.showsWallpaper: Boolean
     get() = window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER != 0
 
-/** Whether Home shows Android's wallpaper (read straight from saved state: needed before the activity's window exists). */
-internal fun usesSystemWallpaper(context: android.content.Context): Boolean = runCatching {
-    val prefs = context.getSharedPreferences(SettingKeys.PREFS, 0)
-    if (prefs.contains(SettingKeys.SYSTEM_WALLPAPER)) return@runCatching prefs.getBoolean(SettingKeys.SYSTEM_WALLPAPER, false)
-    org.json.JSONObject(prefs.getString(SettingKeys.STATE, "{}") ?: "{}").optBoolean("systemWallpaper", false)
-}.getOrDefault(false)
-
-/** Once per process: the window is rebuilt at most once to match the setting, so a mismatch can never loop. */
-internal object WallpaperWindowRepair { var tried = false }
+/**
+ * Whether Android's wallpaper itself is what shows behind Folio's windows: no copy of it is kept, so Folio
+ * draws no background of its own and the original shows through. Asked before Home composes (MainActivity's
+ * theme choice, the Discover windows), so it reads the copy's standing, disk included, through
+ * [wallpaperCopyKept].
+ */
+internal fun usesSystemWallpaper(context: android.content.Context): Boolean = !wallpaperCopyKept(context)

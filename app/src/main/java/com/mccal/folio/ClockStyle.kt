@@ -427,9 +427,9 @@ internal fun shouldSampleClockInk(foregroundVisible: Boolean, covered: Boolean, 
  * Samples the picture under [box] (fractions of the whole background, 0..1) whenever the background or the box
  * changes. With Android's own wallpaper behind Home ([WallpaperTone.fromAndroid]), whose pixels no app can read, it is
  * built from the wallpaper's main colors instead ([clockSampleFromTone]), from the same tone Home's ink uses, so it
- * follows the wallpaper and is there on the first frame. Whether that is the case comes from the user's setting, never
- * from whether a Folio picture is saved: switching to Android's wallpaper keeps the picture for later, and reading it
- * then sampled a picture nobody could see (the Fold8 check of #353).
+ * follows the wallpaper and is there on the first frame. A tone that is not Android's (a preview or a test providing
+ * its own) falls back to sampling Folio's kept copy of the wallpaper directly: the copy is the picture actually
+ * behind Home, so its pixels are the right ones to judge the clock against.
  */
 @Composable
 internal fun rememberClockInkSample(box: Rect, enabled: Boolean, windowAspect: Float = 0f): ClockInkSample? {
@@ -454,12 +454,12 @@ internal fun rememberClockInkSample(box: Rect, enabled: Boolean, windowAspect: F
         }
         return if (enabled && smart) measured?.let { withMeasuredUnder(estimate, it) } ?: estimate else estimate
     }
-    val revision = LauncherBackgroundCache.revision.intValue
+    val revision = SystemWallpaperCache.revision.intValue
     var sample by remember { mutableStateOf<ClockInkSample?>(null) }
     LaunchedEffect(box, revision, enabled, windowAspect) {
         if (!enabled || box.isEmpty) { sample = null; return@LaunchedEffect }
         sample = withContext(Dispatchers.Default) {
-            val bitmap = loadLauncherBackground(context) ?: return@withContext null
+            val bitmap = loadSystemWallpaperCopy(context) ?: return@withContext null
             runCatching { sampleClockRegion(bitmap, box, windowAspect) }.getOrNull()
         }
     }
@@ -507,7 +507,7 @@ internal fun ClockEditBar(
         else Rect(bounds.left / window.width, bounds.top / window.height, bounds.right / window.width, bounds.bottom / window.height)
     }
     val tone = LocalWallpaperTone.current
-    val systemWallpaper = tone.fromAndroid
+    val androidWallpaper = tone.fromAndroid
     val sample = rememberClockInkSample(fraction, enabled = true, windowAspect = if (window.height > 0) window.width.toFloat() / window.height else 0f)
     var s by remember(slot) { mutableStateOf(style.orDefault()) }
     var fine by remember(slot) { mutableStateOf(false) }
@@ -561,7 +561,7 @@ internal fun ClockEditBar(
         // Android can share no colors for its wallpaper (some live wallpapers, or just after a restart): then there is
         // nothing to tint with, and the note says so rather than leaving two dots unexplained.
         // The note also says which source the colors came from: the wallpaper's own, or the phone's theme colors.
-        if (systemWallpaper) Text(stringResource(when (tone.colorSource()) {
+        if (androidWallpaper) Text(stringResource(when (tone.colorSource()) {
             WallpaperColorSource.ANDROID_COLORS -> R.string.clock_colors_android_wallpaper
             WallpaperColorSource.SYSTEM_PALETTE -> R.string.clock_colors_system_palette
             WallpaperColorSource.NONE -> R.string.clock_no_android_wallpaper_colors

@@ -39,19 +39,25 @@ import java.nio.file.StandardCopyOption
 private const val SYSTEM_WALLPAPER_COPY_FILE = "system-wallpaper-copy.jpg"
 
 /**
- * The copy as currently kept, shared the way [LauncherBackgroundCache] shares Folio's own background: a decoded
- * bitmap, what it is a picture of, and a revision everything drawing it keys on. Never recycled here either: a
- * canvas may still be drawing it when it is replaced, so letting go of the reference is what frees it.
+ * The copy as currently kept: a decoded bitmap, what it is a picture of, and a revision everything drawing it
+ * keys on. Never recycled here: a canvas may still be drawing it when it is replaced, so letting go of the
+ * reference is what frees it. Plain listeners are for the one non-Compose surface that draws it (the Discover
+ * frame), which has no recomposition to key on the revision.
  */
 internal object SystemWallpaperCache {
     @Volatile var bitmap: Bitmap? = null
     @Volatile var identity: String? = null
     val revision = mutableIntStateOf(0)
+    private val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
+    fun listen(listener: () -> Unit) { listeners += listener }
+    fun forget(listener: () -> Unit) { listeners -= listener }
 
     fun changed(bitmap: Bitmap?, identity: String? = null) {
         this.bitmap = bitmap
         this.identity = identity
         revision.intValue++
+        listeners.forEach { it() }
     }
 }
 
@@ -126,7 +132,7 @@ private fun systemWallpaperCopyToken(context: Context): String? {
 /**
  * The copy, without asking Android for anything: the one in memory when it is the file's, otherwise the file
  * decoded. A decode that finishes after the file was replaced underneath it is handed back to its caller but not
- * installed as the shared copy, the same guard [loadLauncherBackground] keeps. Null when no copy has been kept yet.
+ * installed as the shared copy. Null when no copy has been kept yet.
  */
 internal fun loadSystemWallpaperCopy(context: Context): Bitmap? {
     val token = systemWallpaperCopyToken(context)
