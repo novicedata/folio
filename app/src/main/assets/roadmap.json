@@ -977,6 +977,19 @@
           "status": "exploring"
         }
       ]
+    },
+    {
+      "release": "27.b.1",
+      "subtitle": "Duo geometry, matched pass by pass",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Duo geometry match",
+          "detail": "Icon and dock sizes, row pitch, group gaps and dock corners follow the iPhone Duo's measurements, pass by pass.",
+          "status": "planned"
+        }
+      ]
     }
   ]
 }

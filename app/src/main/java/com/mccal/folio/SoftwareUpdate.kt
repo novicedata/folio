@@ -340,9 +340,14 @@ internal object SoftwareUpdate {
             .sortedWith { a, b -> if (isNewer(rollbackBase(a.version), rollbackBase(b.version))) -1 else 1 }
     }
 
-    /** The versionCode the build gives a version name (see app/build.gradle.kts), or null when the name is not MAJOR.MINOR.PATCH[.HOTFIX]. */
+    /** The versionCode the build gives a version name (see app/build.gradle.kts), or null when the name is neither this fork's IOS.b.MAJOR.MINOR.BUILD nor the inherited MAJOR.MINOR.PATCH[.HOTFIX]. */
     internal fun versionCodeOf(version: String): Int? {
-        val parts = rollbackBase(version).substringBefore('-').split('.').map { it.toIntOrNull() ?: return null }
+        val segments = rollbackBase(version).substringBefore('-').split('.')
+        if (segments.size == 5 && segments[1] == "b") {
+            val nums = listOf(segments[0], segments[2], segments[3], segments[4]).map { it.toIntOrNull() ?: return null }
+            return nums[0] * 1000000 + nums[1] * 10000 + nums[2] * 100 + nums[3]
+        }
+        val parts = segments.map { it.toIntOrNull() ?: return null }
         if (parts.size !in 3..4) return null
         return (parts[0] * 10000 + parts[1] * 100 + parts[2]) * 10 + parts.getOrElse(3) { 0 }
     }

@@ -1,11 +1,17 @@
 # Changelog
 
-All notable changes to Folio. Versions follow [Semantic Versioning](https://semver.org) (MAJOR.MINOR.PATCH; 0.x while
-Folio is in development), and this file follows [Keep a Changelog](https://keepachangelog.com). The app's
-`versionCode` is derived from the version name ((MAJOR × 10000 + MINOR × 100 + PATCH) × 10 + HOTFIX), so every release sorts correctly and a fix on top of one has nine numbers of its own.
+All notable changes to Folio. Versions up to 0.7.0 followed [Semantic Versioning](https://semver.org)
+(MAJOR.MINOR.PATCH); from 27.b.1.4.3 this fork numbers its builds IOS.b.MAJOR.MINOR.BUILD for the iOS release
+they follow and the work they carry, and this file follows [Keep a Changelog](https://keepachangelog.com). The app's
+`versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
-## [0.7.0] - Unreleased
+## [27.b.1.4] - Unreleased
+
+### Added
+- **Version numbers that say where you are:** builds are numbered for the iOS release they follow and the work they carry — this build, 27.b.1.4.3, is the third build of the fourth geometry pass — replacing the inherited 0.7.0-beta numbers; their notes stay in the 0.7.0 section below. <!-- beta 3 -->
+
+## [0.7.0] - 2026-12-01
 
 ### Added
 - **Simple Mode preview:** a calm Home for someone who wants a simpler phone, set up by a helper. Settings › Accessibility › Experience › Simple, or "Setting this up for someone else?" during setup, gives a big labeled list or grid of up to six apps (the phone's own Phone, Messages, Camera, Photos, Clock and Contacts to start), with the time, date and battery on top. A helper can also add up to four people to call, picked from the contact picker; they sit at the top of Home, and tapping one opens the dialer with their number, so Folio needs no Contacts or call permission. Home stays put; Helper Settings opens with the phone's screen lock and changes the people, the apps, the style and the text size. Safe Mode shows Folio's usual Home so Simple can never trap anyone. What's New, tips and notices wait until Simple Mode is off, and leaving brings your usual Home back exactly. Supporters on the beta see it first. <!-- beta 6 -->
