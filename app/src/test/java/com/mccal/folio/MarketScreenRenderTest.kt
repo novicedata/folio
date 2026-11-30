@@ -387,11 +387,11 @@ class MarketScreenRenderTest {
     @Test fun `a package that needs a later Folio says so on its row, with no Get, and its page says why`() {
         val session = session()
         session.prefs.introductionSeen = true
-        addCachedSource("https://maya.example/folio/", "Maya", mayaIndex(minFolio = "9.0.0"))
+        addCachedSource("https://maya.example/folio/", "Maya", mayaIndex(minFolio = "99.0.0"))
         compose.setContent { MarketScreen(session, emptySet(), onClose = {}) }
         compose.onNodeWithTag("market-tab-packages").performClick()
         compose.onNodeWithText("Sunset Icons").assertExists()
-        compose.onNodeWithText("Needs Folio 9.0.0").assertExists()
+        compose.onNodeWithText("Needs Folio 99.0.0").assertExists()
         compose.onNodeWithContentDescription("Get Sunset Icons").assertDoesNotExist()
         compose.onNodeWithText("Sunset Icons").performClick()
         compose.waitForIdle()

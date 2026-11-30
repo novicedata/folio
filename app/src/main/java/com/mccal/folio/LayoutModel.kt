@@ -754,7 +754,7 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // A Side Bar holding more than the standard six packs its places at the 48 dp a touch target needs, so its icons give way to leave
     // 8 dp between them (never under 28 dp) instead of touching. Six or fewer keep the icon they always had.
     val dockIcon = if (!horizontalDock && shownSlots > STANDARD_DOCK_SLOTS) minOf(fittedDockIcon, maxOf(dockRowHeight - 8f, 28f)) else fittedDockIcon
-    val basePitch = dockIcon + if (horizontalDock) DUO_BOTTOM_DOCK_GAP_DP else 22f
+    val basePitch = dockIcon + if (horizontalDock && duoSpacing) DUO_BOTTOM_DOCK_GAP_DP else 22f
     val dockPitch = if (dockSpace <= 0f) basePitch else minOf(basePitch + dockSpace, maxOf(basePitch, (barRoom - 16f) / slots))
     // With the dock at the bottom and no Side Bar beside the page (upright unfolded, or Full-width Home), the page is
     // centered in the window, so narrower columns stay centered too instead of hugging the left edge.

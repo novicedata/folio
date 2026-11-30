@@ -11,6 +11,9 @@ Folio shows the newest section on the phone after an update, and every version u
 ### Added
 - **Version numbers that say where you are:** builds are numbered for the iOS release they follow and the work they carry — this build, 27.b.1.4.3, is the third build of the fourth geometry pass — replacing the inherited 0.7.0-beta numbers; their notes stay in the 0.7.0 section below. <!-- beta 3 -->
 
+### Fixed
+- The new numbers read the same everywhere they are read — the changelog, the roadmap and the feature-gate checks — and the Duo bottom-bar gap now applies only while Duo spacing is on, as it was meant to. <!-- beta 4 -->
+
 ## [0.7.0] - 2026-12-01
 
 ### Added

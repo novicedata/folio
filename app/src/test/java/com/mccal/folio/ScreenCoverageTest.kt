@@ -249,7 +249,7 @@ class ScreenCoverageTest {
         val inner = homeGeometry(932f, 704f, LayoutPreset(), true, statusHeight = 160f)
         org.junit.Assert.assertEquals(listOf(340.974f, 85.2435f, 62.444f, 165.487f, 0f), listOf(inner.gridWidth, inner.cellWidth, inner.iconSize, inner.widgetHeight, inner.columnsInset))
         val upright = homeGeometry(704f, 932f, LayoutPreset(), true, statusHeight = 160f)
-        org.junit.Assert.assertEquals(dockIconSize(upright.iconSize) + DUO_BOTTOM_DOCK_GAP_DP, upright.dockPitch)
+        org.junit.Assert.assertEquals(dockIconSize(upright.iconSize) + 22f, upright.dockPitch)
         // Closer columns narrow the cells (the grid area stays put); wider ones shrink the icons.
         val closer = homeGeometry(475f, 751f, LayoutPreset(columnGap = 8f), true, statusHeight = 160f)
         org.junit.Assert.assertEquals(listOf(354.525f, 80.750008f, 64.600006f), listOf(closer.gridWidth, closer.cellWidth, closer.iconSize))

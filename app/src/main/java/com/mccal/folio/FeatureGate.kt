@@ -34,7 +34,7 @@ internal enum class FeatureGate(
      * [MarketFeature.RELEASED] becomes true. Every theme and tweak it hands out is already in Settings, so nobody on
      * the stable release is missing a feature while this is shut.
      */
-    MARKET("market", closedSince = "2026-09-19", opensIn = "99.0.0", { MarketFeature.RELEASED }),
+    MARKET("market", closedSince = "2026-09-19", opensIn = "0.7.0", { MarketFeature.RELEASED }),
 
     /**
      * Clearing an app's badge when you open it. Built for 0.6.7 so supporters can say whether it reads as helpful or
@@ -108,7 +108,7 @@ internal enum class FeatureGate(
      * touch path every icon shares, and a double tap makes that icon's tap wait a moment, so supporters try it on real
      * phones first. Flip [OPEN_IN_0_7_0] to true in the 0.7.0 release.
      */
-    ICON_ACTIONS("iconActions", closedSince = "2026-10-08", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    ICON_ACTIONS("iconActions", closedSince = "2026-10-08", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * The 0.6.9 motion pass: sheets, menus and alerts settle on shared springs ([FolioMotion.Sheet], [FolioMotion.Menu])
@@ -122,7 +122,7 @@ internal enum class FeatureGate(
      * 0.7.2 for beta testers who help an older relative. The gate is at the entry point, Settings › Accessibility ›
      * Experience: a phone already in Simple keeps its Simple Home, and its way out, whatever the gate says.
      */
-    SIMPLE_MODE("simpleMode", closedSince = "2026-10-12", opensIn = "99.0.0", { OPEN_IN_0_7_2 }),
+    SIMPLE_MODE("simpleMode", closedSince = "2026-10-12", opensIn = "0.7.2", { OPEN_IN_0_7_2 }),
 
     /**
      * Settings > General > Storage: how full the phone is, any USB or SD storage that is connected, and shortcuts to
@@ -130,7 +130,7 @@ internal enum class FeatureGate(
      * drives before it goes to everyone, so supporters and Folio Dev try it first. Flip [OPEN_IN_0_7_1] to true in
      * the 0.7.1 release.
      */
-    STORAGE("storage", closedSince = "2026-10-24", opensIn = "99.0.0", { OPEN_IN_0_7_1 }),
+    STORAGE("storage", closedSince = "2026-10-24", opensIn = "0.7.1", { OPEN_IN_0_7_1 }),
 
     /**
      * Home closer to the iPhone Duo's measured spacing: on the cover the rows spread out toward the Duo's pitch when the
@@ -145,28 +145,28 @@ internal enum class FeatureGate(
      * halfway. They are on by default once the gate opens, so it changes what every fold feels like and supporters and Folio
      * Dev try it first on real hinges. Everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it.
      */
-    HINGE_DETENTS("hingeDetents", closedSince = "2026-10-27", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    HINGE_DETENTS("hingeDetents", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * The Music widget (Strip, Card and Poster) in the widget gallery. It adds a new widget to every Home and keeps the
      * island's media reading alive for it, so supporters and Folio Dev try it first on real players; everyone gets it in
      * 0.7.0: flip [OPEN_IN_0_7_0] to open it. A Music widget already on Home (from a layout backup) keeps drawing either way.
      */
-    MUSIC_WIDGET("musicWidget", closedSince = "2026-10-27", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    MUSIC_WIDGET("musicWidget", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * The Photos widget (a Memories-style card of photos the person picks, with an optional slow slideshow) in the widget
      * gallery. It adds a new widget to every Home, so supporters and Folio Dev try it first; everyone gets it in 0.7.0: flip
      * [OPEN_IN_0_7_0] to open it. One already on Home (from a layout backup) keeps drawing either way.
      */
-    PHOTO_WIDGET("photoWidget", closedSince = "2026-11-13", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    PHOTO_WIDGET("photoWidget", closedSince = "2026-11-13", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * The Search widget (a Finder-style search box on Home, with shortcuts to a few phone settings) in the widget gallery. It
      * adds a new widget to every Home, so supporters and Folio Dev try it first; everyone gets it in 0.7.0: flip
      * [OPEN_IN_0_7_0] to open it. One already on Home (from a layout backup) keeps drawing either way.
      */
-    SEARCH_WIDGET("searchWidget", closedSince = "2026-11-15", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    SEARCH_WIDGET("searchWidget", closedSince = "2026-11-15", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * Adjust island: pull a handle to make the island wider, nudge it, or fit it to the camera Android reports. A supporter on a
@@ -188,7 +188,7 @@ internal enum class FeatureGate(
      * only. Its parser was written from AOSP's dump format without a real dump from a Fold, so supporters and Folio Dev try it
      * first and send a report when it reads wrong. Everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it.
      */
-    AIRPODS_ROOT("airpodsRoot", closedSince = "2026-10-27", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    AIRPODS_ROOT("airpodsRoot", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * AirPods battery with no root (docs/airpods-ble.md): with the person's switch on and Nearby devices allowed, a few seconds of
@@ -196,7 +196,7 @@ internal enum class FeatureGate(
      * from published notes without real AirPods, so supporters and Folio Dev try it first. Everyone gets it in 0.7.0: flip
      * [OPEN_IN_0_7_0] to open it.
      */
-    AIRPODS_BLE("airpodsBle", closedSince = "2026-10-27", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    AIRPODS_BLE("airpodsBle", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * Advanced island: color, corner radius, animation speed, haptics and gestures on their own page. It is a large new
@@ -205,7 +205,7 @@ internal enum class FeatureGate(
      * [OPEN_IN_0_7_0] to open it. While shut the Settings row and its search entry are hidden and the island is drawn and
      * handled exactly as before, whatever was saved ([IslandStyle.active]).
      */
-    ISLAND_ADVANCED("islandAdvanced", closedSince = "2026-10-27", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    ISLAND_ADVANCED("islandAdvanced", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * Private While Recording: Home switches to a private view while Folio's screen is recorded or shared. It reads a
@@ -213,21 +213,21 @@ internal enum class FeatureGate(
      * risk: supporters and Folio Dev try it in the betas and everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it.
      * While shut the Settings card and its search entry are hidden and the saved switch is ignored, so nothing is hidden.
      */
-    PRIVATE_RECORDING("privateRecording", closedSince = "2026-10-28", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    PRIVATE_RECORDING("privateRecording", closedSince = "2026-10-28", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * The Control Center editor: every control has a place on a grid and can be moved to any free place and resized from its corner,
      * as in iOS's editor (McCal, 11 Nov 2026; PNL-18 to PNL-20). Supporters and Folio Dev try it in the betas and everyone gets it in
      * 0.7.0: flip [OPEN_IN_0_7_0] to open it. While shut, Control Center keeps its ordered list and ignores any saved places.
      */
-    CC_EDITOR("ccEditor", closedSince = "2026-11-11", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    CC_EDITOR("ccEditor", closedSince = "2026-11-11", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * The Control Center editor on a wide window as two panes: the layout on the left and "Add a Control" as a list with plus buttons docked beside
      * it, the divider on the hinge where there is one (McCal, 22 Nov 2026), instead of a floating card over the panel. Supporters and Folio Dev try it
      * in the betas and everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it. While shut, the gallery is the sheet or the card as before.
      */
-    CC_TWO_PANE("ccTwoPane", closedSince = "2026-11-22", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    CC_TWO_PANE("ccTwoPane", closedSince = "2026-11-22", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * Moving controls in Control Center: in edit mode, press and hold a control and drag it onto another to put it there, on the same
@@ -270,7 +270,7 @@ internal enum class FeatureGate(
      * wide-panels-live). Supporters and Folio Dev try it in the 0.7.0 betas and everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open
      * it. While shut, a wide window keeps the big clock beside the list, as before.
      */
-    NC_PREVIEW_PANE("ncPreviewPane", closedSince = "2026-11-02", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    NC_PREVIEW_PANE("ncPreviewPane", closedSince = "2026-11-02", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * iPhone Duo's unfolded pane spacing: on the open screen the left page sits closer to the right one when the phone is flat, so the
@@ -278,7 +278,7 @@ internal enum class FeatureGate(
      * springs back to the middle of its own half to clear the crease (McCal, 2 Nov 2026). Supporters and Folio Dev try it in the 0.7.0
      * betas and everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it. While shut, the left page stays centered in its half.
      */
-    DUO_PANE_GAP("duoPaneGap", closedSince = "2026-11-02", opensIn = "99.0.0", { OPEN_IN_0_7_0 }),
+    DUO_PANE_GAP("duoPaneGap", closedSince = "2026-11-02", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * StandBy 2: posture-aware layouts (book, tabletop, tent, landscape, portrait) and the StandBy 2 tweak options
@@ -286,7 +286,7 @@ internal enum class FeatureGate(
      * the betas and everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it. While shut the tweak is hidden from
      * the Tweak Library and [resolveStandByConfig] returns 0.6.9's exact defaults.
      */
-    STANDBY_2("standby2", closedSince = "2026-11-02", opensIn = "99.0.0", { OPEN_IN_0_7_0 });
+    STANDBY_2("standby2", closedSince = "2026-11-02", opensIn = "0.7.0", { OPEN_IN_0_7_0 });
 
     /** True once the feature ships to everyone and the gate stops mattering. */
     val open: Boolean get() = openToEveryone()
@@ -312,8 +312,9 @@ internal enum class FeatureGate(
 
         /**
          * The features built during 0.7.0 for supporters to try first, which open together in the 0.7.0 release.
-         * This fork numbers its builds 27.b... and never ships upstream's 0.7.x line, so the gates still shut
-         * carry opensIn 99.0.0: they stay shut until someone opens one here on purpose.
+         * This fork numbers its builds 27.b... and never ships upstream's 0.x line, so a gate waiting on a 0.x
+         * release is never overdue here (FeatureGateTest only holds a gate to a release on its own train); the
+         * gates still shut stay shut until someone opens one in this fork on purpose.
          */
         private const val OPEN_IN_0_7_0 = false
 

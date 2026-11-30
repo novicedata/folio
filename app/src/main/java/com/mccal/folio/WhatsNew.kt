@@ -130,7 +130,7 @@ internal object WhatsNew {
         fun flush() { version?.let { v -> releases += ReleaseNotes(v, date, sections.filter { it.second.isNotEmpty() }.map { it.first to it.second.toList() }, betaOf.toMap()) } }
         markdown.lineSequence().forEach { raw ->
             val line = raw.trimEnd()
-            val heading = Regex("""^## \[(\d+\.\d+\.\d+[^\]]*)](?:\s*-\s*(.+))?""").find(line)
+            val heading = Regex("""^## \[((?:\d+\.\d+\.\d+|\d+\.b\.\d+\.\d+)[^\]]*)](?:\s*-\s*(.+))?""").find(line)
             when {
                 heading != null -> { flush(); version = heading.groupValues[1]; date = heading.groupValues[2].ifBlank { null }; sections.clear(); betaOf.clear() }
                 line.startsWith("## ") -> { flush(); version = null; sections.clear(); betaOf.clear() }
