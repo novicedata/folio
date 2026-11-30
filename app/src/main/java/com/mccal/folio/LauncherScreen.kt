@@ -229,12 +229,26 @@ fun LauncherScreen(
             IslandEvents.notice(launcherActivity, launcherActivity.getString(R.string.app_not_deleted, app.label))
         }
     }
+    // A kept copy of Android's wallpaper is Home's background in either mode (SystemWallpaperCopy.kt): while one
+    // is in hand, the original must not show through the window as well, or the two would double.
+    val copyInHand = rememberWallpaperCopyInHand()
     // The setting says Android's wallpaper but the window was built without it: rebuild it once to match.
+    // A kept copy is the exception: the window was built without the wallpaper on purpose, because Home draws
+    // the copy instead, so there is nothing to repair. The copy kept on disk is what counts here, checked in
+    // the effect: the one in memory may not have been loaded yet this early, and the disk is what the theme
+    // choice in MainActivity went by.
     LaunchedEffect(state.systemWallpaper) {
-        if (state.systemWallpaper && !launcherActivity.showsWallpaper && !WallpaperWindowRepair.tried) {
+        if (state.systemWallpaper && !launcherActivity.showsWallpaper && !WallpaperWindowRepair.tried &&
+            !wallpaperCopyKept(launcherActivity)) {
             WallpaperWindowRepair.tried = true
             launcherActivity.applyWallpaperWindow(true)
         }
+    }
+    // The copy arriving is what turns the original off: the window is covered where it stands, with no restart,
+    // and nothing turns it back within the process (a copy in hand is never let go of), so the flag cannot
+    // flap. If a copy is ever not kept at a later start, the theme choice brings the original back then.
+    LaunchedEffect(copyInHand, state.systemWallpaper) {
+        if (state.systemWallpaper && copyInHand && launcherActivity.showsWallpaper) launcherActivity.hideWallpaperForCopy()
     }
     val launcherRootView = LocalView.current.rootView
     val marketSession = remember(model) { MarketSession(launcherActivity, ModelLauncher(model, launcherActivity)) }
@@ -966,8 +980,9 @@ fun LauncherScreen(
         // Floating-rail patch, step 5: the live backdrop the Side Bar's glass samples. The wallpaper and the
         // pager are recorded into separate layers and combined; the rail and the dock are never recorded, so
         // the glass cannot feed back on itself (MainActivity's homeLayer records the whole screen, rail
-        // included, and would). In system-wallpaper mode there is no Folio wallpaper to record, so that layer
-        // simply stays empty and the pager's layer carries the backdrop on its own.
+        // included, and would). Only when Android's wallpaper itself shows through is there nothing of Folio's
+        // to record, and the pager's layer carries the backdrop on its own; a kept copy of that wallpaper is
+        // Folio's to draw, so it is recorded like any background of Folio's, which is what lets the glass bend it.
         val wallpaperBackdrop = rememberLayerBackdrop()
         val pagerBackdrop = rememberLayerBackdrop()
         val homeBackdrop = rememberCombinedBackdrop(wallpaperBackdrop, pagerBackdrop)
@@ -975,7 +990,7 @@ fun LauncherScreen(
         // wallpaper itself and not only the pages over it. Draws nothing.
         SystemWallpaperCopyKeeper()
         // The scrim (iOS's legibility gradient, A11Y-9 and DES-16) rides inside the layer the background is already cached in, so it costs nothing per frame.
-        if (!state.systemWallpaper || !launcherActivity.showsWallpaper) Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper(), scrim = scrim) }
+        if (!state.systemWallpaper || copyInHand || !launcherActivity.showsWallpaper) Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper(), scrim = scrim) }
         else {
             if (backgroundMoves) SystemWallpaperParallax(nativePager)
             // Android's wallpaper is the system's to draw, so there is no cached layer of Folio's to bake the scrim

@@ -93,6 +93,26 @@ internal object SystemWallpaperCopyStatus {
     }
 }
 
+/**
+ * Whether a copy is kept for Home to draw, asked outside composition: the one in memory, or the one on disk
+ * when nothing has loaded it yet. This is the display question, apart from the standing above: access can be
+ * off while a copy kept earlier is still on disk and still drawn, and the window and theme decisions made
+ * before Home composes (MainActivity's theme, the window repair) have only this to go on.
+ */
+internal fun wallpaperCopyKept(context: Context): Boolean =
+    SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } != null || systemWallpaperCopyFile(context).isFile
+
+/**
+ * The same answer read in composition, for the branches that decide what Home draws and whether Android's
+ * wallpaper may show through the window. The cache's revision is the subscription, as in [DuneWallpaper]:
+ * a copy arriving, or the disk copy being decoded into the cache, recomposes whoever asked.
+ */
+@Composable
+internal fun rememberWallpaperCopyInHand(): Boolean {
+    SystemWallpaperCache.revision.intValue
+    return SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } != null
+}
+
 /** The one file the copy is kept in, so a cold start has the picture before any binder call is made. */
 internal fun systemWallpaperCopyFile(context: Context) = File(context.filesDir, SYSTEM_WALLPAPER_COPY_FILE)
 

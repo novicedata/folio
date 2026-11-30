@@ -102,11 +102,16 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier, scrim: HomeScrim = Hom
         .homeScrim(scrim)) {
         // Read here, in the draw phase, so the fade redraws this layer and nothing else (DYN-16).
         val progress = fade.value.coerceIn(0f, 1f)
+        // A copy of Android's wallpaper is placed where Android places it: cover, centred vertically, and across
+        // the spare width at the parallax position (drawPhoneWallpaper's formula, through drawLauncherBackground's
+        // fraction). Folio's own picture keeps the centred crop it has always had. The layers under a fade share
+        // the incoming picture's placement for the fade's length.
+        val horizontalFraction = if (photo != null && photo === SystemWallpaperCache.bitmap) WallpaperPlacement.fraction else .5f
         if (progress < 1f) {
-            drawLauncherBackground(settled?.takeUnless { it.isRecycled }?.asImageBitmap(), palette.dark)
-            layers.under.forEach { (bitmap, strength) -> if (!bitmap.isRecycled) drawLauncherBackground(bitmap.asImageBitmap(), palette.dark, alpha = strength) }
+            drawLauncherBackground(settled?.takeUnless { it.isRecycled }?.asImageBitmap(), palette.dark, horizontalFraction = horizontalFraction)
+            layers.under.forEach { (bitmap, strength) -> if (!bitmap.isRecycled) drawLauncherBackground(bitmap.asImageBitmap(), palette.dark, alpha = strength, horizontalFraction = horizontalFraction) }
         }
-        drawLauncherBackground(photo?.asImageBitmap(), palette.dark, alpha = progress)
+        drawLauncherBackground(photo?.asImageBitmap(), palette.dark, alpha = progress, horizontalFraction = horizontalFraction)
     }
 }
 
@@ -135,7 +140,7 @@ internal class BackgroundLayers<T : Any> {
 internal val FLAT_BACKGROUND_DARK = Color(0xFF0B0B0C)
 internal val FLAT_BACKGROUND_LIGHT = Color(0xFFE9E9EC)
 
-internal fun DrawScope.drawLauncherBackground(photo: ImageBitmap?, dark: Boolean = false, alpha: Float = 1f) {
+internal fun DrawScope.drawLauncherBackground(photo: ImageBitmap?, dark: Boolean = false, alpha: Float = 1f, horizontalFraction: Float = .5f) {
     if (photo == null || photo.width <= 0 || photo.height <= 0) {
         // No picture chosen. A flat surface rather than a scene: DES-2a says Folio does not draw backgrounds, and
         // this is the absence of one. It still has to be opaque, because Home's window is see-through and a window
@@ -158,7 +163,9 @@ internal fun DrawScope.drawLauncherBackground(photo: ImageBitmap?, dark: Boolean
     }
     drawImage(
         image = photo,
-        srcOffset = IntOffset((photo.width - sourceWidth) / 2, (photo.height - sourceHeight) / 2),
+        // Across the spare width the crop sits at horizontalFraction of the way over (the middle by default,
+        // which is the centred crop this has always been); down it is always centred.
+        srcOffset = IntOffset(((photo.width - sourceWidth) * horizontalFraction.coerceIn(0f, 1f)).toInt(), (photo.height - sourceHeight) / 2),
         srcSize = IntSize(sourceWidth, sourceHeight),
         dstSize = IntSize(destinationWidth, destinationHeight),
         alpha = alpha,
@@ -354,6 +361,21 @@ internal fun android.app.Activity.applyWallpaperWindow(system: Boolean) {
     window.setBackgroundDrawable(background)
     if (system) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
     else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+}
+
+/**
+ * Covers the window so Android's wallpaper no longer shows through it, without touching the setting: a kept
+ * copy of that wallpaper has arrived (SystemWallpaperCopy.kt) and Home draws the copy itself, so the original
+ * showing through as well would double the picture. The same move as turning the setting off — an opaque
+ * background over the window hides the wallpaper, and hiding never needed the screen to start again — minus
+ * the saved switch: the setting still says Android's wallpaper, and if a copy is ever not kept, the next start
+ * picks the wallpaper theme from that setting again (MainActivity reads [wallpaperCopyKept] alongside it).
+ * Nothing in a process turns this back: a copy in hand is never let go of, so the flag cannot flap.
+ */
+internal fun android.app.Activity.hideWallpaperForCopy() {
+    val background = obtainStyledAttributes(R.style.Theme_Duo, intArrayOf(android.R.attr.windowBackground)).let { it.getDrawable(0).also { _ -> it.recycle() } }
+    window.setBackgroundDrawable(background)
+    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
 }
 
 /**

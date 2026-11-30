@@ -110,7 +110,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The wallpaper theme must be chosen before the window exists (switching to it starts the screen again).
-        if (usesSystemWallpaper(this)) setTheme(R.style.Theme_Duo_Wallpaper)
+        // A copy of that wallpaper kept on disk is drawn by Folio instead, so the window is built opaque for it:
+        // the original showing through as well would double the picture.
+        if (usesSystemWallpaper(this) && !wallpaperCopyKept(this)) setTheme(R.style.Theme_Duo_Wallpaper)
         intent.dropUnreadableExtras() // an extra from another app that Folio cannot unpack must not crash Home
         super.onCreate(savedInstanceState)
         FolioMotion.initialize(this)
@@ -182,6 +184,9 @@ class MainActivity : ComponentActivity() {
             val solidGlass = savedState.reduceTransparency || rememberSystemHighContrast()
             val state = rememberDisguised(FocusPages.effective(if (safeMode.value) SafeMode.effective(savedState) else savedState)
                 .let { if (solidGlass) it.withSolidGlass() else it })
+            // A kept copy of Android's wallpaper is drawn into Home's layer like any background of Folio's, so
+            // wherever the branches below ask whether the original shows through, a copy in hand answers no.
+            val copyInHand = rememberWallpaperCopyInHand()
             androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(31_000); SafeMode.markStable(this@MainActivity) }
             // The island and Notification Center show a swapped app by its stand-in while the private view is on.
             val privateView by PrivateRecording.on.collectAsStateWithLifecycle()
@@ -272,14 +277,15 @@ class MainActivity : ComponentActivity() {
             val panelOpen = topPanel.value != null
             // A picture is on its way (the same early exits as the capture below), so the panel shows frosted glass until it arrives.
             val panelStandIn = (panelOpen || panelSession) && panelBackdrop == null && !panelSnapshotFailed && !SafeMode.active &&
-                !(state.systemWallpaper && this@MainActivity.showsWallpaper) &&
+                !(state.systemWallpaper && !copyInHand && this@MainActivity.showsWallpaper) &&
                 panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null, SafeMode.active)
             androidx.compose.runtime.LaunchedEffect(panelOpen) {
                 if (!panelOpen) return@LaunchedEffect
                 panelSession = true; panelSnapshotFailed = false
                 // With Android's own wallpaper showing through, Home's layer is transparent around its icons and text: a picture of it would
-                // let the sharp Home show through, so that case keeps the live blur.
-                if (state.systemWallpaper && this@MainActivity.showsWallpaper) { panelSnapshotFailed = true; return@LaunchedEffect }
+                // let the sharp Home show through, so that case keeps the live blur. A kept copy is drawn into the
+                // layer instead, so a picture of the layer holds the background like any other case.
+                if (state.systemWallpaper && !copyInHand && this@MainActivity.showsWallpaper) { panelSnapshotFailed = true; return@LaunchedEffect }
                 // Safe Mode takes no pictures at all: the live blur stands in, as when a picture cannot be made.
                 if (SafeMode.active) { panelSnapshotFailed = true; return@LaunchedEffect }
                 if (!panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null, SafeMode.active)) return@LaunchedEffect
