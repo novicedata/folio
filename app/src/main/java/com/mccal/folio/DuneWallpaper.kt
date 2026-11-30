@@ -202,6 +202,16 @@ internal fun SystemWallpaperParallax(pager: androidx.compose.foundation.pager.Pa
 private const val MIN_PARALLAX_SPAN = 4
 
 /**
+ * The activity behind a context. Compose inside a sheet or dialog hands out a wrapper rather than the activity, so
+ * `context as? Activity` there is null and whatever it guarded silently never happens.
+ */
+internal tailrec fun android.content.Context.asActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.asActivity()
+    else -> null
+}
+
+/**
  * Covers the window so Android's wallpaper no longer shows through it: a kept copy of that wallpaper has
  * arrived (SystemWallpaperCopy.kt) and Home draws the copy itself, so the original showing through as well
  * would double the picture. An opaque background over the window hides the wallpaper where it stands, with
