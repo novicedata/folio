@@ -634,7 +634,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                     if (page == CustomizationPage.STATUS) SettingsCard(stringResource(R.string.glass_lab)) {
                         GlassLab.load(androidx.compose.ui.platform.LocalContext.current)
-                        SettingsSwitch(stringResource(R.string.glass_lab_apply), GlassLab.enabled, { GlassLab.setEnabled(it) }, "glass-lab-switch")
+                        SettingsSwitch(stringResource(R.string.glass_lab_apply), GlassLab.enabled, { GlassLab.applyEnabled(it) }, "glass-lab-switch")
                         if (GlassLab.enabled) {
                             CustomizationSlider(stringResource(R.string.glass_blur), "%.1f dp".format(GlassLab.blurDp), GlassLab.blurDp, 0f..8f, GlassLab.BAKED_BLUR_DP, peek = true) { GlassLab.setBlur(it) }
                             CustomizationSlider(stringResource(R.string.glass_band), "%.1f dp".format(GlassLab.bandDp), GlassLab.bandDp, 2f..32f, GlassLab.BAKED_BAND_DP, peek = true) { GlassLab.setBand(it) }

@@ -58,14 +58,14 @@ object GlassLab {
         editor.apply()
     }
 
-    fun setEnabled(on: Boolean) { enabled = on; save("enabled", on) }
+    fun applyEnabled(on: Boolean) { enabled = on; save("enabled", on) }
     fun setBlur(value: Float) { blurDp = value; save("blur", value) }
     fun setBand(value: Float) { bandDp = value; save("band", value) }
     fun setStrength(value: Float) { strengthDp = value; save("strength", value) }
     fun setTint(value: Float) { tintAlpha = value; save("tint", value) }
 
     fun reset() {
-        setEnabled(enabled)
+        applyEnabled(enabled)
         setBlur(BAKED_BLUR_DP)
         setBand(BAKED_BAND_DP)
         setStrength(BAKED_STRENGTH_DP)
