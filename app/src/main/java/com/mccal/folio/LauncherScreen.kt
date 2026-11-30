@@ -49,6 +49,7 @@ import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
@@ -1422,7 +1423,7 @@ fun LauncherScreen(
                 }
             }
             // The dock's glass tint, read here so the backdrop's surface lambda can use it (step 6).
-            val dockGlassTint = Glass
+            val dockGlassTint = DockGlassTint
             if (!dockAwayForToday) OwnMethod { Box((if (geometry.horizontalDock) (if (hinge?.active == true && hinge.vertical)
                     // Half folded like a book: the bar sits centered on the trailing half, off the hinge.
                     Modifier.align(Alignment.BottomEnd).padding(end = ((contentWidth / 2 - dockBarWidthShown) / 2).coerceAtLeast(0.dp))
@@ -1451,8 +1452,9 @@ fun LauncherScreen(
                     effects = { folioGlassEffects() },
                     highlight = { Highlight.Default },
                     shadow = { BackdropShadow.Default },
-                    // The flat frost stays as the surface colour, at the user's own strength.
-                    onDrawSurface = { drawRect(dockGlassTint.copy(alpha = state.statusStyle.railGlass)) })
+                    // The flat frost stays as the surface colour, at the user's own strength, blended by
+                    // luminosity so the backdrop's colours survive inside the dock (Dock glass token).
+                    onDrawSurface = { drawRect(dockGlassTint.copy(alpha = state.statusStyle.railGlass), blendMode = BlendMode.Luminosity) })
                 // No render effects on this runtime: the dock keeps its flat frost instead of the glass.
                 else Modifier.background(dockGlassTint.copy(alpha = state.statusStyle.railGlass), RoundedCornerShape(FolioRadius.RAIL.dp)))
                 .border(1.dp, LocalGlassLook.current.outlineColor, RoundedCornerShape(FolioRadius.RAIL.dp)).testTag("dock")) {

@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
@@ -72,8 +73,8 @@ data class StatusStyle(
     val colorfulBattery: Boolean = true,
     /** A small bolt beside the percentage while charging. Off leaves the green colour and the moving light to say it. */
     val chargingBolt: Boolean = true,
-    /** Frost strength shared by the status, dock and island capsules (0 = clear, 1 = solid). */
-    val railGlass: Float = .26f,
+    /** Frost strength shared by the status, dock and island capsules (0 = clear, 1 = solid). .33 is iOS's Dock glass token strength. */
+    val railGlass: Float = .33f,
     /** A bell with a slash while the ringer is on silent or vibrate, like iPhone's status bar. */
     val showSilent: Boolean = true,
     /** The frosted capsule behind the status (the dock keeps its own). */
@@ -99,7 +100,7 @@ data class StatusStyle(
             glyph = runCatching { StatusGlyph.valueOf(j.optString("glyph")) }.getOrDefault(StatusGlyph.GAUGE),
             colorfulBattery = j.optBoolean("colorfulBattery", true),
             chargingBolt = j.optBoolean("chargingBolt", true),
-            railGlass = j.optDouble("railGlass", .26).toFloat().coerceIn(0f, 1f),
+            railGlass = j.optDouble("railGlass", .33).toFloat().coerceIn(0f, 1f),
             showSilent = j.optBoolean("showSilent", true),
             background = j.optBoolean("background", true),
             strongRings = j.optBoolean("strongRings", false),
@@ -182,13 +183,24 @@ internal val STATUS_GLYPH_MIN_COMPACT = 36.dp
 internal val STATUS_GLYPH_MAX_COMPACT = 36.dp
 
 /**
+ * The dock and status capsule's tint: iOS's Dock glass token, a neutral grey — #333 on the dark palette,
+ * #999 on the light one — where the shared [Glass] is a blue-grey that washes whatever is behind the rail
+ * out to a milky grey. Only the rail surfaces (the dock and this capsule) take this tint; widget cards, the
+ * library and every other surface keep the palette Glass. It is drawn with a luminosity blend (see the
+ * onDrawSurface calls), so the backdrop keeps its own hue and saturation and takes on the tint's lightness,
+ * as the token specifies.
+ */
+internal val DockGlassTint: Color
+    @Composable get() = if (LocalDuoPalette.current.dark) Color(0xFF333333) else Color(0xFF999999)
+
+/**
  * The liquid-glass recipe shared by the rail's capsule and the dock (floating-rail patch, step 6): a
  * saturation lift, a light frost, and the edge refraction that makes it glass rather than a translucent
  * panel. This library takes effect radii in pixels, so dp values convert against the scope's own density.
  */
 internal fun BackdropEffectScope.folioGlassEffects() {
     vibrancy()
-    blur(6.dp.toPx())
+    blur(3.dp.toPx())
     // The refraction runs in a runtime shader (API 33+); without one the frosted glass above is the fallback.
     if (isRuntimeShaderSupported()) lens(24.dp.toPx(), 48.dp.toPx(), depthEffect = true, chromaticAberration = false)
 }
@@ -215,7 +227,7 @@ fun StatusRail(
     // Text sits on the frosted capsule, not straight on the wallpaper, so pick its color from how light the capsule
     // looks: the wallpaper's main color seen through the glass. An explicit Light or Dark "Text on Home" still wins.
     val tone = LocalWallpaperTone.current
-    val glassColor = Glass
+    val glassColor = DockGlassTint
     val homeInk = LocalHomeInk.current.let { base ->
         if (!base.automatic) base else {
             val wallpaperLum = tone.primary?.let { Color(it).luminance() } ?: if (tone.prefersDarkText) .75f else .25f
@@ -335,9 +347,10 @@ fun StatusRail(
                         effects = { folioGlassEffects() },
                         highlight = { Highlight.Default },
                         shadow = { Shadow.Default },
-                        // The flat frost stays as the surface colour, at the user's own strength.
-                        onDrawSurface = { drawRect(glassColor.copy(alpha = style.railGlass)) })
-                    else Modifier.background(Glass.copy(alpha = style.railGlass), capsule))
+                        // The flat frost stays as the surface colour, at the user's own strength, blended by
+                        // luminosity so the backdrop's colours survive inside the capsule (Dock glass token).
+                        onDrawSurface = { drawRect(glassColor.copy(alpha = style.railGlass), blendMode = BlendMode.Luminosity) })
+                    else Modifier.background(glassColor.copy(alpha = style.railGlass), capsule))
                     .border(1.dp, LocalGlassLook.current.outlineColor, capsule) else Modifier)
                 .then(if (pressShade > 0f) Modifier.background(ink.copy(alpha = pressShade), capsule) else Modifier)
                 // Standard (4) and Compact (0) keep their old padding; the slider moves between and past them.
