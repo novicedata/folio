@@ -144,7 +144,9 @@ internal object SoftwareUpdate {
         scope.launch { try { block() } finally { busy.set(false) } }
     }
 
-    fun supported(context: Context) = context.packageName == FOLIO_CLASSES
+    // This fork ships its betas as debug builds, which install as the .dev app beside a release Folio; its
+    // releases are the builds it updates from, so the dev app is supported here too.
+    fun supported(context: Context) = context.packageName == FOLIO_CLASSES || context.packageName == "$FOLIO_CLASSES.dev"
 
     /**
      * The chosen mode. Earlier versions stored separate switches; a choice made there carries over. Where there was
