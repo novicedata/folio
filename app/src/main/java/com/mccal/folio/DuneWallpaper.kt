@@ -41,7 +41,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
  * because the system moves that one and can size it accordingly. See [SystemWallpaperParallax].
  */
 @Composable
-internal fun DuneWallpaper(modifier: Modifier = Modifier, scrim: HomeScrim = HomeScrim.None) {
+internal fun DuneWallpaper(modifier: Modifier = Modifier) {
     val palette = LocalDuoPalette.current
     val context = LocalContext.current.applicationContext
     // The copy of Android's wallpaper is the only material: a copy arriving, or a wallpaper change replacing
@@ -74,10 +74,7 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier, scrim: HomeScrim = Hom
     // above it does, so it was redrawn every frame (a gradient, three dunes and 29 strokes, full screen) and the GPU
     // missed frames. A cached layer is one texture copy a frame instead.
     Canvas(Modifier.fillMaxSize().then(modifier)
-        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-        // After the layer, so the scrim is rasterised into it with the background rather than composited over it every
-        // frame. A vertical gradient is the same at every x, so the drift sliding it sideways cannot show.
-        .homeScrim(scrim)) {
+        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
         // Read here, in the draw phase, so the fade redraws this layer and nothing else (DYN-16).
         val progress = fade.value.coerceIn(0f, 1f)
         // The copy is placed where Android places its wallpaper: cover, centred vertically, and across the

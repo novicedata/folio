@@ -1767,7 +1767,6 @@
     <string name="home_pages_turn_in_3d_as_you_swipe_off_w">쓸어넘길 때 홈 페이지가 3D로 움직입니다. 홈 화면에 두 페이지를 나란히 표시하거나 동작 줄이기가 켜져 있으면 효과가 꺼집니다. 계속 사용하기 전에 화면이 끊기지 않는지 확인해 보세요.</string>
     <!-- Added after #143, drafted for 0.6.7; please review. -->
     <string name="a_picture_you_choose_in_folio_only_behind">Folio에서 고른 그림을 Folio 뒤에만 표시합니다.</string>
-    <string name="darken_behind_text">글자 뒤 어둡게</string>
     <string name="follow_system">시스템 설정 따르기</string>
     <string name="from_folio">Folio 제공</string>
     <string name="home_page_1_d_of_2_d">홈 화면 %2$d페이지 중 %1$d</string>
@@ -1779,7 +1778,6 @@
     <string name="market_welcome_sources_title">직접 선택하는 소스</string>
     <string name="no_background_behind_home">홈 화면 뒤에 배경이 없습니다.</string>
     <string name="previewing_1">%1$s 미리보기 중</string>
-    <string name="settings_keywords_darken_behind_text">스크림 어둡게 글자 가독성 배경</string>
     <string name="settings_keywords_smart_clock_ink">시계 글자색 배경화면 스크린샷 손쉬운 사용 밝은 어두운 대비 가독성</string>
     <string name="sunset_to_sunrise">일몰부터 일출까지</string>
     <string name="tweak_cabinet_detail">앱 아이콘을 위로 밀면 바로가기, 최근 알림, 음악 컨트롤이 담긴 작은 패널이 열립니다.</string>
