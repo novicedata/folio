@@ -4,6 +4,7 @@ import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Build
@@ -99,7 +100,18 @@ internal fun rememberPhoneWallpaper(use: Boolean): ImageBitmap? {
 internal fun loadPhoneWallpaper(context: Context): ImageBitmap? = runCatching {
     val manager = WallpaperManager.getInstance(context)
     if (manager.wallpaperInfo != null) return@runCatching null
-    val source = (manager.getDrawable() as? BitmapDrawable)?.bitmap ?: return@runCatching null
+    val drawable = manager.getDrawable() ?: return@runCatching null
+    // One UI hands the wallpaper back as its own drawable kind, not a BitmapDrawable, so anything that is not
+    // already a bitmap is drawn onto one at its own size; the scale below still caps the long side afterwards.
+    val source = (drawable as? BitmapDrawable)?.bitmap ?: run {
+        val w = drawable.intrinsicWidth
+        val h = drawable.intrinsicHeight
+        if (w <= 0 || h <= 0) return@runCatching null
+        val raster = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, w, h)
+        drawable.draw(Canvas(raster))
+        raster
+    }
     val scale = minOf(1f, COPY_MAX_SIDE / max(source.width, source.height).toFloat())
     val soft = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
     val sized = if (scale < 1f) Bitmap.createScaledBitmap(soft, (soft.width * scale).roundToInt(), (soft.height * scale).roundToInt(), true) else soft
