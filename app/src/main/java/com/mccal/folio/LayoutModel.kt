@@ -16,6 +16,8 @@ fun dockIconSize(homeIconSize: Float, legible: Boolean = false): Float {
  * The dock ratio is a ceiling that never drops below [dockIconSize]; the row gain is capped and only spends free height.
  */
 const val DUO_DOCK_RATIO = 0.80f
+/** The cover's own share, from the 2026-11-30 Duo device recordings: dock apps of 147 px against 194 px Home apps. Inner rails keep [DUO_DOCK_RATIO] (151 of 185 px there). */
+const val DUO_PHONE_DOCK_RATIO = 0.76f
 const val DUO_ROW_GAIN_CAP = 0.20f
 /**
  * The most a row's pitch grows to, in dp: the Duo's measured 16.4 mm row pitch (tape photos, plus or minus 5 percent, so 17.2 mm
@@ -354,14 +356,15 @@ fun layoutScreenFor(widthDp: Float, heightDp: Float, classScale: Float = 1f): La
         (if (heightDp > widthDp) LayoutScreen.INNER_UPRIGHT else LayoutScreen.INNER) else LayoutScreen.COVER
 
 /**
- * The Duo fractions, measured from the iPhone Duo references (step 11 of the floating-rail plan): on an inner
- * screen the app icon is 0.063 of the screen's long side and the Side Bar dock 0.077 of it; on a phone-sized
- * screen they are 0.132 and 0.161 of the short side. The long or short side is the ruler, so turning an inner
- * screen upright keeps its sizes instead of re-deriving them from the narrower width.
+ * The Duo fractions, measured from the iPhone Duo references (step 11 of the floating-rail plan) and re-measured
+ * against the 2026-11-30 Duo device recordings: on an inner screen the app icon is 0.067 of the screen's long
+ * side and the Side Bar dock 0.0805 of it; on a phone-sized screen they are 0.136 and 0.161 of the short side.
+ * The long or short side is the ruler, so turning an inner screen upright keeps its sizes instead of
+ * re-deriving them from the narrower width.
  */
-const val DUO_INNER_ICON_FRACTION = 0.063f
-const val DUO_INNER_DOCK_FRACTION = 0.077f
-const val DUO_PHONE_ICON_FRACTION = 0.132f
+const val DUO_INNER_ICON_FRACTION = 0.067f
+const val DUO_INNER_DOCK_FRACTION = 0.0805f
+const val DUO_PHONE_ICON_FRACTION = 0.136f
 const val DUO_PHONE_DOCK_FRACTION = 0.161f
 
 /**
@@ -721,8 +724,9 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // still holds them with margin, so every fit rule keeps working.
     val oldDockIcon = dockIconSize(icon, legible = scrolls)
     val dockIconRoom = if (horizontalDock) minOf(dockBarHeight - 22f, (barRoom - 16f) / slots - 22f) else minOf(p.dockWidth - 12f, dockRowHeight - 4f)
-    // The upright bar's apps are the Home apps at full size (see dockBarHeight); every other dock keeps the 80% share.
-    val duoDockRatio = if (tallRegular && horizontalDock) 1f else DUO_DOCK_RATIO
+    // The upright bar's apps are the Home apps at full size (see dockBarHeight); a phone-sized screen's dock
+    // keeps the cover's measured 76% share, and every other dock the 80% share.
+    val duoDockRatio = if (tallRegular && horizontalDock) 1f else if (!regular) DUO_PHONE_DOCK_RATIO else DUO_DOCK_RATIO
     val roomyDockIcon = if (!duoSpacing) oldDockIcon else maxOf(oldDockIcon, minOf(icon * duoDockRatio, dockIconRoom))
     // Dock › Size: smaller is smaller; larger grows only as far as the dock has room (never below what it had), so it always fits.
     val sizedDockIcon = if (p.dockSize <= 1f) roomyDockIcon * p.dockSize
