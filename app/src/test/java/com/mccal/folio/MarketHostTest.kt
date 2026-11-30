@@ -185,7 +185,7 @@ class MarketHostTest {
         assertTrue(TweakId.entries.all { it.capability in host.capabilities })
     }
 
-    @Test fun `a wallpaper change is refused: Folio has no background of its own for a package to set`() {
+    @Test fun `a wallpaper change is refused, Folio has no background of its own for a package to set`() {
         val host = MarketHost(FakeLauncher())
         val change = com.mccal.folio.market.PackageChange.Wallpaper(
             path = "assets/hills.webp", bytes = byteArrayOf(1, 2, 3), id = "dev.example.hills",
