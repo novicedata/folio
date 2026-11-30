@@ -57,11 +57,11 @@ const val DUO_PORTRAIT_COLUMN_FRACTION = 0.1586f
 
 /**
  * DUO_PANE_GAP (see FeatureGate): on the unfolded screen, how close the left page's grid sits to the right one's when the phone is
- * flat (32 dp between the two grids, matching iPhone Duo's ~1.5x of an icon column gap), and the closest either grid may come to the
+ * flat (60 dp between the two grids, so the column pitch across the group boundary lands on the Duo's measured ~147 against its ~88 inside a group), and the closest either grid may come to the
  * window's left edge. Partly folded ([bookFolded] true), the left page returns to the middle of the left half, so the two halves
  * separate across the crease. Returns the left pane box's origin in dp (the grid inside it starts 16 dp further in).
  */
-const val DUO_FLAT_PANE_GAP_DP = 32f
+const val DUO_FLAT_PANE_GAP_DP = 60f
 
 fun expandedLeftPaneOrigin(windowWidthDp: Float, homeWidthDp: Float, gridWidthDp: Float, duoPaneGap: Boolean = false, bookFolded: Boolean = false): Float {
     val centeredInLeftHalf = (windowWidthDp / 2f - gridWidthDp) / 2f - 16f
