@@ -2906,4 +2906,12 @@
     <string name="help_translate">Help Translate</string>
     <string name="known_issues">Known Issues</string>
     <string name="release_notes">Release Notes</string>
+    <string name="glass_lab">Glass Lab</string>
+    <string name="glass_lab_apply">Use lab values</string>
+    <string name="glass_blur">Glass blur</string>
+    <string name="glass_band">Refraction band</string>
+    <string name="glass_strength">Refraction strength</string>
+    <string name="glass_tint">Tint strength</string>
+    <string name="glass_lab_reset">Reset to the current recipe</string>
+    <string name="glass_lab_note">Temporary tuning for the dock and status glass. Values apply at once; when the recipe is settled the lab goes away and the values are baked in.</string>
 </resources>

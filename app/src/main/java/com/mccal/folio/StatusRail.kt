@@ -187,11 +187,12 @@ internal val STATUS_GLYPH_MAX_COMPACT = 36.dp
  * saturation lift, a light frost, and the edge refraction that makes it glass rather than a translucent
  * panel. This library takes effect radii in pixels, so dp values convert against the scope's own density.
  */
-internal fun BackdropEffectScope.folioGlassEffects() {
+internal fun BackdropEffectScope.folioGlassEffects(blurDp: Float = GlassLab.BAKED_BLUR_DP,
+    bandDp: Float = GlassLab.BAKED_BAND_DP, strengthDp: Float = GlassLab.BAKED_STRENGTH_DP) {
     vibrancy()
-    blur(3.dp.toPx())
+    blur(blurDp.dp.toPx())
     // The refraction runs in a runtime shader (API 33+); without one the frosted glass above is the fallback.
-    if (isRuntimeShaderSupported()) lens(8.dp.toPx(), 64.dp.toPx(), depthEffect = false, chromaticAberration = false)
+    if (isRuntimeShaderSupported()) lens(bandDp.dp.toPx(), strengthDp.dp.toPx(), depthEffect = false, chromaticAberration = false)
 }
 
 /** Shared capsule look for the side rail (status, dock, island). */
@@ -331,15 +332,17 @@ fun StatusRail(
                 (!compact && style.showBatteryPercent)
             // Same frosted capsule as the dock so status and dock read as one side rail.
             val tight = style.tight
+            val glassRecipe = rememberGlassRecipe()
+            val capsuleGlassAlpha = glassRecipe.tintAlpha ?: style.railGlass
             if (hasContent) Column(Modifier.fillMaxWidth()
                 .then(if (style.background) (if (backdrop != null) Modifier.drawBackdrop(backdrop, shape = { capsule },
-                        effects = { folioGlassEffects() },
+                        effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                         highlight = { Highlight.Default },
                         shadow = { Shadow.Default },
                         // The flat frost stays as the surface colour, at the user's own strength, blended by
                         // luminosity so the backdrop's colours survive inside the capsule (Dock glass token).
-                        onDrawSurface = { drawRect(glassColor.copy(alpha = style.railGlass), blendMode = BlendMode.Luminosity) })
-                    else Modifier.background(glassColor.copy(alpha = style.railGlass), capsule))
+                        onDrawSurface = { drawRect(glassColor.copy(alpha = capsuleGlassAlpha), blendMode = BlendMode.Luminosity) })
+                    else Modifier.background(glassColor.copy(alpha = capsuleGlassAlpha), capsule))
                     .border(1.dp, LocalGlassLook.current.outlineColor, capsule) else Modifier)
                 .then(if (pressShade > 0f) Modifier.background(ink.copy(alpha = pressShade), capsule) else Modifier)
                 // Standard (4) and Compact (0) keep their old padding; the slider moves between and past them.

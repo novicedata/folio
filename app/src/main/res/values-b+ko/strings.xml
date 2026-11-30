@@ -2853,4 +2853,12 @@
     <string name="help_translate">번역 돕기</string>
     <string name="known_issues">알려진 문제</string>
     <string name="release_notes">릴리스 노트</string>
+    <string name="glass_lab">글래스 실험실</string>
+    <string name="glass_lab_apply">실험실 값 사용</string>
+    <string name="glass_blur">글래스 블러</string>
+    <string name="glass_band">굴절 띠 폭</string>
+    <string name="glass_strength">굴절 세기</string>
+    <string name="glass_tint">틴트 세기</string>
+    <string name="glass_lab_reset">현재 레시피로 되돌리기</string>
+    <string name="glass_lab_note">독과 상태 캡슐의 글래스를 조정하는 임시 실험실입니다. 값이 바로 적용되고, 레시피가 확정되면 실험실은 사라지고 그 값이 고정됩니다.</string>
 </resources>

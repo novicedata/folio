@@ -632,6 +632,18 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             CardNote(stringResource(R.string.status_colors_green_while_charging_orang))
                         }
                     }
+                    if (page == CustomizationPage.STATUS) SettingsCard(stringResource(R.string.glass_lab)) {
+                        GlassLab.load(androidx.compose.ui.platform.LocalContext.current)
+                        SettingsSwitch(stringResource(R.string.glass_lab_apply), GlassLab.enabled, { GlassLab.setEnabled(it) }, "glass-lab-switch")
+                        if (GlassLab.enabled) {
+                            CustomizationSlider(stringResource(R.string.glass_blur), "%.1f dp".format(GlassLab.blurDp), GlassLab.blurDp, 0f..8f, GlassLab.BAKED_BLUR_DP, peek = true) { GlassLab.setBlur(it) }
+                            CustomizationSlider(stringResource(R.string.glass_band), "%.1f dp".format(GlassLab.bandDp), GlassLab.bandDp, 2f..32f, GlassLab.BAKED_BAND_DP, peek = true) { GlassLab.setBand(it) }
+                            CustomizationSlider(stringResource(R.string.glass_strength), stringResource(R.string.dp_value, GlassLab.strengthDp.roundToInt()), GlassLab.strengthDp, 0f..120f, GlassLab.BAKED_STRENGTH_DP, peek = true) { GlassLab.setStrength(it) }
+                            CustomizationSlider(stringResource(R.string.glass_tint), "${(GlassLab.tintAlpha * 100).toInt()}%", GlassLab.tintAlpha, 0f..0.6f, GlassLab.BAKED_TINT_ALPHA, peek = true) { GlassLab.setTint(it) }
+                            CardAction(stringResource(R.string.glass_lab_reset), onClick = { GlassLab.reset() })
+                        }
+                        CardNote(stringResource(R.string.glass_lab_note))
+                    }
                     if (page == CustomizationPage.ISLAND) {
                         // Why the island is or is not showing over other apps, with the fix when there is one.
                         val statusContext = androidx.compose.ui.platform.LocalContext.current
@@ -1565,6 +1577,12 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.pull_target_title to CustomizationPage.NOTIFICATIONS,
     R.string.notification_sections to CustomizationPage.NOTIFICATIONS,
     R.string.control_center_side to CustomizationPage.NOTIFICATIONS,
+    R.string.glass_lab_apply to CustomizationPage.STATUS,
+    R.string.glass_blur to CustomizationPage.STATUS,
+    R.string.glass_band to CustomizationPage.STATUS,
+    R.string.glass_strength to CustomizationPage.STATUS,
+    R.string.glass_tint to CustomizationPage.STATUS,
+    R.string.glass_lab_reset to CustomizationPage.STATUS,
     R.string.badge_size to CustomizationPage.STATUS,
     R.string.battery_percentage to CustomizationPage.STATUS,
     R.string.clear_badges_when_opened to CustomizationPage.STATUS,

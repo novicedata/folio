@@ -2831,4 +2831,12 @@
     <string name="help_translate">帮助翻译</string>
     <string name="known_issues">已知问题</string>
     <string name="release_notes">发布说明</string>
+    <string name="glass_lab">玻璃实验室</string>
+    <string name="glass_lab_apply">使用实验数值</string>
+    <string name="glass_blur">玻璃模糊</string>
+    <string name="glass_band">折射带宽度</string>
+    <string name="glass_strength">折射强度</string>
+    <string name="glass_tint">色调强度</string>
+    <string name="glass_lab_reset">恢复为当前配方</string>
+    <string name="glass_lab_note">用于调整程序坞和状态玻璃的临时实验室。数值立即生效；配方确定后实验室将被移除并固定数值。</string>
 </resources>
