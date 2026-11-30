@@ -183,17 +183,6 @@ internal val STATUS_GLYPH_MIN_COMPACT = 36.dp
 internal val STATUS_GLYPH_MAX_COMPACT = 36.dp
 
 /**
- * The dock and status capsule's tint: iOS's Dock glass token, a neutral grey — #333 on the dark palette,
- * #999 on the light one — where the shared [Glass] is a blue-grey that washes whatever is behind the rail
- * out to a milky grey. Only the rail surfaces (the dock and this capsule) take this tint; widget cards, the
- * library and every other surface keep the palette Glass. It is drawn with a luminosity blend (see the
- * onDrawSurface calls), so the backdrop keeps its own hue and saturation and takes on the tint's lightness,
- * as the token specifies.
- */
-internal val DockGlassTint: Color
-    @Composable get() = if (LocalDuoPalette.current.dark) Color(0xFF333333) else Color(0xFF999999)
-
-/**
  * The liquid-glass recipe shared by the rail's capsule and the dock (floating-rail patch, step 6): a
  * saturation lift, a light frost, and the edge refraction that makes it glass rather than a translucent
  * panel. This library takes effect radii in pixels, so dp values convert against the scope's own density.
