@@ -190,7 +190,7 @@ internal fun BackdropEffectScope.folioGlassEffects() {
     vibrancy()
     blur(6.dp.toPx())
     // The refraction runs in a runtime shader (API 33+); without one the frosted glass above is the fallback.
-    if (isRuntimeShaderSupported()) lens(24.dp.toPx(), 24.dp.toPx())
+    if (isRuntimeShaderSupported()) lens(24.dp.toPx(), 48.dp.toPx())
 }
 
 /** Shared capsule look for the side rail (status, dock, island). */
