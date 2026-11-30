@@ -19,7 +19,6 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.isRuntimeShaderSupported
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
@@ -188,9 +187,9 @@ internal val STATUS_GLYPH_MAX_COMPACT = 36.dp
  */
 internal fun BackdropEffectScope.folioGlassEffects() {
     vibrancy()
-    blur(6.dp.toPx())
-    // The refraction runs in a runtime shader (API 33+); without one the frosted glass above is the fallback.
-    if (isRuntimeShaderSupported()) lens(24.dp.toPx(), 48.dp.toPx(), depthEffect = true, chromaticAberration = false)
+    // DIAGNOSTIC BUILD: no blur, and the lens pushed to an extreme, so a live runtime shader is unmistakable
+    // on device — heavy warp and split colors mean the shader runs; plain clear glass means it does not.
+    if (isRuntimeShaderSupported()) lens(24.dp.toPx(), 120.dp.toPx(), depthEffect = true, chromaticAberration = true)
 }
 
 /** Shared capsule look for the side rail (status, dock, island). */
