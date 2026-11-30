@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -28,9 +29,11 @@ import java.nio.file.StandardCopyOption
  * behind it never did. Folio's own picture never had this problem, because Folio draws it into the recorded layer.
  * So Home now reads Android's wallpaper the way the fold's copy already did (PhoneWallpaperCopy.kt), keeps the
  * picture in its own files, and hands it to DuneWallpaper as the background's material, ahead of any picture of
- * Folio's own. There is no setting for this: the copy is read when Home starts, again whenever Android says the
+ * Folio's own. Nothing switches this: the copy is read when Home starts, again whenever Android says the
  * wallpaper's colors changed, and again each time Home comes back, and a read that fails (no All files access, a
- * live wallpaper, an unreadable picture) simply leaves the previous copy, or no copy, in place.
+ * live wallpaper, an unreadable picture) simply leaves the previous copy, or no copy, in place. Settings only
+ * reports whether it is working ([SystemWallpaperCopyStatus]), because a working copy is invisible and a failed
+ * one used to be silent.
  */
 
 private const val SYSTEM_WALLPAPER_COPY_FILE = "system-wallpaper-copy.jpg"
@@ -49,6 +52,44 @@ internal object SystemWallpaperCache {
         this.bitmap = bitmap
         this.identity = identity
         revision.intValue++
+    }
+}
+
+/** Whether the copy is doing its job, as Home last found it. */
+internal enum class WallpaperCopyState { NO_ACCESS, ACTIVE, INACTIVE }
+
+/**
+ * The copy's standing, for the status row in Settings: whether All files access is missing, whether a copy is
+ * actually in hand (and its size), or whether reads are failing, with the last read's ending ([lastWallpaperReadStage])
+ * kept beside a failure so it can be named from a screenshot alone. Kept current by [SystemWallpaperCopyKeeper] and
+ * by [refreshSystemWallpaperCopy] itself; read as Compose state, so the row follows it live.
+ */
+internal object SystemWallpaperCopyStatus {
+    var state: WallpaperCopyState by mutableStateOf(WallpaperCopyState.INACTIVE)
+        private set
+    var width: Int by mutableIntStateOf(0)
+        private set
+    var height: Int by mutableIntStateOf(0)
+        private set
+    var stage: String? by mutableStateOf(null)
+        private set
+
+    /**
+     * Recomputes the standing from the access, the cache and the copy kept on disk, so a cold start that has not
+     * read yet still reports the file's copy as the one in use. Off the main thread: the disk copy may need decoding.
+     */
+    fun update(context: Context) {
+        stage = lastWallpaperReadStage
+        if (!hasWallpaperAccess()) {
+            state = WallpaperCopyState.NO_ACCESS
+            return
+        }
+        val bitmap = SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } ?: loadSystemWallpaperCopy(context)
+        if (bitmap != null && !bitmap.isRecycled) {
+            state = WallpaperCopyState.ACTIVE
+            width = bitmap.width
+            height = bitmap.height
+        } else state = WallpaperCopyState.INACTIVE
     }
 }
 
@@ -91,12 +132,12 @@ private val copyWriteLock = Any()
  */
 internal fun refreshSystemWallpaperCopy(context: Context): Bitmap? = synchronized(copyWriteLock) {
     val bitmap = loadPhoneWallpaper(context)?.asAndroidBitmap()
-        ?: return@synchronized SystemWallpaperCache.bitmap
+        ?: return@synchronized SystemWallpaperCache.bitmap.also { SystemWallpaperCopyStatus.update(context) }
     if (bitmap !== SystemWallpaperCache.bitmap) {
         storeSystemWallpaperCopy(context, bitmap)
         SystemWallpaperCache.changed(bitmap, systemWallpaperCopyToken(context))
     }
-    bitmap
+    bitmap.also { SystemWallpaperCopyStatus.update(context) }
 }
 
 /** Writes the copy beside its final name and moves it over, so a reader never meets a half-written file. */
@@ -148,6 +189,8 @@ internal fun SystemWallpaperCopyKeeper() {
     }
     androidx.lifecycle.compose.LifecycleResumeEffect(context) { version++; onPauseOrDispose { } }
     LaunchedEffect(context, access, version) {
+        // The refresh reports the standing itself; without access there is nothing to read, so report that instead.
         if (access) withContext(Dispatchers.IO) { refreshSystemWallpaperCopy(context) }
+        else withContext(Dispatchers.IO) { SystemWallpaperCopyStatus.update(context) }
     }
 }

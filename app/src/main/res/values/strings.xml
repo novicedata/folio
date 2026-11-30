@@ -1903,6 +1903,13 @@
     <string name="previewing_1">Previewing %1$s</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="wallpaper_moves_with_pages">Wallpaper moves with pages</string>
+    <string name="wallpaper_copy">Wallpaper copy</string>
+    <string name="wallpaper_copy_prompt">The dock and the rail bend the wallpaper behind them, but Android draws that wallpaper where Folio can\'t record it, so Folio keeps a copy of it instead. Reading the wallpaper needs All files access. Folio reads only the wallpaper, and the copy stays on this phone.</string>
+    <string name="wallpaper_copy_open_settings">Go to Settings</string>
+    <string name="wallpaper_copy_status_on">In use (%1$d × %2$d)</string>
+    <string name="wallpaper_copy_status_no_access">Not in use. All files access is needed: tap the row to open Settings.</string>
+    <string name="wallpaper_copy_status_live">Not in use. A live wallpaper has no picture to copy.</string>
+    <string name="wallpaper_copy_status_failed">Not in use. The wallpaper could not be read.</string>
     <plurals name="show_all_widgets">
         <item quantity="one">Show all %d</item>
         <item quantity="other">Show all %d</item>

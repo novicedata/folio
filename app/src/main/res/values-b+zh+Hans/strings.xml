@@ -1800,6 +1800,13 @@
     <string name="previewing_1">正在预览 %1$s</string>
     <string name="wallpaper">壁纸</string>
     <string name="wallpaper_moves_with_pages">壁纸随页面移动</string>
+    <string name="wallpaper_copy">壁纸副本</string>
+    <string name="wallpaper_copy_prompt">程序坞和侧栏会折射其后的壁纸，但 Android 绘制壁纸的位置 Folio 无法录制，因此 Folio 会保存一份壁纸副本。读取壁纸需要所有文件访问权限。Folio 只读取壁纸，副本只保存在这部手机上。</string>
+    <string name="wallpaper_copy_open_settings">前往设置</string>
+    <string name="wallpaper_copy_status_on">正在使用 (%1$d × %2$d)</string>
+    <string name="wallpaper_copy_status_no_access">未使用。需要所有文件访问权限，点按该行可打开设置。</string>
+    <string name="wallpaper_copy_status_live">未使用。动态壁纸没有可复制的图片。</string>
+    <string name="wallpaper_copy_status_failed">未使用。无法读取壁纸。</string>
     <plurals name="show_all_widgets">
         <item quantity="other">显示全部 %d 个</item>
     </plurals>

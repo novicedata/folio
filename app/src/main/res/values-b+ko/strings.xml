@@ -1803,6 +1803,13 @@
     <string name="tweak_palette_detail">알림 카드가 해당 앱 색의 부드러운 색조를 띱니다.</string>
     <string name="tweak_roll_call_detail">알림 센터 위에 앱 아이콘이 한 줄로 표시됩니다. 하나를 누르면 그 앱만 표시합니다.</string>
     <string name="wallpaper">배경화면</string>
+    <string name="wallpaper_copy">배경화면 복제본</string>
+    <string name="wallpaper_copy_prompt">독과 레일은 뒤에 있는 배경화면을 굴절시킵니다. 그런데 Android가 배경화면을 그리는 위치는 Folio가 기록할 수 없어, Folio가 배경화면 복제본을 대신 보관합니다. 배경화면을 읽으려면 모든 파일 접근이 필요합니다. Folio는 배경화면만 읽고, 복제본은 이 휴대폰 안에만 둡니다.</string>
+    <string name="wallpaper_copy_open_settings">설정으로 이동</string>
+    <string name="wallpaper_copy_status_on">사용 중 (%1$d × %2$d)</string>
+    <string name="wallpaper_copy_status_no_access">사용 안 됨. 모든 파일 접근 허용이 필요합니다. 행을 누르면 설정이 열립니다.</string>
+    <string name="wallpaper_copy_status_live">사용 안 됨. 라이브 배경화면은 복사할 그림이 없습니다.</string>
+    <string name="wallpaper_copy_status_failed">사용 안 됨. 배경화면을 읽지 못했습니다.</string>
     <string name="wallpaper_by_artist">%1$s, %2$s 작품</string>
     <string name="wallpaper_preview">배경화면 미리보기</string>
     <string name="wallpaper_tweak_everything">전체</string>

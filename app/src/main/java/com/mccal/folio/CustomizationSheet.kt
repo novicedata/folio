@@ -407,6 +407,32 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         CardNote(if (state.systemWallpaper) stringResource(R.string.uses_the_same_wallpaper_as_your_phone_s)
                             else stringResource(R.string.wallpaper_group_note))
                     }
+                    // A standing report, not a control: the copy of Android's wallpaper is kept on its own
+                    // (SystemWallpaperCopy.kt), and this only says whether it is working, and why not when it
+                    // isn't — a failed read names its ending in brackets, so it can be read off a screenshot.
+                    // Without access the row itself opens the system's screen for it, as Home's prompt offers.
+                    SettingsCard(stringResource(R.string.wallpaper_copy)) {
+                        val copyState = SystemWallpaperCopyStatus.state
+                        val copyStage = SystemWallpaperCopyStatus.stage
+                        val copyNote = when (copyState) {
+                            WallpaperCopyState.ACTIVE -> stringResource(R.string.wallpaper_copy_status_on, SystemWallpaperCopyStatus.width, SystemWallpaperCopyStatus.height)
+                            WallpaperCopyState.NO_ACCESS -> stringResource(R.string.wallpaper_copy_status_no_access)
+                            WallpaperCopyState.INACTIVE -> {
+                                val base = stringResource(if (copyStage?.startsWith("live") == true) R.string.wallpaper_copy_status_live else R.string.wallpaper_copy_status_failed)
+                                if (copyStage != null && !copyStage.startsWith("live")) "$base ($copyStage)" else base
+                            }
+                        }
+                        if (copyState == WallpaperCopyState.NO_ACCESS) {
+                            Box(Modifier.fillMaxWidth().clickable {
+                                runCatching { wallpaperContext.startActivity(wallpaperAccessIntent(wallpaperContext)) }
+                            }) {
+                                SettingsSwitch(stringResource(R.string.wallpaper_copy), false, {}, "wallpaper-copy-status", enabled = false)
+                            }
+                        } else {
+                            SettingsSwitch(stringResource(R.string.wallpaper_copy), copyState == WallpaperCopyState.ACTIVE, {}, "wallpaper-copy-status", enabled = false)
+                        }
+                        CardNote(copyNote)
+                    }
                     if (!state.systemWallpaper) {
                         BackgroundPicker(backgrounds)
                         (backgrounds.errorMessage ?: backgrounds.successMessage)?.let { message ->
@@ -1633,6 +1659,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.stay_awake_on_the_cover_screen to CustomizationPage.FOLD,
     R.string.text_color to CustomizationPage.WALLPAPER,
     R.string.wallpaper_moves_with_pages to CustomizationPage.WALLPAPER,
+    R.string.wallpaper_copy to CustomizationPage.WALLPAPER,
     R.string.reduce_transparency to CustomizationPage.ACCESSIBILITY,
     R.string.position to CustomizationPage.HOME,
     R.string.placement to CustomizationPage.HOME,

@@ -549,6 +549,20 @@ fun LauncherScreen(
             confirmButton = { TextButton(onClick = { problemDismissed = true; model.refresh() }) { Text(stringResource(R.string.try_again)) } },
             dismissButton = { TextButton(onClick = { problemDismissed = true }) { Text(stringResource(R.string.not_now)) } })
     }
+    // The wallpaper copy (SystemWallpaperCopy.kt) needs All files access; without it the glass quietly has no
+    // wallpaper to bend, and nothing anywhere said so. Say it once per process, only while Home itself is up (not
+    // over first-run setup or a sheet), and offer the system's own screen for it: granting it there is picked up
+    // on resume by rememberWallpaperAccess, so the prompt never has to come back.
+    val copyAccess = rememberWallpaperAccess()
+    var copyPromptDone by remember { mutableStateOf(false) }
+    if (!copyAccess && !copyPromptDone && !showFirstRun && sheet.isEmpty() && (state.error == null || problemDismissed)) {
+        AlertDialog(onDismissRequest = { copyPromptDone = true },
+            title = { Text(stringResource(R.string.wallpaper_copy)) },
+            text = { Text(stringResource(R.string.wallpaper_copy_prompt)) },
+            confirmButton = { TextButton(onClick = { copyPromptDone = true
+                runCatching { launcherActivity.startActivity(wallpaperAccessIntent(launcherActivity)) } }) { Text(stringResource(R.string.wallpaper_copy_open_settings)) } },
+            dismissButton = { TextButton(onClick = { copyPromptDone = true }) { Text(stringResource(R.string.not_now)) } })
+    }
     // Home keeps the message under its grid after Not Now. A tap on it tries again; a damaged layout is something
     // trying again can't mend, so there it brings back the choices above.
     val onProblem = { if (model.layoutDamaged) problemDismissed = false else model.refresh() }
