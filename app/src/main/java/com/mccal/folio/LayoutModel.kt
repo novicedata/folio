@@ -26,6 +26,13 @@ const val DUO_ROW_GAIN_CAP = 0.20f
  * A window with more room than this gets another row (Automatic), or margins (a row count picked by hand), not taller rows.
  */
 const val DUO_ROW_PITCH_MAX_DP = 108.5f
+/**
+ * Where a capped page's pitch gain stops, in dp: the Duo's own row pitch on the cover and the unfolded
+ * landscape screen (296 px and 295 px of tape measurements, about 98.7 pt and 98.3 pt). A capped page's
+ * rows were fitted to the window, so its free height is shared into the pitch up to here and no further;
+ * the rest still goes to the margins.
+ */
+const val DUO_CAPPED_PITCH_MAX_DP = 99f
 
 /** The last home geometry's balance inputs, kept so the settings banner can show them while the Duo balance is tuned. */
 internal object DuoBalanceDebug {
@@ -34,11 +41,11 @@ internal object DuoBalanceDebug {
 /**
  * The same for the unfolded screen held upright (the bottom dock bar): one Duo owner's inner screen measured 19.6 mm rows (plus
  * or minus 0.3 mm) there, with the icon still 9.9 mm, so the room goes to spacing. PROVISIONAL (one owner's setup): 19.9 mm over
- * 0.15875 mm per dp, and a gain of up to 34 percent over Folio's own pitch, which lands the rows on the iOS 27 UI Kit's
- * upright pitch (118 pt on a 951 pt screen). A design choice between the two measurements.
+ * 0.15875 mm per dp, and a gain of up to 30 percent over Folio's own pitch, which lands the rows on the iOS 27 UI Kit's
+ * upright pitch (118 pt on a 951 pt screen) at the re-measured icon size. A design choice between the two measurements.
  */
 const val DUO_PORTRAIT_ROW_PITCH_MAX_DP = 125.4f
-const val DUO_PORTRAIT_ROW_GAIN_CAP = 0.34f
+const val DUO_PORTRAIT_ROW_GAIN_CAP = 0.30f
 
 /**
  * The upright screen's column pitch as a share of its width, from the iOS 27 UI Kit's upright Duo screen:
@@ -647,9 +654,11 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
         val gainCap = if (tallRegular) DUO_PORTRAIT_ROW_GAIN_CAP else DUO_ROW_GAIN_CAP
         val allowed = minOf(rowBeforeFill * (1f + gainCap), maxOf(rowBeforeFill, duoPitchMax)) - rowFor(icon, gap)
         val units = layoutRows + if (widgetsFillRows && !duoCapped) 2 else 0
-        // A capped page is not stretched: its rows keep the spacing they were fitted with, and the freed height
-        // goes to the margins alone — the arrangement is placed in the middle, not enlarged into it.
-        if (!duoCapped && leftover > 0f && allowed > 0f) gap += minOf(leftover / units, allowed)
+        // A capped page gains toward the Duo's measured pitch and no further: its rows were fitted to the
+        // window, so the freed height is shared between them up to that pitch instead of going to the
+        // margins alone — the arrangement is enlarged into the room, but only as far as the Duo's own rows go.
+        val effectiveAllowed = if (duoCapped) minOf(allowed, (DUO_CAPPED_PITCH_MAX_DP - rowFor(icon, gap)).coerceAtLeast(0f)) else allowed
+        if (leftover > 0f && effectiveAllowed > 0f) gap += minOf(leftover / units, effectiveAllowed)
     }
     if (widgetsFillRows) widget = if (duoCapped) cappedWidget else filledWidget(icon, gap)
     val row = rowFor(icon, gap)
