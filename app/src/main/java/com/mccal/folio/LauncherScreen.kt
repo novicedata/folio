@@ -2252,7 +2252,7 @@ fun LauncherScreen(
             val libraryDensity = density
             val libraryLayoutDirection = LocalLayoutDirection.current
             // The same union read as plain values, the way the full-bleed root below reads it:
-            // portrait's container wears these as real padding, Home's box's own shape.
+            // start and end pad portrait's container, top and bottom become AppLibrary's frame.
             val libraryPadStart = with(libraryDensity) { libraryInsets.getLeft(libraryDensity, libraryLayoutDirection).toDp() }
             val libraryPadEnd = with(libraryDensity) { libraryInsets.getRight(libraryDensity, libraryLayoutDirection).toDp() }
             val libraryPadTop = with(libraryDensity) { libraryInsets.getTop(libraryDensity).toDp() }
@@ -2299,25 +2299,35 @@ fun LauncherScreen(
                     // A tap on the blur, anywhere the library's elements are not, dismisses it.
                     // The Duo's ground stays bright: a lighter blur than the other panels and no
                     // black dim over it (measured against the Duo's library, 2026-12-01).
-                    Box(Modifier.fillMaxSize().layerBackdrop(libraryBackdrop).then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
+                    Box(Modifier.fillMaxSize()
+                        // Overscanned past the window's edges: the recorded Home backdrop falls a
+                        // few dp short of the physical edges on some sides, and where the blur has
+                        // nothing to draw, the sharp Home shows through as a rim.
+                        .layout { measurable, constraints ->
+                            val rim = with(libraryDensity) { 16.dp.roundToPx() }
+                            val placeable = measurable.measure(constraints.copy(
+                                minWidth = constraints.maxWidth + rim * 2, maxWidth = constraints.maxWidth + rim * 2,
+                                minHeight = constraints.maxHeight + rim * 2, maxHeight = constraints.maxHeight + rim * 2))
+                            layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-rim, -rim) }
+                        }
+                        .layerBackdrop(libraryBackdrop).then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
                         effects = { vibrancy(); blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
                         // No render effects on this runtime: a plain dim stands in for the blur.
                         else Modifier.background(Color.Black.copy(alpha = .45f)))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             focus.clearFocus(); libraryOpen = false
                         })
-                    // Portrait's body sits in a container padded by the very insets Home's box is
-                    // padded by, so the body centers in the same box Home's page centers in and the
-                    // one upright shift Home applies then lands it on the screen's center. The
-                    // padding is struck from the union's raw values (above), not the
-                    // windowInsetsPadding form: Home's box has already consumed those insets for
-                    // this subtree, so the form would apply nothing — which is why the body used to
-                    // center in the full-bleed window and every shift counted on top of that became
-                    // pure error, flipping side with the rotation as the shift's sign flipped.
+                    // Portrait's body sits in a container padded sideways by the very insets
+                    // Home's box is padded by, so the body centers in the same box Home's page
+                    // centers in and the one upright shift Home applies then lands it on the
+                    // screen's center. The padding is struck from the union's raw values (above),
+                    // not the windowInsetsPadding form: Home's box has already consumed those
+                    // insets for this subtree, so the form would apply nothing. Top and bottom are
+                    // NOT padded here any more: the library's list runs the window's full height,
+                    // and the vertical frame is AppLibrary's own (frameTop / frameBottom below).
                     // Unfolded and split keep the full-bleed root itself as their frame.
                     Box(Modifier.fillMaxSize().then(if (!geometry.expanded && !geometry.splitColumns)
-                        Modifier.padding(start = libraryPadStart, top = libraryPadTop,
-                            end = libraryPadEnd, bottom = libraryPadBottom) else Modifier)) {
+                        Modifier.padding(start = libraryPadStart, end = libraryPadEnd) else Modifier)) {
                     AppLibrary(state, libraryQuery, { libraryQuery = it }, onLaunch, model::setPinned,
                         onActions = { overlays.menu = it.id }, modifier = (if (geometry.expanded)
                             // Unfolded, the body keeps to a column on the right half of the screen: the
@@ -2341,13 +2351,14 @@ fun LauncherScreen(
                                 scaleX = settle * (1f - .14f * b); scaleY = scaleX
                                 translationX = size.width * .08f * b
                             }
-                            // Unfolded and split keep the elements padded by Home's insets here in
-                            // the chain, as they always have. Portrait does not: its container above
-                            // already wears those insets, the way Home's box wears them, and a second
-                            // helping here would move the body off the center the container struck.
+                            // Unfolded and split keep the elements padded sideways by Home's
+                            // insets here in the chain, as they always have. Portrait does not: its
+                            // container above already wears those insets, the way Home's box wears
+                            // them, and a second helping here would move the body off the center
+                            // the container struck. The vertical insets are nobody's padding now:
+                            // they reach AppLibrary as its frame (frameTop / frameBottom below).
                             .then(if (!geometry.expanded && !geometry.splitColumns) Modifier
-                                else Modifier.windowInsetsPadding(libraryInsets))
-                            .padding(top = FolioSpace.LARGE.dp, bottom = bottomSpace)
+                                else Modifier.windowInsetsPadding(libraryInsets.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)))
                             // The same margin on both sides in every posture, like Home (the spans-window
                             // form): the capsule needs no lane kept clear of an overlay that covers it.
                             .padding(libraryEdges(false, preset.dockWidth, state.leftHanded, spansWindow = true))
@@ -2384,7 +2395,12 @@ fun LauncherScreen(
                         backdrop = libraryBackdrop,
                         // Two categories across in every posture, however wide the window measures
                         // (the Duo's upright library runs two across too, not the width's own count).
-                        columnCount = 2)
+                        columnCount = 2,
+                        // The vertical frame the rows rest inside: the window's own insets, the
+                        // breathing room the body used to take as top padding, and at the bottom
+                        // the room Home's controls (the strip and the dock bar) take.
+                        frameTop = libraryPadTop + FolioSpace.LARGE.dp,
+                        frameBottom = libraryPadBottom + bottomSpace)
                     }
                 }
             }

@@ -64,6 +64,11 @@ internal fun AppLibrary(
     /** The overlay's blurred ground, recorded as a layer: the category boxes and the search pill
      *  refract it with the shared glass recipe. Null keeps their flat fills (the sheet, previews). */
     backdrop: com.kyant.backdrop.Backdrop? = null,
+    /** The overlay's vertical frame — the window's insets plus the room Home's controls take at the
+     *  bottom. The body spans the full window, so the list runs edge to edge and only its resting
+     *  rows keep this far clear of the top and bottom. Zero outside the overlay. */
+    frameTop: androidx.compose.ui.unit.Dp = 0.dp,
+    frameBottom: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
@@ -271,13 +276,13 @@ internal fun AppLibrary(
     // helping in here shrank every tile below the Duo's measure (the search pill narrows with it).
     val body: @Composable (Modifier) -> Unit = { root ->
         if (overlay) {
-            var headerHeight by remember { mutableStateOf(96.dp) }
+            var headerHeight by remember { mutableStateOf(140.dp) }
             Box(root) {
                 LazyColumn(Modifier.fillMaxSize().onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
-                    contentPadding = PaddingValues(top = headerHeight, bottom = 12.dp), content = listContent)
+                    contentPadding = PaddingValues(top = headerHeight, bottom = frameBottom + 12.dp), content = listContent)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
-                    Column(Modifier.padding(top = 18.dp)) { header() }
+                    Column(Modifier.padding(top = frameTop + 18.dp)) { header() }
                 }
             }
         } else Column(root.then(if (glass) Modifier.background(Brush.verticalGradient(

@@ -11,6 +11,10 @@ Folio shows the newest section on the phone after an update, and every version u
 ### Changed
 - **The library scrolls the Duo's way:** the list runs the library's full height and flows under the search field, which floats over it as the topmost element, and the fade at the list's edges is gone — boxes travel to the body's edges before they leave instead of sinking away mid-screen. <!-- beta 1 -->
 
+### Fixed
+- **The list reaches the window's edges:** the scroll field now runs the full height of the window — rows no longer run into a wall where the library body used to end, above the room Home's controls take — while the first and last rows still rest the same distance clear of the edges. <!-- beta 2 -->
+- **No sharp rim around the blur:** the library's blurred ground is drawn overscanned past the window's edges, so the few dp where the recorded Home backdrop fell short no longer show the wallpaper unblurred at the sides. <!-- beta 2 -->
+
 ## [27.b.2.2] - Unreleased
 
 ### Fixed
