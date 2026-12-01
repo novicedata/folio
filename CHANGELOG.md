@@ -8,6 +8,9 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ## [27.b.6.9] - Unreleased
 
+### Fixed
+- **27.b.6.9.6's page-turn entry is taken back out (27.b.6.9.7):** on device the pulled Home ghosted — a recorded backdrop does not follow its layer's draw-phase travel, so the blurred field stayed a page behind the real Home it covered — and the settle bounced at full travel. Back to 27.b.6.9.5's verified entry; the page-turn feel is re-planned around a real trailing pager page instead of translating recorded layers. <!-- beta 7 -->
+
 ### Changed
 - **The library entry turns like a page, and the ground blurs the whole Home (27.b.6.9.6):** past the last page, Home itself slides a full page width over the entry while the library arrives across the same travel, the way the Duo's pages turn; and the library's blurred ground now samples the dock and the page controls as well as the wallpaper and pages, so on the cover and across they melt into the blur as colour — as the Duo's dock does — instead of vanishing from the field. <!-- beta 6 -->
 
