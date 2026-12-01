@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -157,6 +158,9 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
         }
         // iOS sets a category's title on two lines ("Productivity & Finan..." was cut at one, 27 Oct sweep F08); two 12 sp lines still fit the 48 dp target.
         Text(title, color = labelColor, fontSize = FolioType.GROUP_LABEL.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            // Over the blurred ground the Duo's white titles carry the same soft shadow Home's labels do;
+            // on a panel there is no ground to read against, so the flat card keeps none.
+            style = TextStyle(shadow = if (backdrop != null) HomeInk(dark = false).labelShadow else null),
             lineHeight = (FolioType.GROUP_LABEL * 1.25f).sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = FolioSpace.SNUG.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
                 .heightIn(min = FolioTouch.MIN.dp).wrapContentHeight(Alignment.CenterVertically))
     }

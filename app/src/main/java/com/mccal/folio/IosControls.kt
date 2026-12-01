@@ -121,6 +121,8 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
     backdrop: Backdrop? = null) {
     // 40 dp at the normal text size, taller only when larger text needs it (A11Y-12). The row is as tall as its
     // content (IntrinsicSize.Min), so the clear button's fillMaxHeight fills the field, not the space around it.
+    // Over the library's blurred ground (a backdrop is passed) the field is the Duo's taller capsule: its
+    // measure there is about 50 dp, against the flat field's 40 (device sweep, 2026-12-01).
     val glassRecipe = rememberGlassRecipe()
     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
     val glassTint = Glass
@@ -135,7 +137,7 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
             onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
         else Modifier.background(ink.copy(alpha = .12f)))
         .clip(fieldShape)
-        .heightIn(min = 40.dp).height(IntrinsicSize.Min).padding(start = FolioSpace.COMPACT.dp, end = FolioSpace.HAIR.dp), verticalAlignment = Alignment.CenterVertically) {
+        .heightIn(min = if (backdrop != null) 50.dp else 40.dp).height(IntrinsicSize.Min).padding(start = FolioSpace.COMPACT.dp, end = FolioSpace.HAIR.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!centered) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, null, tint = ink.copy(alpha = .55f), modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))

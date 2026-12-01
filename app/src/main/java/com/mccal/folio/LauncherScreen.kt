@@ -2338,6 +2338,11 @@ fun LauncherScreen(
                     // Unfolded and split keep the full-bleed root itself as their frame.
                     Box(Modifier.fillMaxSize().then(if (!geometry.expanded && !geometry.splitColumns)
                         Modifier.padding(start = libraryPadStart, end = libraryPadEnd) else Modifier)) {
+                    // The postures the Duo's library was swept in (2026-12-01): the cover's column
+                    // keeps to the left with the status ring's strip left empty on the right, the
+                    // wide layouts gather right, and the upright inner screen centres its column.
+                    val libraryCoverPosture = !geometry.expanded && !geometry.splitColumns && maxWidth < 600.dp
+                    val libraryWidePosture = geometry.expanded || geometry.splitColumns
                     AppLibrary(state, libraryQuery, { libraryQuery = it }, onLaunch, model::setPinned,
                         onActions = { overlays.menu = it.id }, modifier = (if (geometry.expanded)
                             // Unfolded, the body keeps to a column on the right half of the screen: the
@@ -2351,6 +2356,7 @@ fun LauncherScreen(
                             // upright shift Home applies on top of that centering. The two cancel the
                             // same way they cancel for the grid and the dock bar, in either rotation:
                             // the per-side insets and the shift struck from them flip together.
+                            else if (libraryCoverPosture) Modifier.align(Alignment.CenterStart).fillMaxHeight()
                             else Modifier.align(Alignment.Center).fillMaxHeight().offset(x = screenCenterShift))
                             .graphicsLayer {
                                 // The settling progress fades it in with a small settle scale; predictive
@@ -2372,6 +2378,9 @@ fun LauncherScreen(
                             // The same margin on both sides in every posture, like Home (the spans-window
                             // form): the capsule needs no lane kept clear of an overlay that covers it.
                             .padding(libraryEdges(false, preset.dockWidth, state.leftHanded, spansWindow = true))
+                            // On the cover the Duo's column starts about 4.3% of the width in — the
+                            // edge margin plus this brings the body's left edge to that measure.
+                            .then(if (libraryCoverPosture) Modifier.padding(start = 4.dp) else Modifier)
                             // Unfolded with the rail down the end edge, the column also stops short of
                             // the rail's lane (its dock width plus the edge gap — together with the
                             // margin above, libraryEdges' own rail measure), so no card slides under it.
@@ -2381,7 +2390,8 @@ fun LauncherScreen(
                             // wide as Home's four app columns (four column pitches). The search field,
                             // the category cards and the A–Z list all live in this one body, so they
                             // narrow together and the blur stands empty on both sides.
-                            .then(if (!geometry.expanded && !geometry.splitColumns)
+                            .then(if (libraryCoverPosture) Modifier.width(maxWidth * 0.723f)
+                                else if (!geometry.expanded && !geometry.splitColumns)
                                 Modifier.width((4f * geometry.cellWidth).dp) else Modifier),
                         // Its tiles register against the Home page underneath, the page a drag out of the
                         // library lands on when the overlay closes.
@@ -2408,8 +2418,17 @@ fun LauncherScreen(
                         columnCount = 2,
                         // The vertical frame the rows rest inside: the window's own insets, the
                         // breathing room the body used to take as top padding, and at the bottom
-                        // the room Home's controls (the strip and the dock bar) take.
-                        frameTop = libraryPadTop + FolioSpace.LARGE.dp,
+                        // the room Home's controls (the strip and the dock bar) take. The per-posture
+                        // term lands the search pill where the Duo's rests — about 88 dp from the top
+                        // upright, 56 across, 59 on the cover — against this device's insets, and the
+                        // header gap leaves the Duo's rest between the pill and the first row
+                        // (about 29 dp upright, 35 on the cover; device sweep, 2026-12-01).
+                        frameTop = libraryPadTop + FolioSpace.LARGE.dp + when {
+                            libraryCoverPosture -> (-27).dp
+                            libraryWidePosture -> (-25).dp
+                            else -> 42.dp
+                        },
+                        headerGap = if (libraryCoverPosture) 23.dp else 17.dp,
                         frameBottom = libraryPadBottom + bottomSpace)
                     }
                 }

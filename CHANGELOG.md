@@ -11,6 +11,11 @@ Folio shows the newest section on the phone after an update, and every version u
 ### Fixed
 - **Each screen keeps its own wallpaper:** Home's kept copy of the system wallpaper is now stored per screen — cover and inner — instead of as one shared picture, so the inner screen no longer ends up wearing the cover's wallpaper, or the other way round, after a read happened on the other screen. <!-- beta 1 -->
 
+## [27.b.6.2] - Unreleased
+
+### Fixed
+- **The library matches the Duo's measures:** the search capsule stands about 50 dp tall and rests where the Duo's rests in each posture — lower on the upright inner screen, higher across and on the cover — with the Duo's breathing room before the first row of boxes. Its words and the category titles are white now, carrying the same soft shadow Home's labels do, and on the cover the column keeps to the left, leaving the status ring's strip empty on the right. <!-- beta 1 -->
+
 ## [27.b.2.3] - Unreleased
 
 ### Changed

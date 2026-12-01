@@ -69,6 +69,10 @@ internal fun AppLibrary(
      *  rows keep this far clear of the top and bottom. Zero outside the overlay. */
     frameTop: androidx.compose.ui.unit.Dp = 0.dp,
     frameBottom: androidx.compose.ui.unit.Dp = 0.dp,
+    /** The overlay only: the extra rest between the floating header's foot and the first row, past the
+     *  search field's own bottom padding — the Duo leaves about 29 dp there upright and about 35 on the
+     *  cover (device sweep, 2026-12-01). Zero outside the overlay. */
+    headerGap: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
@@ -183,7 +187,7 @@ internal fun AppLibrary(
             IosSearchField(query, onQuery, if (editing) stringResource(R.string.search_apps) else stringResource(R.string.app_library), Modifier.padding(vertical = FolioSpace.MEDIUM.dp),
                 backdrop = if (overlay) backdrop else null,
                 fieldModifier = (if (editing) Modifier else Modifier.focusRequester(searchFocus)).testTag(if (editing) "pin-search" else "library-search"),
-                ink = ink, onSearch = {
+                ink = if (overlay) Color.White else ink, onSearch = {
                     if (!editing && query.isNotBlank()) openEnterSearch(context, state, query)
                 })
     }
@@ -208,7 +212,7 @@ internal fun AppLibrary(
                     items(categorized.entries.toList().chunked(columns), key = { row -> "cat-" + row.first().key.name }) { row ->
                         Row(Modifier.fillMaxWidth().padding(bottom = FolioSpace.COMFY.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             row.forEach { (cat, apps) ->
-                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
+                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = if (overlay) Color.White else ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
                             }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
@@ -279,7 +283,7 @@ internal fun AppLibrary(
             var headerHeight by remember { mutableStateOf(140.dp) }
             Box(root) {
                 LazyColumn(Modifier.fillMaxSize().onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
-                    contentPadding = PaddingValues(top = headerHeight, bottom = frameBottom + 12.dp), content = listContent)
+                    contentPadding = PaddingValues(top = headerHeight + headerGap, bottom = frameBottom + 12.dp), content = listContent)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
                     Column(Modifier.padding(top = frameTop + 18.dp)) { header() }
