@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.6.7] - Unreleased
+
+### Fixed
+- **The fold bridge now crosses carrying a picture:** an ordinary app's window crosses to the cover with its last frame in it, so its transfer never shows an empty field; Folio's wake-keeping bridge crossed empty, and the cover showed that emptiness as a black field, worst at the bottom, for the length of the crossing. As closing starts, Home now captures a still of itself (one capped PixelCopy, memory only) and the bridge shows it full-bleed while it is on top, with the kept wallpaper copy as its background fallback, so the crossing carries a picture the way other apps' crossings do. <!-- beta 1 -->
+
 ## [27.b.6.6] - Unreleased
 
 ### Fixed

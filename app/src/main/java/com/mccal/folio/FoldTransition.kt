@@ -100,6 +100,7 @@ fun FoldTransitionHost(enabled: Boolean = true, intensity: Float = 1f, stayAwake
     fold.stayAwake = stayAwake
     // One light tick as the hinge passes halfway, opening or closing (idea from FoldFX).
     val tick by androidx.compose.runtime.rememberUpdatedState(enabled && haptics)
+    val awakeNow by androidx.compose.runtime.rememberUpdatedState(stayAwake)
     // Read by the frame loop, which is launched once, so a style change still reaches it.
     val clipStyle by androidx.compose.runtime.rememberUpdatedState(style.clip)
     fold.onHalfway = { if (tick) view.performHapticFeedback(
@@ -121,7 +122,14 @@ fun FoldTransitionHost(enabled: Boolean = true, intensity: Float = 1f, stayAwake
     var morph by remember { mutableFloatStateOf(1f) } // 0 = snapshot fully shown, 1 = done
     val morphEnabled by androidx.compose.runtime.rememberUpdatedState(enabled && snapshotMorph)
     fold.onOpeningStarted = { if (morphEnabled && direction.allows(true) && !fold.expanded) scope.launch { coverShot = runCatching { contentLayer.toImageBitmap() }.getOrNull() } }
-    fold.onClosingStarted = { if (morphEnabled && direction.allows(false) && fold.expanded) scope.launch { innerShot = runCatching { contentLayer.toImageBitmap() }.getOrNull() } }
+    fold.onClosingStarted = {
+        if (morphEnabled && direction.allows(false) && fold.expanded) scope.launch { innerShot = runCatching { contentLayer.toImageBitmap() }.getOrNull() }
+        // The bridge that keeps the phone awake crosses to the cover in Home's place: hand it a still of
+        // this screen to carry, so its window crosses with a picture in it — as an ordinary app's window
+        // crosses with its last frame — instead of crossing empty (the empty crossing is what showed on
+        // the cover as a black field, worst at the bottom, for the length of the handoff).
+        if (awakeNow && fold.expanded) captureFoldBridgeShot(view)
+    }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -833,4 +841,31 @@ internal fun foldGeometry(rotation: Int, hinge: Hinge?, width: Float, height: Fl
     val middle = if (horizontal) height / 2f else width / 2f
     val position = hinge?.takeIf { it.vertical != horizontal }?.let { (it.startPx + it.endPx) / 2f } ?: middle
     return FoldGeometry(horizontal, position, after)
+}
+
+/**
+ * Captures this window's current picture for the fold bridge (see FoldBridgeShot), capped so one fold costs
+ * one modest bitmap. PixelCopy is asynchronous; the hinge's travel between closing starting and the display
+ * switch is what gives it time to land, and a capture that fails simply leaves the bridge to its wallpaper
+ * fallback.
+ */
+private fun captureFoldBridgeShot(view: android.view.View) {
+    val window = view.context.asActivity()?.window ?: return
+    val decor = window.decorView
+    val w = decor.width
+    val h = decor.height
+    if (w <= 0 || h <= 0) return
+    val scale = minOf(1f, 1600f / maxOf(w, h).toFloat())
+    val bitmap = android.graphics.Bitmap.createBitmap(
+        (w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1),
+        android.graphics.Bitmap.Config.ARGB_8888)
+    runCatching {
+        android.view.PixelCopy.request(window, android.graphics.Rect(0, 0, w, h), bitmap,
+            { result ->
+                if (result == android.view.PixelCopy.SUCCESS) {
+                    FoldBridgeShot.bitmap = bitmap
+                    FoldBridgeActivity.onSnapshotReady()
+                }
+            }, android.os.Handler(android.os.Looper.getMainLooper()))
+    }
 }
