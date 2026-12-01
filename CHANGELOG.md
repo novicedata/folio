@@ -8,6 +8,9 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ## [27.b.6.9] - Unreleased
 
+### Fixed
+- The pull-tied entry's last-page check now reads Home's own page count (the pager's wrapper speaks in Home pages and has no pageCount of its own); 27.b.6.9.1 did not compile. <!-- beta 2 -->
+
 ### Changed
 - **The App Library's entry is tied to the pull (2.3.6):** past the last Home page, the rubber-band stretch is the finger's own progress, and the library now grows out of that pull in every posture — its ground's blur ramping with the progress, its body arriving from a step to the right the way the next page comes — instead of springing in over a Home left frozen mid-stretch. The body's old settle scale (.96 → 1) is gone: on device it read as the library, and the ground's home with it, swelling as it landed. The settling progress still owns the open and the close once the finger has decided, and the exit mirrors the entry. This build also carries 27.b.6.8's rollback of the fold bridge's carried still, in place of that build. <!-- beta 1 -->
 

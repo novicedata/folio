@@ -2273,7 +2273,7 @@ fun LauncherScreen(
             // page would — instead of springing in over a Home left frozen mid-stretch, its picture
             // swelling on a settle scale. The settling progress still owns the open and the close once
             // the finger has decided; whichever has gone further is what shows.
-            val libraryPull = if (!libraryOpen && pager.currentPage == pager.pageCount - 1)
+            val libraryPull = if (!libraryOpen && pager.currentPage == homePages - 1)
                 (pageGestures.stretch / with(libraryDensity) { 110.dp.toPx() }).coerceIn(0f, 1f) else 0f
             val entryProgress = maxOf(libraryProgress, libraryPull)
             if (libraryOpen || entryProgress > 0f) {
