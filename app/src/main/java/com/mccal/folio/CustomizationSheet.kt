@@ -2448,7 +2448,7 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
                             val row = local / GRID_COLUMNS
                             Column(Modifier.offset(x = cells.x(local % GRID_COLUMNS, row).dp, y = cells.y(row).dp).width(geometry.cellWidth.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                if (app != null) AppIcon(app, null, Modifier.size(iconSize.dp), shape = RoundedCornerShape((iconSize * .24f).dp))
+                                if (app != null) AppIcon(app, null, Modifier.size(iconSize.dp), shape = RoundedCornerShape((iconSize * .225f).dp))
                                 else if (folder != null) PreviewFolder(folder, apps, iconSize)
                                 if (labels) Text(app?.label ?: folder?.title.orEmpty(), color = ink.primary, fontSize = (LocalLabelSize.current.sp * glanceFontFactor(LocalDensity.current.fontScale)).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp),
@@ -3086,7 +3086,7 @@ private class DuetHome(val layer: androidx.compose.ui.graphics.layer.GraphicsLay
 
 /** A folder as Home draws it (first four apps on glass or the folder's color), without Home's drag and launch hooks. */
 @Composable private fun PreviewFolder(folder: FolderEntry, apps: Map<String, AppEntry>, size: Float) {
-    val shape = RoundedCornerShape((size * .24f).dp)
+    val shape = RoundedCornerShape((size * .225f).dp)
     val tint = LocalFolderColors.current[folder.id]?.let { androidx.compose.ui.graphics.Color(it) }
     Box(Modifier.size(size.dp).clip(shape).background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f))
         .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = .55f), shape)) {

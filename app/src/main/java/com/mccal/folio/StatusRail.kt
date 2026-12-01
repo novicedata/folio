@@ -265,7 +265,7 @@ fun StatusRail(
         (status.battery ?: 100) <= 20 -> low
         else -> ink
     }
-    val capsule = RoundedCornerShape(FolioRadius.RAIL.dp)
+    val capsule = RoundedCornerShape(percent = 33)
     // The press shows on the visible capsule, not as the default ripple over the whole rail: the rail also holds the empty location slot above the capsule,
     // and the ripple lit that as a faint second pill behind it.
     val press = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }

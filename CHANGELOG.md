@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.2.1] - Unreleased
+
+### Fixed
+- **One corner rule everywhere:** the side rail and the status capsule take the Duo's corner — about a third of their width, the same rule the upright dock bar already follows with its height — instead of reading as pills, and app and folder tiles take the Duo's icon corner of just under a quarter of their width. <!-- beta 1 -->
+
 ## [27.b.1.6] - Unreleased
 
 ### Fixed

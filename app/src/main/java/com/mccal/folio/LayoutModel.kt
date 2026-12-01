@@ -69,8 +69,8 @@ const val DUO_BOTTOM_DOCK_GAP_DP = 15f
 /** Corner of the upright bottom bar, as a share of the bar's height (the Duo's is about a third of it). */
 const val DUO_BOTTOM_DOCK_RADIUS_FRACTION = 0.34f
 
-/** Corner of the Side Bar dock, as a share of its width (the Duo's is just under half of it). */
-const val DUO_RAIL_RADIUS_FRACTION = 0.45f
+/** Corner of the Side Bar dock, as a share of its width (the Duo's is about a third of it, like every Duo bar). */
+const val DUO_RAIL_RADIUS_FRACTION = 0.33f
 
 fun expandedLeftPaneOrigin(windowWidthDp: Float, homeWidthDp: Float, gridWidthDp: Float, duoPaneGap: Boolean = false, bookFolded: Boolean = false): Float {
     val centeredInLeftHalf = (windowWidthDp / 2f - gridWidthDp) / 2f - 16f

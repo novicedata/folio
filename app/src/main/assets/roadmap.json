@@ -990,6 +990,19 @@
           "status": "planned"
         }
       ]
+    },
+    {
+      "release": "27.b.2",
+      "subtitle": "One corner rule, and a finished App Library",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Corners unified, library finished",
+          "detail": "The rail, capsule and tiles share the Duo's corner proportions, and the App Library takes the Duo's shape, entry and search.",
+          "status": "planned"
+        }
+      ]
     }
   ]
 }
