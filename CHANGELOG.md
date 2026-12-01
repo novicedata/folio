@@ -16,6 +16,7 @@ Folio shows the newest section on the phone after an update, and every version u
 - **No sharp rim around the blur:** the library's blurred ground is drawn overscanned past the window's edges, so the few dp where the recorded Home backdrop fell short no longer show the wallpaper unblurred at the sides. <!-- beta 2 -->
 - **The blur keeps its strength to the very edge:** the blurred ground is also stretched a touch past the window, pushing the band where the backdrop blur fades out — the sharp rim of wallpaper that survived at the right edge — off the screen. <!-- beta 3 -->
 - **The ground no longer brightens:** the library's blurred ground drops the vibrancy lift, matching the Duo, whose ground keeps exactly the brightness the blur alone gives it. <!-- beta 4 -->
+- **The edge stretch actually applies now:** the stretch layer wraps the blurred ground's draw itself, where the previous build had it scaling only the empty content inside — the sharp rim at the screen's edges is pushed off-screen for real this time. <!-- beta 5 -->
 
 ## [27.b.2.2] - Unreleased
 

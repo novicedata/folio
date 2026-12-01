@@ -2311,15 +2311,19 @@ fun LauncherScreen(
                                 minHeight = constraints.maxHeight + rim * 2, maxHeight = constraints.maxHeight + rim * 2))
                             layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-rim, -rim) }
                         }
-                        .layerBackdrop(libraryBackdrop).then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
-                        effects = { blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
-                        // No render effects on this runtime: a plain dim stands in for the blur.
-                        else Modifier.background(Color.Black.copy(alpha = .45f)))
+                        .layerBackdrop(libraryBackdrop)
                         // Stretched a touch past the window: the backdrop blur loses strength
                         // within a kernel's width of the recorded layer's edge, which read as a
                         // sharp rim of wallpaper at the screen's edges; the stretch pushes that
-                        // falloff off-screen and pulls fully blurred field in behind it.
+                        // falloff off-screen and pulls fully blurred field in behind it. The layer
+                        // has to wrap the backdrop draw itself (inside the recording, outside the
+                        // draw): after the draw it scaled only the empty content and the rim
+                        // survived a whole build (27.b.2.3.3, measured on device).
                         .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f }
+                        .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
+                        effects = { blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
+                        // No render effects on this runtime: a plain dim stands in for the blur.
+                        else Modifier.background(Color.Black.copy(alpha = .45f)))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             focus.clearFocus(); libraryOpen = false
                         })
