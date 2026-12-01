@@ -41,33 +41,12 @@ class FoldBridgeActivity : Activity() {
         instance = WeakReference(this)
         if (!wanted) { finishQuietly("cancelled before start"); return }
         handler.postDelayed(giveUp, TIMEOUT_MS)
-        applySnapshot()
-    }
-
-    private var shotView: android.widget.ImageView? = null
-
-    /**
-     * Shows the still of Home captured as closing started, full-bleed, so this window crosses to the cover
-     * carrying a picture — the way an ordinary app's window crosses with its last frame in it — instead of
-     * crossing empty, which the cover showed as a black field (worst at the bottom) for the length of the
-     * crossing. The wallpaper painted into the window background stays as the fallback underneath for the
-     * folds where no still was captured.
-     */
-    private fun applySnapshot() {
-        val bitmap = FoldBridgeShot.bitmap?.takeUnless { it.isRecycled } ?: return
-        val view = shotView ?: android.widget.ImageView(this).apply {
-            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-            shotView = this
-            setContentView(this)
-        }
-        view.setImageBitmap(bitmap)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!newConfig.fitsRegularHomeLayout()) {
             // On the cover now: hand back to Home after the switch settles.
-            applySnapshot()
             paintCoverWallpaper()
             handler.removeCallbacks(giveUp)
             handler.postDelayed({ finishQuietly("cover") }, HANDOFF_MS)
@@ -107,8 +86,6 @@ class FoldBridgeActivity : Activity() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         if (instance.get() === this) instance.clear()
-        // The still was for this crossing only; the next fold captures a fresh one.
-        FoldBridgeShot.bitmap = null
         super.onDestroy()
     }
 
@@ -138,15 +115,7 @@ class FoldBridgeActivity : Activity() {
         }
 
         fun cancel() { wanted = false; instance.get()?.finishQuietly("reopened") }
-
-        /** Called by the capture when a still of Home lands while this helper is already up. */
-        fun onSnapshotReady() { instance.get()?.let { it.handler.post { it.applySnapshot() } } }
     }
-}
-
-/** The still picture of Home the bridge carries across the fold, captured as closing starts (see FoldTransitionHost). Memory only, never saved, dropped when the bridge goes away. */
-internal object FoldBridgeShot {
-    @Volatile var bitmap: android.graphics.Bitmap? = null
 }
 
 /** The kept wallpaper copy as a window background, placed exactly as Home places it (see drawLauncherBackground): cover, centred vertically, across the spare width at the parallax position. */

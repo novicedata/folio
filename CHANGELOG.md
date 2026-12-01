@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.6.8] - Unreleased
+
+### Changed
+- **The fold bridge's carried still is rolled back:** 27.b.6.7's snapshot crossing read worse on device than the plain handoff — for a moment the cover showed only a cropped picture with no sense of the cover's own page — so the bridge is back to its 27.b.6.6 form (the kept wallpaper copy as its window background during the handoff, nothing more). The brief dark field at the bottom of the cover while folding is accepted as the display switch's own rendering; the search for its cause is closed. <!-- beta 1 -->
+
 ## [27.b.6.7] - Unreleased
 
 ### Fixed
