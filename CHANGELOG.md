@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.6.5] - Unreleased
+
+### Fixed
+- **Folding no longer fades the wallpaper:** the background's fade-in fired whenever the picture instance changed — which is every fold, the other screen's standing picture being a different instance — so the two screens' wallpapers crossfaded (on a spring, which read as a pop) instead of simply changing with the fold, and a re-read of the same picture faded it again. The fade is now only for a picture whose content actually changed on the screen already showing it; a fold cuts straight to the other screen's picture, and a re-read changes nothing. <!-- beta 1 -->
+
 ## [27.b.6.4] - Unreleased
 
 ### Fixed

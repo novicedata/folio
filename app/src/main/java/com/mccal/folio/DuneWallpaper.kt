@@ -58,21 +58,31 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
     }.value
     // A new picture arriving after this one was first drawn fades in over the old one (iOS does the same when the wallpaper is set).
     // The first picture of a cold start, found while the screen is already up, just appears: nothing was there to fade from.
+    // A fold is neither of those: it hands over to the other screen's standing picture, which must simply be
+    // there, and a re-read of the same kept file is the same picture again — so the fade is only for a picture
+    // whose content changed on the screen already showing it. Until this was keyed on the file rather than the
+    // bitmap instance, every fold faded (and sprang) between the two screens' pictures (found on device, 2026-12-01).
     val reduceMotion = LocalReduceMotion.current
     val firstRevision = remember { revision }
     var settled by remember { mutableStateOf(photo) }
+    var settledDisplay by remember { mutableStateOf(display) }
+    var settledIdentity by remember { mutableStateOf(SystemWallpaperCache.identityFor(display)) }
+    val identity = SystemWallpaperCache.identityFor(display)
     // A picture still fading in when the next one arrives stays under it at the strength it had reached, so a second change continues
     // from what is on screen instead of dropping back to the last settled picture. Plain fields: the fade's own value redraws the layer.
     val layers = remember { BackgroundLayers<android.graphics.Bitmap>() }
     // Made anew for each picture, so the first frame of a change already has the new one at zero and never flashes it at full.
     val fade = remember(photo) {
-        val fades = backgroundFades(revision != firstRevision, reduceMotion, settled !== photo)
+        val newContent = settledDisplay == display && settledIdentity != identity
+        val fades = backgroundFades(revision != firstRevision, reduceMotion, newContent)
         layers.change(photo, fades)
         Animatable(if (fades) 0f else 1f).also { layers.fade = it }
     }
     LaunchedEffect(fade) {
         if (fade.value < 1f) fade.animateTo(1f, FolioMotion.spring(FolioMotion.Glide))
         settled = photo
+        settledDisplay = display
+        settledIdentity = identity
         layers.under.clear()
     }
     // Drawn once into its own layer and reused: the background never redraws itself, but during a swipe everything
