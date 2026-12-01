@@ -1003,6 +1003,19 @@
           "status": "planned"
         }
       ]
+    },
+    {
+      "release": "27.b.6",
+      "subtitle": "The background, per screen",
+      "items": [
+        {
+          "icon": "pages",
+          "color": "#64D2FF",
+          "title": "A wallpaper copy per screen",
+          "detail": "The cover and the inner screen each keep their own copy of the system wallpaper, so neither ends up wearing the other's picture.",
+          "status": "planned"
+        }
+      ]
     }
   ]
 }

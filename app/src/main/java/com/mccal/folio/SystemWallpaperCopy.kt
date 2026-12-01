@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,6 +38,36 @@ import java.nio.file.StandardCopyOption
  */
 
 private const val SYSTEM_WALLPAPER_COPY_FILE = "system-wallpaper-copy.jpg"
+private const val SYSTEM_WALLPAPER_COPY_COVER_FILE = "system-wallpaper-copy-cover.jpg"
+private const val SYSTEM_WALLPAPER_COPY_INNER_FILE = "system-wallpaper-copy-inner.jpg"
+
+/**
+ * Which of the fold's two screens a copy belongs to. One UI keeps a separate wallpaper for the cover and for
+ * the inner screen, and [WallpaperManager] hands back whichever screen is live when a read happens, so one
+ * shared copy kept flipping to the cover's picture and the inner screen ended up wearing it (found on device,
+ * 2026-12-01). Copies are therefore kept per screen: a read is filed under the screen that was live for it,
+ * and each screen draws its own.
+ */
+internal enum class WallpaperDisplay { COVER, INNER }
+
+/**
+ * The screen a window of the given aspect (width over height) sits on, by its folded aspect (the shorter side
+ * over the longer): the cover window measures about 0.63, the inner one about 0.76 in either posture, and 0.70
+ * splits them with room on both sides. Null for an aspect that says nothing.
+ */
+internal fun wallpaperDisplayForAspect(aspect: Float): WallpaperDisplay? {
+    if (aspect <= 0f || !aspect.isFinite()) return null
+    val folded = if (aspect > 1f) 1f / aspect else aspect
+    return if (folded < .70f) WallpaperDisplay.COVER else WallpaperDisplay.INNER
+}
+
+/** The screen a window of [configuration]'s size sits on; an unusable configuration reads as the inner screen, the fold's main one. */
+internal fun wallpaperDisplayFor(configuration: android.content.res.Configuration): WallpaperDisplay {
+    val w = configuration.screenWidthDp
+    val h = configuration.screenHeightDp
+    if (w <= 0 || h <= 0) return WallpaperDisplay.INNER
+    return wallpaperDisplayForAspect(w.toFloat() / h) ?: WallpaperDisplay.INNER
+}
 
 /**
  * The copy as currently kept: a decoded bitmap, what it is a picture of, and a revision everything drawing it
@@ -47,15 +78,18 @@ private const val SYSTEM_WALLPAPER_COPY_FILE = "system-wallpaper-copy.jpg"
 internal object SystemWallpaperCache {
     @Volatile var bitmap: Bitmap? = null
     @Volatile var identity: String? = null
+    /** The screen [bitmap] is a copy of; null until a read or a load says. */
+    @Volatile var display: WallpaperDisplay? = null
     val revision = mutableIntStateOf(0)
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
 
     fun listen(listener: () -> Unit) { listeners += listener }
     fun forget(listener: () -> Unit) { listeners -= listener }
 
-    fun changed(bitmap: Bitmap?, identity: String? = null) {
+    fun changed(bitmap: Bitmap?, identity: String? = null, display: WallpaperDisplay? = null) {
         this.bitmap = bitmap
         this.identity = identity
+        this.display = display
         revision.intValue++
         listeners.forEach { it() }
     }
@@ -84,13 +118,14 @@ internal object SystemWallpaperCopyStatus {
      * Recomputes the standing from the access, the cache and the copy kept on disk, so a cold start that has not
      * read yet still reports the file's copy as the one in use. Off the main thread: the disk copy may need decoding.
      */
-    fun update(context: Context) {
+    fun update(context: Context, display: WallpaperDisplay? = null) {
         stage = lastWallpaperReadStage
         if (!hasWallpaperAccess()) {
             state = WallpaperCopyState.NO_ACCESS
             return
         }
-        val bitmap = SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } ?: loadSystemWallpaperCopy(context)
+        val bitmap = SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled || (display != null && SystemWallpaperCache.display != display) }
+            ?: loadSystemWallpaperCopy(context, display)
         if (bitmap != null && !bitmap.isRecycled) {
             state = WallpaperCopyState.ACTIVE
             width = bitmap.width
@@ -106,7 +141,10 @@ internal object SystemWallpaperCopyStatus {
  * before Home composes (MainActivity's theme, the window repair) have only this to go on.
  */
 internal fun wallpaperCopyKept(context: Context): Boolean =
-    SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } != null || systemWallpaperCopyFile(context).isFile
+    SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } != null ||
+        systemWallpaperCopyFile(context, WallpaperDisplay.COVER).isFile ||
+        systemWallpaperCopyFile(context, WallpaperDisplay.INNER).isFile ||
+        legacySystemWallpaperCopyFile(context).isFile
 
 /**
  * The same answer read in composition, for the branches that decide what Home draws and whether Android's
@@ -116,17 +154,31 @@ internal fun wallpaperCopyKept(context: Context): Boolean =
 @Composable
 internal fun rememberWallpaperCopyInHand(): Boolean {
     SystemWallpaperCache.revision.intValue
-    return SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } != null
+    val display = wallpaperDisplayFor(LocalConfiguration.current)
+    return SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } != null && SystemWallpaperCache.display == display
 }
 
-/** The one file the copy is kept in, so a cold start has the picture before any binder call is made. */
-internal fun systemWallpaperCopyFile(context: Context) = File(context.filesDir, SYSTEM_WALLPAPER_COPY_FILE)
+/** The file one screen's copy is kept in, so a cold start has the picture before any binder call is made. */
+internal fun systemWallpaperCopyFile(context: Context, display: WallpaperDisplay) = File(context.filesDir,
+    when (display) {
+        WallpaperDisplay.COVER -> SYSTEM_WALLPAPER_COPY_COVER_FILE
+        WallpaperDisplay.INNER -> SYSTEM_WALLPAPER_COPY_INNER_FILE
+    })
 
-/** What the file on disk currently is, so a stale decode is never mistaken for the copy now kept. */
-private fun systemWallpaperCopyToken(context: Context): String? {
-    val file = systemWallpaperCopyFile(context)
+/** The single file copies were kept in before they were split per screen; read as a stand-in until a screen's own read replaces it. */
+private fun legacySystemWallpaperCopyFile(context: Context) = File(context.filesDir, SYSTEM_WALLPAPER_COPY_FILE)
+
+/** What a file on disk currently is, so a stale decode is never mistaken for the copy now kept. */
+private fun systemWallpaperCopyToken(file: File): String? {
     if (!file.isFile) return null
     return "${file.lastModified()}-${file.length()}"
+}
+
+/** The file a read for [display] comes from: its own, or the pre-split single file while its own is not kept yet. */
+private fun systemWallpaperCopySource(context: Context, display: WallpaperDisplay): File? {
+    val own = systemWallpaperCopyFile(context, display)
+    if (own.isFile) return own
+    return legacySystemWallpaperCopyFile(context).takeIf { it.isFile }
 }
 
 /**
@@ -134,18 +186,22 @@ private fun systemWallpaperCopyToken(context: Context): String? {
  * decoded. A decode that finishes after the file was replaced underneath it is handed back to its caller but not
  * installed as the shared copy. Null when no copy has been kept yet.
  */
-internal fun loadSystemWallpaperCopy(context: Context): Bitmap? {
-    val token = systemWallpaperCopyToken(context)
+internal fun loadSystemWallpaperCopy(context: Context, display: WallpaperDisplay? = null): Bitmap? {
+    val wanted = display ?: SystemWallpaperCache.display
+        // No screen named and none in hand: whichever copy is in memory is the answer, as before the split.
+        ?: return SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled }
+    val source = systemWallpaperCopySource(context, wanted)
+    val token = source?.let { systemWallpaperCopyToken(it) }
     SystemWallpaperCache.bitmap?.let {
-        if (!it.isRecycled && (token == null || SystemWallpaperCache.identity == token)) return it
+        if (!it.isRecycled && SystemWallpaperCache.display == wanted && (token == null || SystemWallpaperCache.identity == token)) return it
     }
-    if (token == null) return null
+    if (source == null || token == null) return null
     val startingRevision = SystemWallpaperCache.revision.intValue
-    val decoded = runCatching { BitmapFactory.decodeFile(systemWallpaperCopyFile(context).absolutePath) }.getOrNull()
+    val decoded = runCatching { BitmapFactory.decodeFile(source.absolutePath) }.getOrNull()
         ?: return null
     if (SystemWallpaperCache.revision.intValue == startingRevision &&
-        systemWallpaperCopyToken(context) == token
-    ) SystemWallpaperCache.changed(decoded, token)
+        systemWallpaperCopyToken(source) == token
+    ) SystemWallpaperCache.changed(decoded, token, wanted)
     return decoded
 }
 
@@ -156,19 +212,19 @@ private val copyWriteLock = Any()
  * impossible read (no access, a live wallpaper) leaves what was there, so the background never goes blank because
  * a refresh failed. Off the main thread: [loadPhoneWallpaper] is a binder call and a decode.
  */
-internal fun refreshSystemWallpaperCopy(context: Context): Bitmap? = synchronized(copyWriteLock) {
+internal fun refreshSystemWallpaperCopy(context: Context, display: WallpaperDisplay): Bitmap? = synchronized(copyWriteLock) {
     val bitmap = loadPhoneWallpaper(context)?.asAndroidBitmap()
-        ?: return@synchronized SystemWallpaperCache.bitmap.also { SystemWallpaperCopyStatus.update(context) }
-    if (bitmap !== SystemWallpaperCache.bitmap) {
-        storeSystemWallpaperCopy(context, bitmap)
-        SystemWallpaperCache.changed(bitmap, systemWallpaperCopyToken(context))
+        ?: return@synchronized SystemWallpaperCache.bitmap.also { SystemWallpaperCopyStatus.update(context, display) }
+    if (bitmap !== SystemWallpaperCache.bitmap || SystemWallpaperCache.display != display) {
+        storeSystemWallpaperCopy(context, bitmap, display)
+        SystemWallpaperCache.changed(bitmap, systemWallpaperCopyToken(systemWallpaperCopyFile(context, display)), display)
     }
-    bitmap.also { SystemWallpaperCopyStatus.update(context) }
+    bitmap.also { SystemWallpaperCopyStatus.update(context, display) }
 }
 
 /** Writes the copy beside its final name and moves it over, so a reader never meets a half-written file. */
-private fun storeSystemWallpaperCopy(context: Context, bitmap: Bitmap): Boolean {
-    val target = systemWallpaperCopyFile(context)
+private fun storeSystemWallpaperCopy(context: Context, bitmap: Bitmap, display: WallpaperDisplay): Boolean {
+    val target = systemWallpaperCopyFile(context, display)
     val temporary = File(target.parentFile, "${target.name}.tmp")
     val written = runCatching {
         FileOutputStream(temporary).use { output ->
@@ -203,6 +259,9 @@ private fun storeSystemWallpaperCopy(context: Context, bitmap: Bitmap): Boolean 
 @Composable
 internal fun SystemWallpaperCopyKeeper() {
     val context = LocalContext.current.applicationContext
+    // The screen this Home is on: the read below is filed under it, because the manager hands back the live
+    // screen's wallpaper (see WallpaperDisplay).
+    val display = wallpaperDisplayFor(LocalConfiguration.current)
     val access = rememberWallpaperAccess()
     var version by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
@@ -214,9 +273,9 @@ internal fun SystemWallpaperCopyKeeper() {
         onDispose { if (manager != null) runCatching { manager.removeOnColorsChangedListener(listener) } }
     }
     androidx.lifecycle.compose.LifecycleResumeEffect(context) { version++; onPauseOrDispose { } }
-    LaunchedEffect(context, access, version) {
+    LaunchedEffect(context, access, version, display) {
         // The refresh reports the standing itself; without access there is nothing to read, so report that instead.
-        if (access) withContext(Dispatchers.IO) { refreshSystemWallpaperCopy(context) }
-        else withContext(Dispatchers.IO) { SystemWallpaperCopyStatus.update(context) }
+        if (access) withContext(Dispatchers.IO) { refreshSystemWallpaperCopy(context, display) }
+        else withContext(Dispatchers.IO) { SystemWallpaperCopyStatus.update(context, display) }
     }
 }

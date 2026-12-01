@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,9 +48,13 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
     // The copy of Android's wallpaper is the only material: a copy arriving, or a wallpaper change replacing
     // it, fades in through the machinery below.
     val revision = SystemWallpaperCache.revision.intValue
-    val initial = remember(revision) { SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } }
-    val photo = produceState(initialValue = initial, key1 = context, key2 = revision) {
-        value = withContext(Dispatchers.IO) { loadSystemWallpaperCopy(context) }
+    // Each of the fold's screens draws its own copy of the wallpaper (see WallpaperDisplay).
+    val display = wallpaperDisplayFor(LocalConfiguration.current)
+    val initial = remember(revision, display) {
+        SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled || SystemWallpaperCache.display != display }
+    }
+    val photo = produceState(initialValue = initial, key1 = context, key2 = revision, key3 = display) {
+        value = withContext(Dispatchers.IO) { loadSystemWallpaperCopy(context, display) }
     }.value
     // A new picture arriving after this one was first drawn fades in over the old one (iOS does the same when the wallpaper is set).
     // The first picture of a cold start, found while the screen is already up, just appears: nothing was there to fade from.

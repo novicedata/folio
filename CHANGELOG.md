@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.6.1] - Unreleased
+
+### Fixed
+- **Each screen keeps its own wallpaper:** Home's kept copy of the system wallpaper is now stored per screen — cover and inner — instead of as one shared picture, so the inner screen no longer ends up wearing the cover's wallpaper, or the other way round, after a read happened on the other screen. <!-- beta 1 -->
+
 ## [27.b.2.3] - Unreleased
 
 ### Changed

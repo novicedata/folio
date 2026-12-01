@@ -395,9 +395,16 @@ private fun DiscoverDock(state: LauncherState, status: DeviceStatus, fullSize: S
     val apps = remember(state.apps) { state.apps.associateBy { it.id } }
     val progress = DiscoverMotion.progress.floatValue
     val backgroundRevision = SystemWallpaperCache.revision.intValue
-    val backgroundPhoto = remember(backgroundRevision) {
-        SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled }?.asImageBitmap()
-    }
+    val wallpaperDisplay = wallpaperDisplayFor(androidx.compose.ui.platform.LocalConfiguration.current)
+    val backgroundPhoto = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled || SystemWallpaperCache.display != wallpaperDisplay }?.asImageBitmap(),
+        backgroundRevision, wallpaperDisplay) {
+        // The load answers with the copy in hand when it is already this screen's, and decodes this screen's
+        // file when it is not, so a new copy arriving for this screen is picked up here too.
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            loadSystemWallpaperCopy(context, wallpaperDisplay)
+        }?.asImageBitmap()
+    }.value
     DiscoverMotion.pageWidth = (fullWidth - preset.dockWidth - 28f) * density.density
     Box(Modifier.fillMaxSize().testTag("discover-chrome").semantics { testTagsAsResourceId = true }) {
         if (!usesSystemWallpaper(context)) {
