@@ -61,6 +61,9 @@ internal fun AppLibrary(
     /** A fixed category column count, where the layout asks for one (the unfolded overlay's right-hand
      *  column runs two across, however wide the window is); null sizes the columns from the width. */
     columnCount: Int? = null,
+    /** The overlay's blurred ground, recorded as a layer: the category boxes and the search pill
+     *  refract it with the shared glass recipe. Null keeps their flat fills (the sheet, previews). */
+    backdrop: com.kyant.backdrop.Backdrop? = null,
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
@@ -176,6 +179,7 @@ internal fun AppLibrary(
                 IosChip(selected = showWork, onClick = { showWork = true }, label = { Text(stringResource(R.string.work)) })
             }
             IosSearchField(query, onQuery, if (editing) stringResource(R.string.search_apps) else stringResource(R.string.app_library), Modifier.padding(vertical = FolioSpace.MEDIUM.dp),
+                backdrop = if (overlay) backdrop else null,
                 fieldModifier = (if (editing) Modifier else Modifier.focusRequester(searchFocus)).testTag(if (editing) "pin-search" else "library-search"),
                 ink = ink, onSearch = {
                     if (!editing && query.isNotBlank()) openEnterSearch(context, state, query)
@@ -203,7 +207,7 @@ internal fun AppLibrary(
                     items(categorized.entries.toList().chunked(columns), key = { row -> "cat-" + row.first().key.name }) { row ->
                         Row(Modifier.fillMaxWidth().padding(bottom = FolioSpace.COMFY.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             row.forEach { (cat, apps) ->
-                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = ink, drag = drag, page = page, scope = dragScope, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
+                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
                             }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }

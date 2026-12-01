@@ -13,7 +13,13 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.graphicsLayer
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.isRenderEffectSupported
+import com.kyant.backdrop.shadow.Shadow as BackdropShadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Text
@@ -99,13 +105,27 @@ private fun spokenName(app: AppEntry): String = if (app.kind == ProfileKind.CLON
 @Composable
 internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifier, labelColor: Color = Color.White,
     drag: HomeDragState? = null, page: Int? = null, scope: String? = null,
+    /** The library overlay's blurred ground: over it the box is real glass, refracting the field
+     *  with the shared recipe, as the Duo's boxes do. Null keeps the flat card fill. */
+    backdrop: Backdrop? = null,
     onLaunch: (AppEntry) -> Unit, onOpen: () -> Unit) {
     val showAllText = stringResource(R.string.show_all_apps_in, apps.size, title)
+    val glassRecipe = rememberGlassRecipe()
+    // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
+    val glassTint = Glass
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // The Duo's boxes round at about 15% of their own width at every size, so the corner
         // follows the tile instead of sitting on the fixed panel token.
-        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(percent = 15)).background(FolioGlass.card)
-            .border(FolioGlass.edge, RoundedCornerShape(percent = 15)).padding(FolioSpace.MEDIUM.dp)) {
+        val boxShape = RoundedCornerShape(percent = 15)
+        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f)
+            .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { boxShape },
+                effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                highlight = { Highlight.Default },
+                shadow = { BackdropShadow.Default },
+                onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
+            else Modifier.background(FolioGlass.card))
+            .clip(boxShape)
+            .border(FolioGlass.edge, boxShape).padding(FolioSpace.MEDIUM.dp)) {
             val gap = 10.dp
             val cell = ((maxWidth - gap) / 2).coerceAtLeast(0.dp)  // a card measured very narrow mid-resize must not give a negative corner (crash on a window-size change)
             val big = if (apps.size > 4) apps.take(3) else apps.take(4)

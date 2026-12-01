@@ -2292,10 +2292,15 @@ fun LauncherScreen(
                         // Polite: TalkBack says the library is showing, without cutting off what it was reading.
                         liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
                     .testTag("library-page")) {
+                    // The blurred ground, recorded as a layer so the library's own glass elements
+                    // (the category boxes, the search pill) refract this field — already blurred,
+                    // as the Duo's do — instead of the sharp Home underneath it.
+                    val libraryBackdrop = rememberLayerBackdrop()
                     // A tap on the blur, anywhere the library's elements are not, dismisses it.
-                    Box(Modifier.fillMaxSize().then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
-                        effects = { vibrancy(); blur(with(density) { (state.panelBlur * 32).dp.toPx() }) },
-                        onDrawSurface = { drawRect(Color.Black.copy(alpha = .18f)) })
+                    // The Duo's ground stays bright: a lighter blur than the other panels and no
+                    // black dim over it (measured against the Duo's library, 2026-12-01).
+                    Box(Modifier.fillMaxSize().layerBackdrop(libraryBackdrop).then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
+                        effects = { vibrancy(); blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
                         // No render effects on this runtime: a plain dim stands in for the blur.
                         else Modifier.background(Color.Black.copy(alpha = .45f)))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -2376,6 +2381,7 @@ fun LauncherScreen(
                         homeRootOnScreen = { val at = IntArray(2); homeView.getLocationOnScreen(at)
                             androidx.compose.ui.geometry.Offset(at[0].toFloat(), at[1].toFloat()) },
                         dragScope = LIBRARY_OVERLAY_SCOPE,
+                        backdrop = libraryBackdrop,
                         // Two categories across in every posture, however wide the window measures
                         // (the Duo's upright library runs two across too, not the width's own count).
                         columnCount = 2)

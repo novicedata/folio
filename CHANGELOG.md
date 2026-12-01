@@ -12,6 +12,10 @@ Folio shows the newest section on the phone after an update, and every version u
 - **App Library tiles at the Duo's size:** the library body no longer pads itself a second time inside the margins its caller already gives it, the gap between category boxes is the Duo's 20 dp, the overlay always runs two boxes across, and on the unfolded screen the library column is narrower — so a tile measures about 165 dp on the cover, 203 dp upright and 153 dp unfolded, the sizes the Duo's own library uses. The search field widens with the column, as the Duo's does. <!-- beta 1 -->
 - Category boxes round at about 15% of their own width, the Duo's proportion, instead of one fixed corner at every size. <!-- beta 1 -->
 
+### Changed
+- **The App Library is glass now:** the category boxes and the search field refract the library's blurred ground with the same recipe as the dock and the status capsule, instead of sitting on it as flat dark cards. The search field is the Duo's full capsule, its magnifier and placeholder centred as one group until typing starts. <!-- beta 2 -->
+- **The library's ground stays bright, like the Duo's:** its blur is lighter than the other panels' and the black dim over it is gone, so the wallpaper's colours survive behind the boxes instead of sinking under a dark wash. <!-- beta 2 -->
+
 ## [27.b.2.1] - Unreleased
 
 ### Fixed
