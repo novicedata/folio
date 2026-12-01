@@ -2314,6 +2314,11 @@ fun LauncherScreen(
                         effects = { vibrancy(); blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
                         // No render effects on this runtime: a plain dim stands in for the blur.
                         else Modifier.background(Color.Black.copy(alpha = .45f)))
+                        // Stretched a touch past the window: the backdrop blur loses strength
+                        // within a kernel's width of the recorded layer's edge, which read as a
+                        // sharp rim of wallpaper at the screen's edges; the stretch pushes that
+                        // falloff off-screen and pulls fully blurred field in behind it.
+                        .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             focus.clearFocus(); libraryOpen = false
                         })
