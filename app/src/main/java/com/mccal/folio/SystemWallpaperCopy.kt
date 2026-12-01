@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -291,7 +292,21 @@ internal fun SystemWallpaperCopyKeeper() {
         onDispose { if (manager != null) runCatching { manager.removeOnColorsChangedListener(listener) } }
     }
     androidx.lifecycle.compose.LifecycleResumeEffect(context) { version++; onPauseOrDispose { } }
+    var seenDisplay by remember { mutableStateOf<WallpaperDisplay?>(null) }
+    var displayChangedAt by remember { mutableStateOf(0L) }
     LaunchedEffect(context, access, version, display) {
+        // A read taken while a fold is still settling is handed the previous screen's framing by the
+        // manager, then filed — and drawn, crossfaded — under the new screen: for a breath the new
+        // screen wears a wrongly cropped picture before a settled read puts it right (found on device,
+        // 2026-12-01). So a screen change lets the fold land before reading; the copy already in hand
+        // for the new screen draws meanwhile, and a wallpaper change of its own still arrives through
+        // the colors listener, a moment later at worst.
+        if (seenDisplay != null && seenDisplay != display) displayChangedAt = android.os.SystemClock.elapsedRealtime()
+        seenDisplay = display
+        if (displayChangedAt > 0L) {
+            val sinceChange = android.os.SystemClock.elapsedRealtime() - displayChangedAt
+            if (sinceChange < 700L) delay(700L - sinceChange)
+        }
         // The refresh reports the standing itself; without access there is nothing to read, so report that instead.
         if (access) withContext(Dispatchers.IO) { refreshSystemWallpaperCopy(context, display) }
         else withContext(Dispatchers.IO) { SystemWallpaperCopyStatus.update(context, display) }

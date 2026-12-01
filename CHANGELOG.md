@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.6.4] - Unreleased
+
+### Fixed
+- **The wallpaper no longer wears the wrong crop for a breath after a fold:** a wallpaper read taken while the fold is still settling comes back framed for the previous screen and is drawn, crossfaded, under the new one until a settled read puts it right. A screen change now lets the fold land before reading — the new screen's kept copy draws meanwhile — so the picture turns with the fold in one step. <!-- beta 1 -->
+
 ## [27.b.6.3] - Unreleased
 
 ### Fixed
