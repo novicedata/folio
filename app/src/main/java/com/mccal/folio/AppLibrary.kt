@@ -163,7 +163,9 @@ internal fun AppLibrary(
     val body: @Composable (Modifier) -> Unit = { root ->
         Column(root.then(if (glass && !overlay) Modifier.background(Brush.verticalGradient(
             listOf(Color.White.copy(alpha = .09f), Color.Transparent))) else Modifier)
-            .padding(horizontal = FolioSpace.LARGE.dp).padding(top = 18.dp)) {
+            // As an overlay the caller's chain already wears the edge margins; a second helping in
+            // here shrank every tile below the Duo's measure (the search pill narrows with it).
+            .padding(horizontal = if (overlay) 0.dp else FolioSpace.LARGE.dp).padding(top = 18.dp)) {
             // iOS App Library has no title bar, just its search field; choosing Home apps keeps a title and count.
             if (editing) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.choose_home_apps_title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -195,9 +197,11 @@ internal fun AppLibrary(
                 }
                 if (browsing && categorized.isNotEmpty()) {
                     // Tiles stay iPhone-sized: more columns on the wide inner screen instead of giant tiles.
-                    val columns = columnCount ?: libraryColumns(libraryWidth.value)
+                    // The overlay's body is already Duo-measured by its caller, so it always runs two
+                    // across like the Duo; the width rule remains for the sheet and other page hosts.
+                    val columns = columnCount ?: if (overlay) 2 else libraryColumns(libraryWidth.value)
                     items(categorized.entries.toList().chunked(columns), key = { row -> "cat-" + row.first().key.name }) { row ->
-                        Row(Modifier.fillMaxWidth().padding(bottom = FolioSpace.COMFY.dp), horizontalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(bottom = FolioSpace.COMFY.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             row.forEach { (cat, apps) ->
                                 CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = ink, drag = drag, page = page, scope = dragScope, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
                             }

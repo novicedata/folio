@@ -2794,7 +2794,7 @@ private fun BoxScope.OwnMethod(content: @Composable BoxScope.() -> Unit) = conte
 
 /** The unfolded App Library overlay's column: the right-hand share of the window its content gathers in
  *  (the iPhone's unfolded library keeps its groups on the right half and leaves the rest as blur). */
-internal const val EXPANDED_LIBRARY_COLUMN_FRACTION = .52f
+internal const val EXPANDED_LIBRARY_COLUMN_FRACTION = .48f
 
 /**
  * App Library side margins: Home's 16dp, plus room for the Side Bar's status capsule on whichever side it sits. When the

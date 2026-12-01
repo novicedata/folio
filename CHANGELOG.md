@@ -6,6 +6,12 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.2.2] - Unreleased
+
+### Fixed
+- **App Library tiles at the Duo's size:** the library body no longer pads itself a second time inside the margins its caller already gives it, the gap between category boxes is the Duo's 20 dp, the overlay always runs two boxes across, and on the unfolded screen the library column is narrower — so a tile measures about 165 dp on the cover, 203 dp upright and 153 dp unfolded, the sizes the Duo's own library uses. The search field widens with the column, as the Duo's does. <!-- beta 1 -->
+- Category boxes round at about 15% of their own width, the Duo's proportion, instead of one fixed corner at every size. <!-- beta 1 -->
+
 ## [27.b.2.1] - Unreleased
 
 ### Fixed
