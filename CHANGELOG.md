@@ -15,6 +15,7 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ### Fixed
 - **The library matches the Duo's measures:** the search capsule stands about 50 dp tall and rests where the Duo's rests in each posture — lower on the upright inner screen, higher across and on the cover — with the Duo's breathing room before the first row of boxes. Its words and the category titles are white now, carrying the same soft shadow Home's labels do, and on the cover the column keeps to the left, leaving the status ring's strip empty on the right. <!-- beta 1 -->
+- **The library build compiles again:** the cover measure reads the window width through a plain captured value, where the constraints scope itself is out of implicit reach that deep in the overlays. <!-- beta 2 -->
 
 ## [27.b.2.3] - Unreleased
 

@@ -1115,6 +1115,9 @@ fun LauncherScreen(
             }
             val contentHeight = maxHeight
             val contentWidth = maxWidth
+            // The window's width as a plain value: deep in the overlays the constraints scope is out of
+            // implicit reach, so anything there that needs the measure takes this instead.
+            val windowWidth = maxWidth
             val rawPanelWidth = maxWidth - geometry.homeWidth.dp
             // The pager always runs the whole width under the floating Side Bar.
             val pagerWidth = maxWidth
@@ -2341,7 +2344,7 @@ fun LauncherScreen(
                     // The postures the Duo's library was swept in (2026-12-01): the cover's column
                     // keeps to the left with the status ring's strip left empty on the right, the
                     // wide layouts gather right, and the upright inner screen centres its column.
-                    val libraryCoverPosture = !geometry.expanded && !geometry.splitColumns && maxWidth < 600.dp
+                    val libraryCoverPosture = !geometry.expanded && !geometry.splitColumns && windowWidth < 600.dp
                     val libraryWidePosture = geometry.expanded || geometry.splitColumns
                     AppLibrary(state, libraryQuery, { libraryQuery = it }, onLaunch, model::setPinned,
                         onActions = { overlays.menu = it.id }, modifier = (if (geometry.expanded)
@@ -2390,7 +2393,7 @@ fun LauncherScreen(
                             // wide as Home's four app columns (four column pitches). The search field,
                             // the category cards and the A–Z list all live in this one body, so they
                             // narrow together and the blur stands empty on both sides.
-                            .then(if (libraryCoverPosture) Modifier.width(maxWidth * 0.723f)
+                            .then(if (libraryCoverPosture) Modifier.width(windowWidth * 0.723f)
                                 else if (!geometry.expanded && !geometry.splitColumns)
                                 Modifier.width((4f * geometry.cellWidth).dp) else Modifier),
                         // Its tiles register against the Home page underneath, the page a drag out of the
