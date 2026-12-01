@@ -2297,8 +2297,9 @@ fun LauncherScreen(
                     // as the Duo's do — instead of the sharp Home underneath it.
                     val libraryBackdrop = rememberLayerBackdrop()
                     // A tap on the blur, anywhere the library's elements are not, dismisses it.
-                    // The Duo's ground stays bright: a lighter blur than the other panels and no
-                    // black dim over it (measured against the Duo's library, 2026-12-01).
+                    // The Duo's ground never brightens: the slight darkening measured there is
+                    // what the blur itself does to a bright scene, so the ground takes no vibrancy
+                    // — that lift belongs to the glass elements — and no added shade (2026-12-01).
                     Box(Modifier.fillMaxSize()
                         // Overscanned past the window's edges: the recorded Home backdrop falls a
                         // few dp short of the physical edges on some sides, and where the blur has
@@ -2311,7 +2312,7 @@ fun LauncherScreen(
                             layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-rim, -rim) }
                         }
                         .layerBackdrop(libraryBackdrop).then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
-                        effects = { vibrancy(); blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
+                        effects = { blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
                         // No render effects on this runtime: a plain dim stands in for the blur.
                         else Modifier.background(Color.Black.copy(alpha = .45f)))
                         // Stretched a touch past the window: the backdrop blur loses strength
