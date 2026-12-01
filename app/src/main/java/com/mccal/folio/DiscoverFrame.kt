@@ -105,7 +105,7 @@ internal class DiscoverFrame(private val activity: Activity, private val vertica
                         painter.draw(Density(d), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas),
                             LiveDiscover.fullSize) {
                             if (!usesSystemWallpaper(activity)) {
-                                drawLauncherBackground(SystemWallpaperCache.bitmap?.asImageBitmap(), DuoAppearanceRuntime.dark)
+                                drawLauncherBackground(SystemWallpaperCache.bitmapForAspect(size.width / size.height)?.asImageBitmap(), DuoAppearanceRuntime.dark)
                             }
                             translate(LiveDiscover.pagerOrigin.x, LiveDiscover.pagerOrigin.y) { drawLayer(layer) }
                         }
@@ -127,7 +127,7 @@ internal class DiscoverFrame(private val activity: Activity, private val vertica
                 painter.draw(Density(d), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas),
                     if (fullSize == Size.Zero) Size(width.toFloat(), height.toFloat()) else fullSize) {
                         if (!usesSystemWallpaper(activity)) {
-                            drawLauncherBackground(SystemWallpaperCache.bitmap?.asImageBitmap(), DuoAppearanceRuntime.dark)
+                            drawLauncherBackground(SystemWallpaperCache.bitmapForAspect(size.width / size.height)?.asImageBitmap(), DuoAppearanceRuntime.dark)
                         }
                     }
                 if (DiscoverBounds.available) canvas.drawColor(

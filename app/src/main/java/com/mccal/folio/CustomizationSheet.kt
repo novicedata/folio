@@ -2387,7 +2387,7 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
     background: Boolean = true) {
     // Whether Folio's kept copy of the wallpaper is in hand: the preview draws it through DuneWallpaper, like Home.
     val copyRevision = SystemWallpaperCache.revision.intValue
-    val copyInHand = remember(copyRevision) { SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled } != null }
+    val copyInHand = remember(copyRevision) { SystemWallpaperCache.anyBitmap() != null }
     val apps = remember(state.apps) { state.apps.associateBy { it.id } }
     val tone = LocalWallpaperTone.current
     val ink = homeInkFor(state.homeInk, tone.prefersDarkText)

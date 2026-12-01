@@ -51,7 +51,7 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
     // Each of the fold's screens draws its own copy of the wallpaper (see WallpaperDisplay).
     val display = wallpaperDisplayFor(LocalConfiguration.current)
     val initial = remember(revision, display) {
-        SystemWallpaperCache.bitmap?.takeUnless { it.isRecycled || SystemWallpaperCache.display != display }
+        SystemWallpaperCache.bitmapFor(display)
     }
     val photo = produceState(initialValue = initial, key1 = context, key2 = revision, key3 = display) {
         value = withContext(Dispatchers.IO) { loadSystemWallpaperCopy(context, display) }

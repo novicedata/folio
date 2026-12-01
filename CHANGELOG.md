@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.6.3] - Unreleased
+
+### Fixed
+- **Home sits on the whole screen again, and the wallpaper turns with the fold:** on a tall screen the inner camera sits partway down a side edge, and Home used to give up that whole edge — a 37 dp lane nothing could enter, pushing the pages, the grid and the dock sideways and walling the pager off from the edge. The lane is gone; only the camera's own spot is kept clear of, and it is empty margin anyway. And both screens' wallpaper copies now stay decoded, so folding or unfolding shows the other screen's picture at once instead of fading through a read. <!-- beta 1 -->
+
 ## [27.b.6.1] - Unreleased
 
 ### Fixed
