@@ -160,15 +160,12 @@ internal fun AppLibrary(
             drag = drag, page = page ?: 0,
             onCarryStart = onCarryStart, onCarryFinish = onCarryFinish, homeRootOnScreen = homeRootOnScreen)
     }
-    // The body either way; only its ground changes. On a page (or in the pins sheet) it stands on the glass
-    // panel slab; as an overlay the blurred Home behind it is the ground, so there is no slab and no sheen —
-    // the search pill, the category cards and the letter chips keep their own glass fills, as in iOS.
-    val body: @Composable (Modifier) -> Unit = { root ->
-        Column(root.then(if (glass && !overlay) Modifier.background(Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = .09f), Color.Transparent))) else Modifier)
-            // As an overlay the caller's chain already wears the edge margins; a second helping in
-            // here shrank every tile below the Duo's measure (the search pill narrows with it).
-            .padding(horizontal = if (overlay) 0.dp else FolioSpace.LARGE.dp).padding(top = 18.dp)) {
+    // As an overlay there is no panel slab and no sheen — the search pill, the category cards and the
+    // letter chips keep their own glass fills, as in iOS.
+    var libraryWidth by remember { mutableStateOf(360.dp) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // The header (title, profile switch, search field), shared by the two layouts in body below.
+    val header: @Composable () -> Unit = {
             // iOS App Library has no title bar, just its search field; choosing Home apps keeps a title and count.
             if (editing) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.choose_home_apps_title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -184,10 +181,9 @@ internal fun AppLibrary(
                 ink = ink, onSearch = {
                     if (!editing && query.isNotBlank()) openEnterSearch(context, state, query)
                 })
-            var libraryWidth by remember { mutableStateOf(360.dp) }
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            LazyColumn(Modifier.weight(1f).edgeFade(listState).onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
-                contentPadding = PaddingValues(bottom = 12.dp)) {
+    }
+    // The scrolling list's content, shared by the two layouts in body below.
+    val listContent: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
                 if (showWork && selectedProfile?.available == false) item("work-paused") {
                     Column(Modifier.fillMaxWidth().padding(vertical = FolioSpace.XL.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (selectedProfile.quiet) stringResource(R.string.work_apps_are_paused) else stringResource(R.string.work_profile_is_unavailable))
@@ -266,7 +262,30 @@ internal fun AppLibrary(
                         }
                     }
                 }
+    }
+    // The body either way; only its ground and its layout change. On a page (or in the pins sheet) it
+    // stands on the glass panel slab and the list stacks under the header in a column; as an overlay the
+    // blurred Home behind it is the ground, the list runs the body's full height with no edge fade, and
+    // the header floats over it — content scrolls under the search pill to the body's edges, the way the
+    // Duo's library does. As an overlay the caller's chain already wears the edge margins; a second
+    // helping in here shrank every tile below the Duo's measure (the search pill narrows with it).
+    val body: @Composable (Modifier) -> Unit = { root ->
+        if (overlay) {
+            var headerHeight by remember { mutableStateOf(96.dp) }
+            Box(root) {
+                LazyColumn(Modifier.fillMaxSize().onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
+                    contentPadding = PaddingValues(top = headerHeight, bottom = 12.dp), content = listContent)
+                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                    .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
+                    Column(Modifier.padding(top = 18.dp)) { header() }
+                }
             }
+        } else Column(root.then(if (glass) Modifier.background(Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = .09f), Color.Transparent))) else Modifier)
+            .padding(horizontal = FolioSpace.LARGE.dp).padding(top = 18.dp)) {
+            header()
+            LazyColumn(Modifier.weight(1f).edgeFade(listState).onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
+                contentPadding = PaddingValues(bottom = 12.dp), content = listContent)
         }
     }
     if (overlay) body(modifier)

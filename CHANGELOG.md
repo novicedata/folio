@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.2.3] - Unreleased
+
+### Changed
+- **The library scrolls the Duo's way:** the list runs the library's full height and flows under the search field, which floats over it as the topmost element, and the fade at the list's edges is gone — boxes travel to the body's edges before they leave instead of sinking away mid-screen. <!-- beta 1 -->
+
 ## [27.b.2.2] - Unreleased
 
 ### Fixed
