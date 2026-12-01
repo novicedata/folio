@@ -15,10 +15,10 @@ import androidx.compose.ui.platform.LocalContext
  * away with the rest of the tuning scaffolding.
  */
 object GlassLab {
-    const val BAKED_BLUR_DP = 3f
-    const val BAKED_BAND_DP = 8f
-    const val BAKED_STRENGTH_DP = 64f
-    const val BAKED_TINT_ALPHA = .33f
+    const val BAKED_BLUR_DP = 1.2f
+    const val BAKED_BAND_DP = 10.1f
+    const val BAKED_STRENGTH_DP = 80f
+    const val BAKED_TINT_ALPHA = .06f
 
     private const val PREFS = "glass_lab"
     private var loaded = false
