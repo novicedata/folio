@@ -23,8 +23,8 @@ internal data class HomeInk(val dark: Boolean, /** Chosen from the wallpaper (Au
     val secondary get() = primary.copy(alpha = if (dark) .65f else .75f)
     val faint get() = primary.copy(alpha = if (dark) .3f else .4f)
     /** Soft shadow for labels: dark under white text, light under dark text. */
-    val labelShadow get() = if (dark) Shadow(Color.White.copy(alpha = .45f), Offset(0f, 1f), 3f)
-        else Shadow(Color.Black.copy(alpha = .55f), Offset(0f, 1f), 3f)
+    val labelShadow get() = if (dark) Shadow(Color.White.copy(alpha = .45f), Offset(0f, 2f), 14f)
+        else Shadow(Color.Black.copy(alpha = .55f), Offset(0f, 2f), 14f)
 }
 
 internal val LocalHomeInk = staticCompositionLocalOf { HomeInk(dark = false) }
