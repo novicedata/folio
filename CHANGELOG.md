@@ -9,6 +9,9 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.6.9] - Unreleased
 
 ### Changed
+- **The library takes the Duo's layer order (27.b.6.9.5):** Home — the dock included — sits under the library's blur, and the status rail is composed above the library, sharp and unmoved, in the library as on Home, as the Duo's frames show; upright, the bottom dock bar and the page controls step down out of the entry's way by its own progress. The entry's progress is also read the codebase's own way now — inside the layers' draw blocks, with a derived flag gating the overlay's composition — instead of in composition. <!-- beta 5 -->
+
+### Changed
 - **The App Library's entry is tied to the pull, corrected (27.b.6.9.4):** past the last Home page, the rubber-band stretch is the finger's own progress, and the library grows out of that pull in every posture — its body arriving from a step to the right the way the next page comes, the ground fading in as one layer — instead of springing in over a Home left frozen mid-stretch, its picture swelling on the old .96 → 1 settle scale (gone). The correction against 27.b.6.9.2, which would not run on device: the progress now drives only alpha and travel, and the ground's blur keeps its one constant strength — 6.9.2 multiplied the blur radius by the progress, the one backdrop effect in the app fed a moving value. <!-- beta 4 -->
 
 ### Fixed

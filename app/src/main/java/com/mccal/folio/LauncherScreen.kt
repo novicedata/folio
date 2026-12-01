@@ -589,8 +589,26 @@ fun LauncherScreen(
     // The overlay's own coming and going: springs in and out on the settling progress, so a close
     // finishes fading before the overlay leaves composition. A snappier spring than the sheets use: the
     // library is summoned by a gesture and should be there as the finger lifts, not drift in after it.
-    val libraryProgress by rememberSettlingProgress(if (libraryOpen) 1f else 0f,
+    val libraryProgressState = rememberSettlingProgress(if (libraryOpen) 1f else 0f,
         MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMedium))
+    val libraryProgress by libraryProgressState
+    // A pull past the last page is under way: derived, so the flag flips once when the pull starts
+    // and once when it ends instead of recomposing Home on every stretch frame.
+    val libraryPulling by remember(pageGestures) {
+        derivedStateOf { !libraryOpen && pager.currentPage == homePages - 1 && pageGestures.stretch > 0f }
+    }
+    // The entry's progress, read where motion belongs — inside a graphics layer's draw block, the
+    // way the dock reads the pager when it steps aside for Today — never in composition. Past the
+    // last page the rubber-band stretch over the given run is the pull's share; the settling
+    // progress owns the open and the close once the finger has decided; whichever has gone further
+    // is what the layers draw by. The progress drives only alpha and travel, never an effect's
+    // radius: the ground's blur keeps its one constant strength (27.b.6.9.2 fed the blur a moving
+    // value and would not run on device; every other backdrop here works from constant recipes).
+    val entryProgressNow: (Float) -> Float = { stretchRunPx ->
+        val pull = if (!libraryOpen && pager.currentPage == homePages - 1)
+            (pageGestures.stretch / stretchRunPx).coerceIn(0f, 1f) else 0f
+        maxOf(libraryProgressState.value, pull)
+    }
     val libraryBackActive = sheet.isEmpty() && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null &&
         libraryShown && !resize.active && !drag.active && overlays.menu == null && !homeEdit.active
     PredictiveBack(enabled = libraryBackActive, onProgress = { libraryBack = it }, onCancel = { libraryBack = 0f },
@@ -1335,22 +1353,6 @@ fun LauncherScreen(
                     }
                 }
             } }
-            if (state.verticalStatus) StatusRail(deviceStatus,
-                Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = statusTopShown.dp)
-                    .width(preset.dockWidth.dp).onSizeChanged {
-                        // The whole rail, location slot included: the dock goes below all of it.
-                        statusHeight = with(density) { it.height.toDp().value }
-                    },
-                compact = contentHeight < COMPACT_DOCK_MAX_HEIGHT_DP.dp, iconSize = dockIconSize(geometry.iconSize).dp, style = state.statusStyle, backdrop = if (isRenderEffectSupported()) homeBackdrop else null,
-                focus = state.focusModes.firstOrNull { it.id == state.activeFocus },
-                // A tap opens Control Center (not while Home is being edited or an icon is dragged).
-                onOpen = if (homeEdit.active || drag.active) null else ({ launcherActivity.openSystemShade(ShadePanel.QUICK_SETTINGS) }),
-                openLabel = stringResource(R.string.control_center),
-                // Live activities grow the rail under the status; the dock below moves with the measured height.
-                island = if (state.island && state.railActivities) ({
-                    RailLiveActivity(IslandListenerService.activity.collectAsStateWithLifecycle().value
-                        ?.takeUnless { it is IslandActivity.Call && "CALL" in state.islandEventsOff }, preset.dockWidth.dp)
-                }) else null)
             // Background and border without clipping, so Harbor-style magnified icons can grow past the rail.
             // Portrait unfolded (iPhone Duo): a horizontal dock bar centered along the bottom, above the page controls.
             val dockPitch = geometry.dockPitch
@@ -1448,6 +1450,11 @@ fun LauncherScreen(
                         alpha = 1f - towardToday
                         translationY = towardToday * size.height * .6f
                     }
+                    if (geometry.horizontalDock) {
+                        // The Duo's upright entry: the bottom bar steps down out of the library's
+                        // way by the entry's own progress, the page controls below following it.
+                        translationY += entryProgressNow(110.dp.toPx()) * (geometry.dockBarHeight + 60f).dp.toPx()
+                    }
                     // Composite the stationary dock independently of the shared pager layer (not while magnifying: it would clip).
                     compositingStrategy = if (state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
                         else androidx.compose.ui.graphics.CompositingStrategy.Offscreen
@@ -1491,6 +1498,9 @@ fun LauncherScreen(
                 // Not on a window whose page scrolls: the last row is reached by scrolling, and a dropped shelf would run into the
                 // system gesture bar and sit under a widget's remove badge.
                 .offset(y = animateDpAsState(if (!homeEdit.active || geometry.controlShelf) 0.dp else if (geometry.expanded) JIGGLE_BAR_CONTROLS_DROP else JIGGLE_BAR_CONTROLS_DROP_FOLDED, label = "controls drop").value)
+                // The controls ride down with the dock bar on the library's entry (upright).
+                .graphicsLayer { if (geometry.horizontalDock)
+                    translationY = entryProgressNow(110.dp.toPx()) * (geometry.dockBarHeight + 60f).dp.toPx() }
                 .padding(start = if (state.leftHanded) 0.dp else besideHome,
                     end = if (state.leftHanded) besideHome else 0.dp,
                     bottom = FolioSpace.SNUG.dp + stripDockRoom), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2267,18 +2277,10 @@ fun LauncherScreen(
             val libraryCarrying = drag.active && drag.source?.scope == LIBRARY_CATEGORY_SCOPE
             val libraryCarryAlpha by animateFloatAsState(if (libraryCarrying) 0f else 1f,
                 FolioMotion.spring(FolioMotion.Quick), label = "library carry fade")
-            // The entry tied to the pull itself (27.b.6.9.4, the Duo's way in every posture): past the
-            // last page the rubber-band stretch IS the finger's progress, so the library grows out of
-            // the pull instead of springing in over a Home left frozen mid-stretch. The progress drives
-            // only alpha and travel — never an effect's radius: 27.b.6.9.2 multiplied the ground's blur
-            // by this progress and would not run on device, the one place in the app a backdrop effect
-            // took a moving value; every other backdrop here works from constant recipes. The settling
-            // progress still owns the open and the close once the finger has decided; whichever has
-            // gone further is what shows.
-            val libraryPull = if (!libraryOpen && pager.currentPage == homePages - 1)
-                (pageGestures.stretch / with(libraryDensity) { 110.dp.toPx() }).coerceIn(0f, 1f) else 0f
-            val entryProgress = maxOf(libraryProgress, libraryPull)
-            if (libraryOpen || entryProgress > 0f) {
+            // The entry tied to the pull itself: the overlay stands from the pull's first frame
+            // (libraryPulling) and its layers draw by entryProgressNow, so the library grows out of
+            // the pull instead of springing in over a Home left frozen mid-stretch.
+            if (libraryOpen || libraryProgress > 0f || libraryPulling) {
                 // While the overlay stands, its tiles are the only sources a hold can pick up: Home's
                 // cells lie exactly under them and outrank a library tile in the root's hit test, so a
                 // hold on a library icon picked the Home app beneath it — or nothing, over an empty
@@ -2334,12 +2336,12 @@ fun LauncherScreen(
                         // draw): after the draw it scaled only the empty content and the rim
                         // survived a whole build (27.b.2.3.3, measured on device).
                         // The ground fades in on the entry progress as a whole layer; its blur
-                        // itself stays at the one constant strength (see the pull note above).
-                        .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f; alpha = entryProgress }
+                        // itself stays at the one constant strength.
+                        .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f; alpha = entryProgressNow(110.dp.toPx()) }
                         .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
                         effects = { blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
                         // No render effects on this runtime: a plain dim stands in for the blur.
-                        else Modifier.background(Color.Black.copy(alpha = .45f * entryProgress)))
+                        else Modifier.background(Color.Black.copy(alpha = .45f * libraryProgress)))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             focus.clearFocus(); libraryOpen = false
                         })
@@ -2380,10 +2382,11 @@ fun LauncherScreen(
                                 // same terms the library page used. No settle scale: the old .96 → 1
                                 // read on device as the library — and the ground's home with it —
                                 // swelling as it landed.
+                                val entry = entryProgressNow(110.dp.toPx())
                                 val b = libraryBack
-                                alpha = entryProgress * (1f - .35f * b)
+                                alpha = entry * (1f - .35f * b)
                                 scaleX = 1f - .14f * b; scaleY = scaleX
-                                translationX = size.width * (.18f * (1f - entryProgress) + .08f * b)
+                                translationX = size.width * (.18f * (1f - entry) + .08f * b)
                             }
                             // Unfolded and split keep the elements padded sideways by Home's
                             // insets here in the chain, as they always have. Portrait does not: its
@@ -2451,6 +2454,27 @@ fun LauncherScreen(
                     }
                 }
             }
+            // The status rail is composed after the library on purpose (the Duo's layer order,
+            // device frames 2026-12-02): wallpaper and Home — dock included — sit under the
+            // library's blur, while the status elements float above it, sharp and unmoved, in the
+            // library as on Home. Its backdrop still samples the recorded Home, so its glass reads
+            // as it does on Home.
+            if (state.verticalStatus) StatusRail(deviceStatus,
+                Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = statusTopShown.dp)
+                    .width(preset.dockWidth.dp).onSizeChanged {
+                        // The whole rail, location slot included: the dock goes below all of it.
+                        statusHeight = with(density) { it.height.toDp().value }
+                    },
+                compact = contentHeight < COMPACT_DOCK_MAX_HEIGHT_DP.dp, iconSize = dockIconSize(geometry.iconSize).dp, style = state.statusStyle, backdrop = if (isRenderEffectSupported()) homeBackdrop else null,
+                focus = state.focusModes.firstOrNull { it.id == state.activeFocus },
+                // A tap opens Control Center (not while Home is being edited or an icon is dragged).
+                onOpen = if (homeEdit.active || drag.active) null else ({ launcherActivity.openSystemShade(ShadePanel.QUICK_SETTINGS) }),
+                openLabel = stringResource(R.string.control_center),
+                // Live activities grow the rail under the status; the dock below moves with the measured height.
+                island = if (state.island && state.railActivities) ({
+                    RailLiveActivity(IslandListenerService.activity.collectAsStateWithLifecycle().value
+                        ?.takeUnless { it is IslandActivity.Call && "CALL" in state.islandEventsOff }, preset.dockWidth.dp)
+                }) else null)
         }
         val landing = drag.landing
         (if (drag.active && landing.lifted) drag.source?.appId else landing.flyingId)?.let { appsById[it] }?.let { app ->
