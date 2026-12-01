@@ -404,6 +404,16 @@ internal fun duoSizedPreset(p: LayoutPreset, floating: Boolean, width: Float, he
     return out
 }
 
+/**
+ * The preset Home and Discover actually run with: the icon size and the dock width always come from the Duo
+ * fractions for the window, never from a stored value. A settings slider writes those fields into the saved
+ * preset the moment it is touched, and [duoSizedPreset] then keeps them as "the user's own size" forever —
+ * on the Duo path the sizes are fixed values, so the stored ones are first reset to the defaults the seam
+ * derives from. Every other field keeps its saved value.
+ */
+internal fun duoRuntimePreset(p: LayoutPreset, width: Float, height: Float, classScale: Float = 1f): LayoutPreset =
+    duoSizedPreset(p.copy(iconSize = LayoutPreset().iconSize, dockWidth = LayoutPreset().dockWidth), true, width, height, classScale)
+
 fun fitsRegularHomeLayout(widthDp: Float, heightDp: Float, classScale: Float = 1f) =
     widthDp * classScale >= ANDROID_MEDIUM_WIDTH_DP && heightDp * classScale >= HOME_REGULAR_MIN_HEIGHT_DP
 
@@ -723,8 +733,10 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // A Side Bar too short for even the four places it always holds ends on a whole place and scrolls to the rest,
     // instead of cutting the last icon in half at its edge (a landscape phone or a small window).
     val wholePlaces = kotlin.math.floor((dockRoom - 16f) / pitchFloor + .001f).coerceAtLeast(1f)
-    val dockHeight = if (!horizontalDock && wholePlaces < shownSlots) wholePlaces * pitchFloor + 16f else minOf(desiredHeight, dockRoom)
-    val dockRowHeight = ((dockHeight - 16f) / shownSlots).coerceAtLeast(pitchFloor)
+    val dockHeight = if (!horizontalDock && wholePlaces < shownSlots) wholePlaces * pitchFloor + 12f else minOf(desiredHeight, dockRoom)
+    // The Side Bar keeps 6 dp at each end (12 in all, the padding its column draws): the Duo's ends sit
+    // tighter than the gaps between its apps, so the reserve is smaller than the room the rows divide.
+    val dockRowHeight = ((dockHeight - 12f) / shownSlots).coerceAtLeast(pitchFloor)
     // Use the home position as the anchor, so removing library buttons does not
     // move a low-positioned dock on ordinary page swipes. Move up only to fit.
     val homeDockHeight = minOf(desiredHeight, (height - topLimit - homeReserve).coerceAtLeast(76f))

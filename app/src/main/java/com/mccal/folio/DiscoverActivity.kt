@@ -391,7 +391,7 @@ private fun DiscoverDock(state: LauncherState, status: DeviceStatus, fullSize: S
     val context = LocalContext.current
     val fullWidth = fullSize.width / density.density
     val classScale = androidx.compose.ui.platform.LocalConfiguration.current.classScale
-    val preset = state.presetFor(layoutScreenFor(fullWidth, fullSize.height / density.density, classScale))
+    val preset = duoRuntimePreset(state.presetFor(layoutScreenFor(fullWidth, fullSize.height / density.density, classScale)), fullWidth, fullSize.height / density.density, classScale)
     val apps = remember(state.apps) { state.apps.associateBy { it.id } }
     val progress = DiscoverMotion.progress.floatValue
     val backgroundRevision = SystemWallpaperCache.revision.intValue
