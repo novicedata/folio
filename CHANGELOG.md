@@ -9,6 +9,9 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.7.1] - Unreleased
 
 ### Changed
+- **The tile's body shading joins the light band (27.b.7.1.2):** measured corner to corner, the pack's icons also carry a gentle full-tile ramp — brighter at the top, settling darker at the bottom — under the edge band, so the overlay lays that ramp in too: white .10 at the top and black .08 at the bottom, meeting at the middle. <!-- beta 2 -->
+
+### Changed
 - **Every icon takes the same tile (27.b.7.1.1):** saved icons are normalised as they are drawn — artwork that arrived with its own baked margins is scaled until its visible pixels fill the tile, and every icon carries the tile's one corner — so apps that shipped odd shapes sit at one size and shape with their neighbours; the live Clock and Calendar fill their tile like the rest instead of sitting inset; and every tile wears the iOS 27 glass light measured from Apple's own icons: a specular band across the top, a weaker reflection along the bottom, a bright rim on the top edge. <!-- beta 1 -->
 
 ## [27.b.6.9] - Unreleased

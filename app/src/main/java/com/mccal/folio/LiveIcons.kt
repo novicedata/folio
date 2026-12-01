@@ -264,6 +264,11 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
         // reflection along the bottom, a bright rim on the top edge. Static gradients — nothing is sampled per frame.
         if (clipShape != null && look.style != IconStyle.CLEAR) {
             Box(fill) {
+                // The body's own shading under the band: the whole tile lifts toward the top and settles toward the
+                // bottom, the measured +10–25 luminance the pack's icons carry corner to corner.
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = .10f), .55f to Color.White.copy(alpha = 0f),
+                    .55f to Color.Black.copy(alpha = 0f), 1f to Color.Black.copy(alpha = .08f))))
                 Box(Modifier.fillMaxWidth().fillMaxHeight(.25f).background(Brush.verticalGradient(
                     0f to Color.White.copy(alpha = .30f), .35f to Color.White.copy(alpha = .10f), 1f to Color.White.copy(alpha = 0f))))
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.15f).background(Brush.verticalGradient(
