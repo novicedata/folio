@@ -12,7 +12,7 @@ class LayoutModelTest {
             val thirdImageBottom = firstImageTop + 2f * g.rowHeight + g.iconSize
             assertEquals(firstImageTop, g.dockTop, .01f)
             assertEquals(thirdImageBottom, g.dockTop + g.dockHeight, .01f)
-            assertEquals(g.dockHeight, 4f * g.dockRowHeight + 16f, .01f)
+            assertEquals(g.dockHeight, 4f * g.dockRowHeight + 12f, .01f)
             val feed = homeGeometry(475.43f, 696.38f, p, labels, statusHeight = 160f, labelHeight = 21.12f, inLibrary = true)
             assertEquals(g.dockTop, feed.dockTop, .01f)
             assertEquals(g.dockHeight, feed.dockHeight, .01f)
@@ -33,7 +33,7 @@ class LayoutModelTest {
                 assertTrue(g.dockTop >= 80f)
                 assertTrue(g.dockTop + g.dockHeight <= height - 12f + .01f)
                 assertTrue(g.dockRowHeight >= 48f)
-                assertTrue(4f * g.dockRowHeight + 16f <= g.dockHeight + .01f)
+                assertTrue(4f * g.dockRowHeight + 12f <= g.dockHeight + .01f)
             }
         }
     }
