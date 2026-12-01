@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.6.6] - Unreleased
+
+### Fixed
+- **No black band when folding to the cover:** the fold bridge that keeps the phone awake is a transparent window, so during its 220 ms handoff hold the cover showed the display switch's black field wherever Home's first cover frame had not landed — last and longest at the bottom. The bridge now paints the cover's kept wallpaper copy into its window background the moment the cover configuration arrives (or lets the real wallpaper show through when no copy is kept), so the hold shows the same picture Home then draws. <!-- beta 1 -->
+
 ## [27.b.6.5] - Unreleased
 
 ### Fixed
