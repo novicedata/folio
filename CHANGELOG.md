@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.7.1] - Unreleased
+
+### Changed
+- **Every icon takes the same tile (27.b.7.1.1):** saved icons are normalised as they are drawn — artwork that arrived with its own baked margins is scaled until its visible pixels fill the tile, and every icon carries the tile's one corner — so apps that shipped odd shapes sit at one size and shape with their neighbours; the live Clock and Calendar fill their tile like the rest instead of sitting inset; and every tile wears the iOS 27 glass light measured from Apple's own icons: a specular band across the top, a weaker reflection along the bottom, a bright rim on the top edge. <!-- beta 1 -->
+
 ## [27.b.6.9] - Unreleased
 
 ### Fixed

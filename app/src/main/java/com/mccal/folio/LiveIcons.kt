@@ -11,7 +11,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
@@ -31,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -243,18 +246,29 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
     val badgeStyle = badgeShape(look.badges, badgeKey in LocalBadgeDots.current)
     Box(modifier.semantics { contentDescription?.let { this.contentDescription = it } }) {
         val fill = Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier)
-        // App icon bitmaps carry a small transparent margin; inset the drawn live icons to the same visual size.
+        // Saved bitmaps are normalised to fill their tile, and the live icons fill theirs too: one visual size.
         when {
             // Real icons come masked; a picture is a plain square, so with no shape to clip to it gets the usual rounded corners.
             picture != null -> { val shown = remember(picture) { picture!!.asImageBitmap() }; Image(shown, null, if (clipShape != null) fill else Modifier.fillMaxSize().clip(RoundedCornerShape(22))) }
-            liveKind == LiveIcons.Kind.CALENDAR -> BoxWithConstraints(Modifier.fillMaxSize()) { CalendarIcon(Modifier.fillMaxSize().padding(maxWidth * .035f).then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette) }
-            liveKind == LiveIcons.Kind.CLOCK -> BoxWithConstraints(Modifier.fillMaxSize()) { ClockIcon(Modifier.fillMaxSize().padding(maxWidth * .035f).then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette) }
+            liveKind == LiveIcons.Kind.CALENDAR -> CalendarIcon(Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette)
+            liveKind == LiveIcons.Kind.CLOCK -> ClockIcon(Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette)
             look.style == IconStyle.CLEAR -> ClearIcon(src, packIcon, fill)
             else -> {
                 val source = packIcon ?: src.icon
                 val bitmap = remember(source) { source.asImageBitmap() }
                 val filter = remember(look.style, look.tint) { filterFor(look) }
                 Image(bitmap, null, fill, colorFilter = filter)
+            }
+        }
+        // The iOS 27 glass light, measured from Apple's own icon artwork: a specular band across the top, a weaker
+        // reflection along the bottom, a bright rim on the top edge. Static gradients — nothing is sampled per frame.
+        if (clipShape != null && look.style != IconStyle.CLEAR) {
+            Box(fill) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight(.25f).background(Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = .30f), .35f to Color.White.copy(alpha = .10f), 1f to Color.White.copy(alpha = 0f))))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.15f).background(Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .15f))))
+                Box(Modifier.fillMaxWidth().fillMaxHeight(.02f).background(Color.White.copy(alpha = .35f)))
             }
         }
         val pop = rememberBadgeAppeared(badgeCount)

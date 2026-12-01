@@ -7,7 +7,9 @@ import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -1922,18 +1924,51 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
 }
 
 /**
- * Render adaptive layers through our rounded-square mask, preserving original app artwork. Drawing it differently
- * needs [SavedIcons.FORMAT] bumped, or starts keep showing icons saved the old way.
+ * Render every icon into the same tile: adaptive layers full-bleed, legacy artwork filled to the tile (below), and
+ * one corner baked in — the tile's own radius, so a clipped tile and a bare bitmap agree on the shape. Drawing it
+ * differently needs [SavedIcons.FORMAT] bumped, or starts keep showing icons saved the old way.
  */
 private fun launcherIcon(drawable: Drawable): Bitmap {
-    if (drawable !is AdaptiveIconDrawable) return drawable.toBitmap(144, 144)
+    if (drawable !is AdaptiveIconDrawable) return tileClip(fillTile(drawable.toBitmap(144, 144)))
     val bitmap = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    canvas.clipPath(Path().apply { addRoundRect(0f, 0f, 144f, 144f, 34f, 34f, Path.Direction.CW) })
     drawable.setBounds(0, 0, 144, 144)
     drawable.background?.draw(canvas)
     drawable.foreground?.draw(canvas)
-    return bitmap
+    return tileClip(bitmap)
+}
+
+/**
+ * One size for every icon: artwork that arrives with its own baked margins — a legacy icon's transparent frame —
+ * is scaled, centred, until its visible pixels fill the tile, the way an iOS icon's artwork always fills its tile.
+ * Artwork that already fills the tile passes through untouched.
+ */
+private fun fillTile(bitmap: Bitmap): Bitmap {
+    val w = bitmap.width; val h = bitmap.height
+    val pixels = IntArray(w * h)
+    bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+    var left = w; var top = h; var right = -1; var bottom = -1
+    for (y in 0 until h) for (x in 0 until w) {
+        if (pixels[y * w + x] ushr 24 > 8) {
+            if (x < left) left = x
+            if (x > right) right = x
+            if (y < top) top = y
+            if (y > bottom) bottom = y
+        }
+    }
+    if (right < 0 || (left == 0 && top == 0 && right == w - 1 && bottom == h - 1)) return bitmap
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    Canvas(out).drawBitmap(bitmap, Rect(left, top, right + 1, bottom + 1), Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+    return out
+}
+
+/** The one corner every icon carries: the tile's radius (22.5% of the 144px tile), baked into the saved bitmap. */
+private fun tileClip(bitmap: Bitmap): Bitmap {
+    val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    canvas.clipPath(Path().apply { addRoundRect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), 32f, 32f, Path.Direction.CW) })
+    canvas.drawBitmap(bitmap, 0f, 0f, null)
+    return out
 }
 
 /**
