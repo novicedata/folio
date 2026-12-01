@@ -9,6 +9,8 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.6.9] - Unreleased
 
 ### Fixed
+- **The pull-tied library entry is taken back out (27.b.6.9.3):** on device, 27.b.6.9.2 installed but apps would not run, so the entry returns to the exact pre-6.9 settling-progress form that 27.b.6.6.1 shipped with, while the cause is pinned down. The 6.8 rollback of the fold bridge's carried still stays. <!-- beta 3 -->
+
 - The pull-tied entry's last-page check now reads Home's own page count (the pager's wrapper speaks in Home pages and has no pageCount of its own); 27.b.6.9.1 did not compile. <!-- beta 2 -->
 
 ### Changed
