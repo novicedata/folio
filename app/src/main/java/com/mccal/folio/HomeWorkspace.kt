@@ -111,6 +111,8 @@ internal fun ExpandedWorkspace(
     besideContent: (@Composable (Modifier) -> Unit)? = null,
     visibleHomePages: Int,
     panelWidth: Dp,
+    /** Width of the floating Side Bar's lane at the end edge; zero when the bar is at the start edge or absent. */
+    railLaneWidth: Dp = 0.dp,
     contentHeight: Dp,
     bottomSpace: Dp,
     geometry: HomeGeometry,
@@ -166,13 +168,22 @@ internal fun ExpandedWorkspace(
     // as it reaches the margin and, once only the margin holds it, is moved out of reach so a touch there cannot land on it.
     val marginPx = (initialHomeOrigin - stride).coerceAtLeast(0f)
     val marginFadePx = with(density) { 96.dp.toPx() }
+    // The Side Bar's lane at the end edge gets the same treatment as the start margin. A pane the pager keeps
+    // composed beside the visible pair parks its first column in that lane, where it shows through the floating
+    // bar's glass even at rest: it fades as it reaches the lane and, once the lane holds it, is moved out of reach.
+    val lanePx = with(density) { railLaneWidth.toPx() }
+    val laneStartPx = viewportWidth - lanePx
     val clearOfMargin: Modifier.(Float) -> Modifier = { x ->
         graphicsLayer {
             val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
-            val right = x - motion.offset(physicalPosition) + homePaneWidth
+            val scroll = motion.offset(physicalPosition)
+            val right = x - scroll + homePaneWidth
+            val left = x - scroll
             val hidden = right <= marginPx
-            translationX = if (hidden) -2f * homePaneWidth else 0f
-            alpha = ((right - marginPx) / marginFadePx).coerceIn(0f, 1f)
+            val inLane = lanePx > 0f && left >= laneStartPx
+            translationX = if (hidden) -2f * homePaneWidth else if (inLane) 2f * homePaneWidth else 0f
+            val laneAlpha = if (lanePx > 0f) ((laneStartPx - left) / marginFadePx).coerceIn(0f, 1f) else 1f
+            alpha = minOf(((right - marginPx) / marginFadePx).coerceIn(0f, 1f), laneAlpha)
         }
     }
     val showDiscover by remember(nativePager, firstHome) {

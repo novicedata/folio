@@ -13,6 +13,8 @@ Folio shows the newest section on the phone after an update, and every version u
 - The roadmap reader now takes in sixteen sections instead of twelve, so the newest release line is no longer cut off as the roadmap grows. <!-- beta 2 -->
 - Home now always runs at the Duo's measured icon size and dock width: a size a settings slider once stored no longer freezes them, and the rail, the status capsule and the page strip all take the same width the layout itself is computed for. <!-- beta 3 -->
 - The side rail keeps less room at its ends — six dp instead of eight — so its first app sits as close to the end as the Duo's does, with the room moved between the apps instead. <!-- beta 3 -->
+- **Page dots centred with the grid and the dock:** the page strip no longer rests a step to the right of the app grid and the bar under it — a stray offset in its padding is gone, so the dots line up with both. <!-- beta 4 -->
+- **No ghost page under the side bar:** the next page, kept ready beside the visible pair, no longer shows its first column through the floating bar's glass at rest — it fades as it reaches the bar's lane, the same way a page leaving at the other edge already did. <!-- beta 4 -->
 
 ## [27.b.1.6] - Unreleased
 

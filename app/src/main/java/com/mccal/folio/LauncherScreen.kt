@@ -1266,6 +1266,7 @@ fun LauncherScreen(
                     ExpandedWorkspace(
                         nativePager = nativePager, motion = workspaceMotion!!, firstHome = firstHome,
                         visibleHomePages = visibleHomePages, panelWidth = panelWidth,
+                        railLaneWidth = if (state.leftHanded) 0.dp else railLane.dp,
                         contentHeight = contentHeight, bottomSpace = bottomSpace, geometry = geometry,
                         state = state, previewSlots = previewLayout.slots, previewLeadingSlots = previewLayout.leadingSlots,
                         previewWidgetPlacements = previewLayout.widgetPlacements, appsById = appsById,
@@ -1487,8 +1488,8 @@ fun LauncherScreen(
                 // Not on a window whose page scrolls: the last row is reached by scrolling, and a dropped shelf would run into the
                 // system gesture bar and sit under a widget's remove badge.
                 .offset(y = animateDpAsState(if (!homeEdit.active || geometry.controlShelf) 0.dp else if (geometry.expanded) JIGGLE_BAR_CONTROLS_DROP else JIGGLE_BAR_CONTROLS_DROP_FOLDED, label = "controls drop").value)
-                .padding(start = if (state.leftHanded) 0.dp else besideHome + FolioSpace.LARGE.dp,
-                    end = if (state.leftHanded) besideHome + FolioSpace.LARGE.dp else 0.dp,
+                .padding(start = if (state.leftHanded) 0.dp else besideHome,
+                    end = if (state.leftHanded) besideHome else 0.dp,
                     bottom = FolioSpace.SNUG.dp + stripDockRoom), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (!isDefaultHome && !homeEdit.active && !drag.active) PreviewBar(onUseAsHome = { sheet = ""; onMakeDefault() },
                     onExit = { launcherActivity.moveTaskToBack(true) })
