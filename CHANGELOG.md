@@ -9,6 +9,9 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.6.9] - Unreleased
 
 ### Changed
+- **The library entry turns like a page, and the ground blurs the whole Home (27.b.6.9.6):** past the last page, Home itself slides a full page width over the entry while the library arrives across the same travel, the way the Duo's pages turn; and the library's blurred ground now samples the dock and the page controls as well as the wallpaper and pages, so on the cover and across they melt into the blur as colour — as the Duo's dock does — instead of vanishing from the field. <!-- beta 6 -->
+
+### Changed
 - **The library takes the Duo's layer order (27.b.6.9.5):** Home — the dock included — sits under the library's blur, and the status rail is composed above the library, sharp and unmoved, in the library as on Home, as the Duo's frames show; upright, the bottom dock bar and the page controls step down out of the entry's way by its own progress. The entry's progress is also read the codebase's own way now — inside the layers' draw blocks, with a derived flag gating the overlay's composition — instead of in composition. <!-- beta 5 -->
 
 ### Changed

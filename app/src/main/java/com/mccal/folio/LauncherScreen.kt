@@ -992,6 +992,14 @@ fun LauncherScreen(
         val wallpaperBackdrop = rememberLayerBackdrop()
         val pagerBackdrop = rememberLayerBackdrop()
         val homeBackdrop = rememberCombinedBackdrop(wallpaperBackdrop, pagerBackdrop)
+        // The library's ground blurs everything of Home the eye would lose — the dock and the page
+        // controls included (the Duo's open library shows the dock as blurred colour in the field).
+        // They are recorded too, so the ground can sample them; the status rail is not recorded —
+        // it floats above the library, sharp (see its late composition below).
+        val dockBackdrop = rememberLayerBackdrop()
+        val stripBackdrop = rememberLayerBackdrop()
+        val libraryGroundBackdrop = rememberCombinedBackdrop(homeBackdrop,
+            rememberCombinedBackdrop(dockBackdrop, stripBackdrop))
         // Keeps the copy of Android's wallpaper (SystemWallpaperCopy.kt) current, so the layer above can hold the
         // wallpaper itself and not only the pages over it. Draws nothing.
         SystemWallpaperCopyKeeper()
@@ -1275,7 +1283,11 @@ fun LauncherScreen(
                 // New motion's rubber band at the first and last page: the pages slide as a drawn layer, read only
                 // while drawing, so a stretch never relayouts Home. It comes after the bounds Discover's frame is measured from, so
                 // a stretch does not move that frame.
-                .then(if (FolioMotion.v2) Modifier.graphicsLayer { translationX = -pageGestures.stretch } else Modifier)
+                .then(if (FolioMotion.v2) Modifier.graphicsLayer {
+                    // The rubber-band stretch, plus the library entry's page travel: past the last
+                    // page Home itself turns like a page, a full width over the entry (27.b.6.9.6).
+                    translationX = -pageGestures.stretch - entryProgressNow(110.dp.toPx()) * size.width
+                } else Modifier)
                 // Recorded for the rail's glass (step 5): the pager and everything in it, nothing above it.
                 .layerBackdrop(pagerBackdrop)
             OwnMethod { if (geometry.expanded) {
@@ -1467,7 +1479,9 @@ fun LauncherScreen(
                     onDrawSurface = { drawRect(dockGlassTint.copy(alpha = dockGlassAlpha), blendMode = BlendMode.Luminosity) })
                 // No render effects on this runtime: the dock keeps its flat frost instead of the glass.
                 else Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha), RoundedCornerShape(dockCorner)))
-                .border(1.dp, LocalGlassLook.current.outlineColor, RoundedCornerShape(dockCorner)).testTag("dock")) {
+                .border(1.dp, LocalGlassLook.current.outlineColor, RoundedCornerShape(dockCorner))
+                // Recorded, so the library's ground can blur the dock into its field (above).
+                .layerBackdrop(dockBackdrop).testTag("dock")) {
                 Column(if (geometry.horizontalDock) (if (dockBarScrolls) Modifier.fillMaxHeight().horizontalEdgeFade(dockBarScroll).horizontalScroll(dockBarScroll) else Modifier.fillMaxSize()).padding(horizontal = FolioSpace.SMALL.dp) else Modifier.padding(vertical = FolioSpace.SNUG.dp).edgeFade(dockScroll).verticalScroll(dockScroll)) {
                     DockAppColumn(if (geometry.horizontalDock) shownDock else shownDock.take(geometry.dockShownSlots), if (geometry.horizontalDock) previewLayout.dock else previewLayout.dock.take(geometry.dockShownSlots), appsById, dockPitchShown,
                         geometry.dockIcon, drag, insertionTarget,
@@ -1501,6 +1515,8 @@ fun LauncherScreen(
                 // The controls ride down with the dock bar on the library's entry (upright).
                 .graphicsLayer { if (geometry.horizontalDock)
                     translationY = entryProgressNow(110.dp.toPx()) * (geometry.dockBarHeight + 60f).dp.toPx() }
+                // Recorded, so the library's ground can blur the controls into its field (above).
+                .layerBackdrop(stripBackdrop)
                 .padding(start = if (state.leftHanded) 0.dp else besideHome,
                     end = if (state.leftHanded) besideHome else 0.dp,
                     bottom = FolioSpace.SNUG.dp + stripDockRoom), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2338,7 +2354,7 @@ fun LauncherScreen(
                         // The ground fades in on the entry progress as a whole layer; its blur
                         // itself stays at the one constant strength.
                         .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f; alpha = entryProgressNow(110.dp.toPx()) }
-                        .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
+                        .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(libraryGroundBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
                         effects = { blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
                         // No render effects on this runtime: a plain dim stands in for the blur.
                         else Modifier.background(Color.Black.copy(alpha = .45f * libraryProgress)))
@@ -2386,7 +2402,8 @@ fun LauncherScreen(
                                 val b = libraryBack
                                 alpha = entry * (1f - .35f * b)
                                 scaleX = 1f - .14f * b; scaleY = scaleX
-                                translationX = size.width * (.18f * (1f - entry) + .08f * b)
+                                // A full page's travel, matching Home's turn on the other side.
+                                translationX = size.width * ((1f - entry) + .08f * b)
                             }
                             // Unfolded and split keep the elements padded sideways by Home's
                             // insets here in the chain, as they always have. Portrait does not: its
