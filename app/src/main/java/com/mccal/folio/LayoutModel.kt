@@ -533,7 +533,8 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     var gridWidth = if (tallRegular && horizontalDock) minOf(4f * width * DUO_PORTRAIT_COLUMN_FRACTION, width - 112f, 4f * p.iconSize * 2.6f).coerceAtLeast(4f * (p.iconSize + 16f))
         else if (tallRegular) minOf(width - p.dockWidth - 44f, 4f * p.iconSize * 2.6f).coerceAtLeast(192f)
         else if (fullWidth) (homeWidth - 32f).coerceAtLeast(192f)
-        else (homeWidth - p.dockWidth - 44f).coerceAtLeast(192f)
+        else if (expanded) (homeWidth - p.dockWidth - 44f).coerceAtLeast(192f)
+        else (homeWidth - p.dockWidth - 48f).coerceAtLeast(192f)
     // Keep the same icon rhythm when labels are hidden; allow larger system text to fit.
     val labelSpace = if (labels) maxOf(20f, labelHeight) else 20f
     fun rowFor(iconSize: Float, gap: Float) = maxOf(48f, iconSize + labelSpace) + gap

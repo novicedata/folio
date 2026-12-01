@@ -1476,7 +1476,7 @@ fun LauncherScreen(
             // (step 13e, as on iPhone); the recorded height subtracts whatever room is currently
             // carried, so the controls space the geometry was laid out for — and the page resting on
             // it — stays exactly what it was in every state.
-            val stripDockRoom by animateDpAsState(if (dockUnderControls && !dockAwayForToday) (geometry.dockBarHeight + 22f).dp else 0.dp, label = "strip dock room")
+            val stripDockRoom by animateDpAsState(if (dockUnderControls && !dockAwayForToday) (geometry.dockBarHeight + 29f).dp else 0.dp, label = "strip dock room")
             // On a window with a Side Bar the strip centres over the app grid rather than the whole window (step 5):
             // the rail's lane (the same dockWidth + 28 the App Library keeps) comes off the strip's width.
             val stripRailLane = if (!geometry.horizontalDock && state.verticalStatus) (preset.dockWidth + 28f).dp else 0.dp

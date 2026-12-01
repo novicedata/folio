@@ -6,7 +6,12 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
-## [27.b.1.5] - Unreleased
+## [27.b.1.6] - Unreleased
+
+### Fixed
+- **The last two geometry gaps closed:** on the cover the app grid keeps the Duo's distance from the dock rail, and upright the page dots rest higher above the bottom dock bar, at the Duo's spacing. <!-- beta 1 -->
+
+## [27.b.1.5] - 2026-12-01
 
 ### Changed
 - **Page dots sized and placed like the Duo's:** one 8 dp dot for every page, told apart by brightness instead of size, on a 17 dp pitch — the 28 dp tap slices stay, centred on their dots. On the cover and unfolded screens the strip centres over the app grid instead of the whole window, the dots sit higher above the bottom dock, and the dots are what rests above the dock: the Search button no longer takes their place at rest. <!-- beta 1 -->
