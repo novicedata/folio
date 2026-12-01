@@ -11,6 +11,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ### Fixed
 - **The last two geometry gaps closed:** on the cover the app grid keeps the Duo's distance from the dock rail, and upright the page dots rest higher above the bottom dock bar, at the Duo's spacing. <!-- beta 1 -->
 - **App names rest on a soft shadow, like the Duo's:** the label shadow is wider and softer, so names lift off the wallpaper instead of sitting flat against it. <!-- beta 2 -->
+- **The label shadow matches the Duo's strength:** wider and deeper, so names carry the same soft dark halo the Duo's do. <!-- beta 3 -->
 
 ## [27.b.1.5] - 2026-12-01
 
