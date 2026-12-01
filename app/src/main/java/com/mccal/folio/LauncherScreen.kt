@@ -2267,7 +2267,18 @@ fun LauncherScreen(
             val libraryCarrying = drag.active && drag.source?.scope == LIBRARY_CATEGORY_SCOPE
             val libraryCarryAlpha by animateFloatAsState(if (libraryCarrying) 0f else 1f,
                 FolioMotion.spring(FolioMotion.Quick), label = "library carry fade")
-            if (libraryOpen || libraryProgress > 0f) {
+            // The entry tied to the pull itself (27.b.6.9.4, the Duo's way in every posture): past the
+            // last page the rubber-band stretch IS the finger's progress, so the library grows out of
+            // the pull instead of springing in over a Home left frozen mid-stretch. The progress drives
+            // only alpha and travel — never an effect's radius: 27.b.6.9.2 multiplied the ground's blur
+            // by this progress and would not run on device, the one place in the app a backdrop effect
+            // took a moving value; every other backdrop here works from constant recipes. The settling
+            // progress still owns the open and the close once the finger has decided; whichever has
+            // gone further is what shows.
+            val libraryPull = if (!libraryOpen && pager.currentPage == homePages - 1)
+                (pageGestures.stretch / with(libraryDensity) { 110.dp.toPx() }).coerceIn(0f, 1f) else 0f
+            val entryProgress = maxOf(libraryProgress, libraryPull)
+            if (libraryOpen || entryProgress > 0f) {
                 // While the overlay stands, its tiles are the only sources a hold can pick up: Home's
                 // cells lie exactly under them and outrank a library tile in the root's hit test, so a
                 // hold on a library icon picked the Home app beneath it — or nothing, over an empty
@@ -2322,11 +2333,13 @@ fun LauncherScreen(
                         // has to wrap the backdrop draw itself (inside the recording, outside the
                         // draw): after the draw it scaled only the empty content and the rim
                         // survived a whole build (27.b.2.3.3, measured on device).
-                        .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f }
+                        // The ground fades in on the entry progress as a whole layer; its blur
+                        // itself stays at the one constant strength (see the pull note above).
+                        .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f; alpha = entryProgress }
                         .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
                         effects = { blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
                         // No render effects on this runtime: a plain dim stands in for the blur.
-                        else Modifier.background(Color.Black.copy(alpha = .45f)))
+                        else Modifier.background(Color.Black.copy(alpha = .45f * entryProgress)))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             focus.clearFocus(); libraryOpen = false
                         })
@@ -2362,13 +2375,15 @@ fun LauncherScreen(
                             else if (libraryCoverPosture) Modifier.align(Alignment.CenterStart).fillMaxHeight()
                             else Modifier.align(Alignment.Center).fillMaxHeight().offset(x = screenCenterShift))
                             .graphicsLayer {
-                                // The settling progress fades it in with a small settle scale; predictive
-                                // back pushes it back on the same terms the library page used.
+                                // The entry progress fades it in as it arrives from a step to the right,
+                                // the way the next page comes; predictive back pushes it back on the
+                                // same terms the library page used. No settle scale: the old .96 → 1
+                                // read on device as the library — and the ground's home with it —
+                                // swelling as it landed.
                                 val b = libraryBack
-                                alpha = libraryProgress * (1f - .35f * b)
-                                val settle = .96f + .04f * libraryProgress
-                                scaleX = settle * (1f - .14f * b); scaleY = scaleX
-                                translationX = size.width * .08f * b
+                                alpha = entryProgress * (1f - .35f * b)
+                                scaleX = 1f - .14f * b; scaleY = scaleX
+                                translationX = size.width * (.18f * (1f - entryProgress) + .08f * b)
                             }
                             // Unfolded and split keep the elements padded sideways by Home's
                             // insets here in the chain, as they always have. Portrait does not: its

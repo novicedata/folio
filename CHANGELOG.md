@@ -8,6 +8,9 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ## [27.b.6.9] - Unreleased
 
+### Changed
+- **The App Library's entry is tied to the pull, corrected (27.b.6.9.4):** past the last Home page, the rubber-band stretch is the finger's own progress, and the library grows out of that pull in every posture — its body arriving from a step to the right the way the next page comes, the ground fading in as one layer — instead of springing in over a Home left frozen mid-stretch, its picture swelling on the old .96 → 1 settle scale (gone). The correction against 27.b.6.9.2, which would not run on device: the progress now drives only alpha and travel, and the ground's blur keeps its one constant strength — 6.9.2 multiplied the blur radius by the progress, the one backdrop effect in the app fed a moving value. <!-- beta 4 -->
+
 ### Fixed
 - **The pull-tied library entry is taken back out (27.b.6.9.3):** on device, 27.b.6.9.2 installed but apps would not run, so the entry returns to the exact pre-6.9 settling-progress form that 27.b.6.6.1 shipped with, while the cause is pinned down. The 6.8 rollback of the fold bridge's carried still stays. <!-- beta 3 -->
 
