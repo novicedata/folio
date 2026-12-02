@@ -285,8 +285,8 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
                 // shape, its vertical gradient doing the fading, the way the pack's icons measure. A hairline:
                 // against the real Duo, a first cut at 2.8% wide and .55 alpha read as a thick glossy frame.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().border(maxWidth * .016f, Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = .38f), .3f to Color.White.copy(alpha = .06f),
+                    Box(Modifier.fillMaxSize().border(maxWidth * .014f, Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = .34f), .3f to Color.White.copy(alpha = .06f),
                         .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .20f)), clipShape))
                 }
             }
