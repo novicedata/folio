@@ -36,12 +36,6 @@ internal object PagerFeel {
     fun lastPage(count: Int) = (count - 1).coerceAtLeast(0)
 
     /**
-     * The App Library entry's pull share (2.3.7): how far the pager has travelled from the last Home page
-     * toward the library's slot, as a share of that one page. Zero on the last Home page, one on the slot.
-     */
-    fun entryProgress(position: Float, lastHomePage: Int): Float = (position - lastHomePage).coerceIn(0f, 1f)
-
-    /**
      * How far the pages move for [excess] pixels of finger travel past an end: iOS's curve, which gives less and less
      * and never reaches [dimension] (the page width). The sign follows [excess].
      */

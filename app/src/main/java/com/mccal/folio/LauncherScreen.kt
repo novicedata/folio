@@ -321,13 +321,7 @@ fun LauncherScreen(
     }
     // The pager is Home's pages only, on both screens: the library is an overlay now, not a page.
     val pageCount = visibleHomePages
-    // 2.3.7: one structural slot rides past the last visible page — the App Library's seat. Only the
-    // pager counts it (pagerPageCount); the model, the dots and the saved page all keep reading
-    // pageCount and homePages, so the slot is never a page to them. Settling on it is the library
-    // entry, which is what gives the entry the pager's own finger tracking and settle spring.
-    val librarySlotPage = pageCount
-    val pagerPageCount = pageCount + 1
-    val nativePager = rememberPagerState(initialPage = savedPage.coerceIn(-firstHome, pageCount - 1) + firstHome, pageCount = { pagerPageCount + firstHome })
+    val nativePager = rememberPagerState(initialPage = savedPage.coerceIn(-firstHome, pageCount - 1) + firstHome, pageCount = { pageCount + firstHome })
     val pager = remember(nativePager, firstHome) { LauncherPager(nativePager, firstHome) }
     // The App Library is showing: the overlay is open, on either screen.
     val libraryShown = libraryOpen
@@ -465,8 +459,7 @@ fun LauncherScreen(
     LaunchedEffect(pager, homePages) {
         snapshotFlow { pager.settledPage to drag.active }.distinctUntilChanged().collect { (page, moving) ->
             if (!moving) {
-                // The slot is a resting place too, but never the page Home reopens on.
-                savedPage = page.coerceAtMost(homePages - 1)
+                savedPage = page
                 if (page in 0 until homePages) {
                     lastHomePage = page
                     if (!recordSplit) homeMemory = homeMemory.with(recordScreen, page)
@@ -599,40 +592,27 @@ fun LauncherScreen(
     val libraryProgressState = rememberSettlingProgress(if (libraryOpen) 1f else 0f,
         MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMedium))
     val libraryProgress by libraryProgressState
-    // A pull into the library's slot is under way: derived, so the flag flips once when the pull
-    // starts and once when it ends instead of recomposing Home on every position frame. The gate
-    // keeps a drag session's temporary page — which also sits one past the last Home page — from
-    // reading as a pull.
-    val libraryPulling by remember(homePages) {
-        derivedStateOf {
-            !libraryOpen && !drag.active && widgetSession == null && widgets.pendingPlacement?.page != homePages &&
-                pager.position > homePages - 1f
-        }
+    // A pull past the last page is under way: derived, so the flag flips once when the pull starts
+    // and once when it ends instead of recomposing Home on every stretch frame.
+    val libraryPulling by remember(pageGestures) {
+        derivedStateOf { !libraryOpen && pager.currentPage == homePages - 1 && pageGestures.stretch > 0f }
     }
     // The entry's progress, read where motion belongs — inside a graphics layer's draw block, the
-    // way the dock reads the pager when it steps aside for Today — never in composition. The pull's
-    // share is the pager's own travel from the last Home page toward the slot (2.3.7), so the drag,
-    // the settle onto the slot and the walk back all read by the one measure; the settling progress
-    // owns the open and the close once the finger has decided; whichever has gone further is what
-    // the layers draw by. The progress drives only alpha and travel, never an effect's radius: the
-    // ground's blur keeps its one constant strength (27.b.6.9.2 fed the blur a moving value and
-    // would not run on device; every other backdrop here works from constant recipes). The run the
-    // callers pass measured the old rubber-band pull and measures nothing now.
-    val entryProgressNow: (Float) -> Float = { _ ->
-        val pull = if (!libraryOpen && !drag.active && widgetSession == null && widgets.pendingPlacement?.page != homePages)
-            PagerFeel.entryProgress(pager.position, homePages - 1) else 0f
+    // way the dock reads the pager when it steps aside for Today — never in composition. Past the
+    // last page the rubber-band stretch over the given run is the pull's share; the settling
+    // progress owns the open and the close once the finger has decided; whichever has gone further
+    // is what the layers draw by. The progress drives only alpha and travel, never an effect's
+    // radius: the ground's blur keeps its one constant strength (27.b.6.9.2 fed the blur a moving
+    // value and would not run on device; every other backdrop here works from constant recipes).
+    val entryProgressNow: (Float) -> Float = { stretchRunPx ->
+        val pull = if (!libraryOpen && pager.currentPage == homePages - 1)
+            (pageGestures.stretch / stretchRunPx).coerceIn(0f, 1f) else 0f
         maxOf(libraryProgressState.value, pull)
-    }
-    // Closing the library walks the pager home with it: the slot is the overlay's seat now, so
-    // folding the overlay away alone would leave Home sitting on the empty page.
-    val closeLibrary: () -> Unit = {
-        libraryOpen = false
-        if (pager.position > homePages - 1f) scope.launch { pager.animateScrollToPage(homePages - 1) }
     }
     val libraryBackActive = sheet.isEmpty() && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null &&
         libraryShown && !resize.active && !drag.active && overlays.menu == null && !homeEdit.active
     PredictiveBack(enabled = libraryBackActive, onProgress = { libraryBack = it }, onCancel = { libraryBack = 0f },
-        onBack = { focus.clearFocus(); if (libraryOpen) { closeLibrary(); libraryBack = 0f }
+        onBack = { focus.clearFocus(); if (libraryOpen) { libraryOpen = false; libraryBack = 0f }
             else scope.launch { pager.animateScrollToPage(0); libraryBack = 0f } })
     BackHandler(enabled = sheet.isEmpty() && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null && !libraryBackActive) { if (resize.active) resize.stop() else if (drag.active) {
         // Cancelling a carry out of the library goes back to the library: the overlay reopens (or simply
@@ -642,7 +622,7 @@ fun LauncherScreen(
         drag.clear(); if (fromLibrary) libraryOpen = true
         scope.launch { pager.scrollToPage(destination) }
     } else if (overlays.menu != null) overlays.menu = null else if (homeEdit.active) homeEdit.stop()
-        else if (libraryOpen) { focus.clearFocus(); closeLibrary() }
+        else if (libraryOpen) { focus.clearFocus(); libraryOpen = false }
         // Previewing (Folio isn't the Home app yet): Back on the first page leaves, like any other app.
         else if (!isDefaultHome && pager.currentPage == 0) launcherActivity.moveTaskToBack(true)
         else { focus.clearFocus(); scope.launch { pager.animateScrollToPage(0) } } }
@@ -702,15 +682,9 @@ fun LauncherScreen(
         // closes when the carry lands (see the overlay's own block below). Every other library source
         // closes it, the overlay's own tiles included: they register under LIBRARY_OVERLAY_SCOPE, so a
         // condition that only let an unscoped source through left the overlay standing over the drag.
-        if (drag.active && drag.moved && source?.target is DropTarget.Library && source.folderId == null) {
-            if (source.scope != LIBRARY_CATEGORY_SCOPE) {
-                withFrameNanos { }
-                libraryOpen = false
-            }
-            // The carry's targets register against the page under the library — the last Home page —
-            // but the pager is seated on the slot one past it, so walk it back before the targets
-            // are read, or every Home region filters out of the drag and nothing can be dropped.
-            if (pager.currentPage > homePages - 1) pager.scrollToPage(homePages - 1)
+        if (drag.active && drag.moved && source?.target is DropTarget.Library && source.folderId == null && source.scope != LIBRARY_CATEGORY_SCOPE) {
+            withFrameNanos { }
+            libraryOpen = false
         }
     }
     // The App Library's menu, on iOS's arbitration: the hold picked the app up in onStart without a
@@ -1295,11 +1269,7 @@ fun LauncherScreen(
                                 (bounds.right - 16 * density.density).toInt(), (bounds.bottom - padding).toInt()), bounds.width)
                     }
                 }
-                .semantics { stateDescription = when {
-                        pager.currentPage == -1 -> launcherActivity.getString(R.string.discover)
-                        pager.currentPage >= librarySlotPage -> launcherActivity.getString(R.string.all_apps)
-                        else -> launcherActivity.getString(R.string.home_page_1_d_of_2_d, pager.currentPage + 1, visibleHomePages)
-                    }
+                .semantics { stateDescription = if (pager.currentPage == -1) launcherActivity.getString(R.string.discover) else launcherActivity.getString(R.string.home_page_1_d_of_2_d, pager.currentPage + 1, visibleHomePages)
                     // Polite: TalkBack says the new page when a swipe lands, without cutting off what it was reading (A11Y-7).
                     liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
                 // New motion's rubber band at the first and last page: the pages slide as a drawn layer, read only
@@ -1340,7 +1310,7 @@ fun LauncherScreen(
                     // neighbors to avoid reinflating Home 2's RemoteViews during native exit.
                     beyondViewportPageCount = if (firstHome > 0) 2 else 1,
                     userScrollEnabled = !drag.active && !resize.active, flingBehavior = pageFling,
-                    key = { if (it < firstHome) "discover" else if (it - firstHome == librarySlotPage) "library-slot" else "home-${it - firstHome}" }) { physicalPage ->
+                    key = { if (it < firstHome) "discover" else "home-${it - firstHome}" }) { physicalPage ->
                     val page = physicalPage - firstHome
                     if (page == -1) {
                         // Every page in this pager turns, not only Home: a cube whose neighbour slides in flat is not
@@ -1351,10 +1321,6 @@ fun LauncherScreen(
                         leftPageContent(if (!geometry.horizontalDock && state.verticalStatus) (preset.dockWidth + 28f).dp else 0.dp,
                             geometry.contentTop.dp,
                             Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift))
-                    } else if (page == librarySlotPage) {
-                        // The library's seat: a real page to the pager and nothing to Home — no pane,
-                        // no tiles, nothing a hold can pick up. The library's overlay draws over it.
-                        Box(Modifier.fillMaxSize())
                     } else {
                         // Centered beside the rail when the grid is narrower than the space (short, wide windows).
                         // Page Effects turn the page as it goes by, and only here, where one page fills the window.
@@ -2389,7 +2355,7 @@ fun LauncherScreen(
                         // No render effects on this runtime: a plain dim stands in for the blur.
                         else Modifier.background(Color.Black.copy(alpha = .45f * libraryProgress)))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                            focus.clearFocus(); closeLibrary()
+                            focus.clearFocus(); libraryOpen = false
                         })
                     // Portrait's body sits in a container padded sideways by the very insets
                     // Home's box is padded by, so the body centers in the same box Home's page
@@ -2462,7 +2428,7 @@ fun LauncherScreen(
                                 Modifier.width((4f * geometry.cellWidth).dp) else Modifier),
                         // Its tiles register against the Home page underneath, the page a drag out of the
                         // library lands on when the overlay closes.
-                        drag = drag, page = pager.currentPage.coerceAtMost(homePages - 1), onLaunchFrom = onLaunchFrom,
+                        drag = drag, page = pager.currentPage, onLaunchFrom = onLaunchFrom,
                         onTurnOnWork = { model.turnOnWork(it) }, place = libraryPlace, overlay = true,
                         // The same pick-up as carrying an app out of a Home folder, and the same end:
                         // Home takes the drop, the category closes either way, and the overlay itself

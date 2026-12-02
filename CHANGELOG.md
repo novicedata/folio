@@ -8,6 +8,9 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ## [27.b.8.2] - Unreleased
 
+### Fixed
+- **The pager-seat entry is rolled back (27.b.8.2.2):** 27.b.8.2.1 would not start on device — Folio stopped before Home ever appeared — so the build is reverted in full: the pager counts Home's pages only again, the entry reads the rubber-band stretch again, and everything else is exactly the 27.b.8.1.2 build while the launch failure is diagnosed from a device log. <!-- beta 2 -->
+
 ### Changed
 - **The library entry rides the pager (27.b.8.2.1):** the App Library's seat is now a structural page past the last Home page — invisible, and counted by nothing else: not the dots, not the page model, not the saved page — so entering is an ordinary page turn. The finger drags the pages onto it, the Duo's settle spring (27.b.8.1) lands them there, and the overlay's progress is read from the pager's own position instead of a rubber-band stretch. Device recordings of the old entry showed it freezing for 42–125 ms and then jumping up to a whole page in a single frame; the freeze and the jump were the stretch plumbing's, and both go with it. Closing walks the pager back to the last Home page as the overlay folds, and a carry out of the library walks it back first, so drops still register against the page underneath. <!-- beta 1 -->
 
