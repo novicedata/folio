@@ -542,7 +542,8 @@ internal fun SharedHomeGrid(
                     if (visible) AppTile(app, iconSize, labels,
                         onClick = { if (!edit.active) onLaunch(app, it) }, onLongClick = { onActions(app) },
                         onRemove = if (edit.active && savedIndex != null) {{ edit.onRemove(DropTarget.Home(savedIndex)) }} else null,
-                        plate = if (plateOn || plateGrowth > .001f) ({ plateGrowth }) else null)
+                        plate = if (plateOn || plateGrowth > .001f) ({ plateGrowth }) else null,
+                        labelGap = geometry.labelGap.dp)
                 }
             }
         }
@@ -565,7 +566,8 @@ internal fun SharedHomeGrid(
                         .moveActions(folder.id, page, onMove).testTag("home-folder-${folder.id}"),
                     onLaunchApp = { onLaunch(it, null) },
                     onRemove = if (edit.active && savedIndex != null) {{ edit.onRemove(DropTarget.Home(savedIndex)) }} else null,
-                    onClick = { onFolder(folder.id) })
+                    onClick = { onFolder(folder.id) },
+                    labelGap = geometry.labelGap.dp)
             }
         }
         pageWidgets.forEach { placement ->

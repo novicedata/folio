@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -102,6 +103,35 @@ internal enum class LibraryCategory(@androidx.annotation.StringRes val title: In
 @Composable
 private fun spokenName(app: AppEntry): String = if (app.kind == ProfileKind.CLONE && app.iconFrom == null) "${app.label}, ${profileName(app)}" else app.label
 
+/**
+ * A library box's measures on one screen, struck off the Duo's own captures (27.b.8.4.10, the
+ * box-geometry measure and its upright recheck). On the Duo the gaps between a box's big icons are a
+ * fixed pair with the padding — about 12 pt on the cover and the wide screen, about 24 upright — and
+ * the box's size is what those leave; Folio's box is the column's width instead, so the gaps are the
+ * fixed side here and the padding is struck from the box, never the other way round. (The old strike
+ * fixed the gap at 10 and let the padding give, which is how the cover's padding came out narrow
+ * while its box matched the Duo's exactly — and why striking the icons alone at 60 in 8.4.9 would
+ * have swung that padding wide of the Duo's.) Upright, the Duo's box is a 190.8 pt square whatever
+ * the column offers — the recheck: it is square, not the wide rectangle the first measure read — so
+ * the card caps its own width there and centres in its slot; the cap is a size, not a shape.
+ * [labelTop] stands the title's ink — not its frame — at the Duo's distance under the box (about
+ * 8 pt on the cover and wide, 7.3 upright, against the 18 the frame's 12 dp rest used to give), and
+ * [labelZoneBottom] is the rest of that label zone, which the card's row in AppLibrary adds under
+ * the card, so a row's whole zone stays the Duo's (about 40 dp) with the title high in it, as his is.
+ */
+internal data class LibraryBoxSpec(
+    val gapH: Dp, val gapV: Dp, val boxMax: Dp?, val labelTop: Dp, val labelZoneBottom: Dp,
+)
+
+internal fun libraryBoxSpec(screen: LayoutScreen): LibraryBoxSpec = when (screen) {
+    LayoutScreen.COVER -> LibraryBoxSpec(gapH = 14.2.dp, gapV = 14.6.dp, boxMax = null,
+        labelTop = 2.dp, labelZoneBottom = 18.dp)
+    LayoutScreen.INNER -> LibraryBoxSpec(gapH = 13.2.dp, gapV = 13.8.dp, boxMax = null,
+        labelTop = 2.dp, labelZoneBottom = 17.dp)
+    LayoutScreen.INNER_UPRIGHT -> LibraryBoxSpec(gapH = 23.3.dp, gapV = 22.5.dp, boxMax = 190.8.dp,
+        labelTop = 1.dp, labelZoneBottom = 17.dp)
+}
+
 /** iOS App Library tile: three big icons and a mini cluster that opens the whole category. */
 @Composable
 internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifier, labelColor: Color = Color.White,
@@ -109,6 +139,8 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     /** The library overlay's blurred ground: over it the box is real glass, refracting the field
      *  with the shared recipe, as the Duo's boxes do. Null keeps the flat card fill. */
     backdrop: Backdrop? = null,
+    /** The box's measures for the window's screen (see [LibraryBoxSpec]); the cover's by default. */
+    spec: LibraryBoxSpec = libraryBoxSpec(LayoutScreen.COVER),
     onLaunch: (AppEntry) -> Unit, onOpen: () -> Unit) {
     val showAllText = stringResource(R.string.show_all_apps_in, apps.size, title)
     val glassRecipe = rememberGlassRecipe()
@@ -118,7 +150,7 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
         // The Duo's boxes round at about 15% of their own width at every size, so the corner
         // follows the tile instead of sitting on the fixed panel token.
         val boxShape = RoundedCornerShape(percent = 15)
-        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f)
+        BoxWithConstraints(Modifier.widthIn(max = spec.boxMax ?: Dp.Unspecified).fillMaxWidth().aspectRatio(1f)
             .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { boxShape },
                 effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                 highlight = { Highlight.Default },
@@ -127,23 +159,29 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
             else Modifier.background(FolioGlass.card))
             .clip(boxShape)
             .border(FolioGlass.edge, boxShape)) {
-            val gap = 10.dp
             // The Duo's big icons in a library box are 60 pt in every posture —
             // re-measured off the Duo's own captures for the device check of
             // 27.b.8.4.8, which found the re-audit's 64.7/62 had carried the Home
-            // icons' size into the box, where the Duo's are smaller — and the
-            // box's padding is what gives: it is struck from the cell the Duo's
+            // icons' size into the box, where the Duo's are smaller. The gaps
+            // between them are the Duo's fixed pair for this screen (the spec),
+            // and the padding is what gives: it is struck from the cell the Duo's
             // measure asks for, so a wider box (a wider column) pads more instead
-            // of growing its icons. A card measured very narrow mid-resize still
-            // shrinks its cell rather than give a negative padding (a crash on a
-            // window-size change).
+            // of growing its icons — and a narrower one pads less, its gaps and
+            // icons holding. The box is square by its aspect ratio, so the
+            // vertical rest is struck from the same width. A card measured very
+            // narrow mid-resize still shrinks its cell rather than give a
+            // negative padding (a crash on a window-size change).
+            val gapH = spec.gapH
+            val gapV = spec.gapV
             val cellTarget = 60.dp
-            val cell = minOf(cellTarget, ((maxWidth - gap) / 2).coerceAtLeast(0.dp))
-            val pad = ((maxWidth - cell * 2 - gap) / 2).coerceAtLeast(0.dp)
+            val cell = minOf(cellTarget, ((maxWidth - gapH) / 2).coerceAtLeast(0.dp),
+                ((maxWidth - gapV) / 2).coerceAtLeast(0.dp))
+            val padH = ((maxWidth - cell * 2 - gapH) / 2).coerceAtLeast(0.dp)
+            val padV = ((maxWidth - cell * 2 - gapV) / 2).coerceAtLeast(0.dp)
             val big = if (apps.size > 4) apps.take(3) else apps.take(4)
             val rest = if (apps.size > 4) apps.drop(3) else emptyList()
-            Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(gap)) {
-                for (row in 0 until 2) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Column(Modifier.padding(horizontal = padH, vertical = padV), verticalArrangement = Arrangement.spacedBy(gapV)) {
+                for (row in 0 until 2) Row(horizontalArrangement = Arrangement.spacedBy(gapH)) {
                     for (col in 0 until 2) {
                         val index = row * 2 + col
                         when {
@@ -151,7 +189,11 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                                 .then(if (drag != null) Modifier.dropRegion(drag, DropTarget.Library(big[index].id), big[index].id, page, scope = scope) else Modifier)
                                 .clickable { onLaunch(big[index]) }, shape = RoundedCornerShape(cell * .24f))
                             index == 3 && rest.isNotEmpty() -> Box(Modifier.size(cell).clip(RoundedCornerShape(cell * .24f))
-                                .clickable(onClick = onOpen).semantics { contentDescription = showAllText }) {
+                                .clickable(onClick = onOpen).semantics { contentDescription = showAllText },
+                                // The Duo centres the cluster in its cell (about 4 pt in
+                                // from the cell's corner, every posture); at the corner
+                                // it stood its own gap closer to the big icons than his.
+                                contentAlignment = Alignment.Center) {
                                 // The mini cluster keeps the Duo's own mini size in
                                 // every posture (27.b.8.4.9, the same re-measure as
                                 // the big icons): 24 pt, on a 29 pt pitch — the
@@ -177,12 +219,15 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
             // Over the blurred ground the Duo's white titles carry the same soft shadow Home's labels do;
             // on a panel there is no ground to read against, so the flat card keeps none.
             style = TextStyle(shadow = if (backdrop != null) HomeInk(dark = false).labelShadow else null),
-            // The label's rest above it is the Duo's own (about 12 dp, the re-audit's
-            // label gap, 27.b.8.4.7), and the label no longer holds a full touch
-            // target's height of its own: the zone under a box — this rest, the
-            // label and the row's bottom rest — is the Duo's ~40 dp, not the ~69
-            // the 48 dp minimum used to make of it. Two lines still grow past it.
-            lineHeight = (FolioType.GROUP_LABEL * 1.25f).sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = FolioSpace.MEDIUM.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
+            // The label's rest above it stands its ink at the Duo's distance under
+            // the box (the spec's labelTop, 27.b.8.4.10): the frame's old 12 dp rest
+            // put the ink about 18 dp under the box against the Duo's about 8,
+            // because the ink sits some 6 dp into its own line box. The rest of
+            // the zone moved under the card's row instead, so the zone under a
+            // box — this rest, the label and the row's bottom rest — stays the
+            // Duo's ~40 dp, not the ~69 the 48 dp minimum used to make of it,
+            // with the title high in it as his is. Two lines still grow past it.
+            lineHeight = (FolioType.GROUP_LABEL * 1.25f).sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = spec.labelTop).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
                 .heightIn(min = 20.dp).wrapContentHeight(Alignment.CenterVertically))
     }
 }

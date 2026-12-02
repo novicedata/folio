@@ -304,7 +304,11 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
     onLaunchApp: ((AppEntry) -> Unit)? = null,
     /** The minus in the corner while icons wiggle; null outside edit mode. */
     onRemove: (() -> Unit)? = null,
-    onClick: () -> Unit) {
+    onClick: () -> Unit,
+    /** The rest between the folder's icon and its name: the Duo's own for this window, carried on the
+     *  geometry (LayoutModel's duoLabelGap). The default is the 9 dp every screen stood at before the
+     *  per-screen strike (27.b.8.4.10). */
+    labelGap: Dp = 9.dp) {
     val counts0 = LocalBadgeCounts.current
     val unread = folder.appIds.mapNotNull { apps[it]?.let(BadgeKey::of) }.distinct().sumOf { counts0[it] ?: 0 }
     val folderApps = pluralStringResource(R.plurals.folder_apps, folder.appIds.size, folder.title, folder.appIds.size)
@@ -390,7 +394,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
         val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
         if (labels) Text(folder.title, color = LocalHomeInk.current.primary, fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
             lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp),
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = labelGap),
             style = TextStyle(shadow = LocalHomeInk.current.labelShadow))
     }
 }
@@ -402,7 +406,11 @@ private const val UNAVAILABLE_APP_ALPHA = .4f
 internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modifier = Modifier, onClick: (android.graphics.Rect) -> Unit, onLongClick: () -> Unit,
     onRemove: (() -> Unit)? = null,
     /** How far a folder plate has grown behind this icon, 0 to 1, while another app is held over its middle (FolderOrRoom). */
-    plate: (() -> Float)? = null) {
+    plate: (() -> Float)? = null,
+    /** The rest between the icon and its name: the Duo's own for this window, carried on the geometry
+     *  (LayoutModel's duoLabelGap). The default is the 9 dp every screen stood at before the per-screen
+     *  strike (27.b.8.4.10). */
+    labelGap: Dp = 9.dp) {
     val appOptionsLabel = stringResource(R.string.app_options)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -464,10 +472,13 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
             if (removeIcon != null) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = removeIcon)
         }
         val ink = LocalHomeInk.current
-        // The rest between an icon and its name is the Duo's own, about 11 dp
-        // (the re-audit, 27.b.8.4.7): at 4 dp the name stood about 5 dp too
-        // close in every posture. The folder tile's name keeps the same rest.
-        if (labels) Row(Modifier.padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The rest between an icon and its name is the Duo's own for this screen
+        // (27.b.8.4.10, re-measured posture by posture): about 5 dp on the cover
+        // and the wide screen, about 11 upright. The 8.4.7 strike padded every
+        // posture by the same 9 dp off a figure that mixed the postures together,
+        // which left two of them about 4 dp too wide and the upright still short.
+        // The folder tile's name keeps the same rest.
+        if (labels) Row(Modifier.padding(top = labelGap), verticalAlignment = Alignment.CenterVertically) {
             if (app.iconFrom == null) NewAppDot(app.packageName)
             // A11Y-13: an icon's label is glanceable chrome in a cell that cannot grow, as on iOS; it follows the font scale to 130%.
             val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)

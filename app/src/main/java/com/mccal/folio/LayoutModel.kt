@@ -269,6 +269,12 @@ data class HomeGeometry(
     val controlGlyph: Float = PAGE_CONTROL_GLYPH,
     /** The page scrolls under the controls at its foot (Tier B), so they sit on a glass shelf instead of floating over its content. */
     val controlShelf: Boolean = false,
+    /**
+     * The rest between an icon and its name on this window, the Duo's own per screen (see [duoLabelGap]).
+     * The default is the 9 dp every screen stood at before the per-screen strike (27.b.8.4.10), so a
+     * geometry built without the strike keeps it.
+     */
+    val labelGap: Float = 9f,
 )
 
 /** The quiet glyph size beside the page dots on a window with room, as it has always been. */
@@ -382,6 +388,17 @@ const val DUO_INNER_ICON_DP = 62f
 const val DUO_INNER_DOCK_WIDTH_DP = 74.6f
 const val DUO_PHONE_ICON_DP = 64.7f
 const val DUO_PHONE_DOCK_WIDTH_DP = 74.7f
+
+/**
+ * The Duo's rest between a Home icon and its name, per screen, re-measured posture by posture off the
+ * Duo's own captures (27.b.8.4.10): about 5 pt on the cover and the wide inner screen, about 11 upright,
+ * where the Duo leaves its names a longer rest. The 27.b.8.4.7 strike had taken one figure for every
+ * posture (the re-audit's 10.5–11.8, which matched none of them) and padded every tile by the same 9 dp,
+ * which left the cover and the wide screen about 4 dp too wide and the upright screen still short.
+ * The padding is the whole of the lever: a tile's column starts at its cell's top, so the padding lands
+ * in the ink gap one for one, in every posture alike.
+ */
+fun duoLabelGap(screen: LayoutScreen): Float = if (screen == LayoutScreen.INNER_UPRIGHT) 11f else 5f
 
 /**
  * The seam for the Duo sizing work (steps 10-12 of the floating-rail plan): when the rail floats, a size
@@ -777,7 +794,8 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
         appRows = rows, fitAppRows = if (splitColumns) BASE_APP_ROWS else fitRows, rowGap = gap, columnsInset = columnsInset, dockPitch = dockPitch,
         // barRoom keeps a 32 dp margin for spacing the apps out; the bar itself may use the whole room beside the Side Bar.
         dockBarRoom = (barRoom + 32f).coerceAtLeast(0f), dockIcon = dockIcon, dockShownSlots = shownSlots.toInt(),
-        controlGlyph = pageControlGlyph(legible = scrolls), controlShelf = scrolls)
+        controlGlyph = pageControlGlyph(legible = scrolls), controlShelf = scrolls,
+        labelGap = duoLabelGap(layoutScreenFor(width, height, classScale)))
     // The page controls take more than the space this was measured for, and the usual four rows would end under them:
     // lay the window out again for the real space (once), so no row of a short window is clipped.
     // The visible page ends before the last row's own space under its label.

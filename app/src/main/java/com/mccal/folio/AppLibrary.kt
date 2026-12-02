@@ -225,6 +225,14 @@ internal fun AppLibrary(
     // bottom rest is struck per posture (27.b.8.4.7, the re-audit's label zones).
     val appConfiguration = androidx.compose.ui.platform.LocalConfiguration.current
     val wideWindow = appConfiguration.screenWidthDp > appConfiguration.screenHeightDp
+    // The category boxes' measures for this window's screen (27.b.8.4.10): the same
+    // posture read the body's pill strike makes — the wide layout is landscape, the
+    // cover is the narrow tall window, the rest is the upright inner screen.
+    val boxSpec = libraryBoxSpec(when {
+        wideWindow -> LayoutScreen.INNER
+        appConfiguration.screenWidthDp < 550 -> LayoutScreen.COVER
+        else -> LayoutScreen.INNER_UPRIGHT
+    })
     // The header (title, profile switch, search field), shared by the two layouts in body below.
     val header: @Composable () -> Unit = {
             // iOS App Library has no title bar, just its search field; choosing Home apps keeps a title and count.
@@ -283,13 +291,15 @@ internal fun AppLibrary(
                     // across like the Duo; the width rule remains for the sheet and other page hosts.
                     val columns = columnCount ?: if (overlay) 2 else libraryColumns(libraryWidth.value)
                     items(categorized.entries.toList().chunked(columns), key = { row -> "cat-" + row.first().key.name }) { row ->
-                        // The rest under a row of boxes is part of the label zone the
-                        // re-audit measured (27.b.8.4.7): with the card's own label taken
-                        // to its Duo measure, the zone lands at about 40 dp on the cover
-                        // and upright, about 50 in the wide layout.
-                        Row(Modifier.fillMaxWidth().padding(bottom = if (wideWindow) 18.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        // The rest under a row of boxes is the lower half of the label
+                        // zone (27.b.8.4.10): the card's own label now stands high in
+                        // the zone at the Duo's ink distance, and this rest — the box
+                        // spec's, per posture — keeps the whole zone at the Duo's
+                        // about 40 dp, where the flat 8/18 dp split used to leave it
+                        // at 40 on the cover and upright and 50 in the wide layout.
+                        Row(Modifier.fillMaxWidth().padding(bottom = boxSpec.labelZoneBottom), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             row.forEach { (cat, apps) ->
-                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = if (overlay) Color.White else ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
+                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = if (overlay) Color.White else ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, spec = boxSpec, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
                             }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
