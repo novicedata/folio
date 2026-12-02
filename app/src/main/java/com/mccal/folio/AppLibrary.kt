@@ -17,6 +17,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
@@ -391,7 +392,7 @@ internal fun AppLibrary(
                     Column(Modifier.padding(top = frameTop + 18.dp + pillShift)) { header() }
                 }
                 if (stripShown) LibraryIndexStrip(sectionStarts, Color.White, listState, stripScope,
-                    Modifier.align(Alignment.CenterEnd).offset { androidx.compose.ui.unit.IntOffset(kotlin.math.roundToInt(stripShiftPx), 0) }.fillMaxHeight()
+                    Modifier.align(Alignment.CenterEnd).offset { androidx.compose.ui.unit.IntOffset(stripShiftPx.roundToInt(), 0) }.fillMaxHeight()
                         .padding(top = stripTop + 6.dp, bottom = frameBottom + 12.dp, end = 2.dp).testTag("library-index"))
             }
         } else Column(root.then(if (glass) Modifier.background(Brush.verticalGradient(
@@ -435,7 +436,7 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
         if (sections.size <= maxCells) sections.mapIndexed { i, (letter, _) -> letter to i.toFloat() }
         else {
             val letters = ((maxCells + 1) / 2).coerceAtLeast(2)
-            val shown = (0 until letters).map { i -> kotlin.math.roundToInt(i * (sections.size - 1).toFloat() / (letters - 1)) }.distinct()
+            val shown = (0 until letters).map { i -> (i * (sections.size - 1).toFloat() / (letters - 1)).roundToInt() }.distinct()
             val out = mutableListOf<Pair<String?, Float>>()
             shown.forEachIndexed { k, idx ->
                 if (k > 0 && idx - shown[k - 1] > 1) out.add(null to (shown[k - 1] + idx) / 2f)
@@ -449,7 +450,7 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
             fun pick(y: Float) {
                 if (cells.isEmpty()) return
                 val ci = (y / size.height * cells.size).toInt().coerceIn(0, cells.lastIndex)
-                val i = kotlin.math.roundToInt(cells[ci].second).coerceIn(0, sections.lastIndex)
+                val i = cells[ci].second.roundToInt().coerceIn(0, sections.lastIndex)
                 if (i != picked) { picked = i; scope.launch { listState.scrollToItem(sections[i].second) } }
             }
             // The strip eats its touches whole (27.b.8.3.3): a scrub that reached the rows
