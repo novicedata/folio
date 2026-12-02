@@ -361,14 +361,16 @@ internal fun AppLibrary(
             val coverPosture = !widePosture && configuration.screenWidthDp < 550
             val railPosture = widePosture || coverPosture
             // The pill's top is the Duo's own, posture by posture, struck the way the Duo's
-            // screen lays over this one at the same size — portrait 88, wide 56, cover 65,
-            // the leftover space being background. The caller's frameTop lands near it but
-            // not on it, so the difference is corrected here where the header is placed;
-            // the measured header height carries the list and the strip with it.
+            // screen lays over this one at the same size — portrait 90, wide 53, cover 53,
+            // the leftover space being background (the Duo reports' own measures; an earlier
+            // table's 88/56/65 mixed the home cover pill's 65 in and is superseded). The
+            // caller's frameTop lands near it but not on it, so the difference is corrected
+            // here where the header is placed; the measured header height carries the list
+            // and the strip with it.
             val pillShift = when {
-                widePosture -> -(4.5.dp)
-                coverPosture -> 6.5.dp
-                else -> 4.5.dp
+                widePosture -> -(5.dp)
+                coverPosture -> -(5.dp)
+                else -> 2.3.dp
             }
             // While the search is focused the rail rises to the top of the window, as the
             // Duo's ring does; the rail reads this signal itself, and the strip follows its
@@ -384,6 +386,12 @@ internal fun AppLibrary(
             val stripShiftPx = if (railPosture && RailWindowPosition.centerPx > 0f && bodyRect != androidx.compose.ui.geometry.Rect.Zero)
                 (RailWindowPosition.centerPx - (bodyRect.right - with(density) { 15.dp.toPx() })).coerceAtLeast(0f)
             else 0f
+            // The strip settles between the ring and the keyboard (27.b.8.4.5): its bottom
+            // clears whichever is higher, the caller's frame bottom or the keyboard's top.
+            // The strip's own measured height shrinks with it, so the dot thinning is struck
+            // from the span actually visible — the portrait strip thins too, now.
+            val imeBottomDp = with(density) { androidx.compose.foundation.layout.WindowInsets.ime.getBottom(this).toDp() }
+            val stripBottom = maxOf(frameBottom + 12.dp, imeBottomDp + 12.dp)
             Box(root.onGloballyPositioned { bodyRect = androidx.compose.ui.geometry.Rect(it.positionInWindow(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }) {
                 LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
                     contentPadding = PaddingValues(top = headerHeight + headerGap, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
@@ -393,7 +401,7 @@ internal fun AppLibrary(
                 }
                 if (stripShown) LibraryIndexStrip(sectionStarts, Color.White, listState, stripScope,
                     Modifier.align(Alignment.CenterEnd).offset { androidx.compose.ui.unit.IntOffset(stripShiftPx.roundToInt(), 0) }.fillMaxHeight()
-                        .padding(top = stripTop + 6.dp, bottom = frameBottom + 12.dp, end = 2.dp).testTag("library-index"))
+                        .padding(top = stripTop + 6.dp, bottom = stripBottom, end = 2.dp).testTag("library-index"))
             }
         } else Column(root.then(if (glass) Modifier.background(Brush.verticalGradient(
             listOf(Color.White.copy(alpha = .09f), Color.Transparent))) else Modifier)
