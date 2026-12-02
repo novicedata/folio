@@ -96,4 +96,12 @@ class PagerFeelTest {
         assertEquals(1, PagerFeel.caughtPage(.4f, count = 5, minPage = 1))
         assertEquals(4, PagerFeel.caughtPage(4.4f, count = 5, minPage = 0))
     }
+
+    @Test fun `the library entry pull is the pager's travel from the last home page to the slot`() {
+        assertEquals(0f, PagerFeel.entryProgress(2f, lastHomePage = 2), .0001f)
+        assertEquals(.4f, PagerFeel.entryProgress(2.4f, lastHomePage = 2), .0001f)
+        assertEquals(1f, PagerFeel.entryProgress(3f, lastHomePage = 2), .0001f)
+        assertEquals(1f, PagerFeel.entryProgress(3.6f, lastHomePage = 2), .0001f)
+        assertEquals(0f, PagerFeel.entryProgress(1.5f, lastHomePage = 2), .0001f)
+    }
 }
