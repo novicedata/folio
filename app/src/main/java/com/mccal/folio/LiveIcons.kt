@@ -280,9 +280,14 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
                     0f to Color.White.copy(alpha = .30f), .35f to Color.White.copy(alpha = .10f), 1f to Color.White.copy(alpha = 0f))))
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.15f).background(Brush.verticalGradient(
                     0f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .15f))))
-                Box(Modifier.fillMaxWidth().fillMaxHeight(.02f).background(Color.White.copy(alpha = .35f)))
-                // The bottom rim, weaker than the top one, as the pack's icons measure.
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.02f).background(Color.White.copy(alpha = .20f)))
+                // The rim is not two straight strips: it runs along the tile's own edge, around the corners —
+                // brightest at the top, fading down the sides to the weaker bottom run. One stroke on the tile's
+                // shape, its vertical gradient doing the fading, the way the pack's icons measure.
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().border(maxWidth * .028f, Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = .55f), .3f to Color.White.copy(alpha = .14f),
+                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .30f)), clipShape))
+                }
             }
         }
         val pop = rememberBadgeAppeared(badgeCount)

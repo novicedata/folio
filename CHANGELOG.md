@@ -11,6 +11,9 @@ Folio shows the newest section on the phone after an update, and every version u
 ### Added
 - **System apps wear their iOS counterpart's tile (27.b.7.2.1):** a trial — the phone, gallery, calculator, maps, mail, messages, contacts, settings, browser, stores, weather and notes whose counterpart ships in the macOS 27 icon set now wear that finished tile instead of their own artwork, so the screen reads as one icon family; their tiles already carry the glass light, so the overlay is not laid twice. Clock and Calendar keep Folio's live faces. Everything without a counterpart keeps its own artwork and the light from 27.b.7.1. <!-- beta 1 -->
 
+### Fixed
+- **The light's rim follows the corner (27.b.7.2.2):** the rim was two straight, flat strips laid across the top and bottom; Apple's runs along the tile's own edge, around the corners, brightest at the top and fading down the sides to a weaker bottom run. The overlay now draws it as one stroke on the tile's shape, a vertical gradient doing the fading. <!-- beta 2 -->
+
 ## [27.b.7.1] - Unreleased
 
 ### Changed
