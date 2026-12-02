@@ -131,7 +131,6 @@ internal fun FolderPanel(
     val minFolderW = 280f; val minFolderH = 220f
     val maxFolderW = if (regular) 640f else 520f
     val maxFolderH = if (regular) 620f else 560f
-    val autoFolderW = (config.screenWidthDp * .86f).coerceIn(minFolderW, maxFolderW)
     // -1 means "not sized yet": the real auto height depends on the title/swatches/Add Apps header's own measured
     // height (it can wrap, grow with text scale, etc.) plus the real inset-adjusted window below, not a flat
     // fraction of the screen - a flat fraction is what used to leave the card with almost no bottom margin, its
@@ -182,8 +181,12 @@ internal fun FolderPanel(
         val availableH = (maxHeight - with(LocalDensity.current) { headerHeightPx.toDp() } - marginDp * 2)
             .coerceAtLeast(minFolderH.dp)
         val effectiveMaxFolderH = minOf(maxFolderH.dp, availableH).value
-        if (folderW < 0f) folderW = autoFolderW
-        if (folderH < 0f) folderH = (effectiveMaxFolderH * (560f / maxFolderH)).coerceIn(minFolderH, effectiveMaxFolderH)
+        // A folder nobody has sized by hand opens at the Duo's own card measure —
+        // about 293 × 348 pt in every posture (the re-audit, 27.b.8.4.7) — instead
+        // of a share of the window, which made the card a different size on every
+        // screen. A size set by dragging keeps its own values, as before.
+        if (folderW < 0f) folderW = 293f
+        if (folderH < 0f) folderH = 348f.coerceIn(minFolderH, effectiveMaxFolderH)
         // A fold/unfold while open moves the ceiling live, and so does the header's own height (e.g. Reduce
         // Motion toggling text scale); follow both instead of leaving the card sitting where it no longer fits.
         LaunchedEffect(minFolderW, maxFolderW, minFolderH, effectiveMaxFolderH) {
@@ -192,13 +195,17 @@ internal fun FolderPanel(
         val hinge = LocalHinge.current?.takeIf { it.active && it.vertical }
         val targetDisplacementPx = remember(hinge, regular, tile, config.screenWidthDp, density) {
             val screenWidthPx = config.screenWidthDp * density
+            // The half-page rule below is the wide layout's only (27.b.8.4.7): upright,
+            // the Duo's card stands at the screen's own centre, and this rule used to
+            // catch the upright window too — its wide card only clamped the push to
+            // a few dp, where the Duo-measured card would have run the full quarter.
             if (hinge != null && hinge.vertical) {
                 val leftHalfCenter = hinge.startPx / 2f
                 val rightHalfCenter = (hinge.endPx + screenWidthPx) / 2f
                 val isLeft = (tile?.exactCenterX() ?: (screenWidthPx / 2f)) < (hinge.startPx + hinge.endPx) / 2f
                 val center = if (isLeft) leftHalfCenter else rightHalfCenter
                 center - (screenWidthPx / 2f)
-            } else if (regular && config.screenWidthDp >= 600 && tile != null) {
+            } else if (regular && config.screenWidthDp >= 600 && config.screenWidthDp > config.screenHeightDp && tile != null) {
                 val isLeft = tile.exactCenterX() < screenWidthPx / 2f
                 val center = if (isLeft) screenWidthPx / 4f else screenWidthPx * 3f / 4f
                 center - (screenWidthPx / 2f)
@@ -214,6 +221,11 @@ internal fun FolderPanel(
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier
             .offset(x = animatedDisplacementDp)
+            // The card, not the title-and-card column, is what centres (27.b.8.4.7):
+            // the column rises by half the header's measured height (its bottom
+            // rest included), so the card's own centre lands where the column's
+            // centre is — the Duo's card stands at the screen's centre, title above.
+            .offset(y = (-(headerHeightPx / density / 2f)).dp)
             .onGloballyPositioned { panelBounds = it.boundsInWindow() }
             .graphicsLayer {
                 val p = appear.value
@@ -233,15 +245,18 @@ internal fun FolderPanel(
         // visible, which was a lot to look at before you'd even opened an app. Both now live in one popup off
         // the button, the same anchored-menu pattern FolderChild's own "..." button already uses below.
         var folderMenu by remember { mutableStateOf(false) }
+        // The title stands at the card's own left, the Duo's way (27.b.8.4.7): the
+        // row spans the card's width, the name starts about 26 dp in from the
+        // card's edge, left-aligned, and the rest between the name's foot and the
+        // card's top is about 30 dp. The options button keeps the row's right end.
         Row(verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(bottom = FolioSpace.COMFY.dp)
+            modifier = Modifier.width(folderW.dp).padding(bottom = FolioSpace.XL.dp)
                 .onGloballyPositioned { headerHeightPx = it.size.height.toFloat() }
                 .graphicsLayer { if (pass) alpha = FolderOpening.contentAlpha(appear.value) }) {
-            Spacer(Modifier.size(FolioTouch.MIN.dp))
             androidx.compose.foundation.text.BasicTextField(title, { title = it },
-                Modifier.weight(1f, fill = false).widthIn(max = 320.dp).testTag("folder-name"), singleLine = true,
+                Modifier.padding(start = 26.dp).weight(1f, fill = false).widthIn(max = 320.dp).testTag("folder-name"), singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Start),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (title.isNotBlank()) onRename(title) }))
@@ -329,11 +344,18 @@ internal fun FolderPanel(
                 FolderBackground.CLEAR -> Color.Transparent
             }, contentColor = Color.White, shape = RoundedCornerShape(38.dp),
             border = if (folderLook.background == FolderBackground.CLEAR) null else FolioGlass.edge) {
-            Column(Modifier.padding(FolioSpace.XL.dp)) {
+            // The card's inside is struck from the Duo's own measures (27.b.8.4.7):
+            // the first icon's centre stands about 58 dp below the card's top and
+            // its left edge about 28 in — 15 dp of card padding and three fixed
+            // columns make the icon pitch the Duo's ~87.7 with the 62 dp icons
+            // centred in their cells. A card dragged wider than the Duo's keeps
+            // the adaptive grid it always had.
+            Column(Modifier.padding(start = 15.dp, end = 15.dp, top = 23.dp, bottom = 15.dp)) {
                 val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                LazyVerticalGrid(if (folderLook.columns > 0) FolderColumns(folderLook.columns) else GridCells.Adaptive(84.dp), Modifier.fillMaxWidth().weight(1f).edgeFade(gridState), state = gridState,
-                    contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp),
-                    verticalArrangement = Arrangement.spacedBy(FolioSpace.COMPACT.dp)) {
+                val duoCells = folderLook.columns <= 0 && folderW <= 400f
+                LazyVerticalGrid(if (folderLook.columns > 0) FolderColumns(folderLook.columns) else if (duoCells) GridCells.Fixed(3) else GridCells.Adaptive(84.dp), Modifier.fillMaxWidth().weight(1f).edgeFade(gridState), state = gridState,
+                    contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(if (duoCells) 0.dp else FolioSpace.SMALL.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (duoCells) 0.dp else FolioSpace.COMPACT.dp)) {
                     items(order, key = { it }) { appId ->
                         apps[appId]?.let { app ->
                           Box(Modifier.graphicsLayer {
@@ -474,7 +496,7 @@ private fun FolderChild(
             val badgePlacement = FolderBadge.placement(maxWidth.value)
             Column(Modifier.fillMaxWidth().dropRegion(drag, DropTarget.Library(app.id), app.id, page,
                 folderId = folderId, scope = folderId).clickable { onLaunch(app, null) }
-                .padding(horizontal = FolioSpace.SNUG.dp, vertical = FolioSpace.COMPACT.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                .padding(horizontal = FolioSpace.SNUG.dp, vertical = FolioSpace.TINY.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // The badge goes where FolderBadge.CORNER says, kept clear of the "..." button below (#362).
                 AppIcon(app, null, Modifier.size(FolderBadge.ICON.dp), shape = RoundedCornerShape(FolioRadius.CARD.dp),
                     badgePlacement = badgePlacement)
@@ -527,7 +549,8 @@ internal object FolderBadge {
      * (Alignment and offset both follow the layout direction). TOP_END would pull the badge in clear of the button instead.
      */
     val CORNER = BadgeCorner.TOP_START
-    const val ICON = 58f
+    /** The Duo's folder icons are its Home icons, about 62 pt (27.b.8.4.7). */
+    const val ICON = 62f
     const val BUTTON = 36f
 
     /** How far right, in dp from the icon's left edge, a badge may reach in a cell [cellWidth] dp wide (icon centered). */

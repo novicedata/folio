@@ -21,6 +21,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.shadow.Shadow as BackdropShadow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -114,6 +115,10 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     val glassRecipe = rememberGlassRecipe()
     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
     val glassTint = Glass
+    // The window's posture, for the Duo's own measures inside the box (27.b.8.4.7).
+    val cardConfig = LocalConfiguration.current
+    val coverCard = cardConfig.screenWidthDp < 550 && cardConfig.screenWidthDp <= cardConfig.screenHeightDp
+    val wideCard = cardConfig.screenWidthDp > cardConfig.screenHeightDp
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // The Duo's boxes round at about 15% of their own width at every size, so the corner
         // follows the tile instead of sitting on the fixed panel token.
@@ -126,12 +131,21 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                 onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
             else Modifier.background(FolioGlass.card))
             .clip(boxShape)
-            .border(FolioGlass.edge, boxShape).padding(FolioSpace.MEDIUM.dp)) {
+            .border(FolioGlass.edge, boxShape)) {
             val gap = 10.dp
-            val cell = ((maxWidth - gap) / 2).coerceAtLeast(0.dp)  // a card measured very narrow mid-resize must not give a negative corner (crash on a window-size change)
+            // The Duo's big icons keep the Home icons' own size in every posture —
+            // 64.7 pt on the cover, 62 inside (the re-audit, 27.b.8.4.7) — and the
+            // box's padding is what gives: it is struck from the cell the Duo's
+            // measure asks for, so a wider box (a wider column) pads more instead
+            // of growing its icons. A card measured very narrow mid-resize still
+            // shrinks its cell rather than give a negative padding (a crash on a
+            // window-size change).
+            val cellTarget = if (coverCard) DUO_PHONE_ICON_DP.dp else DUO_INNER_ICON_DP.dp
+            val cell = minOf(cellTarget, ((maxWidth - gap) / 2).coerceAtLeast(0.dp))
+            val pad = ((maxWidth - cell * 2 - gap) / 2).coerceAtLeast(0.dp)
             val big = if (apps.size > 4) apps.take(3) else apps.take(4)
             val rest = if (apps.size > 4) apps.drop(3) else emptyList()
-            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(gap)) {
                 for (row in 0 until 2) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     for (col in 0 until 2) {
                         val index = row * 2 + col
@@ -141,7 +155,11 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                                 .clickable { onLaunch(big[index]) }, shape = RoundedCornerShape(cell * .24f))
                             index == 3 && rest.isNotEmpty() -> Box(Modifier.size(cell).clip(RoundedCornerShape(cell * .24f))
                                 .clickable(onClick = onOpen).semantics { contentDescription = showAllText }) {
-                                val mini = ((cell - 4.dp) / 2).coerceAtLeast(0.dp)
+                                // The mini cluster keeps the Duo's own mini size per
+                                // posture (27.b.8.4.7): 27.3 on the cover, 29.3
+                                // upright, 25.7 wide — never past the cell's own half.
+                                val mini = (when { coverCard -> 27.3.dp; wideCard -> 25.7.dp; else -> 29.3.dp })
+                                    .coerceAtMost(((cell - 4.dp) / 2).coerceAtLeast(0.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(FolioSpace.TINY.dp)) {
                                     rest.take(4).chunked(2).forEach { pair ->
                                         Row(horizontalArrangement = Arrangement.spacedBy(FolioSpace.TINY.dp)) {
@@ -161,8 +179,13 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
             // Over the blurred ground the Duo's white titles carry the same soft shadow Home's labels do;
             // on a panel there is no ground to read against, so the flat card keeps none.
             style = TextStyle(shadow = if (backdrop != null) HomeInk(dark = false).labelShadow else null),
-            lineHeight = (FolioType.GROUP_LABEL * 1.25f).sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = FolioSpace.SNUG.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
-                .heightIn(min = FolioTouch.MIN.dp).wrapContentHeight(Alignment.CenterVertically))
+            // The label's rest above it is the Duo's own (about 12 dp, the re-audit's
+            // label gap, 27.b.8.4.7), and the label no longer holds a full touch
+            // target's height of its own: the zone under a box — this rest, the
+            // label and the row's bottom rest — is the Duo's ~40 dp, not the ~69
+            // the 48 dp minimum used to make of it. Two lines still grow past it.
+            lineHeight = (FolioType.GROUP_LABEL * 1.25f).sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = FolioSpace.MEDIUM.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
+                .heightIn(min = 20.dp).wrapContentHeight(Alignment.CenterVertically))
     }
 }
 

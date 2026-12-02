@@ -390,7 +390,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
         val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
         if (labels) Text(folder.title, color = LocalHomeInk.current.primary, fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
             lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = FolioSpace.TINY.dp),
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp),
             style = TextStyle(shadow = LocalHomeInk.current.labelShadow))
     }
 }
@@ -464,7 +464,10 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
             if (removeIcon != null) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = removeIcon)
         }
         val ink = LocalHomeInk.current
-        if (labels) Row(Modifier.padding(top = FolioSpace.TINY.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The rest between an icon and its name is the Duo's own, about 11 dp
+        // (the re-audit, 27.b.8.4.7): at 4 dp the name stood about 5 dp too
+        // close in every posture. The folder tile's name keeps the same rest.
+        if (labels) Row(Modifier.padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             if (app.iconFrom == null) NewAppDot(app.packageName)
             // A11Y-13: an icon's label is glanceable chrome in a cell that cannot grow, as on iOS; it follows the font scale to 130%.
             val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)

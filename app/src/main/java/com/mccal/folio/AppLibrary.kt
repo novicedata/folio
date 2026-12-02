@@ -221,6 +221,10 @@ internal fun AppLibrary(
     // letter chips keep their own glass fills, as in iOS.
     var libraryWidth by remember { mutableStateOf(360.dp) }
     val density = androidx.compose.ui.platform.LocalDensity.current
+    // The window's posture, read here as well as in the body below: the category rows'
+    // bottom rest is struck per posture (27.b.8.4.7, the re-audit's label zones).
+    val appConfiguration = androidx.compose.ui.platform.LocalConfiguration.current
+    val wideWindow = appConfiguration.screenWidthDp > appConfiguration.screenHeightDp
     // The header (title, profile switch, search field), shared by the two layouts in body below.
     val header: @Composable () -> Unit = {
             // iOS App Library has no title bar, just its search field; choosing Home apps keeps a title and count.
@@ -247,7 +251,7 @@ internal fun AppLibrary(
                     exit = fadeOut(tween(180)) + shrinkHorizontally(tween(180))) {
                     // The pill's own liquid glass (27.b.8.3.3), drawn on the same backdrop with
                     // the same recipe; the flat wash stays for the sheet, which has no backdrop.
-                    Box(Modifier.padding(start = FolioSpace.SMALL.dp).size(46.dp)
+                    Box(Modifier.padding(start = FolioSpace.SMALL.dp).size(50.dp)
                         .then(if (overlay && backdrop != null && com.kyant.backdrop.isRenderEffectSupported())
                             Modifier.drawBackdrop(backdrop, shape = { androidx.compose.foundation.shape.CircleShape },
                                 effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
@@ -279,7 +283,11 @@ internal fun AppLibrary(
                     // across like the Duo; the width rule remains for the sheet and other page hosts.
                     val columns = columnCount ?: if (overlay) 2 else libraryColumns(libraryWidth.value)
                     items(categorized.entries.toList().chunked(columns), key = { row -> "cat-" + row.first().key.name }) { row ->
-                        Row(Modifier.fillMaxWidth().padding(bottom = FolioSpace.COMFY.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        // The rest under a row of boxes is part of the label zone the
+                        // re-audit measured (27.b.8.4.7): with the card's own label taken
+                        // to its Duo measure, the zone lands at about 40 dp on the cover
+                        // and upright, about 50 in the wide layout.
+                        Row(Modifier.fillMaxWidth().padding(bottom = if (wideWindow) 18.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             row.forEach { (cat, apps) ->
                                 CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = if (overlay) Color.White else ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
                             }
@@ -360,20 +368,33 @@ internal fun AppLibrary(
             val widePosture = configuration.screenWidthDp > configuration.screenHeightDp
             val coverPosture = !widePosture && configuration.screenWidthDp < 550
             val railPosture = widePosture || coverPosture
-            // The pill's top is the Duo's own, posture by posture, struck the way the Duo's
-            // screen lays over this one at the same size — portrait 90, wide 53, cover 53,
-            // the leftover space being background (the Duo reports' own measures; an earlier
-            // table's 88/56/65 mixed the home cover pill's 65 in and is superseded). The
-            // caller's frameTop lands near it but not on it, so the difference is corrected
-            // here where the header is placed; the measured header height carries the list
-            // and the strip with it. 27.b.8.4.6: the Duo's pill sits ~1 pt lower while the
-            // search is up than while browsing (its browsing tops were the 8.4.5 targets),
-            // so the search-state tops measure wide +1.2 and portrait +0.9 over the values
-            // below; the cover measures the same in both states and keeps its shift.
+            // The pill's place is the Duo's own, posture by posture, struck the way the
+            // Duo's screen lays over this one centred — the re-audit's rule (27.b.8.4.7):
+            // what an element's distance from the screen's centre is on the Duo, it is
+            // here, and the leftover screen stays background. The earlier strikes held
+            // the pill's top distance equal instead, which on the cover — whose window
+            // stands 73 dp taller than the Duo's screen — left the pill a half-height
+            // difference (about 36 dp) too high by the centre measure, the offset the
+            // overlay photographs showed. The caller's frameTop lands near the place
+            // but not on it, so the difference is corrected here where the header is
+            // placed; the measured header height carries the list and the strip with
+            // it. Against 8.4.6 the centre corrections are: cover +36.1 (browsing
+            // −36.9, search −35.3), wide +16.8 (−17.0/−16.6), portrait −9.5 (+9.7/+9.4).
             val pillShift = when {
-                widePosture -> -(3.8.dp)
-                coverPosture -> -(5.dp)
-                else -> 3.2.dp
+                widePosture -> 13.dp
+                coverPosture -> 31.1.dp
+                else -> (-6.3).dp
+            }
+            // The first row of boxes does not follow the pill by the same amount in
+            // every posture: the Duo leaves a longer rest under its pill upright
+            // (its first box stands about 85 dp below the pill's foot, against about
+            // 28 here before this strike), and a touch less on the cover. The list's
+            // top rest takes the difference, so the boxes meet their centre measure
+            // as the pill meets its own (27.b.8.4.7).
+            val listTopExtra = when {
+                widePosture -> 0.dp
+                coverPosture -> (-3.8).dp
+                else -> 52.dp
             }
             // While the search is focused the rail rises to the top of the window, as the
             // Duo's ring does; the rail reads this signal itself, and the strip follows its
@@ -388,6 +409,10 @@ internal fun AppLibrary(
             // where the strip would sit at the body's right edge to the ring's centre.
             val stripShiftPx = if (railPosture && RailWindowPosition.centerPx > 0f && bodyRect != androidx.compose.ui.geometry.Rect.Zero)
                 (RailWindowPosition.centerPx - (bodyRect.right - with(density) { 15.dp.toPx() })).coerceAtLeast(0f)
+            // Upright there is no rail column to hang in; the Duo's strip stands
+            // 24.5 dp nearer the window's edge than this body's right edge puts it
+            // (the re-audit's centre measure, 27.b.8.4.7), so it shifts out by that.
+            else if (!railPosture) with(density) { 24.5.dp.toPx() }
             else 0f
             // The strip settles between the ring and the keyboard (27.b.8.4.5): its bottom
             // clears whichever is higher, the caller's frame bottom or the keyboard's top.
@@ -397,7 +422,7 @@ internal fun AppLibrary(
             val stripBottom = maxOf(frameBottom + 12.dp, imeBottomDp + 12.dp)
             Box(root.onGloballyPositioned { bodyRect = androidx.compose.ui.geometry.Rect(it.positionInWindow(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }) {
                 LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
-                    contentPadding = PaddingValues(top = headerHeight + headerGap, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
+                    contentPadding = PaddingValues(top = headerHeight + headerGap + listTopExtra, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
                     Column(Modifier.padding(top = frameTop + 18.dp + pillShift)) { header() }
@@ -437,23 +462,42 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
     var picked by remember { mutableIntStateOf(-1) }
     var stripHeightPx by remember { mutableIntStateOf(0) }
     val stripDensity = androidx.compose.ui.platform.LocalDensity.current
-    // The cells the strip actually shows (27.b.8.4.3). When every section fits at the Duo's
-    // cell pitch (12.6 dp, counted off the Duo's own strip in 27.b.8.4.6) the strip is the sections themselves; when they do not fit, the
-    // letters thin out evenly and a dot stands for each run of skipped ones, the way the
-    // Duo's does. A cell carries the section position it scrubs to — a letter its own, a
-    // dot the middle of the run it stands for.
+    // The cells the strip actually shows. The Duo's strip holds its cell pitch —
+    // 12.6 dp, counted off its own strip — the whole height of the strip, however
+    // long that is: a letter stands at its section's place along the strip and a
+    // dot fills every cell between letters (27.b.8.4.7, the re-audit's finding:
+    // the old rule spent 12.6 dp only as the thinning threshold, so a long strip
+    // — the upright one runs about 500 dp — showed every letter at whatever
+    // wider pitch the height divided into, with no dots at all). Only when the
+    // sections outnumber the cells the pitch allows do the letters thin out
+    // evenly, a dot standing for each run of skipped ones (27.b.8.4.3). A cell
+    // carries the section position it scrubs to — a letter its own, a dot the
+    // place its cell falls in.
     val cells: List<Pair<String?, Float>> = remember(sections, stripHeightPx) {
         val maxCells = if (stripHeightPx > 0) (stripHeightPx / with(stripDensity) { 12.6.dp.toPx() }).toInt().coerceAtLeast(1) else sections.size
-        if (sections.size <= maxCells) sections.mapIndexed { i, (letter, _) -> letter to i.toFloat() }
-        else {
-            val letters = ((maxCells + 1) / 2).coerceAtLeast(2)
-            val shown = (0 until letters).map { i -> (i * (sections.size - 1).toFloat() / (letters - 1)).roundToInt() }.distinct()
-            val out = mutableListOf<Pair<String?, Float>>()
-            shown.forEachIndexed { k, idx ->
-                if (k > 0 && idx - shown[k - 1] > 1) out.add(null to (shown[k - 1] + idx) / 2f)
-                out.add(sections[idx].first to idx.toFloat())
+        when {
+            sections.size <= 1 -> sections.mapIndexed { i, (letter, _) -> letter to i.toFloat() }
+            maxCells >= sections.size -> {
+                val out = MutableList<Pair<String?, Float>>(maxCells) { null to 0f }
+                sections.forEachIndexed { i, (letter, _) ->
+                    val at = (i.toFloat() * (maxCells - 1) / (sections.size - 1)).roundToInt().coerceIn(0, maxCells - 1)
+                    out[at] = letter to i.toFloat()
+                }
+                out.indices.forEach { c ->
+                    if (out[c].first == null) out[c] = null to c.toFloat() * (sections.size - 1) / (maxCells - 1).coerceAtLeast(1)
+                }
+                out
             }
-            out
+            else -> {
+                val letters = ((maxCells + 1) / 2).coerceAtLeast(2)
+                val shown = (0 until letters).map { i -> (i * (sections.size - 1).toFloat() / (letters - 1)).roundToInt() }.distinct()
+                val out = mutableListOf<Pair<String?, Float>>()
+                shown.forEachIndexed { k, idx ->
+                    if (k > 0 && idx - shown[k - 1] > 1) out.add(null to (shown[k - 1] + idx) / 2f)
+                    out.add(sections[idx].first to idx.toFloat())
+                }
+                out
+            }
         }
     }
     Column(modifier.width(26.dp).onSizeChanged { stripHeightPx = it.height }.pointerInput(cells) {
