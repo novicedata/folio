@@ -3,6 +3,19 @@
 package com.mccal.folio
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import kotlinx.coroutines.launch
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
@@ -10,7 +23,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -99,11 +111,19 @@ internal fun AppLibrary(
         }
     }
     val listState = rememberLazyListState()
+    // Search mode is a place, not a text (27.b.2.4): the pill taking focus swaps the category
+    // tiles for the whole A–Z list even before a letter is typed, the way the Duo's library
+    // does. It ends from the round ✕ beside the pill, which also clears the text, drops the
+    // focus and puts the keyboard away.
+    var searchMode by remember { mutableStateOf(false) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val exitSearch = { searchMode = false; if (query.isNotEmpty()) onQuery(""); focusManager.clearFocus(); keyboard?.hide() }
+    val stripScope = rememberCoroutineScope()
     val selectedProfile = if (showWork) state.profiles.firstOrNull { it.isWork } else state.profiles.firstOrNull { it.isPersonal }
-    // The list keeps its place by item, so typing replaced the tiles and left the results scrolled past the web search row.
+    // The list keeps its place by item, so typing replaced the tiles and left the results scrolled down.
     // A page resize can compose this during measurement; defer the reset to the next layout pass. The same list and words
     // after a fold (this built again) are not a change, so the place is kept.
-    val scrollKey = listOf(showWork, selectedProfile?.available, selectedProfile?.quiet, query)
+    val scrollKey = listOf(showWork, selectedProfile?.available, selectedProfile?.quiet, query, searchMode)
     LaunchedEffect(scrollKey) {
         if (kept.scrollKey != scrollKey) listState.requestScrollToItem(0)
         kept.scrollKey = scrollKey
@@ -111,9 +131,11 @@ internal fun AppLibrary(
     // Leaving the library, for an app or the Home button, clears the search like iOS does; it used to wait there for the next visit.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val latestQuery by rememberUpdatedState(query)
+    val searchModeNow by rememberUpdatedState(searchMode)
+    val exitSearchNow by rememberUpdatedState(exitSearch)
     DisposableEffect(lifecycle, editing) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && !editing && latestQuery.isNotEmpty()) onQuery("")
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && !editing && (latestQuery.isNotEmpty() || searchModeNow)) exitSearchNow()
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -128,7 +150,7 @@ internal fun AppLibrary(
     }
     // iOS-style App Library: category tiles while browsing; the A–Z list for search, hidden and editing.
     var openCategory by kept::category
-    val browsing = state.libraryCategories && !editing && query.isBlank()
+    val browsing = state.libraryCategories && !editing && !searchMode && query.isBlank()
     val cleared by SuggestionsHistory.generation.collectAsStateWithLifecycle()
     val categorized by produceState(emptyMap<LibraryCategory, List<AppEntry>>(), visibleApps, browsing, cleared) {
         if (!browsing) return@produceState
@@ -149,6 +171,24 @@ internal fun AppLibrary(
         visibleApps.groupBy {
             Pinyin.heading(it.label)
         }
+    }
+    val groupList = remember(groups) { groups.entries.toList() }
+    // Where each letter's run starts in the one list, counting the rows the list puts above the
+    // groups — the index strip jumps by these.
+    val sectionStarts = remember(groupList, showWork, selectedProfile?.available, editing, query) {
+        var next = 0
+        if (showWork && selectedProfile?.available == false) next++
+        if (!editing && query.isBlank()) next++
+        groupList.map { (letter, entries) -> val start = next; next += 1 + entries.size; letter to start }
+    }
+    // The tiles and the list trade places with a short fade and rise, near the Duo's measured
+    // crossfade (its search opens in .27–.38 s). The first composition keeps the place it
+    // opened in; the shift is read while drawing, so the swap never recomposes per frame.
+    val switchShift = remember { Animatable(0f) }
+    var switchSeen by remember { mutableStateOf(false) }
+    LaunchedEffect(browsing) {
+        if (!switchSeen) { switchSeen = true; return@LaunchedEffect }
+        switchShift.snapTo(1f); switchShift.animateTo(0f, tween(300))
     }
     // Keep where the list is scrolled, and put it back once there is a list to scroll (the category tiles load a moment
     // after the library is built, and a place past the end of an empty list would be lost).
@@ -184,12 +224,26 @@ internal fun AppLibrary(
                 IosChip(selected = !showWork, onClick = { showWork = false }, label = { Text(stringResource(R.string.personal)) })
                 IosChip(selected = showWork, onClick = { showWork = true }, label = { Text(stringResource(R.string.work)) })
             }
-            IosSearchField(query, onQuery, if (editing) stringResource(R.string.search_apps) else stringResource(R.string.app_library), Modifier.padding(vertical = FolioSpace.MEDIUM.dp),
-                backdrop = if (overlay) backdrop else null,
-                fieldModifier = (if (editing) Modifier else Modifier.focusRequester(searchFocus)).testTag(if (editing) "pin-search" else "library-search"),
-                ink = if (overlay) Color.White else ink, onSearch = {
-                    if (!editing && query.isNotBlank()) openEnterSearch(context, state, query)
-                })
+            if (editing) IosSearchField(query, onQuery, stringResource(R.string.search_apps), Modifier.padding(vertical = FolioSpace.MEDIUM.dp),
+                fieldModifier = Modifier.testTag("pin-search"), ink = ink)
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                IosSearchField(query, onQuery, stringResource(R.string.app_library), Modifier.weight(1f).padding(vertical = FolioSpace.MEDIUM.dp),
+                    backdrop = if (overlay) backdrop else null,
+                    fieldModifier = Modifier.focusRequester(searchFocus).onFocusChanged { if (it.isFocused) searchMode = true }.testTag("library-search"),
+                    ink = if (overlay) Color.White else ink, onSearch = {
+                        if (query.isNotBlank()) openEnterSearch(context, state, query)
+                    })
+                // The Duo's way out of search: a round ✕ beside the pill, there while search
+                // mode lasts and gone with it.
+                AnimatedVisibility(visible = searchMode, enter = fadeIn(tween(220)) + expandHorizontally(tween(220)),
+                    exit = fadeOut(tween(180)) + shrinkHorizontally(tween(180))) {
+                    Box(Modifier.padding(start = FolioSpace.SMALL.dp).size(38.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background((if (overlay) Color.White else ink).copy(alpha = .22f)).clickable { exitSearch() }.testTag("library-search-exit"),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.cancel), tint = if (overlay) Color.White else ink, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
     }
     // The scrolling list's content, shared by the two layouts in body below.
     val listContent: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
@@ -201,9 +255,6 @@ internal fun AppLibrary(
                     }
                 }
                 if (!editing && query.isBlank()) item("downloading") { DownloadingApps(ink) }
-                if (!editing && query.isNotBlank()) item("web-search") {
-                    WebSearchRow(query, state.searchEngine) { openWebSearch(context, it, query) }
-                }
                 if (browsing && categorized.isNotEmpty()) {
                     // Tiles stay iPhone-sized: more columns on the wide inner screen instead of giant tiles.
                     // The overlay's body is already Duo-measured by its caller, so it always runs two
@@ -282,19 +333,26 @@ internal fun AppLibrary(
         if (overlay) {
             var headerHeight by remember { mutableStateOf(140.dp) }
             Box(root) {
-                LazyColumn(Modifier.fillMaxSize().onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
+                LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
                     contentPadding = PaddingValues(top = headerHeight + headerGap, bottom = frameBottom + 12.dp), content = listContent)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
                     Column(Modifier.padding(top = frameTop + 18.dp)) { header() }
                 }
+                if (!browsing && sectionStarts.size > 1) LibraryIndexStrip(sectionStarts, Color.White, listState, stripScope,
+                    Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                        .padding(top = headerHeight + headerGap + 6.dp, bottom = frameBottom + 12.dp, end = 2.dp).testTag("library-index"))
             }
         } else Column(root.then(if (glass) Modifier.background(Brush.verticalGradient(
             listOf(Color.White.copy(alpha = .09f), Color.Transparent))) else Modifier)
             .padding(horizontal = FolioSpace.LARGE.dp).padding(top = 18.dp)) {
             header()
-            LazyColumn(Modifier.weight(1f).edgeFade(listState).onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
-                contentPadding = PaddingValues(bottom = 12.dp), content = listContent)
+            Box(Modifier.weight(1f)) {
+                LazyColumn(Modifier.fillMaxSize().edgeFade(listState).graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
+                    contentPadding = PaddingValues(bottom = 12.dp), content = listContent)
+                if (!browsing && sectionStarts.size > 1) LibraryIndexStrip(sectionStarts, ink, listState, stripScope,
+                    Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp, end = 2.dp).testTag("library-index"))
+            }
         }
     }
     if (overlay) body(modifier)
@@ -304,18 +362,34 @@ internal fun AppLibrary(
         border = if (glass) BorderStroke(1.dp, Color.White.copy(alpha = .38f)) else null) { body(Modifier) }
 }
 
+/**
+ * The index strip down the list's right edge (27.b.2.4): the letters the list actually has, in
+ * its own order — Korean initial sounds first, then A–Z, then #. A touch or a scrub moves the
+ * list to that letter's run; the strip itself never scrolls.
+ */
 @Composable
-private fun WebSearchRow(query: String, engine: String, onSearch: (WebSearchTarget) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = FolioSpace.SMALL.dp)) {
-        Text(stringResource(R.string.search_1_with, query.trim()), fontSize = FolioType.GROUP_LABEL.sp, color = Ink.copy(alpha = .75f),
-            modifier = Modifier.padding(bottom = FolioSpace.SNUG.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-            WebSearchTarget.chips(engine).forEach { target ->
-                AssistChip(onClick = { onSearch(target) }, label = { Text(target.label) },
-                    leadingIcon = { Icon(if (target.ai) Icons.Rounded.AutoAwesome else Icons.Rounded.Public,
-                        null, Modifier.size(16.dp)) },
-                    modifier = Modifier.testTag("web-search-${target.name.lowercase()}"))
+private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
+    listState: androidx.compose.foundation.lazy.LazyListState, scope: kotlinx.coroutines.CoroutineScope,
+    modifier: Modifier = Modifier) {
+    var picked by remember { mutableIntStateOf(-1) }
+    Column(modifier.width(26.dp).pointerInput(sections) {
+        awaitEachGesture {
+            fun pick(y: Float) {
+                val i = (y / size.height * sections.size).toInt().coerceIn(0, sections.lastIndex)
+                if (i != picked) { picked = i; scope.launch { listState.scrollToItem(sections[i].second) } }
+            }
+            val down = awaitFirstDown(requireUnconsumed = false)
+            pick(down.position.y)
+            do {
+                val event = awaitPointerEvent()
+                event.changes.firstOrNull { it.id == down.id }?.let { pick(it.position.y) }
+            } while (event.changes.any { it.pressed })
+            picked = -1
+        }
+    }) {
+        sections.forEach { (letter, _) ->
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(letter, color = ink.copy(alpha = .75f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

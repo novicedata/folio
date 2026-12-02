@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.8.3] - Unreleased
+
+### Changed
+- **The library search stands apart (27.b.8.3.1):** tapping the search pill now opens the whole A–Z list at once, the way the Duo does — the category tiles step aside when the field takes focus, not on the first typed letter — and Korean names file under their initial sound (ㄱ ㄴ ㄷ …) with a matching index strip down the list's right edge: touch or scrub it to jump to a letter. The web search row leaves the library (web search stays in Spotlight), and a round ✕ beside the pill ends search, clearing the text and putting the keyboard away. Tiles and list trade places on a short fade near the Duo's measured search timing (.27–.38 s). <!-- beta 1 -->
+
 ## [27.b.8.2] - Unreleased
 
 ### Fixed

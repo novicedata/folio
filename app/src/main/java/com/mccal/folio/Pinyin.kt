@@ -26,11 +26,18 @@ internal object Pinyin {
         }
     }
 
-    /** The A–Z heading for a name: its first letter, or for a Chinese name the first letter of its pinyin. */
+    /** The A–Z heading for a name: its first letter, for a Chinese name the first letter of its
+     *  pinyin, and for a Korean name its initial sound (ㄱ ㄴ ㄷ …), the way iOS indexes them. */
     fun heading(label: String): String {
         val first = label.firstOrNull() ?: return "#"
         if (Character.UnicodeScript.of(first.code) == Character.UnicodeScript.HAN)
             syllables(label).firstOrNull()?.firstOrNull()?.takeIf { it in 'a'..'z' }?.let { return it.uppercase() }
+        if (first in '가'..'힣') {
+            // The doubled initials fold into their base letter, as on the iOS index strip.
+            val jamo = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+            val base = intArrayOf(0, 0, 2, 3, 3, 5, 6, 7, 7, 9, 9, 11, 12, 12, 14, 15, 16, 17, 18)
+            return jamo[base[(first.code - 0xAC00) / 588]].toString()
+        }
         return first.takeIf(Char::isLetter)?.uppercaseChar()?.toString() ?: "#"
     }
 
