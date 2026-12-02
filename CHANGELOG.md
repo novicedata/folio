@@ -13,6 +13,7 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ### Fixed
 - **The index strip's padding (27.b.8.3.2):** 27.b.8.3.1 did not compile — the strip mixed `vertical` and `end` in one padding call, which has no such overload; the call now spells out top, bottom and end. No behaviour change. <!-- beta 2 -->
+- **The search list's polish (27.b.8.3.3):** the A–Z list's words are white over the blurred ground, as the Duo's are; the letter headings and their rules are gone, so the list runs in one unbroken order with the index strip as its only guide; the strip keeps a lane of its own at the list's edge and eats its touches whole, so a scrub can no longer press the row beneath and start a carry out of the library; on the cover and the wide layouts the strip starts below the status ring, struck from the ring's own measured bottom so it follows when the ring changes; and the round ✕ beside the pill is drawn in the pill's own liquid glass instead of a flat wash. <!-- beta 3 -->
 
 ## [27.b.8.2] - Unreleased
 

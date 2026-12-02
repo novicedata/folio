@@ -2462,6 +2462,13 @@ fun LauncherScreen(
                             else -> 42.dp
                         },
                         headerGap = if (libraryCoverPosture) 23.dp else 17.dp,
+                        // On the cover and the wide layouts the index strip shares the status
+                        // rail's edge: it starts below the ring, struck from the rail's own
+                        // placement (its shown top plus its measured height), so a later ring
+                        // resize or move carries the strip with it. Left-handed the rail sits
+                        // on the other edge and the strip needs no clearance.
+                        stripClearTop = if (state.verticalStatus && !state.leftHanded && (libraryCoverPosture || libraryWidePosture))
+                            (statusTopShown + statusHeight + 8f).dp else 0.dp,
                         frameBottom = libraryPadBottom + bottomSpace)
                     }
                 }

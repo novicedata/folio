@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import com.kyant.backdrop.drawBackdrop
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -85,13 +86,20 @@ internal fun AppLibrary(
      *  search field's own bottom padding — the Duo leaves about 29 dp there upright and about 35 on the
      *  cover (device sweep, 2026-12-01). Zero outside the overlay. */
     headerGap: androidx.compose.ui.unit.Dp = 0.dp,
+    /** The overlay only, on the postures where the status rail shares the index strip's edge
+     *  (cover and wide): the rail's measured bottom, so the strip starts below the ring the way
+     *  the Duo's does. It is struck from the rail's own placement values, so when the ring is
+     *  resized or moved in a later pass the strip follows it. Zero elsewhere. */
+    stripClearTop: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
     val appOptionsLabel = stringResource(R.string.app_options)
     val glass = !editing
-    val palette = LocalDuoPalette.current
     val ink = if (glass) Ink else MaterialTheme.colorScheme.onSurface
+    // Over the blurred ground the list's words are white, as the Duo's are; on the panel they keep ink.
+    val rowInk = if (overlay) Color.White else ink
+    val glassRecipe = rememberGlassRecipe()
     val pinned = remember(state.homeSlots, state.leadingSlots) {
         (state.homeSlots.asSequence() + state.leadingSlots.asSequence()).filterNotNull().toSet()
     }
@@ -179,7 +187,7 @@ internal fun AppLibrary(
         var next = 0
         if (showWork && selectedProfile?.available == false) next++
         if (!editing && query.isBlank()) next++
-        groupList.map { (letter, entries) -> val start = next; next += 1 + entries.size; letter to start }
+        groupList.map { (letter, entries) -> val start = next; next += entries.size; letter to start }
     }
     // The tiles and the list trade places with a short fade and rise, near the Duo's measured
     // crossfade (its search opens in .27–.38 s). The first composition keeps the place it
@@ -237,8 +245,18 @@ internal fun AppLibrary(
                 // mode lasts and gone with it.
                 AnimatedVisibility(visible = searchMode, enter = fadeIn(tween(220)) + expandHorizontally(tween(220)),
                     exit = fadeOut(tween(180)) + shrinkHorizontally(tween(180))) {
-                    Box(Modifier.padding(start = FolioSpace.SMALL.dp).size(38.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                        .background((if (overlay) Color.White else ink).copy(alpha = .22f)).clickable { exitSearch() }.testTag("library-search-exit"),
+                    // The pill's own liquid glass (27.b.8.3.3), drawn on the same backdrop with
+                    // the same recipe; the flat wash stays for the sheet, which has no backdrop.
+                    Box(Modifier.padding(start = FolioSpace.SMALL.dp).size(38.dp)
+                        .then(if (overlay && backdrop != null && com.kyant.backdrop.isRenderEffectSupported())
+                            Modifier.drawBackdrop(backdrop, shape = { androidx.compose.foundation.shape.CircleShape },
+                                effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                                highlight = { com.kyant.backdrop.highlight.Highlight.Default },
+                                shadow = { com.kyant.backdrop.shadow.Shadow.Default },
+                                onDrawSurface = { drawRect(Glass.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
+                            else Modifier.background((if (overlay) Color.White else ink).copy(alpha = .22f), androidx.compose.foundation.shape.CircleShape))
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .clickable { exitSearch() }.testTag("library-search-exit"),
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Close, stringResource(R.string.cancel), tint = if (overlay) Color.White else ink, modifier = Modifier.size(20.dp))
                     }
@@ -249,12 +267,12 @@ internal fun AppLibrary(
     val listContent: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
                 if (showWork && selectedProfile?.available == false) item("work-paused") {
                     Column(Modifier.fillMaxWidth().padding(vertical = FolioSpace.XL.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (selectedProfile.quiet) stringResource(R.string.work_apps_are_paused) else stringResource(R.string.work_profile_is_unavailable))
+                        Text(if (selectedProfile.quiet) stringResource(R.string.work_apps_are_paused) else stringResource(R.string.work_profile_is_unavailable), color = rowInk)
                         if (selectedProfile.quiet) FolioButton(stringResource(R.string.turn_on_work_apps), { onTurnOnWork(selectedProfile.userSerial) },
                             Modifier.padding(top = FolioSpace.COMPACT.dp), tag = "turn-on-work")
                     }
                 }
-                if (!editing && query.isBlank()) item("downloading") { DownloadingApps(ink) }
+                if (!editing && query.isBlank()) item("downloading") { DownloadingApps(rowInk) }
                 if (browsing && categorized.isNotEmpty()) {
                     // Tiles stay iPhone-sized: more columns on the wide inner screen instead of giant tiles.
                     // The overlay's body is already Duo-measured by its caller, so it always runs two
@@ -268,21 +286,11 @@ internal fun AppLibrary(
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
-                } else if (groups.isEmpty()) item { Text(if (state.loading) stringResource(R.string.loading_apps) else stringResource(R.string.no_apps_found), Modifier.padding(vertical = FolioSpace.XL.dp)) }
+                } else if (groups.isEmpty()) item { Text(if (state.loading) stringResource(R.string.loading_apps) else stringResource(R.string.no_apps_found), Modifier.padding(vertical = FolioSpace.XL.dp), color = rowInk) }
                 // While the tiles are still being worked out, show nothing rather than the whole A to Z list for a moment.
-                if (!browsing) groups.forEach { (letter, entries) ->
-                    stickyHeader(key = "heading-$letter") {
-                        Row(Modifier.fillMaxWidth().padding(top = FolioSpace.SMALL.dp, bottom = FolioSpace.SNUG.dp), verticalAlignment = Alignment.CenterVertically) {
-                            // An opaque small chip prevents text from showing through the sticky letter.
-                            Box(Modifier.size(width = 32.dp, height = 28.dp).background(
-                                if (glass) (if (palette.dark) Color(0xFF314852) else Color(0xFFB7CBD3))
-                                else MaterialTheme.colorScheme.surfaceContainer,
-                                RoundedCornerShape(FolioRadius.CONTROL.dp)), contentAlignment = Alignment.Center) {
-                                Text(letter, color = ink, fontWeight = FontWeight.SemiBold, fontSize = FolioType.GROUP_LABEL.sp)
-                            }
-                            if (glass) HorizontalDivider(Modifier.weight(1f).padding(start = FolioSpace.COMPACT.dp), color = Color.White.copy(alpha = .24f))
-                        }
-                    }
+                // No letter headings (27.b.8.3.3): the Duo's list runs in one unbroken order and
+                // the index strip is the guide, so the groups flow straight into each other.
+                if (!browsing) groups.forEach { (_, entries) ->
                     items(entries, key = { it.id }) { app ->
                         val isPinned = app.id in pinned
                         val launchBounds = remember { android.graphics.Rect() }
@@ -307,8 +315,8 @@ internal fun AppLibrary(
                                 // A clone sits right beside its original with the same name; the line under it tells them apart.
                                 // Not while Screenshot Mode swaps it: the profile's name would give the swap away.
                                 Column {
-                                    Text(app.label, maxLines = 2, fontSize = FolioType.COMPACT.sp)
-                                    if (app.kind == ProfileKind.CLONE && app.iconFrom == null) Text(profileName(app), color = ink.copy(alpha = .6f),
+                                    Text(app.label, maxLines = 2, fontSize = FolioType.COMPACT.sp, color = rowInk)
+                                    if (app.kind == ProfileKind.CLONE && app.iconFrom == null) Text(profileName(app), color = rowInk.copy(alpha = .6f),
                                         fontSize = FolioType.FOOTNOTE.sp, maxLines = 1, modifier = Modifier.testTag("library-profile-${app.id}"))
                                 }
                             }
@@ -329,19 +337,22 @@ internal fun AppLibrary(
     // the header floats over it — content scrolls under the search pill to the body's edges, the way the
     // Duo's library does. As an overlay the caller's chain already wears the edge margins; a second
     // helping in here shrank every tile below the Duo's measure (the search pill narrows with it).
+    // The strip keeps a lane of its own at the list's edge (27.b.8.3.3): the list's content
+    // stops short of it, so the letters never lie over a row.
+    val stripShown = !browsing && sectionStarts.size > 1
     val body: @Composable (Modifier) -> Unit = { root ->
         if (overlay) {
             var headerHeight by remember { mutableStateOf(140.dp) }
             Box(root) {
                 LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
-                    contentPadding = PaddingValues(top = headerHeight + headerGap, bottom = frameBottom + 12.dp), content = listContent)
+                    contentPadding = PaddingValues(top = headerHeight + headerGap, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
                     Column(Modifier.padding(top = frameTop + 18.dp)) { header() }
                 }
-                if (!browsing && sectionStarts.size > 1) LibraryIndexStrip(sectionStarts, Color.White, listState, stripScope,
+                if (stripShown) LibraryIndexStrip(sectionStarts, Color.White, listState, stripScope,
                     Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-                        .padding(top = headerHeight + headerGap + 6.dp, bottom = frameBottom + 12.dp, end = 2.dp).testTag("library-index"))
+                        .padding(top = maxOf(headerHeight + headerGap, stripClearTop) + 6.dp, bottom = frameBottom + 12.dp, end = 2.dp).testTag("library-index"))
             }
         } else Column(root.then(if (glass) Modifier.background(Brush.verticalGradient(
             listOf(Color.White.copy(alpha = .09f), Color.Transparent))) else Modifier)
@@ -349,8 +360,8 @@ internal fun AppLibrary(
             header()
             Box(Modifier.weight(1f)) {
                 LazyColumn(Modifier.fillMaxSize().edgeFade(listState).graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
-                    contentPadding = PaddingValues(bottom = 12.dp), content = listContent)
-                if (!browsing && sectionStarts.size > 1) LibraryIndexStrip(sectionStarts, ink, listState, stripScope,
+                    contentPadding = PaddingValues(bottom = 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
+                if (stripShown) LibraryIndexStrip(sectionStarts, ink, listState, stripScope,
                     Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(top = 6.dp, bottom = 6.dp, end = 2.dp).testTag("library-index"))
             }
         }
@@ -378,10 +389,14 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
                 val i = (y / size.height * sections.size).toInt().coerceIn(0, sections.lastIndex)
                 if (i != picked) { picked = i; scope.launch { listState.scrollToItem(sections[i].second) } }
             }
-            val down = awaitFirstDown(requireUnconsumed = false)
+            // The strip eats its touches whole (27.b.8.3.3): a scrub that reached the rows
+            // beneath could press one and start a carry out of the library.
+            val down = awaitFirstDown()
+            down.consume()
             pick(down.position.y)
             do {
                 val event = awaitPointerEvent()
+                event.changes.forEach { it.consume() }
                 event.changes.firstOrNull { it.id == down.id }?.let { pick(it.position.y) }
             } while (event.changes.any { it.pressed })
             picked = -1
