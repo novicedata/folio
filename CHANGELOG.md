@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.7.5] - Unreleased
+
+### Fixed
+- **Update checks no longer spend GitHub's API quota (27.b.7.5.1):** the check read the releases API unauthenticated, which allows 60 calls an hour per address — a phone behind a carrier's shared address inherits every stranger's spending of it, so checks failed for hours on Wi-Fi and LTE alike. The check now reads the repository's release feed and the usual download addresses, which carry no quota; the download still verifies its checksum and signer exactly as before. <!-- beta 1 -->
+
 ## [27.b.7.4] - Unreleased
 
 ### Fixed

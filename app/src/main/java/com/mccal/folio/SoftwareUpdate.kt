@@ -21,11 +21,21 @@ import java.security.MessageDigest
 /**
  * Software Update (like iOS Settings › General › Software Update): checks GitHub Releases for a newer Folio, downloads
  * the APK, verifies its SHA-256 and that it's signed with the same key as the installed app, then hands it to Android's
- * package installer. The only requests are to GitHub's public releases API and download server: about once a day unless
- * updates are set to Manual, and when you check. Folio Dev builds update from new builds instead, so this is off for them.
+ * package installer. The only requests are to GitHub's release feed and download server and the supporter broker:
+ * about once a day unless updates are set to Manual, and when you check. Folio Dev builds update from new builds
+ * instead, so this is off for them.
  */
 internal object SoftwareUpdate {
-    private const val LATEST = "https://api.github.com/repos/novicedata/folio/releases/latest"
+    /*
+     * Where the public releases are read from: the repository's release feed, not GitHub's API. The API allows
+     * 60 unauthenticated calls an hour per address, and a phone behind a carrier's shared address inherits every
+     * stranger's spending of that quota — the check failed for hours at a time on Wi-Fi and LTE alike (verified
+     * 2026-12-02). The feed and the download server carry no such quota. This fork publishes pre-releases only,
+     * so the one list serves both channels; the "latest" endpoint the stable channel used could only ever
+     * answer 404 here.
+     */
+    private const val RELEASES_FEED = "https://github.com/novicedata/folio/releases.atom"
+    private const val RELEASES = "https://github.com/novicedata/folio/releases"
 
     /*
      * Where betas come from: McCal-Codes/folio-beta, a repository of releases and no code, kept private (McCal's
@@ -37,8 +47,6 @@ internal object SoftwareUpdate {
      * anything else installs on nothing.
      */
 
-    // GitHub's "latest" skips pre-releases, so the beta channel reads the recent list and takes the newest.
-    private const val RECENT = "https://api.github.com/repos/novicedata/folio/releases?per_page=15"
     /**
      * Supporters' betas live in a private repository, which GitHub won't show to an app with no credentials. This
      * worker is asked instead: it checks the supporter code's signature — the same check Folio makes offline — and
@@ -319,6 +327,37 @@ internal object SoftwareUpdate {
         return code?.trim().takeIf { url.startsWith("$address/") }
     }
 
+    /**
+     * The repository's recent public releases, shaped like the API's answers so [newestOf] and [releaseOf]
+     * read them unchanged. The feed names the tags; the asset addresses follow the releases' own pattern
+     * (CI publishes the same two files every time), and the checksum still comes from SHA256SUMS.txt at
+     * download time, so nothing here is trusted that wasn't verified before.
+     */
+    private fun publicReleases(): List<JSONObject> {
+        val feed = open(RELEASES_FEED, null, 15_000).inputStream.bufferedReader().use { it.readText() }
+        return Regex("<id>tag:github\\.com,2008:Repository/\\d+/(v[^<]+)</id>").findAll(feed)
+            .map { match -> match.groupValues[1] }.toList().map { tag ->
+                JSONObject().apply {
+                    put("tag_name", tag)
+                    put("html_url", "$RELEASES/tag/$tag")
+                    put("prerelease", true)
+                    put("body", "")
+                    put("assets", org.json.JSONArray().apply {
+                        put(JSONObject().apply {
+                            put("name", "folio-beta.apk")
+                            put("browser_download_url", "$RELEASES/download/$tag/folio-beta.apk")
+                            put("size", 0)
+                        })
+                        put(JSONObject().apply {
+                            put("name", "SHA256SUMS.txt")
+                            put("browser_download_url", "$RELEASES/download/$tag/SHA256SUMS.txt")
+                            put("size", 0)
+                        })
+                    })
+                }
+            }
+    }
+
     /** The newest release with an APK among [candidates], drafts and rollback builds left out, or null when none has one. */
     internal fun newestOf(candidates: List<JSONObject>): Release? =
         candidates.filter { !it.optBoolean("draft") }.mapNotNull(::releaseOf).filter { !it.rollback }
@@ -377,8 +416,7 @@ internal object SoftwareUpdate {
             rollbackLookupFailed.value = false
             val found = withContext(Dispatchers.IO) {
                 runCatching {
-                    val a = org.json.JSONArray(get(RECENT))
-                    rollbackOptions((0 until a.length()).map(a::getJSONObject), installedVersion(app))
+                    rollbackOptions(publicReleases(), installedVersion(app))
                 }.getOrNull()
             }
             if (found == null) rollbackLookupFailed.value = true else rollbacks.value = found
@@ -464,12 +502,12 @@ internal object SoftwareUpdate {
                         runCatching { list(get(it.first, it.second)) }.getOrElse { e -> if (e is BrokerRefused) refused = true; null }
                     }
                     lookupFailed = brokered != null && betas == null
-                    val public = runCatching { list(get(RECENT)) }.getOrNull()
+                    val public = runCatching { publicReleases() }.getOrNull()
                     // Either may fail on its own; both failing is a failed check.
                     if (betas == null && public == null) error(context.getString(R.string.no_release_has_an_apk))
                     betas.orEmpty() + public.orEmpty()
                 } else {
-                    listOf(JSONObject(get(LATEST)))
+                    publicReleases().take(1)
                 }
                 val newest = newestOf(candidates) ?: error(context.getString(R.string.no_release_has_an_apk))
                 betaNote.value = betaNoteFor(codeStanding(context),
