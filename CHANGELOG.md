@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.8.1] - Unreleased
+
+### Changed
+- **Pages settle on the Duo's spring (27.b.8.1.1):** frame-by-frame fits of the real thing's recordings (16 landings across the cover, portrait and landscape) say a page landing is one damped spring — damping .87, stiffness 185, about 0.46 s of response — with the release velocity carried in and no visible overshoot (1.5% of a page at most); a cubic-bezier easing fits the same landings ten times worse. Home's pages now all settle on that one spring: the flick spring (was .7/480, about 2.4x too stiff and under-damped), the stretch spring (was .86/420) and the slow-release default (was 1.0/1500) are one, and the landing overshoot shaping drops from .08 of a page to a .01 guard. The rubber band's drag curve is unchanged — no recording of an edge pull exists to measure it against. Sheets, badges and other surfaces keep their own springs. <!-- beta 1 -->
+
 ## [27.b.7.6] - Unreleased
 
 ### Added

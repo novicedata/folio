@@ -1029,6 +1029,19 @@
           "status": "planned"
         }
       ]
+    },
+    {
+      "release": "27.b.8",
+      "subtitle": "Motion, measured",
+      "items": [
+        {
+          "icon": "speed",
+          "color": "#30D158",
+          "title": "Pages settle like the Duo",
+          "detail": "Every page landing runs on the one spring measured on the real thing: damping .87, stiffness 185, no visible overshoot.",
+          "status": "planned"
+        }
+      ]
     }
   ]
 }

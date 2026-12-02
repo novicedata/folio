@@ -14,8 +14,19 @@ internal object PagerFeel {
     /** iOS's rubber band constant: UIScrollView gives this much of the finger's travel past an end, less and less. */
     const val RESISTANCE = .55f
 
-    /** How far a flick's landing may pass a page in the middle of Home, as a share of a page. */
-    const val OVERSHOOT = .08f
+    /**
+     * How far a flick's landing may pass a page in the middle of Home, as a share of a page. Measured on the Duo
+     * (27.b.8.1): its landings pass the page by at most 1.5% and usually not at all, so the shaping is only a guard
+     * now — the spring below does the settling.
+     */
+    const val OVERSHOOT = .01f
+
+    /**
+     * The one spring every page settle runs on, measured on the Duo across all three postures (27.b.8.1): damping
+     * .87, stiffness 185 — a response of about 0.46 s, settling in about 0.32 s with the release velocity carried
+     * in as the spring's start. A cubic-bezier easing fits the same landings about ten times worse.
+     */
+    val PageSpring = .87f to 185f
 
     /** A settle closer than this to its page (a share of a page) has visibly stopped, so a touch is an ordinary tap. */
     const val CATCH_SLACK = .02f
@@ -67,16 +78,14 @@ internal object PagerFeel {
     }
 
     /**
-     * The spring a release settles on, or null to keep the one Home uses today. A flick lands on [FolioMotion.Bounce], so
-     * it passes the page a little and eases back; a release out of a stretch springs back on [FolioMotion.Settle].
-     * Reduce Motion keeps today's settle.
+     * The spring a release settles on, or null to keep the one Home uses today. Since 27.b.8.1 every release —
+     * flick, slow let-go or the way back out of a stretch — lands on the same measured [PageSpring]; the Duo makes
+     * no distinction either, it only carries the release velocity into the spring. The rubber band's drag curve is
+     * untouched: no Duo recording of an edge pull exists to measure it against. Reduce Motion (and New motion off,
+     * which arrives here as [reduce]) keeps today's settle.
      */
-    fun settleSpring(velocity: Float, flick: Float, stretched: Boolean, reduce: Boolean): Pair<Float, Float>? = when {
-        reduce -> null
-        abs(velocity) > flick -> FolioMotion.Bounce
-        stretched -> FolioMotion.Settle
-        else -> null
-    }
+    fun settleSpring(velocity: Float, flick: Float, stretched: Boolean, reduce: Boolean): Pair<Float, Float>? =
+        if (reduce) null else PageSpring
 
     /** Whether a touch-down catches the pages: they are still visibly moving toward their page or out of a stretch. */
     fun catches(settling: Boolean, position: Float, target: Int, stretch: Float, stretchSlack: Float): Boolean =

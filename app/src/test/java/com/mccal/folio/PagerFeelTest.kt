@@ -56,8 +56,8 @@ class PagerFeelTest {
         // From 1.3 toward page 2 of 5: the spring's raw value passes the page by .3.
         val shown = PagerFeel.settlePosition(2.3f, start = 1.3f, target = 2, count = 5, minPage = 0)
         assertTrue(shown > 2f && shown < 2f + PagerFeel.OVERSHOOT)
-        // A small overshoot is nearly untouched.
-        assertEquals(2.01f, PagerFeel.settlePosition(2.01f, start = 1.3f, target = 2, count = 5, minPage = 0), .001f)
+        // A small overshoot is shaped by the guard: 2 + .01 * tanh(1).
+        assertEquals(2.0076f, PagerFeel.settlePosition(2.01f, start = 1.3f, target = 2, count = 5, minPage = 0), .001f)
         // On the way to the page nothing changes.
         assertEquals(1.7f, PagerFeel.settlePosition(1.7f, start = 1.3f, target = 2, count = 5, minPage = 0), 0f)
         // Going the other way, the same.
@@ -70,11 +70,12 @@ class PagerFeelTest {
         assertEquals(-.05f, PagerFeel.settlePosition(-.05f, start = .5f, target = 0, count = 5, minPage = 0), 0f)
     }
 
-    @Test fun `a flick lands on Bounce, a stretch springs back on Settle, anything else keeps today's settle`() {
-        assertEquals(FolioMotion.Bounce, PagerFeel.settleSpring(velocity = -900f, flick = 500f, stretched = false, reduce = false))
-        assertEquals(FolioMotion.Bounce, PagerFeel.settleSpring(velocity = 900f, flick = 500f, stretched = true, reduce = false))
-        assertEquals(FolioMotion.Settle, PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = true, reduce = false))
-        assertNull(PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = false, reduce = false))
+    @Test fun `every release lands on the one measured spring, flick, slow or out of a stretch`() {
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = -900f, flick = 500f, stretched = false, reduce = false))
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 900f, flick = 500f, stretched = true, reduce = false))
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = true, reduce = false))
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = false, reduce = false))
+        assertEquals(.87f to 185f, PagerFeel.PageSpring)
     }
 
     @Test fun `Reduce Motion keeps today's settle, never the overshoot`() {
