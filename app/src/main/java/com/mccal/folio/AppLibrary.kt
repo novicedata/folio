@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInWindow
 
@@ -86,11 +87,6 @@ internal fun AppLibrary(
      *  search field's own bottom padding — the Duo leaves about 29 dp there upright and about 35 on the
      *  cover (device sweep, 2026-12-01). Zero outside the overlay. */
     headerGap: androidx.compose.ui.unit.Dp = 0.dp,
-    /** The overlay only, on the postures where the status rail shares the index strip's edge
-     *  (cover and wide): the rail's measured bottom, so the strip starts below the ring the way
-     *  the Duo's does. It is struck from the rail's own placement values, so when the ring is
-     *  resized or moved in a later pass the strip follows it. Zero elsewhere. */
-    stripClearTop: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
@@ -346,7 +342,19 @@ internal fun AppLibrary(
     val body: @Composable (Modifier) -> Unit = { root ->
         if (overlay) {
             var headerHeight by remember { mutableStateOf(140.dp) }
-            Box(root) {
+            var bodyTopPx by remember { mutableFloatStateOf(0f) }
+            // On the cover and the wide layouts the strip starts below the status ring, as the
+            // Duo's does (27.b.8.3.3, reworked in 27.b.8.4.2). The clearance is read from the
+            // rail's own published window position (RailWindowPosition) — never passed down
+            // through the launcher's composition — so when the ring is resized or moved in a
+            // later pass the strip follows it on its own. The posture is read from the window
+            // itself: the wide layout is landscape, the cover is the narrow tall window.
+            val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+            val railPosture = configuration.screenWidthDp > configuration.screenHeightDp || configuration.screenWidthDp < 550
+            val stripTop = if (railPosture && !state.leftHanded && state.verticalStatus && RailWindowPosition.bottomPx > 0f)
+                maxOf(headerHeight + headerGap, with(density) { RailWindowPosition.bottomPx.toDp() } - with(density) { bodyTopPx.toDp() } + 8.dp)
+            else headerHeight + headerGap
+            Box(root.onGloballyPositioned { bodyTopPx = it.positionInWindow().y }) {
                 LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
                     contentPadding = PaddingValues(top = headerHeight + headerGap, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
@@ -355,7 +363,7 @@ internal fun AppLibrary(
                 }
                 if (stripShown) LibraryIndexStrip(sectionStarts, Color.White, listState, stripScope,
                     Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-                        .padding(top = maxOf(headerHeight + headerGap, stripClearTop) + 6.dp, bottom = frameBottom + 12.dp, end = 2.dp).testTag("library-index"))
+                        .padding(top = stripTop + 6.dp, bottom = frameBottom + 12.dp, end = 2.dp).testTag("library-index"))
             }
         } else Column(root.then(if (glass) Modifier.background(Brush.verticalGradient(
             listOf(Color.White.copy(alpha = .09f), Color.Transparent))) else Modifier)

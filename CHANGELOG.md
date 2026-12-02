@@ -11,6 +11,9 @@ Folio shows the newest section on the phone after an update, and every version u
 ### Changed
 - **The glass light is baked into the icon (27.b.8.4.1):** the iOS 27 light — body ramp, top gloss, bottom reflection, the rim's three shells — is drawn into the tile when the icon is loaded, at the same measured values the tiles used to receive as an overlay, so every surface that shows the bitmap carries it: the library's rows and search results, folder minis, Spotlight, the drag ghost. Surfaces that drew the overlay over a plain bitmap never had the light at all (the library's rows were the visible case); now they all read as one family. The draw-time overlay stays only for the sources that never pass through the bake — a user's picture, an icon pack's art, the live clock and calendar faces — and the substituted tiles, whose artwork always carried the light, are untouched. Saved icons are re-baked once under the new cache format. <!-- beta 1 -->
 
+### Fixed
+- **The 8.3.4 cold-start crash (27.b.8.4.2):** 27.b.8.3.4 (and 8.4.1 with it) never opened — the index strip's ring clearance was computed inside the launcher's giant composition, the same class of change that killed 27.b.8.2.1 before it. The launcher's composition is back to its device-verified form, byte for byte; the rail now publishes its own bottom edge in window coordinates as it lays out, and the library's strip reads that, so the strip still starts below the ring on the cover and the wide layouts and still follows the ring when it changes — with the launcher untouched. <!-- beta 2 -->
+
 ## [27.b.8.3] - Unreleased
 
 ### Changed

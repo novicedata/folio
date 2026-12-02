@@ -40,6 +40,8 @@ import androidx.compose.runtime.*
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Size
@@ -197,6 +199,16 @@ internal fun BackdropEffectScope.folioGlassEffects(blurDp: Float = GlassLab.BAKE
 
 /** Shared capsule look for the side rail (status, dock, island). */
 
+/**
+ * The rail's bottom edge in window coordinates, published by the rail itself as it lays out.
+ * Surfaces that must clear the ring — the library's index strip — read it from here instead of
+ * the launcher's composition passing it down: the strip then follows the ring wherever a later
+ * pass resizes or moves it, and the launcher's own composition stays untouched.
+ */
+internal object RailWindowPosition {
+    var bottomPx: Float by mutableFloatStateOf(0f)
+}
+
 @Composable
 fun StatusRail(
     status: DeviceStatus,
@@ -311,7 +323,7 @@ fun StatusRail(
             fullCheck = false
         } else fullCheck = false
     }
-    BoxWithConstraints(modifier.testTag("status-rail")
+    BoxWithConstraints(modifier.onGloballyPositioned { RailWindowPosition.bottomPx = it.positionInWindow().y + it.size.height }.testTag("status-rail")
         .then(if (onOpen != null) Modifier.clip(capsule).clickable(interactionSource = press, indication = null, onClickLabel = openLabel, role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen) else Modifier)
         .semantics(mergeDescendants = true) { contentDescription = description }) {
         val availableWidth = (maxWidth - 16.dp).coerceAtLeast(28.dp)
