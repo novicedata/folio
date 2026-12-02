@@ -47,7 +47,9 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 
 /** Which installed apps get a live icon: the phone's calendar apps and clock apps. */
@@ -406,16 +408,19 @@ private fun CalendarIcon(modifier: Modifier, palette: LivePalette) {
         val density = androidx.compose.ui.platform.LocalDensity.current
         if (palette.face27) {
             // iOS 27 face, measured on the Duo: the weekday is the full name in black bold up top (not the
-            // classic red short form), and the date is a medium black numeral centred a touch below the middle.
+            // classic red short form), and the date is a large black numeral centred below the middle.
+            // Close-up measurements (Duo photo vs a device shot of the first cut): weekday ink .179 high,
+            // centre .223; date ink .452 high, centre .616, in a regular weight — the medium cut's strokes
+            // run about 28% heavy for the glyph size.
             val weekday = with(density) { (maxWidth * .21f).toSp() }
-            val big = with(density) { (maxWidth * .52f).toSp() }
+            val big = with(density) { (maxWidth * .63f).toSp() }
             Text(today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()),
                 color = palette.calendarNumber, fontSize = weekday, fontWeight = FontWeight.Bold,
                 lineHeight = weekday * 1.1f, maxLines = 1,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = maxWidth * .092f))
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = maxWidth * .083f))
             Text(today.dayOfMonth.toString(), color = palette.calendarNumber, fontSize = big,
-                fontWeight = FontWeight.Medium, lineHeight = big * 1.08f,
-                modifier = Modifier.align(Alignment.Center).offset(y = maxWidth * .08f))
+                fontWeight = FontWeight.Normal, lineHeight = big * 1.08f,
+                modifier = Modifier.align(Alignment.Center).offset(y = maxWidth * .125f))
         } else {
             val small = with(density) { (maxWidth * .17f).toSp() }
             val big = with(density) { (maxWidth * .46f).toSp() }
@@ -441,41 +446,55 @@ private fun ClockIcon(modifier: Modifier, palette: LivePalette) {
         BoxWithConstraints(modifier.clip(RoundedCornerShape(22)).background(palette.clockFace)) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             val numeral = with(density) { (maxWidth * .26f).toSp() }
-            val ring = maxWidth * .31f
+            val ring = maxWidth * .284f
             Canvas(Modifier.fillMaxSize()) {
                 tick.value // subscribes this draw to the second tick
                 val now = ScreenshotMode.now(screenshot).toLocalTime()
                 val c = Offset(size.width / 2, size.height / 2)
                 val r = size.minDimension / 2f
+                // The dial is not a circle: the tick ring follows the tile's squircle, swelling from .90r on the
+                // axes toward the corners (superellipse exponent 4.5, measured on the pack art: outer ends .450
+                // of the tile on the axes, .515 at 30 degrees). Hand lengths are fractions of the local ring
+                // radius, so the hands stretch toward the corners too.
+                fun ringR(a: Float): Float {
+                    val s = abs(sin(a)); val co = abs(cos(a))
+                    return r * .90f / (s.pow(4.5f) + co.pow(4.5f)).pow(1f / 4.5f)
+                }
                 for (i in 0 until 60) {
                     val a = Math.toRadians(i * 6.0 - 90).toFloat()
                     val hour = i % 5 == 0
-                    val inner = r * (if (hour) .70f else .76f)
-                    drawLine(if (hour) palette.clockHands else palette.clockHands.copy(alpha = .3f),
-                        Offset(c.x + inner * cos(a), c.y + inner * sin(a)), Offset(c.x + r * .90f * cos(a), c.y + r * .90f * sin(a)),
-                        strokeWidth = r * (if (hour) .045f else .016f), cap = StrokeCap.Round)
+                    val outer = ringR(a)
+                    val inner = outer * (if (hour) .776f else .845f)
+                    drawLine(if (hour) palette.clockHands.copy(alpha = .8f) else palette.clockHands.copy(alpha = .25f),
+                        Offset(c.x + inner * cos(a), c.y + inner * sin(a)), Offset(c.x + outer * cos(a), c.y + outer * sin(a)),
+                        strokeWidth = r * (if (hour) .038f else .012f), cap = StrokeCap.Round)
                 }
-                fun hand(fraction: Float, length: Float, width: Float, color: Color, tail: Float) {
+                fun hand(fraction: Float, ringFraction: Float, width: Float, color: Color, tailFraction: Float) {
                     val a = (fraction * 2 * Math.PI - Math.PI / 2).toFloat()
-                    drawLine(color, Offset(c.x - r * tail * cos(a), c.y - r * tail * sin(a)),
-                        Offset(c.x + r * length * cos(a), c.y + r * length * sin(a)), strokeWidth = r * width, cap = StrokeCap.Round)
+                    val reach = ringR(a)
+                    drawLine(color, Offset(c.x - reach * tailFraction * cos(a), c.y - reach * tailFraction * sin(a)),
+                        Offset(c.x + reach * ringFraction * cos(a), c.y + reach * ringFraction * sin(a)),
+                        strokeWidth = r * width, cap = StrokeCap.Round)
                 }
                 val seconds = now.second.toFloat()
                 val minutes = now.minute + seconds / 60f
                 val hours = (now.hour % 12) + minutes / 60f
-                hand(hours / 12f, .50f, .085f, palette.clockHands, tail = .10f)
-                hand(minutes / 60f, .78f, .07f, palette.clockHands, tail = .10f)
-                hand(seconds / 60f, .86f, .022f, palette.secondHand, tail = .18f)
-                drawCircle(palette.clockHands, r * .045f, c)
-                drawCircle(palette.secondHand, r * .022f, c)
+                hand(hours / 12f, .480f, .084f, palette.clockHands, tailFraction = .05f)
+                hand(minutes / 60f, .742f, .084f, palette.clockHands, tailFraction = .05f)
+                // The hub is a stack, not a dot: black disc, the second hand over it, then an orange ring with a
+                // white centre.
+                drawCircle(palette.clockHands, r * .068f, c)
+                hand(seconds / 60f, .867f, .038f, palette.secondHand, tailFraction = .147f)
+                drawCircle(palette.secondHand, r * .058f, c)
+                drawCircle(palette.clockFace, r * .022f, c)
             }
-            Text("12", color = palette.clockHands, fontSize = numeral, fontWeight = FontWeight.Medium,
+            Text("12", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.Medium,
                 lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(y = -ring))
-            Text("3", color = palette.clockHands, fontSize = numeral, fontWeight = FontWeight.Medium,
+            Text("3", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.Medium,
                 lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(x = ring))
-            Text("6", color = palette.clockHands, fontSize = numeral, fontWeight = FontWeight.Medium,
+            Text("6", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.Medium,
                 lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(y = ring))
-            Text("9", color = palette.clockHands, fontSize = numeral, fontWeight = FontWeight.Medium,
+            Text("9", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.Medium,
                 lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(x = -ring))
         }
         return
