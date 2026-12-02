@@ -1962,11 +1962,11 @@ private fun fillTile(bitmap: Bitmap): Bitmap {
     return out
 }
 
-/** The one corner every icon carries: the tile's radius (22.5% of the 144px tile), baked into the saved bitmap. */
+/** The one corner every icon carries: the tile's radius (26% of the 144px tile, the Duo's measured corner), baked in. */
 private fun tileClip(bitmap: Bitmap): Bitmap {
     val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
-    canvas.clipPath(Path().apply { addRoundRect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), 32f, 32f, Path.Direction.CW) })
+    canvas.clipPath(Path().apply { addRoundRect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), 37f, 37f, Path.Direction.CW) })
     canvas.drawBitmap(bitmap, 0f, 0f, null)
     return out
 }

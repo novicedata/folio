@@ -246,6 +246,10 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
     val badgeStyle = badgeShape(look.badges, badgeKey in LocalBadgeDots.current)
     Box(modifier.semantics { contentDescription?.let { this.contentDescription = it } }) {
         val fill = Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier)
+        // The soft shadow every iOS icon sits on — strongest at the bottom edge, gone within a few dp; it is what
+        // lifts a white icon off a light wallpaper. The tile's outline casts it, so the artwork itself is untouched.
+        if (clipShape != null) Box(Modifier.fillMaxSize()
+            .shadow(3.dp, clipShape, ambientColor = Color.Black.copy(alpha = .22f), spotColor = Color.Black.copy(alpha = .22f)))
         // Saved bitmaps are normalised to fill their tile, and the live icons fill theirs too: one visual size.
         when {
             // Real icons come masked; a picture is a plain square, so with no shape to clip to it gets the usual rounded corners.
@@ -274,6 +278,8 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.15f).background(Brush.verticalGradient(
                     0f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .15f))))
                 Box(Modifier.fillMaxWidth().fillMaxHeight(.02f).background(Color.White.copy(alpha = .35f)))
+                // The bottom rim, weaker than the top one, as the pack's icons measure.
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.02f).background(Color.White.copy(alpha = .20f)))
             }
         }
         val pop = rememberBadgeAppeared(badgeCount)

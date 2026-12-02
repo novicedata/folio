@@ -9,6 +9,9 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.7.1] - Unreleased
 
 ### Changed
+- **The Duo's corner, the bottom rim and the icon's shadow (27.b.7.1.3):** measured against Apple's own icons and the Duo's screen, the tile's corner is a 26% radius, not 22.5 — Home, folder and preview tiles and the baked bitmap all take it; the light overlay gains the bottom rim the pack's icons carry (weaker than the top one); and every tile now casts the soft shadow an iOS icon sits on, strongest at its bottom edge, which is what lifts a white icon off a light wallpaper. <!-- beta 3 -->
+
+### Changed
 - **The tile's body shading joins the light band (27.b.7.1.2):** measured corner to corner, the pack's icons also carry a gentle full-tile ramp — brighter at the top, settling darker at the bottom — under the edge band, so the overlay lays that ramp in too: white .10 at the top and black .08 at the bottom, meeting at the middle. <!-- beta 2 -->
 
 ### Changed
