@@ -220,15 +220,15 @@ class ScreenCoverageTest {
         // the usual size here, so hand-picked rows shrink the icons until they do.
         val auto = homeGeometry(859f, 954f, LayoutPreset(), true, statusHeight = 160f, appRows = 7)
         val hand = homeGeometry(859f, 954f, LayoutPreset(), true, statusHeight = 160f, appRows = 7, shrinkIconsForRows = true)
-        org.junit.Assert.assertEquals(63.918003f, auto.iconSize)
-        org.junit.Assert.assertEquals(60.583145f, hand.iconSize)
+        org.junit.Assert.assertEquals(62f, auto.iconSize)
+        org.junit.Assert.assertEquals(60.85714f, hand.iconSize)
         val fitHeight = 954f - 16f - 44f - hand.dockBarHeight - 16f
         org.junit.Assert.assertTrue("seven rows take ${bottom(hand, 7)} of $fitHeight", bottom(hand, 7) <= fitHeight + 0.5f)
         org.junit.Assert.assertTrue(bottom(auto, 7) > fitHeight)
         // A shorter upright window of the same width: six fit at the usual size, seven only with smaller icons.
         val autoShort = homeGeometry(859f, 880f, LayoutPreset(), true, statusHeight = 160f, appRows = 7)
         val handShort = homeGeometry(859f, 880f, LayoutPreset(), true, statusHeight = 160f, appRows = 7, shrinkIconsForRows = true)
-        org.junit.Assert.assertEquals(58.960003f, autoShort.iconSize)
+        org.junit.Assert.assertEquals(62f, autoShort.iconSize)
         org.junit.Assert.assertTrue("icons ${handShort.iconSize}", handShort.iconSize < autoShort.iconSize && handShort.iconSize >= MIN_ROWS_ICON)
         val fitHeightShort = 880f - 16f - 44f - handShort.dockBarHeight - 16f
         org.junit.Assert.assertTrue("seven rows take ${bottom(handShort, 7)} of $fitHeightShort", bottom(handShort, 7) <= fitHeightShort + 0.5f)
@@ -245,18 +245,18 @@ class ScreenCoverageTest {
     /** Default Space between columns, Widget size and dock spacing lay the Fold8 out as before those settings. */
     @Test fun `new spacing settings at their defaults keep the fold8 layout`() {
         val cover = homeGeometry(475f, 751f, LayoutPreset(), true, statusHeight = 160f)
-        org.junit.Assert.assertEquals(listOf(350.525f, 87.63125f, 64.600006f, 170.2625f, 0f), listOf(cover.gridWidth, cover.cellWidth, cover.iconSize, cover.widgetHeight, cover.columnsInset))
+        org.junit.Assert.assertEquals(listOf(352.3f, 88.075f, 64.7f, 171.15f, 0f), listOf(cover.gridWidth, cover.cellWidth, cover.iconSize, cover.widgetHeight, cover.columnsInset))
         val inner = homeGeometry(932f, 704f, LayoutPreset(), true, statusHeight = 160f)
-        org.junit.Assert.assertEquals(listOf(340.974f, 85.2435f, 62.444f, 165.487f, 0f), listOf(inner.gridWidth, inner.cellWidth, inner.iconSize, inner.widgetHeight, inner.columnsInset))
+        org.junit.Assert.assertEquals(listOf(341.4f, 85.35f, 62f, 165.7f, 0f), listOf(inner.gridWidth, inner.cellWidth, inner.iconSize, inner.widgetHeight, inner.columnsInset))
         val upright = homeGeometry(704f, 932f, LayoutPreset(), true, statusHeight = 160f)
         org.junit.Assert.assertEquals(dockIconSize(upright.iconSize) + 22f, upright.dockPitch)
         // Closer columns narrow the cells (the grid area stays put); wider ones shrink the icons.
         val closer = homeGeometry(475f, 751f, LayoutPreset(columnGap = 8f), true, statusHeight = 160f)
-        org.junit.Assert.assertEquals(listOf(350.525f, 80.750008f, 64.600006f), listOf(closer.gridWidth, closer.cellWidth, closer.iconSize))
+        org.junit.Assert.assertEquals(listOf(352.3f, 80.87499f, 64.7f), listOf(closer.gridWidth, closer.cellWidth, closer.iconSize))
         val apart = homeGeometry(475f, 751f, LayoutPreset(columnGap = 40f), true, statusHeight = 160f)
-        org.junit.Assert.assertEquals(listOf(87.63125f, 40.600006f), listOf(apart.cellWidth, apart.iconSize))
+        org.junit.Assert.assertEquals(listOf(88.075f, 40.699997f), listOf(apart.cellWidth, apart.iconSize))
         // Widget size scales the widget rows; dock spacing makes a free-standing dock taller.
-        org.junit.Assert.assertEquals(136.21f, homeGeometry(475f, 751f, LayoutPreset(widgetScale = .8f), true, statusHeight = 160f).widgetHeight, .01f)
+        org.junit.Assert.assertEquals(136.92f, homeGeometry(475f, 751f, LayoutPreset(widgetScale = .8f), true, statusHeight = 160f).widgetHeight, .01f)
         val loose = LayoutPreset(dockAlignToGrid = false)
         org.junit.Assert.assertTrue(homeGeometry(475f, 751f, loose.copy(dockSpacing = 12f), true, statusHeight = 160f).dockHeight >
             homeGeometry(475f, 751f, loose, true, statusHeight = 160f).dockHeight)

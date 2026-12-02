@@ -2411,7 +2411,7 @@ fun LauncherScreen(
                             // wide as Home's four app columns (four column pitches). The search field,
                             // the category cards and the A–Z list all live in this one body, so they
                             // narrow together and the blur stands empty on both sides.
-                            .then(if (libraryCoverPosture) Modifier.width(windowWidth * 0.723f)
+                            .then(if (libraryCoverPosture) Modifier.width(337.dp) // the Duo's cover column: 337 pt, a fixed measure
                                 else if (!geometry.expanded && !geometry.splitColumns)
                                 Modifier.width((4f * geometry.cellWidth).dp) else Modifier),
                         // Its tiles register against the Home page underneath, the page a drag out of the

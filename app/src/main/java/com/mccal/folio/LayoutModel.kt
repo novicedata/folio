@@ -48,12 +48,12 @@ const val DUO_PORTRAIT_ROW_PITCH_MAX_DP = 125.4f
 const val DUO_PORTRAIT_ROW_GAIN_CAP = 0.30f
 
 /**
- * The upright screen's column pitch as a share of its width, from the iOS 27 UI Kit's upright Duo screen:
- * a 106.11 pt pitch on a 669 pt wide screen. The upright grid takes its width from the pitch, the way the
- * Duo's columns keep their rhythm whatever the screen, instead of from the dock's width, which the upright
- * screen's bottom bar does not use.
+ * The upright screen's column pitch, from the iOS 27 UI Kit's upright Duo screen: 106.11 pt, kept as the
+ * fixed measure it is on the Duo, the way its columns keep their rhythm whatever the screen. The upright
+ * grid takes its width from the pitch, instead of from the dock's width, which the upright screen's
+ * bottom bar does not use.
  */
-const val DUO_PORTRAIT_COLUMN_FRACTION = 0.1586f
+const val DUO_PORTRAIT_COLUMN_PITCH_DP = 106.11f
 
 /**
  * DUO_PANE_GAP (see FeatureGate): on the unfolded screen, how close the left page's grid sits to the right one's when the phone is
@@ -372,35 +372,34 @@ fun layoutScreenFor(widthDp: Float, heightDp: Float, classScale: Float = 1f): La
         (if (heightDp > widthDp) LayoutScreen.INNER_UPRIGHT else LayoutScreen.INNER) else LayoutScreen.COVER
 
 /**
- * The Duo fractions, measured from the iPhone Duo references (step 11 of the floating-rail plan) and re-measured
- * against the 2026-11-30 Duo device recordings: on an inner screen the app icon is 0.067 of the screen's long
- * side and the Side Bar dock 0.0805 of it; on a phone-sized screen they are 0.136 and 0.161 of the short side.
- * The long or short side is the ruler, so turning an inner screen upright keeps its sizes instead of
- * re-deriving them from the narrower width.
+ * The Duo sizes, measured from the iPhone Duo references (step 11 of the floating-rail plan) and re-measured
+ * against the 2026-11-30 Duo device recordings, kept as the fixed measures they are on the Duo itself:
+ * on an inner screen the app icon is 62 pt and the Side Bar dock 74.6 pt wide; on a phone-sized screen
+ * the icon is 64.7 pt and the dock 74.7 pt. The sizes never follow the window — a larger screen only
+ * leaves more of the wallpaper around the same layout.
  */
-const val DUO_INNER_ICON_FRACTION = 0.067f
-const val DUO_INNER_DOCK_FRACTION = 0.0805f
-const val DUO_PHONE_ICON_FRACTION = 0.136f
-const val DUO_PHONE_DOCK_FRACTION = 0.161f
+const val DUO_INNER_ICON_DP = 62f
+const val DUO_INNER_DOCK_WIDTH_DP = 74.6f
+const val DUO_PHONE_ICON_DP = 64.7f
+const val DUO_PHONE_DOCK_WIDTH_DP = 74.7f
 
 /**
- * The seam for the Duo ratio work (steps 10-12 of the floating-rail plan): when the rail floats, a size field
- * still at Folio's default is derived here from the window as a fraction (see the DUO_ fractions above), so the
- * proportions follow the screen instead of fixed dp values. A size the user has set keeps their value, and
- * functional settings (rows, labels, slots, placement) keep coming from the preset either way. With floating
- * off the preset is returned untouched.
+ * The seam for the Duo sizing work (steps 10-12 of the floating-rail plan): when the rail floats, a size
+ * field still at Folio's default takes the Duo's fixed measure (see the DUO_ sizes above) — the layout is
+ * laid over the screen at the Duo's own size, and whatever screen is left over stays wallpaper. A size
+ * the user has set keeps their value, and functional settings (rows, labels, slots, placement) keep
+ * coming from the preset either way. With floating off the preset is returned untouched.
  */
 internal fun duoSizedPreset(p: LayoutPreset, floating: Boolean, width: Float, height: Float, classScale: Float = 1f): LayoutPreset {
     if (!floating) return p
     val defaults = LayoutPreset()
     if (p.iconSize != defaults.iconSize && p.dockWidth != defaults.dockWidth) return p
     val inner = fitsRegularHomeLayout(width, height, classScale)
-    val ruler = if (inner) maxOf(width, height) else minOf(width, height)
     var out = p
     if (p.iconSize == defaults.iconSize) out = out.copy(iconSize =
-        ((if (inner) DUO_INNER_ICON_FRACTION else DUO_PHONE_ICON_FRACTION) * ruler).coerceIn(40f, 68f))
+        (if (inner) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP).coerceIn(40f, 68f))
     if (p.dockWidth == defaults.dockWidth) out = out.copy(dockWidth =
-        ((if (inner) DUO_INNER_DOCK_FRACTION else DUO_PHONE_DOCK_FRACTION) * ruler).coerceIn(56f, MAX_DOCK_WIDTH))
+        (if (inner) DUO_INNER_DOCK_WIDTH_DP else DUO_PHONE_DOCK_WIDTH_DP).coerceIn(56f, MAX_DOCK_WIDTH))
     return out
 }
 
@@ -533,14 +532,14 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     val homeBottomSpace = bottomSpaceIn + if (horizontalDock) dockBarHeight + 16f else 0f
     // Columns about as wide as an icon and its breathing room, centered, instead of stretching across a big screen.
     // Status sits in the top-right corner, so the same margin is kept on both sides and the grid stays centered.
-    // Portrait (horizontal dock): the four columns spread across the screen between equal margins, like iPad mini's
-    // Home, rather than sitting in a narrow block when Display size / Screen zoom gives the screen more room (issue #10).
+    // Portrait (horizontal dock): the four columns sit at the Duo's fixed upright pitch between equal
+    // margins — a wider window (Display size / Screen zoom, issue #10) widens the margins, never the rhythm.
     // Upright with a Side Bar dock: the same centered spread, beside the dock.
     // The grid keeps its lane even when the rail floats: icons never sit under the bar, where they could not be
     // tapped — the same split the iPhone dock makes, where pages and wallpaper flow under the glass but the app
     // grid keeps its own territory. Only the pager went full width (LauncherScreen), so these reservations stand
     // exactly as they do with the bar shown; a Side Bar dock keeps its column with or without the bar, too.
-    var gridWidth = if (tallRegular && horizontalDock) minOf(4f * width * DUO_PORTRAIT_COLUMN_FRACTION, width - 112f, 4f * p.iconSize * 2.6f).coerceAtLeast(4f * (p.iconSize + 16f))
+    var gridWidth = if (tallRegular && horizontalDock) minOf(4f * DUO_PORTRAIT_COLUMN_PITCH_DP, width - 112f, 4f * p.iconSize * 2.6f).coerceAtLeast(4f * (p.iconSize + 16f))
         else if (tallRegular) minOf(width - p.dockWidth - 44f, 4f * p.iconSize * 2.6f).coerceAtLeast(192f)
         else if (fullWidth) (homeWidth - 32f).coerceAtLeast(192f)
         else if (expanded) (homeWidth - p.dockWidth - 44f).coerceAtLeast(192f)

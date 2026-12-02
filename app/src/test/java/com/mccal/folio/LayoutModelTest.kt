@@ -232,11 +232,12 @@ class LayoutModelTest {
         // Fold8 inner screen in portrait: 1848 px wide at the stock 420 dpi (704 dp), and at a zoomed-out 360 dpi (821 dp).
         // The grid used to fill whatever the dock's width left between the side margins, which made the
         // columns' rhythm depend on the dock; since step 13b the upright grid is four columns at the Duo's
-        // upright pitch (DUO_PORTRAIT_COLUMN_FRACTION of the width), at either zoom.
+        // fixed upright pitch (DUO_PORTRAIT_COLUMN_PITCH_DP), at either zoom — a wider window only
+        // widens the margins.
         for (width in listOf(704f, 821f)) {
             val g = homeGeometry(width, width * 2448f / 1848f, p, true)
             assertTrue(g.horizontalDock)
-            assertEquals(4f * width * DUO_PORTRAIT_COLUMN_FRACTION, g.gridWidth, .5f)
+            assertEquals(4f * DUO_PORTRAIT_COLUMN_PITCH_DP, g.gridWidth, .5f)
         }
     }
 

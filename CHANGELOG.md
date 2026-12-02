@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.7.3] - Unreleased
+
+### Changed
+- **Duo sizes are fixed measures, not screen shares (27.b.7.3.1):** the app icon, the dock's width, the upright grid's pitch and the cover library's column were derived as fractions of the window, so a bigger screen quietly grew the whole layout. They now hold the Duo's own measures — icon 64.7 on the cover and 62 inside, dock 74.7 and 74.6 wide, upright pitch 106.11, cover library column 337 — and whatever screen is left over stays wallpaper, the way a Duo laid over the screen would leave it. On the Fold8 the numbers barely move; the rule is what changes. <!-- beta 1 -->
+
 ## [27.b.7.2] - Unreleased
 
 ### Added
