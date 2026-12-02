@@ -2006,18 +2006,21 @@ internal object IconSubstitution {
             val text = context.assets.open("icons27/$asset.b64").bufferedReader().readText()
             val bytes = android.util.Base64.decode(text, android.util.Base64.DEFAULT)
             val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            if (raw == null) null else tileClip(fillTile(Bitmap.createScaledBitmap(raw, 144, 144, true)))
+            // Baked at 288, not the usual 144: these tiles carry fine detail (gear teeth, map lines) that a
+            // 144 bake smears when the screen draws it larger than the bitmap.
+            if (raw == null) null else tileClip(Bitmap.createScaledBitmap(fillTile(raw), 288, 288, true))
         }.getOrNull() ?: return null
         synchronized(cache) { cache[asset] = tile }
         return tile
     }
 }
 
-/** The one corner every icon carries: the tile's radius (26% of the 144px tile, the Duo's measured corner), baked in. */
+/** The one corner every icon carries: the tile's radius (26% of the tile, the Duo's measured corner), baked in. */
 private fun tileClip(bitmap: Bitmap): Bitmap {
     val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
-    canvas.clipPath(Path().apply { addRoundRect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), 37f, 37f, Path.Direction.CW) })
+    val radius = bitmap.width * 37f / 144f
+    canvas.clipPath(Path().apply { addRoundRect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), radius, radius, Path.Direction.CW) })
     canvas.drawBitmap(bitmap, 0f, 0f, null)
     return out
 }

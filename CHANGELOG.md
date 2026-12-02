@@ -14,6 +14,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ### Fixed
 - **The light's rim follows the corner (27.b.7.2.2):** the rim was two straight, flat strips laid across the top and bottom; Apple's runs along the tile's own edge, around the corners, brightest at the top and fading down the sides to a weaker bottom run. The overlay now draws it as one stroke on the tile's shape, a vertical gradient doing the fading. <!-- beta 2 -->
 - **The feature title fits What's New (27.b.7.2.3):** the title above is shortened to the length What's New allows a feature title. <!-- beta 3 -->
+- **The band thins, and swapped tiles bake sharper (27.b.7.2.4):** against the real Duo the overlay's band read too thick — the rim is now a hairline at about half the width and alpha, the top sheen lighter and shorter; and the swapped-in tiles bake at 288px instead of 144, so their fine detail (gear teeth, map lines) stays smooth at the size the screen draws them. <!-- beta 4 -->
 
 ## [27.b.7.1] - Unreleased
 

@@ -276,17 +276,18 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                     0f to Color.White.copy(alpha = .10f), .55f to Color.White.copy(alpha = 0f),
                     .55f to Color.Black.copy(alpha = 0f), 1f to Color.Black.copy(alpha = .08f))))
-                Box(Modifier.fillMaxWidth().fillMaxHeight(.25f).background(Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = .30f), .35f to Color.White.copy(alpha = .10f), 1f to Color.White.copy(alpha = 0f))))
+                Box(Modifier.fillMaxWidth().fillMaxHeight(.20f).background(Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = .18f), .35f to Color.White.copy(alpha = .06f), 1f to Color.White.copy(alpha = 0f))))
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.15f).background(Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .15f))))
+                    0f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .10f))))
                 // The rim is not two straight strips: it runs along the tile's own edge, around the corners —
                 // brightest at the top, fading down the sides to the weaker bottom run. One stroke on the tile's
-                // shape, its vertical gradient doing the fading, the way the pack's icons measure.
+                // shape, its vertical gradient doing the fading, the way the pack's icons measure. A hairline:
+                // against the real Duo, a first cut at 2.8% wide and .55 alpha read as a thick glossy frame.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().border(maxWidth * .028f, Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = .55f), .3f to Color.White.copy(alpha = .14f),
-                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .30f)), clipShape))
+                    Box(Modifier.fillMaxSize().border(maxWidth * .016f, Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = .38f), .3f to Color.White.copy(alpha = .06f),
+                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .20f)), clipShape))
                 }
             }
         }
