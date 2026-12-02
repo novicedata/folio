@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.8.4] - Unreleased
+
+### Changed
+- **The glass light is baked into the icon (27.b.8.4.1):** the iOS 27 light — body ramp, top gloss, bottom reflection, the rim's three shells — is drawn into the tile when the icon is loaded, at the same measured values the tiles used to receive as an overlay, so every surface that shows the bitmap carries it: the library's rows and search results, folder minis, Spotlight, the drag ghost. Surfaces that drew the overlay over a plain bitmap never had the light at all (the library's rows were the visible case); now they all read as one family. The draw-time overlay stays only for the sources that never pass through the bake — a user's picture, an icon pack's art, the live clock and calendar faces — and the substituted tiles, whose artwork always carried the light, are untouched. Saved icons are re-baked once under the new cache format. <!-- beta 1 -->
+
 ## [27.b.8.3] - Unreleased
 
 ### Changed

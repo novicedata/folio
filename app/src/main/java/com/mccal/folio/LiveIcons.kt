@@ -268,10 +268,11 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
         }
         // The iOS 27 glass light, measured from Apple's own icon artwork: a specular band across the top, a weaker
         // reflection along the bottom, a bright rim on the top edge. Static gradients — nothing is sampled per frame.
-        // Substituted artwork already carries this light in its own tile, so laying it again would double it.
-        val substituted = picture == null && packIcon == null && liveKind == null &&
-            IconSubstitution.assetFor(src.component.packageName) != null
-        if (clipShape != null && look.style != IconStyle.CLEAR && !substituted) {
+        // Bitmap icons carry this light baked into the tile since 27.b.8.4 (launcherIcon bakes it at load,
+        // and the substituted tiles always carried it in their artwork), so the overlay now serves only the
+        // sources that never pass through the bake: a user's picture, an icon pack's art, the live faces.
+        val baked = picture == null && packIcon == null && liveKind == null
+        if (clipShape != null && look.style != IconStyle.CLEAR && !baked) {
             Box(fill) {
                 // The body's own shading under the band: the whole tile lifts toward the top and settles toward the
                 // bottom. The pack's icons measure +22–29 of luminance corner to corner; a first cut at

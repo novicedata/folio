@@ -9,9 +9,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -1934,13 +1937,13 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
 private fun launcherIcon(drawable: Drawable): Bitmap {
     // Baked at 288: the Fold's screens draw a tile at 160-odd physical pixels, so a 144 bake is drawn
     // larger than itself and smears — the swapped-in iOS tiles have been 288 all along for this reason.
-    if (drawable !is AdaptiveIconDrawable) return tileClip(fillTile(drawable.toBitmap(288, 288)))
+    if (drawable !is AdaptiveIconDrawable) return bakeGlassLight(tileClip(fillTile(drawable.toBitmap(288, 288))))
     val bitmap = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     drawable.setBounds(0, 0, 288, 288)
     drawable.background?.draw(canvas)
     drawable.foreground?.draw(canvas)
-    return tileClip(bitmap)
+    return bakeGlassLight(tileClip(bitmap))
 }
 
 /**
@@ -2038,6 +2041,62 @@ private fun tileClip(bitmap: Bitmap): Bitmap {
     val radius = bitmap.width * 37f / 144f
     canvas.clipPath(Path().apply { addRoundRect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), radius, radius, Path.Direction.CW) })
     canvas.drawBitmap(bitmap, 0f, 0f, null)
+    return out
+}
+
+/**
+ * The iOS 27 glass light, baked into the tile itself (27.b.8.4): the same layers AppIcon used to lay
+ * over the bitmap at draw time — the body ramp, the top gloss, the bottom reflection, the rim's three
+ * shells, at the same measured values — drawn once here, inside the tile's own corner, so every surface
+ * that shows the bitmap (the library's rows, folder minis, search results) carries the light without
+ * asking for it. AppIcon keeps its overlay only for the sources that never pass through here: a user's
+ * picture, an icon pack's art, the live faces. The substituted tiles are not baked — their artwork
+ * already carries the light. Drawing it differently needs [SavedIcons.FORMAT] bumped, like any change here.
+ */
+private fun bakeGlassLight(bitmap: Bitmap): Bitmap {
+    val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    canvas.drawBitmap(bitmap, 0f, 0f, null)
+    val w = bitmap.width.toFloat(); val h = bitmap.height.toFloat()
+    val radius = bitmap.width * 37f / 144f
+    fun white(alpha: Float) = Color.argb((alpha * 255).toInt(), 255, 255, 255)
+    fun black(alpha: Float) = Color.argb((alpha * 255).toInt(), 0, 0, 0)
+    fun gradient(y0: Float, y1: Float, colors: IntArray, stops: FloatArray) = Paint().apply {
+        shader = LinearGradient(0f, y0, 0f, y1, colors, stops, Shader.TileMode.CLAMP)
+    }
+    canvas.save()
+    canvas.clipPath(Path().apply { addRoundRect(0f, 0f, w, h, radius, radius, Path.Direction.CW) })
+    // The body's own shading: lifts toward the top, settles toward the bottom.
+    canvas.drawRect(0f, 0f, w, h, gradient(0f, h,
+        intArrayOf(white(.16f), white(0f), black(0f), black(.085f)), floatArrayOf(0f, .55f, .55f, 1f)))
+    // The specular band across the top.
+    val glossH = h * .07f
+    canvas.drawRect(0f, 0f, w, glossH, gradient(0f, glossH,
+        intArrayOf(white(.12f), white(.03f), white(0f)), floatArrayOf(0f, .35f, 1f)))
+    // The weaker reflection along the bottom.
+    val reflH = h * .08f
+    canvas.drawRect(0f, h - reflH, w, h, gradient(h - reflH, h,
+        intArrayOf(white(0f), white(.08f)), floatArrayOf(0f, 1f)))
+    // The rim: three shells of falling alpha stacked widest first, so the bright skin dies within a
+    // few percent of the edge instead of ending in a hard line — the strokes hug the tile's own edge.
+    val shells = listOf(
+        .036f to floatArrayOf(.04f, .008f, 0f, .025f),
+        .022f to floatArrayOf(.10f, .02f, 0f, .06f),
+        .010f to floatArrayOf(.22f, .04f, 0f, .14f))
+    for ((fraction, alphas) in shells) {
+        val stroke = fraction * w
+        val inset = stroke / 2f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = stroke
+            shader = LinearGradient(0f, 0f, 0f, h,
+                intArrayOf(white(alphas[0]), white(alphas[1]), white(alphas[2]), white(alphas[3])),
+                floatArrayOf(0f, .3f, .6f, 1f), Shader.TileMode.CLAMP)
+        }
+        canvas.drawPath(Path().apply {
+            addRoundRect(inset, inset, w - inset, h - inset, maxOf(0f, radius - inset), maxOf(0f, radius - inset), Path.Direction.CW)
+        }, paint)
+    }
+    canvas.restore()
     return out
 }
 
