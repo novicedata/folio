@@ -13,6 +13,7 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ### Changed
 - **Live faces redrawn as iOS 27 (27.b.7.6.1):** the clock is now the white full-tile face measured on the Duo — grey minute ticks, black hour ticks, 12/3/6/9 numerals, longer black hands and the orange second hand — and the calendar shows the full weekday name in black bold over a medium black date, instead of the classic red short weekday and light numeral. The styled (dark/tinted/clear) faces keep the classic drawing. <!-- beta 1 -->
+- **Live face proportions measured (27.b.7.6.2):** the first redraw's text ran small against the real icons, so both faces were re-measured glyph by glyph (the Duo calendar against a device screenshot of the first cut, the clock against the pack art): clock numerals grow from .185 to .26 of the tile on a .31 ring, the calendar weekday from .19 to .21 and sits higher, and the date from .47 to .52, centred lower. <!-- beta 2 -->
 
 ## [27.b.7.5] - Unreleased
 

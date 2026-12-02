@@ -407,15 +407,15 @@ private fun CalendarIcon(modifier: Modifier, palette: LivePalette) {
         if (palette.face27) {
             // iOS 27 face, measured on the Duo: the weekday is the full name in black bold up top (not the
             // classic red short form), and the date is a medium black numeral centred a touch below the middle.
-            val weekday = with(density) { (maxWidth * .19f).toSp() }
-            val big = with(density) { (maxWidth * .47f).toSp() }
+            val weekday = with(density) { (maxWidth * .21f).toSp() }
+            val big = with(density) { (maxWidth * .52f).toSp() }
             Text(today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()),
                 color = palette.calendarNumber, fontSize = weekday, fontWeight = FontWeight.Bold,
                 lineHeight = weekday * 1.1f, maxLines = 1,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = maxWidth * .115f))
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = maxWidth * .092f))
             Text(today.dayOfMonth.toString(), color = palette.calendarNumber, fontSize = big,
                 fontWeight = FontWeight.Medium, lineHeight = big * 1.08f,
-                modifier = Modifier.align(Alignment.Center).offset(y = maxWidth * .06f))
+                modifier = Modifier.align(Alignment.Center).offset(y = maxWidth * .08f))
         } else {
             val small = with(density) { (maxWidth * .17f).toSp() }
             val big = with(density) { (maxWidth * .46f).toSp() }
@@ -440,8 +440,8 @@ private fun ClockIcon(modifier: Modifier, palette: LivePalette) {
         // no black tile and no inner circle any more.
         BoxWithConstraints(modifier.clip(RoundedCornerShape(22)).background(palette.clockFace)) {
             val density = androidx.compose.ui.platform.LocalDensity.current
-            val numeral = with(density) { (maxWidth * .185f).toSp() }
-            val ring = maxWidth * .32f
+            val numeral = with(density) { (maxWidth * .26f).toSp() }
+            val ring = maxWidth * .31f
             Canvas(Modifier.fillMaxSize()) {
                 tick.value // subscribes this draw to the second tick
                 val now = ScreenshotMode.now(screenshot).toLocalTime()
