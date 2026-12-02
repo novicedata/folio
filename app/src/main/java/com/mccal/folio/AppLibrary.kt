@@ -305,13 +305,13 @@ internal fun AppLibrary(
                             }
                         }
                         Column {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).then(dragModifier).clip(RoundedCornerShape(FolioRadius.CARD.dp)).testTag("library-app-${app.id}")
+                        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).then(dragModifier).clip(RoundedCornerShape(FolioRadius.CARD.dp)).testTag("library-app-${app.id}")
                             .then(if (drag == null) Modifier.combinedClickable(onClick = click, onLongClick = { onActions(app) })
                                 else Modifier.clickable(onClick = click).semantics { onLongClick(appOptionsLabel) { onActions(app); true } })
                             .padding(vertical = FolioSpace.SNUG.dp), verticalAlignment = Alignment.CenterVertically) {
-                            AppIcon(app, null, Modifier.size(40.dp)
+                            AppIcon(app, null, Modifier.size(50.dp)
                                 .onGloballyPositioned { iconPlace[0] = it }.clip(RoundedCornerShape(FolioRadius.CONTROL.dp)))
-                            Row(Modifier.weight(1f).padding(start = FolioSpace.COMFY.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).padding(start = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (app.iconFrom == null) NewAppDot(app.packageName, 7.dp)
                                 // A clone sits right beside its original with the same name; the line under it tells them apart.
                                 // Not while Screenshot Mode swaps it: the profile's name would give the swap away.
@@ -331,7 +331,7 @@ internal fun AppLibrary(
                         }
                         // The Duo's hairline between rows (27.b.8.4.3), struck from the
                         // label's start — the icon and its gap — to the row's end.
-                        Box(Modifier.fillMaxWidth().padding(start = 54.dp).height(0.5.dp)
+                        Box(Modifier.fillMaxWidth().padding(start = 72.dp).height(0.5.dp)
                             .background(rowInk.copy(alpha = if (overlay) .25f else .15f)))
                         }
                     }
@@ -366,11 +366,14 @@ internal fun AppLibrary(
             // table's 88/56/65 mixed the home cover pill's 65 in and is superseded). The
             // caller's frameTop lands near it but not on it, so the difference is corrected
             // here where the header is placed; the measured header height carries the list
-            // and the strip with it.
+            // and the strip with it. 27.b.8.4.6: the Duo's pill sits ~1 pt lower while the
+            // search is up than while browsing (its browsing tops were the 8.4.5 targets),
+            // so the search-state tops measure wide +1.2 and portrait +0.9 over the values
+            // below; the cover measures the same in both states and keeps its shift.
             val pillShift = when {
-                widePosture -> -(5.dp)
+                widePosture -> -(3.8.dp)
                 coverPosture -> -(5.dp)
-                else -> 2.3.dp
+                else -> 3.2.dp
             }
             // While the search is focused the rail rises to the top of the window, as the
             // Duo's ring does; the rail reads this signal itself, and the strip follows its
@@ -435,12 +438,12 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
     var stripHeightPx by remember { mutableIntStateOf(0) }
     val stripDensity = androidx.compose.ui.platform.LocalDensity.current
     // The cells the strip actually shows (27.b.8.4.3). When every section fits at the Duo's
-    // cell pitch (~20 dp) the strip is the sections themselves; when they do not fit, the
+    // cell pitch (12.6 dp, counted off the Duo's own strip in 27.b.8.4.6) the strip is the sections themselves; when they do not fit, the
     // letters thin out evenly and a dot stands for each run of skipped ones, the way the
     // Duo's does. A cell carries the section position it scrubs to — a letter its own, a
     // dot the middle of the run it stands for.
     val cells: List<Pair<String?, Float>> = remember(sections, stripHeightPx) {
-        val maxCells = if (stripHeightPx > 0) (stripHeightPx / with(stripDensity) { 20.dp.toPx() }).toInt().coerceAtLeast(1) else sections.size
+        val maxCells = if (stripHeightPx > 0) (stripHeightPx / with(stripDensity) { 12.6.dp.toPx() }).toInt().coerceAtLeast(1) else sections.size
         if (sections.size <= maxCells) sections.mapIndexed { i, (letter, _) -> letter to i.toFloat() }
         else {
             val letters = ((maxCells + 1) / 2).coerceAtLeast(2)
@@ -477,7 +480,7 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
         cells.forEach { (letter, _) ->
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (letter != null) Text(letter, color = ink.copy(alpha = .75f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                else Box(Modifier.size(3.dp).background(ink.copy(alpha = .55f), androidx.compose.foundation.shape.CircleShape))
+                else Box(Modifier.size(7.dp).background(ink.copy(alpha = .55f), androidx.compose.foundation.shape.CircleShape))
             }
         }
     }
