@@ -5,7 +5,9 @@ import android.content.ComponentName
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -879,7 +881,8 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         val label = info.label.toString()
         return iconCache[id]?.takeIf { it.label == label && it.available && it.component == info.componentName } ?: run {
             val icon = runCatching { info.getBadgedIcon(0) }.getOrElse { getApplication<Application>().packageManager.defaultActivityIcon }
-            AppEntry(id, label, launcherIcon(icon), info.componentName, profile, descriptor.userSerial, descriptor.label,
+            val tile = IconSubstitution.icon(getApplication(), info.componentName.packageName) ?: launcherIcon(icon)
+            AppEntry(id, label, tile, info.componentName, profile, descriptor.userSerial, descriptor.label,
                 !descriptor.isPersonal, available = true, kind = descriptor.kind).also {
                 iconCache[id] = it
                 if (canSave) unsavedIcons += SavedIcons.Saved(id, label, it.icon, info.componentName, sourceDir)
@@ -1960,6 +1963,54 @@ private fun fillTile(bitmap: Bitmap): Bitmap {
     val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     Canvas(out).drawBitmap(bitmap, Rect(left, top, right + 1, bottom + 1), Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
     return out
+}
+
+/**
+ * Built-in artwork swaps, a trial: the system apps whose iOS counterpart ships in the macOS 27 icon set wear that
+ * counterpart's finished tile instead of their own artwork, so the screen reads as one icon family. The pack's tiles
+ * already carry the glass light, so AppIcon lays no overlay over these. Clock and Calendar are absent on purpose —
+ * Folio draws those two live. Artwork lives in assets/icons27, one 512px PNG per counterpart, carried as base64 text.
+ */
+internal object IconSubstitution {
+    private val ASSETS = mapOf(
+        "com.samsung.android.dialer" to "phone",
+        "com.google.android.dialer" to "phone",
+        "com.sec.android.gallery3d" to "photos",
+        "com.google.android.apps.photos" to "photos",
+        "com.sec.android.app.popupcalculator" to "calculator",
+        "com.google.android.calculator" to "calculator",
+        "com.google.android.apps.maps" to "maps",
+        "com.google.android.gm" to "mail",
+        "com.samsung.android.messaging" to "messages",
+        "com.google.android.apps.messaging" to "messages",
+        "com.samsung.android.app.contacts" to "contacts",
+        "com.android.contacts" to "contacts",
+        "com.android.settings" to "settings",
+        "com.sec.android.app.sbrowser" to "safari",
+        "com.sec.android.app.samsungapps" to "appstore",
+        "com.android.vending" to "appstore",
+        "com.sec.android.daemonapp" to "weather",
+        "com.samsung.android.app.notes" to "notes",
+    )
+
+    fun assetFor(packageName: String): String? = ASSETS[packageName]
+
+    private val cache = HashMap<String, Bitmap>()
+
+    /** The counterpart's tile for [packageName], normalised like every other icon, or null when it has none. */
+    fun icon(context: Context, packageName: String): Bitmap? {
+        val asset = ASSETS[packageName] ?: return null
+        synchronized(cache) { cache[asset]?.let { return it } }
+        val tile = runCatching {
+            // The artwork rides as base64 text: the push pipeline carries text files only.
+            val text = context.assets.open("icons27/$asset.b64").bufferedReader().readText()
+            val bytes = android.util.Base64.decode(text, android.util.Base64.DEFAULT)
+            val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            if (raw == null) null else tileClip(fillTile(Bitmap.createScaledBitmap(raw, 144, 144, true)))
+        }.getOrNull() ?: return null
+        synchronized(cache) { cache[asset] = tile }
+        return tile
+    }
 }
 
 /** The one corner every icon carries: the tile's radius (26% of the 144px tile, the Duo's measured corner), baked in. */

@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.7.2] - Unreleased
+
+### Added
+- **System apps wear their iOS counterpart's tile (27.b.7.2.1):** a trial — the phone, gallery, calculator, maps, mail, messages, contacts, settings, browser, stores, weather and notes whose counterpart ships in the macOS 27 icon set now wear that finished tile instead of their own artwork, so the screen reads as one icon family; their tiles already carry the glass light, so the overlay is not laid twice. Clock and Calendar keep Folio's live faces. Everything without a counterpart keeps its own artwork and the light from 27.b.7.1. <!-- beta 1 -->
+
 ## [27.b.7.1] - Unreleased
 
 ### Changed

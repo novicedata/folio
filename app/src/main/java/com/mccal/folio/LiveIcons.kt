@@ -266,7 +266,10 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
         }
         // The iOS 27 glass light, measured from Apple's own icon artwork: a specular band across the top, a weaker
         // reflection along the bottom, a bright rim on the top edge. Static gradients — nothing is sampled per frame.
-        if (clipShape != null && look.style != IconStyle.CLEAR) {
+        // Substituted artwork already carries this light in its own tile, so laying it again would double it.
+        val substituted = picture == null && packIcon == null && liveKind == null &&
+            IconSubstitution.assetFor(src.component.packageName) != null
+        if (clipShape != null && look.style != IconStyle.CLEAR && !substituted) {
             Box(fill) {
                 // The body's own shading under the band: the whole tile lifts toward the top and settles toward the
                 // bottom, the measured +10–25 luminance the pack's icons carry corner to corner.
