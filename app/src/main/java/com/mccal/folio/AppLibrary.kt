@@ -100,6 +100,9 @@ internal fun AppLibrary(
     // Over the blurred ground the list's words are white, as the Duo's are; on the panel they keep ink.
     val rowInk = if (overlay) Color.White else ink
     val glassRecipe = rememberGlassRecipe()
+    // The tint is a composable read, so it is taken here in the body: the draw lambdas below
+    // run outside composition and cannot read it there (the pill in IosControls does the same).
+    val glassTint = Glass
     val pinned = remember(state.homeSlots, state.leadingSlots) {
         (state.homeSlots.asSequence() + state.leadingSlots.asSequence()).filterNotNull().toSet()
     }
@@ -253,7 +256,7 @@ internal fun AppLibrary(
                                 effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                                 highlight = { com.kyant.backdrop.highlight.Highlight.Default },
                                 shadow = { com.kyant.backdrop.shadow.Shadow.Default },
-                                onDrawSurface = { drawRect(Glass.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
+                                onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
                             else Modifier.background((if (overlay) Color.White else ink).copy(alpha = .22f), androidx.compose.foundation.shape.CircleShape))
                         .clip(androidx.compose.foundation.shape.CircleShape)
                         .clickable { exitSearch() }.testTag("library-search-exit"),
