@@ -53,16 +53,17 @@ class PagerFeelTest {
     }
 
     @Test fun `a flick passes a middle page by at most the overshoot and eases back`() {
-        // From 1.3 toward page 2 of 5: the spring's raw value passes the page by .3.
+        // From 1.3 toward page 2 of 5: the spring's raw value passes the page by .3, and the guard caps the
+        // shown pass at the full overshoot (tanh saturates, so the cap itself is the value).
         val shown = PagerFeel.settlePosition(2.3f, start = 1.3f, target = 2, count = 5, minPage = 0)
-        assertTrue(shown > 2f && shown < 2f + PagerFeel.OVERSHOOT)
+        assertEquals(2f + PagerFeel.OVERSHOOT, shown, .0001f)
         // A small overshoot is shaped by the guard: 2 + .01 * tanh(1).
         assertEquals(2.0076f, PagerFeel.settlePosition(2.01f, start = 1.3f, target = 2, count = 5, minPage = 0), .001f)
         // On the way to the page nothing changes.
         assertEquals(1.7f, PagerFeel.settlePosition(1.7f, start = 1.3f, target = 2, count = 5, minPage = 0), 0f)
         // Going the other way, the same.
         val back = PagerFeel.settlePosition(.7f, start = 1.6f, target = 1, count = 5, minPage = 0)
-        assertTrue(back < 1f && back > 1f - PagerFeel.OVERSHOOT)
+        assertEquals(1f - PagerFeel.OVERSHOOT, back, .0001f)
     }
 
     @Test fun `past a true end the overshoot is left for the rubber band`() {
