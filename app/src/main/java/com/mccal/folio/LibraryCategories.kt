@@ -21,7 +21,6 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.shadow.Shadow as BackdropShadow
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,10 +114,6 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     val glassRecipe = rememberGlassRecipe()
     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
     val glassTint = Glass
-    // The window's posture, for the Duo's own measures inside the box (27.b.8.4.7).
-    val cardConfig = LocalConfiguration.current
-    val coverCard = cardConfig.screenWidthDp < 550 && cardConfig.screenWidthDp <= cardConfig.screenHeightDp
-    val wideCard = cardConfig.screenWidthDp > cardConfig.screenHeightDp
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // The Duo's boxes round at about 15% of their own width at every size, so the corner
         // follows the tile instead of sitting on the fixed panel token.
@@ -133,14 +128,16 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
             .clip(boxShape)
             .border(FolioGlass.edge, boxShape)) {
             val gap = 10.dp
-            // The Duo's big icons keep the Home icons' own size in every posture —
-            // 64.7 pt on the cover, 62 inside (the re-audit, 27.b.8.4.7) — and the
+            // The Duo's big icons in a library box are 60 pt in every posture —
+            // re-measured off the Duo's own captures for the device check of
+            // 27.b.8.4.8, which found the re-audit's 64.7/62 had carried the Home
+            // icons' size into the box, where the Duo's are smaller — and the
             // box's padding is what gives: it is struck from the cell the Duo's
             // measure asks for, so a wider box (a wider column) pads more instead
             // of growing its icons. A card measured very narrow mid-resize still
             // shrinks its cell rather than give a negative padding (a crash on a
             // window-size change).
-            val cellTarget = if (coverCard) DUO_PHONE_ICON_DP.dp else DUO_INNER_ICON_DP.dp
+            val cellTarget = 60.dp
             val cell = minOf(cellTarget, ((maxWidth - gap) / 2).coerceAtLeast(0.dp))
             val pad = ((maxWidth - cell * 2 - gap) / 2).coerceAtLeast(0.dp)
             val big = if (apps.size > 4) apps.take(3) else apps.take(4)
@@ -155,14 +152,15 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                                 .clickable { onLaunch(big[index]) }, shape = RoundedCornerShape(cell * .24f))
                             index == 3 && rest.isNotEmpty() -> Box(Modifier.size(cell).clip(RoundedCornerShape(cell * .24f))
                                 .clickable(onClick = onOpen).semantics { contentDescription = showAllText }) {
-                                // The mini cluster keeps the Duo's own mini size per
-                                // posture (27.b.8.4.7): 27.3 on the cover, 29.3
-                                // upright, 25.7 wide — never past the cell's own half.
-                                val mini = (when { coverCard -> 27.3.dp; wideCard -> 25.7.dp; else -> 29.3.dp })
-                                    .coerceAtMost(((cell - 4.dp) / 2).coerceAtLeast(0.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(FolioSpace.TINY.dp)) {
+                                // The mini cluster keeps the Duo's own mini size in
+                                // every posture (27.b.8.4.9, the same re-measure as
+                                // the big icons): 24 pt, on a 29 pt pitch — the
+                                // re-audit's 27.3/29.3 had read the pitch itself as
+                                // the size. Never past the cell's own half.
+                                val mini = 24.dp.coerceAtMost(((cell - 4.dp) / 2).coerceAtLeast(0.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     rest.take(4).chunked(2).forEach { pair ->
-                                        Row(horizontalArrangement = Arrangement.spacedBy(FolioSpace.TINY.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             pair.forEach { AppIcon(it, null, Modifier.size(mini).clip(RoundedCornerShape(mini * .24f))) }
                                         }
                                     }

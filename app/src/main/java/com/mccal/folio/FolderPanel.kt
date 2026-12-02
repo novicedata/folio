@@ -213,6 +213,18 @@ internal fun FolderPanel(
                 0f
             }
         }
+        // The card still sagged below the window's own centre on device (the check
+        // of 27.b.8.4.8): the box the column below centres in is padded by the
+        // safe-area insets, whose top outweighs their bottom, so the centre it
+        // offers sits low — by 23.2 dp on the cover, 20.6 wide and 2.6 upright,
+        // struck off the captures against the window's centre. The column rises
+        // by that much, so the card's centre lands on the window's centre; the
+        // sideways half-page rule above is untouched.
+        val centreLiftDp = when {
+            !regular -> 23.2f
+            config.screenWidthDp > config.screenHeightDp -> 20.6f
+            else -> 2.6f
+        }
         val animatedDisplacementDp by animateDpAsState(
             // Never so far that the card leaves the screen: a 640 dp card does not fit in a 375 dp half, so it sits as close to the half as fits.
             targetValue = folderDisplacementDp(targetDisplacementPx / density, config.screenWidthDp.toFloat(), folderW).dp,
@@ -225,7 +237,7 @@ internal fun FolderPanel(
             // the column rises by half the header's measured height (its bottom
             // rest included), so the card's own centre lands where the column's
             // centre is — the Duo's card stands at the screen's centre, title above.
-            .offset(y = (-(headerHeightPx / density / 2f)).dp)
+            .offset(y = (-(headerHeightPx / density / 2f) - centreLiftDp).dp)
             .onGloballyPositioned { panelBounds = it.boundsInWindow() }
             .graphicsLayer {
                 val p = appear.value

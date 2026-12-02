@@ -523,7 +523,24 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
     }) {
         cells.forEach { (letter, _) ->
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (letter != null) Text(letter, color = ink.copy(alpha = .75f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                if (letter != null) Text(letter, color = ink.copy(alpha = .75f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                    // A dot is a box, so it sits on its cell's centre exactly; a letter is
+                    // ink inside a line box, and the font's own padding pushed that ink
+                    // about 4.5 dp below the centre — the letter-to-dot rhythm crushed to
+                    // 8.0/17.7 against the Duo's even 12.6, near enough to read as the
+                    // letters and dots overlapping (the device check of 27.b.8.4.8). The
+                    // letter's line is struck at its own height with the font padding
+                    // trimmed away and the line centred — the badge count's own recipe
+                    // (LiveIcons) — so its ink lands on the cell's centre like the dot's.
+                    // 16 sp, not the old 10: at 10 the device font's ink stood only
+                    // 2.7–4.9 dp tall against the Duo's 4.7–9.7 pt; at 16 it stands about
+                    // 4.3–7.8, the tallest glyph still clear of its neighbours in a
+                    // 12.6 dp cell.
+                    style = androidx.compose.ui.text.TextStyle(lineHeight = 16.sp,
+                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                            androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                            androidx.compose.ui.text.style.LineHeightStyle.Trim.Both)))
                 else Box(Modifier.size(7.dp).background(ink.copy(alpha = .55f), androidx.compose.foundation.shape.CircleShape))
             }
         }
