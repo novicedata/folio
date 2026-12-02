@@ -276,18 +276,25 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                     0f to Color.White.copy(alpha = .10f), .55f to Color.White.copy(alpha = 0f),
                     .55f to Color.Black.copy(alpha = 0f), 1f to Color.Black.copy(alpha = .08f))))
-                Box(Modifier.fillMaxWidth().fillMaxHeight(.20f).background(Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = .18f), .35f to Color.White.copy(alpha = .06f), 1f to Color.White.copy(alpha = 0f))))
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.15f).background(Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .10f))))
+                Box(Modifier.fillMaxWidth().fillMaxHeight(.07f).background(Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = .12f), .35f to Color.White.copy(alpha = .03f), 1f to Color.White.copy(alpha = 0f))))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.08f).background(Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .08f))))
                 // The rim is not two straight strips: it runs along the tile's own edge, around the corners —
-                // brightest at the top, fading down the sides to the weaker bottom run. One stroke on the tile's
-                // shape, its vertical gradient doing the fading, the way the pack's icons measure. A hairline:
-                // against the real Duo, a first cut at 2.8% wide and .55 alpha read as a thick glossy frame.
+                // brightest at the top, fading down the sides to the weaker bottom run. And it is a shell, not
+                // a line: the pack's icons measure a bright skin that dies within a few percent of the edge,
+                // so three strokes of falling alpha (drawn widest first) stack into that decay — a single
+                // stroke, however thin, ends in a hard inner edge the eye reads as a band.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().border(maxWidth * .014f, Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = .34f), .3f to Color.White.copy(alpha = .06f),
-                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .20f)), clipShape))
+                    Box(Modifier.fillMaxSize().border(maxWidth * .036f, Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = .04f), .3f to Color.White.copy(alpha = .008f),
+                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .025f)), clipShape))
+                    Box(Modifier.fillMaxSize().border(maxWidth * .022f, Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = .10f), .3f to Color.White.copy(alpha = .02f),
+                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .06f)), clipShape))
+                    Box(Modifier.fillMaxSize().border(maxWidth * .010f, Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = .22f), .3f to Color.White.copy(alpha = .04f),
+                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .14f)), clipShape))
                 }
             }
         }

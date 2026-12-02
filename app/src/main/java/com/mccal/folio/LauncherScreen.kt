@@ -1491,8 +1491,20 @@ fun LauncherScreen(
             // On a window with a Side Bar the strip centres over the app grid rather than the whole window (step 5):
             // the rail's lane (the same dockWidth + 28 the App Library keeps) comes off the strip's width.
             val stripRailLane = if (!geometry.horizontalDock && state.verticalStatus) (preset.dockWidth + 28f).dp else 0.dp
+            // The strip shares the grid's axis, not its own box's centre: a railed window's pane grid sits
+            // 16 dp in from the leading edge and an unfolded grid sits in the spread at the panel's origin,
+            // so the strip's centre — besideHome in from the start of a lane-shortened box — lands off the
+            // grid by a few dp on the cover and a dozen unfolded. The delta below is the grid's centre
+            // minus the strip box's centre, from the same numbers the pages are placed by.
+            val stripAxisDelta = when {
+                geometry.expanded -> panelWidth.value + 16f + geometry.gridWidth / 2f -
+                    (besideHome.value + (pagerWidth.value - stripRailLane.value - besideHome.value) / 2f)
+                geometry.horizontalDock -> 0f
+                state.verticalStatus -> 16f + geometry.gridWidth / 2f - (pagerWidth.value - stripRailLane.value) / 2f
+                else -> 0f
+            }
             OwnMethod { Column(Modifier.align(if (state.leftHanded) Alignment.BottomEnd else Alignment.BottomStart).width(pagerWidth - stripRailLane)
-                .offset(x = screenCenterShift)
+                .offset(x = screenCenterShift + (if (state.leftHanded) -stripAxisDelta else stripAxisDelta).dp)
                 .onSizeChanged { bottomControlsHeight = with(density) { it.height.toDp() } - stripDockRoom }
                 // In edit mode the page is pushed down for the bar, so these controls drop a little to stay clear of the last row.
                 // Not on a window whose page scrolls: the last row is reached by scrolling, and a dropped shelf would run into the

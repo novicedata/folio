@@ -6,6 +6,13 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.7.4] - Unreleased
+
+### Fixed
+- **Icons bake at the size the screen draws them (27.b.7.4.1):** every app icon was rendered into a 144-pixel tile and then drawn larger on the Fold's screens, which smeared fine detail and stepped the corners; the bake is now 288 pixels, the size the swapped-in iOS tiles already used, so both families sit equally sharp. Saved icons are drawn again once. <!-- beta 1 -->
+- **The light is a shell again, not a band (27.b.7.4.1):** the overlay's top sheen ran a fifth of the tile deep and its rim was one hard line, so unswapped icons read as wearing a band the pack's icons do not have; the sheen now dies within the top few percent and the rim is three strokes of falling alpha — a soft shell with no inner edge, the way Apple's artwork measures. <!-- beta 1 -->
+- **The page dots share the grid's axis (27.b.7.4.1):** the bottom strip centred itself by its own box math — panel widths and rail lanes — while the grid sat by the pages' origins, so the dots drifted from the grid's centre (about 6 dp left on the cover, 12 dp right unfolded). The strip now takes its centre from the grid's own placement in every posture. <!-- beta 1 -->
+
 ## [27.b.7.3] - Unreleased
 
 ### Changed

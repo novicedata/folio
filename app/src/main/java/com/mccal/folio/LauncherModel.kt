@@ -1932,10 +1932,12 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
  * differently needs [SavedIcons.FORMAT] bumped, or starts keep showing icons saved the old way.
  */
 private fun launcherIcon(drawable: Drawable): Bitmap {
-    if (drawable !is AdaptiveIconDrawable) return tileClip(fillTile(drawable.toBitmap(144, 144)))
-    val bitmap = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
+    // Baked at 288: the Fold's screens draw a tile at 160-odd physical pixels, so a 144 bake is drawn
+    // larger than itself and smears — the swapped-in iOS tiles have been 288 all along for this reason.
+    if (drawable !is AdaptiveIconDrawable) return tileClip(fillTile(drawable.toBitmap(288, 288)))
+    val bitmap = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    drawable.setBounds(0, 0, 144, 144)
+    drawable.setBounds(0, 0, 288, 288)
     drawable.background?.draw(canvas)
     drawable.foreground?.draw(canvas)
     return tileClip(bitmap)
@@ -2006,8 +2008,8 @@ internal object IconSubstitution {
             val text = context.assets.open("icons27/$asset.b64").bufferedReader().readText()
             val bytes = android.util.Base64.decode(text, android.util.Base64.DEFAULT)
             val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            // Baked at 288, not the usual 144: these tiles carry fine detail (gear teeth, map lines) that a
-            // 144 bake smears when the screen draws it larger than the bitmap. And cropped at a high alpha
+            // Baked at 288 like every icon: these tiles carry fine detail (gear teeth, map lines) that a
+            // smaller bake smears when the screen draws it larger than the bitmap. And cropped at a high alpha
             // threshold: the artwork's own soft shadow halo otherwise counts as picture, and the tile inside
             // it lands about 4% small with rounder-looking corners than every other icon.
             if (raw == null) null else tileClip(Bitmap.createScaledBitmap(fillTile(raw, 128), 288, 288, true))
