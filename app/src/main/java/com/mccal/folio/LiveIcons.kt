@@ -272,10 +272,12 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
         if (clipShape != null && look.style != IconStyle.CLEAR && !substituted) {
             Box(fill) {
                 // The body's own shading under the band: the whole tile lifts toward the top and settles toward the
-                // bottom, the measured +10–25 luminance the pack's icons carry corner to corner.
+                // bottom. The pack's icons measure +22–29 of luminance corner to corner; a first cut at
+                // white .10 / black .08 landed at +13–17 on flat artwork, visibly paler than the swapped
+                // tiles beside it, so the ramp runs stronger — the light layers above are unaffected.
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = .10f), .55f to Color.White.copy(alpha = 0f),
-                    .55f to Color.Black.copy(alpha = 0f), 1f to Color.Black.copy(alpha = .08f))))
+                    0f to Color.White.copy(alpha = .16f), .55f to Color.White.copy(alpha = 0f),
+                    .55f to Color.Black.copy(alpha = 0f), 1f to Color.Black.copy(alpha = .12f))))
                 Box(Modifier.fillMaxWidth().fillMaxHeight(.07f).background(Brush.verticalGradient(
                     0f to Color.White.copy(alpha = .12f), .35f to Color.White.copy(alpha = .03f), 1f to Color.White.copy(alpha = 0f))))
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.08f).background(Brush.verticalGradient(
