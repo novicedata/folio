@@ -274,10 +274,12 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
                 // The body's own shading under the band: the whole tile lifts toward the top and settles toward the
                 // bottom. The pack's icons measure +22–29 of luminance corner to corner; a first cut at
                 // white .10 / black .08 landed at +13–17 on flat artwork, visibly paler than the swapped
-                // tiles beside it, so the ramp runs stronger — the light layers above are unaffected.
+                // tiles beside it, so the lift runs stronger. The bottom shade stays gentler (.085): an
+                // alpha shade bites hardest on the brightest body, and at .12 white tiles greyed at the
+                // bottom well past the pack's own white icons, which sit near +9.
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                     0f to Color.White.copy(alpha = .16f), .55f to Color.White.copy(alpha = 0f),
-                    .55f to Color.Black.copy(alpha = 0f), 1f to Color.Black.copy(alpha = .12f))))
+                    .55f to Color.Black.copy(alpha = 0f), 1f to Color.Black.copy(alpha = .085f))))
                 Box(Modifier.fillMaxWidth().fillMaxHeight(.07f).background(Brush.verticalGradient(
                     0f to Color.White.copy(alpha = .12f), .35f to Color.White.copy(alpha = .03f), 1f to Color.White.copy(alpha = 0f))))
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.08f).background(Brush.verticalGradient(
