@@ -351,7 +351,7 @@ internal fun AppLibrary(
                 LazyColumn(Modifier.fillMaxSize().edgeFade(listState).graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
                     contentPadding = PaddingValues(bottom = 12.dp), content = listContent)
                 if (!browsing && sectionStarts.size > 1) LibraryIndexStrip(sectionStarts, ink, listState, stripScope,
-                    Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp, end = 2.dp).testTag("library-index"))
+                    Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(top = 6.dp, bottom = 6.dp, end = 2.dp).testTag("library-index"))
             }
         }
     }

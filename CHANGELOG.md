@@ -11,6 +11,9 @@ Folio shows the newest section on the phone after an update, and every version u
 ### Changed
 - **The library search stands apart (27.b.8.3.1):** tapping the search pill now opens the whole A–Z list at once, the way the Duo does — the category tiles step aside when the field takes focus, not on the first typed letter — and Korean names file under their initial sound (ㄱ ㄴ ㄷ …) with a matching index strip down the list's right edge: touch or scrub it to jump to a letter. The web search row leaves the library (web search stays in Spotlight), and a round ✕ beside the pill ends search, clearing the text and putting the keyboard away. Tiles and list trade places on a short fade near the Duo's measured search timing (.27–.38 s). <!-- beta 1 -->
 
+### Fixed
+- **The index strip's padding (27.b.8.3.2):** 27.b.8.3.1 did not compile — the strip mixed `vertical` and `end` in one padding call, which has no such overload; the call now spells out top, bottom and end. No behaviour change. <!-- beta 2 -->
+
 ## [27.b.8.2] - Unreleased
 
 ### Fixed
