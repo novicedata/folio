@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -207,6 +208,17 @@ internal fun BackdropEffectScope.folioGlassEffects(blurDp: Float = GlassLab.BAKE
  */
 internal object RailWindowPosition {
     var bottomPx: Float by mutableFloatStateOf(0f)
+    var centerPx: Float by mutableFloatStateOf(0f)
+}
+
+/**
+ * Whether the library's search is focused, published by the library itself. While it is, the
+ * rail glides up toward the top of the window the way the Duo's ring does, so the index strip
+ * below it gains the height it needs; the strip reads the rail's published position, so it
+ * follows the rise on its own.
+ */
+internal object LibrarySearchSignal {
+    var active: Boolean by mutableStateOf(false)
 }
 
 @Composable
@@ -323,7 +335,22 @@ fun StatusRail(
             fullCheck = false
         } else fullCheck = false
     }
-    BoxWithConstraints(modifier.onGloballyPositioned { RailWindowPosition.bottomPx = it.positionInWindow().y + it.size.height }.testTag("status-rail")
+    // The rail's own window rect, and the rise it makes while the library's search is focused:
+    // the drawing glides up until the rail's top nears the window's top, and the published
+    // bottom follows the drawing (the layout slot itself stays, so nothing that hangs off the
+    // rail's measured height — the dock above all — is disturbed).
+    var railRect by remember { mutableStateOf(Rect.Zero) }
+    val riseTarget = if (LibrarySearchSignal.active && railRect != Rect.Zero)
+        (-(railRect.top - with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() })).coerceAtMost(0f)
+    else 0f
+    val risePx by animateFloatAsState(riseTarget, FolioMotion.spring(FolioMotion.Settle), label = "rail rise")
+    LaunchedEffect(railRect, risePx) {
+        if (railRect != Rect.Zero) {
+            RailWindowPosition.bottomPx = railRect.bottom + risePx
+            RailWindowPosition.centerPx = railRect.center.x
+        }
+    }
+    BoxWithConstraints(modifier.onGloballyPositioned { railRect = Rect(it.positionInWindow(), Size(it.size.width.toFloat(), it.size.height.toFloat())) }.testTag("status-rail")
         .then(if (onOpen != null) Modifier.clip(capsule).clickable(interactionSource = press, indication = null, onClickLabel = openLabel, role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen) else Modifier)
         .semantics(mergeDescendants = true) { contentDescription = description }) {
         val availableWidth = (maxWidth - 16.dp).coerceAtLeast(28.dp)
@@ -332,7 +359,7 @@ fun StatusRail(
         val visualSize = minOf(maxOf(iconSize * .9f, if (compact) STATUS_GLYPH_MIN_COMPACT else STATUS_GLYPH_MIN), availableWidth, if (compact) STATUS_GLYPH_MAX_COMPACT else 44.dp)
         val timeSize = minOf(17f, availableWidth.value / (2.5f * fontScale)).sp
         val detailSize = minOf(11f, availableWidth.value / (3.3f * fontScale)).sp
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+        Column(Modifier.fillMaxWidth().graphicsLayer { translationY = risePx }, horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
             // Compact windows omit the reserve so status stays clear of the fixed dock.
             if (!compact) Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {

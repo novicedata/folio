@@ -246,7 +246,7 @@ internal fun AppLibrary(
                     exit = fadeOut(tween(180)) + shrinkHorizontally(tween(180))) {
                     // The pill's own liquid glass (27.b.8.3.3), drawn on the same backdrop with
                     // the same recipe; the flat wash stays for the sheet, which has no backdrop.
-                    Box(Modifier.padding(start = FolioSpace.SMALL.dp).size(38.dp)
+                    Box(Modifier.padding(start = FolioSpace.SMALL.dp).size(46.dp)
                         .then(if (overlay && backdrop != null && com.kyant.backdrop.isRenderEffectSupported())
                             Modifier.drawBackdrop(backdrop, shape = { androidx.compose.foundation.shape.CircleShape },
                                 effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
@@ -303,13 +303,14 @@ internal fun AppLibrary(
                                 onLaunchFrom(app, launchBounds)
                             }
                         }
-                        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).then(dragModifier).clip(RoundedCornerShape(FolioRadius.CARD.dp)).testTag("library-app-${app.id}")
+                        Column {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).then(dragModifier).clip(RoundedCornerShape(FolioRadius.CARD.dp)).testTag("library-app-${app.id}")
                             .then(if (drag == null) Modifier.combinedClickable(onClick = click, onLongClick = { onActions(app) })
                                 else Modifier.clickable(onClick = click).semantics { onLongClick(appOptionsLabel) { onActions(app); true } })
                             .padding(vertical = FolioSpace.SNUG.dp), verticalAlignment = Alignment.CenterVertically) {
                             AppIcon(app, null, Modifier.size(40.dp)
                                 .onGloballyPositioned { iconPlace[0] = it }.clip(RoundedCornerShape(FolioRadius.CONTROL.dp)))
-                            Row(Modifier.weight(1f).padding(start = FolioSpace.MEDIUM.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).padding(start = FolioSpace.COMFY.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (app.iconFrom == null) NewAppDot(app.packageName, 7.dp)
                                 // A clone sits right beside its original with the same name; the line under it tells them apart.
                                 // Not while Screenshot Mode swaps it: the profile's name would give the swap away.
@@ -327,6 +328,11 @@ internal fun AppLibrary(
                                     modifier = Modifier.size(24.dp))
                             }
                         }
+                        // The Duo's hairline between rows (27.b.8.4.3), struck from the
+                        // label's start — the icon and its gap — to the row's end.
+                        Box(Modifier.fillMaxWidth().padding(start = 54.dp).height(0.5.dp)
+                            .background(rowInk.copy(alpha = if (overlay) .25f else .15f)))
+                        }
                     }
                 }
     }
@@ -342,7 +348,7 @@ internal fun AppLibrary(
     val body: @Composable (Modifier) -> Unit = { root ->
         if (overlay) {
             var headerHeight by remember { mutableStateOf(140.dp) }
-            var bodyTopPx by remember { mutableFloatStateOf(0f) }
+            var bodyRect by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
             // On the cover and the wide layouts the strip starts below the status ring, as the
             // Duo's does (27.b.8.3.3, reworked in 27.b.8.4.2). The clearance is read from the
             // rail's own published window position (RailWindowPosition) — never passed down
@@ -350,19 +356,42 @@ internal fun AppLibrary(
             // later pass the strip follows it on its own. The posture is read from the window
             // itself: the wide layout is landscape, the cover is the narrow tall window.
             val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-            val railPosture = configuration.screenWidthDp > configuration.screenHeightDp || configuration.screenWidthDp < 550
+            val widePosture = configuration.screenWidthDp > configuration.screenHeightDp
+            val coverPosture = !widePosture && configuration.screenWidthDp < 550
+            val railPosture = widePosture || coverPosture
+            // The pill's top is the Duo's own, posture by posture, struck the way the Duo's
+            // screen lays over this one at the same size — portrait 88, wide 56, cover 65,
+            // the leftover space being background. The caller's frameTop lands near it but
+            // not on it, so the difference is corrected here where the header is placed;
+            // the measured header height carries the list and the strip with it.
+            val pillShift = when {
+                widePosture -> -(4.5.dp)
+                coverPosture -> 6.5.dp
+                else -> 4.5.dp
+            }
+            // While the search is focused the rail rises to the top of the window, as the
+            // Duo's ring does; the rail reads this signal itself, and the strip follows its
+            // published position (27.b.8.4.3).
+            LaunchedEffect(searchMode) { LibrarySearchSignal.active = searchMode }
+            DisposableEffect(Unit) { onDispose { LibrarySearchSignal.active = false } }
             val stripTop = if (railPosture && !state.leftHanded && state.verticalStatus && RailWindowPosition.bottomPx > 0f)
-                maxOf(headerHeight + headerGap, with(density) { RailWindowPosition.bottomPx.toDp() } - with(density) { bodyTopPx.toDp() } + 8.dp)
+                maxOf(headerHeight + headerGap, with(density) { RailWindowPosition.bottomPx.toDp() } - with(density) { bodyRect.top.toDp() } + 8.dp)
             else headerHeight + headerGap
-            Box(root.onGloballyPositioned { bodyTopPx = it.positionInWindow().y }) {
+            // On the rail postures the strip hangs in the rail's own column, centred under
+            // the ring, not at the list's edge (27.b.8.4.3): the shift is the distance from
+            // where the strip would sit at the body's right edge to the ring's centre.
+            val stripShiftPx = if (railPosture && RailWindowPosition.centerPx > 0f && bodyRect != androidx.compose.ui.geometry.Rect.Zero)
+                (RailWindowPosition.centerPx - (bodyRect.right - with(density) { 15.dp.toPx() })).coerceAtLeast(0f)
+            else 0f
+            Box(root.onGloballyPositioned { bodyRect = androidx.compose.ui.geometry.Rect(it.positionInWindow(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }) {
                 LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
                     contentPadding = PaddingValues(top = headerHeight + headerGap, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
-                    Column(Modifier.padding(top = frameTop + 18.dp)) { header() }
+                    Column(Modifier.padding(top = frameTop + 18.dp + pillShift)) { header() }
                 }
                 if (stripShown) LibraryIndexStrip(sectionStarts, Color.White, listState, stripScope,
-                    Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                    Modifier.align(Alignment.CenterEnd).offset { androidx.compose.ui.unit.IntOffset(kotlin.math.roundToInt(stripShiftPx), 0) }.fillMaxHeight()
                         .padding(top = stripTop + 6.dp, bottom = frameBottom + 12.dp, end = 2.dp).testTag("library-index"))
             }
         } else Column(root.then(if (glass) Modifier.background(Brush.verticalGradient(
@@ -394,10 +423,33 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
     listState: androidx.compose.foundation.lazy.LazyListState, scope: kotlinx.coroutines.CoroutineScope,
     modifier: Modifier = Modifier) {
     var picked by remember { mutableIntStateOf(-1) }
-    Column(modifier.width(26.dp).pointerInput(sections) {
+    var stripHeightPx by remember { mutableIntStateOf(0) }
+    val stripDensity = androidx.compose.ui.platform.LocalDensity.current
+    // The cells the strip actually shows (27.b.8.4.3). When every section fits at the Duo's
+    // cell pitch (~20 dp) the strip is the sections themselves; when they do not fit, the
+    // letters thin out evenly and a dot stands for each run of skipped ones, the way the
+    // Duo's does. A cell carries the section position it scrubs to — a letter its own, a
+    // dot the middle of the run it stands for.
+    val cells: List<Pair<String?, Float>> = remember(sections, stripHeightPx) {
+        val maxCells = if (stripHeightPx > 0) (stripHeightPx / with(stripDensity) { 20.dp.toPx() }).toInt().coerceAtLeast(1) else sections.size
+        if (sections.size <= maxCells) sections.mapIndexed { i, (letter, _) -> letter to i.toFloat() }
+        else {
+            val letters = ((maxCells + 1) / 2).coerceAtLeast(2)
+            val shown = (0 until letters).map { i -> kotlin.math.roundToInt(i * (sections.size - 1).toFloat() / (letters - 1)) }.distinct()
+            val out = mutableListOf<Pair<String?, Float>>()
+            shown.forEachIndexed { k, idx ->
+                if (k > 0 && idx - shown[k - 1] > 1) out.add(null to (shown[k - 1] + idx) / 2f)
+                out.add(sections[idx].first to idx.toFloat())
+            }
+            out
+        }
+    }
+    Column(modifier.width(26.dp).onSizeChanged { stripHeightPx = it.height }.pointerInput(cells) {
         awaitEachGesture {
             fun pick(y: Float) {
-                val i = (y / size.height * sections.size).toInt().coerceIn(0, sections.lastIndex)
+                if (cells.isEmpty()) return
+                val ci = (y / size.height * cells.size).toInt().coerceIn(0, cells.lastIndex)
+                val i = kotlin.math.roundToInt(cells[ci].second).coerceIn(0, sections.lastIndex)
                 if (i != picked) { picked = i; scope.launch { listState.scrollToItem(sections[i].second) } }
             }
             // The strip eats its touches whole (27.b.8.3.3): a scrub that reached the rows
@@ -413,9 +465,10 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
             picked = -1
         }
     }) {
-        sections.forEach { (letter, _) ->
+        cells.forEach { (letter, _) ->
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(letter, color = ink.copy(alpha = .75f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                if (letter != null) Text(letter, color = ink.copy(alpha = .75f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                else Box(Modifier.size(3.dp).background(ink.copy(alpha = .55f), androidx.compose.foundation.shape.CircleShape))
             }
         }
     }
