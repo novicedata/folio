@@ -1993,6 +1993,18 @@ internal object IconSubstitution {
         "com.android.vending" to "appstore",
         "com.sec.android.daemonapp" to "weather",
         "com.samsung.android.app.notes" to "notes",
+        // The rest of the pack's counterparts among the default apps, registered whether or not the app is
+        // installed yet: the pack holds Apple system apps only, so this table is the whole of what can ever
+        // be substituted — a future install of any of these picks its tile up on its own.
+        "com.sec.android.app.music" to "music",
+        "com.sec.android.app.myfiles" to "finder",
+        "com.samsung.android.app.reminder" to "reminders",
+        "com.sec.android.app.voicenote" to "voicememos",
+        "com.google.android.apps.adm" to "findmy",
+        "com.google.android.apps.books" to "books",
+        "com.google.android.apps.magazines" to "news",
+        "com.google.android.videos" to "tv",
+        "com.google.android.play.games" to "games",
     )
 
     fun assetFor(packageName: String): String? = ASSETS[packageName]

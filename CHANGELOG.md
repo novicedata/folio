@@ -6,6 +6,14 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.7.6] - Unreleased
+
+### Added
+- **Nine more iOS tiles (27.b.7.6.1):** the substitution table now covers every counterpart the macOS 27 pack offers among the default apps — Samsung Music, My Files, Reminder, Voice Recorder, Find My Device, Play Books, Google News, Google TV and Play Games join the first twelve. The table is registered by package, installed or not, so a future install of any of them picks up its tile on its own; the pack holds Apple system apps only, which makes this the complete set. <!-- beta 1 -->
+
+### Changed
+- **Live faces redrawn as iOS 27 (27.b.7.6.1):** the clock is now the white full-tile face measured on the Duo — grey minute ticks, black hour ticks, 12/3/6/9 numerals, longer black hands and the orange second hand — and the calendar shows the full weekday name in black bold over a medium black date, instead of the classic red short weekday and light numeral. The styled (dark/tinted/clear) faces keep the classic drawing. <!-- beta 1 -->
+
 ## [27.b.7.5] - Unreleased
 
 ### Fixed

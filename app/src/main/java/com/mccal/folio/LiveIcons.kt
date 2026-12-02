@@ -404,13 +404,27 @@ private fun CalendarIcon(modifier: Modifier, palette: LivePalette) {
     val today = remember(tick) { LocalDate.now() }
     BoxWithConstraints(modifier.clip(RoundedCornerShape(22)).background(palette.calendarBackground), contentAlignment = Alignment.Center) {
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val small = with(density) { (maxWidth * .17f).toSp() }
-        val big = with(density) { (maxWidth * .46f).toSp() }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
-                color = palette.accent, fontSize = small, fontWeight = FontWeight.SemiBold, lineHeight = small * 1.15f)
+        if (palette.face27) {
+            // iOS 27 face, measured on the Duo: the weekday is the full name in black bold up top (not the
+            // classic red short form), and the date is a medium black numeral centred a touch below the middle.
+            val weekday = with(density) { (maxWidth * .19f).toSp() }
+            val big = with(density) { (maxWidth * .47f).toSp() }
+            Text(today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()),
+                color = palette.calendarNumber, fontSize = weekday, fontWeight = FontWeight.Bold,
+                lineHeight = weekday * 1.1f, maxLines = 1,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = maxWidth * .115f))
             Text(today.dayOfMonth.toString(), color = palette.calendarNumber, fontSize = big,
-                fontWeight = FontWeight.Light, lineHeight = big * 1.08f)
+                fontWeight = FontWeight.Medium, lineHeight = big * 1.08f,
+                modifier = Modifier.align(Alignment.Center).offset(y = maxWidth * .06f))
+        } else {
+            val small = with(density) { (maxWidth * .17f).toSp() }
+            val big = with(density) { (maxWidth * .46f).toSp() }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
+                    color = palette.accent, fontSize = small, fontWeight = FontWeight.SemiBold, lineHeight = small * 1.15f)
+                Text(today.dayOfMonth.toString(), color = palette.calendarNumber, fontSize = big,
+                    fontWeight = FontWeight.Light, lineHeight = big * 1.08f)
+            }
         }
     }
 }
@@ -420,6 +434,52 @@ private fun ClockIcon(modifier: Modifier, palette: LivePalette) {
     // The tick is read while drawing, so a second redraws the hands without recomposing the icon.
     val tick = rememberSecondTick()
     val screenshot by ScreenshotMode.on.collectAsStateWithLifecycle()
+    if (palette.face27) {
+        // iOS 27 face, measured on the Duo and the pack art: the whole tile is the white face — grey minute
+        // ticks, longer black hour ticks, 12/3/6/9 numerals, black hands and an orange second hand. There is
+        // no black tile and no inner circle any more.
+        BoxWithConstraints(modifier.clip(RoundedCornerShape(22)).background(palette.clockFace)) {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val numeral = with(density) { (maxWidth * .185f).toSp() }
+            val ring = maxWidth * .32f
+            Canvas(Modifier.fillMaxSize()) {
+                tick.value // subscribes this draw to the second tick
+                val now = ScreenshotMode.now(screenshot).toLocalTime()
+                val c = Offset(size.width / 2, size.height / 2)
+                val r = size.minDimension / 2f
+                for (i in 0 until 60) {
+                    val a = Math.toRadians(i * 6.0 - 90).toFloat()
+                    val hour = i % 5 == 0
+                    val inner = r * (if (hour) .70f else .76f)
+                    drawLine(if (hour) palette.clockHands else palette.clockHands.copy(alpha = .3f),
+                        Offset(c.x + inner * cos(a), c.y + inner * sin(a)), Offset(c.x + r * .90f * cos(a), c.y + r * .90f * sin(a)),
+                        strokeWidth = r * (if (hour) .045f else .016f), cap = StrokeCap.Round)
+                }
+                fun hand(fraction: Float, length: Float, width: Float, color: Color, tail: Float) {
+                    val a = (fraction * 2 * Math.PI - Math.PI / 2).toFloat()
+                    drawLine(color, Offset(c.x - r * tail * cos(a), c.y - r * tail * sin(a)),
+                        Offset(c.x + r * length * cos(a), c.y + r * length * sin(a)), strokeWidth = r * width, cap = StrokeCap.Round)
+                }
+                val seconds = now.second.toFloat()
+                val minutes = now.minute + seconds / 60f
+                val hours = (now.hour % 12) + minutes / 60f
+                hand(hours / 12f, .50f, .085f, palette.clockHands, tail = .10f)
+                hand(minutes / 60f, .78f, .07f, palette.clockHands, tail = .10f)
+                hand(seconds / 60f, .86f, .022f, palette.secondHand, tail = .18f)
+                drawCircle(palette.clockHands, r * .045f, c)
+                drawCircle(palette.secondHand, r * .022f, c)
+            }
+            Text("12", color = palette.clockHands, fontSize = numeral, fontWeight = FontWeight.Medium,
+                lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(y = -ring))
+            Text("3", color = palette.clockHands, fontSize = numeral, fontWeight = FontWeight.Medium,
+                lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(x = ring))
+            Text("6", color = palette.clockHands, fontSize = numeral, fontWeight = FontWeight.Medium,
+                lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(y = ring))
+            Text("9", color = palette.clockHands, fontSize = numeral, fontWeight = FontWeight.Medium,
+                lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(x = -ring))
+        }
+        return
+    }
     Box(modifier.clip(RoundedCornerShape(22)).background(palette.clockBackground)) {
         Canvas(Modifier.fillMaxSize()) {
             tick.value // subscribes this draw to the second tick
@@ -470,7 +530,9 @@ internal fun isDarkIcon(bitmap: android.graphics.Bitmap): Boolean = runCatching 
  * Dark is the dark-mode versions, Tinted draws the details in the tint color on dark.
  */
 internal data class LivePalette(val calendarBackground: Color, val calendarNumber: Color, val accent: Color,
-    val clockBackground: Color, val clockFace: Color, val clockHands: Color, val secondHand: Color) {
+    val clockBackground: Color, val clockFace: Color, val clockHands: Color, val secondHand: Color,
+    /** The default light face draws the iOS 27 design (white full-face clock, black bold weekday); the styled variants keep the classic faces. */
+    val face27: Boolean = false) {
     companion object {
         /** [onLight]: Home's background is light, so Clear draws dark on a dark-tinted tile instead of white on a white one. */
         fun of(style: IconStyle, tint: Color?, onLight: Boolean = false): LivePalette = when {
@@ -480,7 +542,7 @@ internal data class LivePalette(val calendarBackground: Color, val calendarNumbe
                 Color.Black.copy(alpha = .06f), ClearInkOnLight, ClearInkOnLight.copy(alpha = .7f))
             style == IconStyle.CLEAR -> LivePalette(ClearTile, Color.White, Color.White.copy(alpha = .85f), ClearTile,
                 Color.White.copy(alpha = .1f), Color.White, Color.White.copy(alpha = .7f))
-            else -> LivePalette(Color.White, Color.Black, IconRedLight, Color.Black, Color.White, Color.Black, IconOrange)
+            else -> LivePalette(Color.White, Color.Black, IconRedLight, Color.Black, Color.White, Color.Black, IconOrange, face27 = true)
         }
     }
 }
