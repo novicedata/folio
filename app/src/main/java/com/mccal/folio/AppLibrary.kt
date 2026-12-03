@@ -121,6 +121,7 @@ internal fun AppLibrary(
     // The tint is a composable read, so it is taken here in the body: the draw lambdas below
     // run outside composition and cannot read it there (the pill in IosControls does the same).
     val glassTint = Glass
+    val rimHighlight = rememberFolioRimHighlight()
     // The field the header's glass samples: the overlay's combined field (Home under the
     // body's own recording) when the caller hands one over, Home's backdrop alone otherwise.
     val pillBackdrop = if (overlay) headerBackdrop ?: backdrop else null
@@ -289,8 +290,9 @@ internal fun AppLibrary(
                             Modifier.drawBackdrop(pillBackdrop, shape = { androidx.compose.foundation.shape.CircleShape },
                                 effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                                     folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
-                                highlight = { com.kyant.backdrop.highlight.Highlight.Default },
+                                highlight = { rimHighlight },
                                 shadow = { com.kyant.backdrop.shadow.Shadow.Default },
+                                innerShadow = { folioGlassDip() },
                                 onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
                             else Modifier.background((if (overlay) Color.White else ink).copy(alpha = .22f), androidx.compose.foundation.shape.CircleShape))
                         .clip(androidx.compose.foundation.shape.CircleShape)

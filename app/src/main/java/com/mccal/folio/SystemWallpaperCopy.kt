@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -81,6 +82,15 @@ internal fun wallpaperDisplayFor(configuration: android.content.res.Configuratio
 internal object SystemWallpaperCache {
     private val bitmaps = java.util.EnumMap<WallpaperDisplay, Bitmap>(WallpaperDisplay::class.java)
     private val identities = java.util.EnumMap<WallpaperDisplay, String>(WallpaperDisplay::class.java)
+
+    /**
+     * Each screen's copy measured once, when it lands: the mean luma of a 32 × 32 shrink of it, 0 to 1,
+     * in the weights the Duo's rim light was fitted in. The shared glass reads it (see
+     * [rememberFolioRimHighlight]) to set its rim's strength, so the light follows the ground it stands
+     * over instead of holding one brightness over every wallpaper. Measured here, where a new picture
+     * is a rare event — never per frame, and the full-resolution copy is never read back for it.
+     */
+    private val tones = mutableStateMapOf<WallpaperDisplay, Float>()
     val revision = mutableIntStateOf(0)
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
 
@@ -94,6 +104,23 @@ internal object SystemWallpaperCache {
     fun bitmapForAspect(aspect: Float): Bitmap? =
         wallpaperDisplayForAspect(aspect)?.let { bitmapFor(it) } ?: anyBitmap()
 
+    /** The measured tone of the copy for the screen a window of this aspect sits on, if one is in hand. */
+    fun toneFor(aspect: Float): Float? =
+        wallpaperDisplayForAspect(aspect)?.let { tones[it] } ?: tones.values.firstOrNull()
+
+    /** The mean luma of a picture, read off a 32 × 32 shrink of it — the downsample the rim fit calls for. */
+    private fun meanLuma(bitmap: Bitmap): Float {
+        val shrunk = Bitmap.createScaledBitmap(bitmap, 32, 32, true)
+        val pixels = IntArray(32 * 32)
+        shrunk.getPixels(pixels, 0, 32, 0, 0, 32, 32)
+        if (shrunk !== bitmap) shrunk.recycle()
+        var sum = 0.0
+        for (pixel in pixels) {
+            sum += .299 * ((pixel shr 16) and 0xFF) + .587 * ((pixel shr 8) and 0xFF) + .114 * (pixel and 0xFF)
+        }
+        return (sum / pixels.size / 255.0).toFloat()
+    }
+
     /** The token [display]'s in-memory copy was decoded or read from, for the loader's freshness check. */
     fun identityFor(display: WallpaperDisplay): String? = identities[display]
 
@@ -104,11 +131,13 @@ internal object SystemWallpaperCache {
         if (display != null && bitmap != null) {
             bitmaps[display] = bitmap
             if (identity != null) identities[display] = identity else identities.remove(display)
+            tones[display] = meanLuma(bitmap)
         } else if (bitmap == null) {
             // A clear (memory pressure) drops every screen's decoded copy, as the single shared copy
             // was dropped before the split.
             bitmaps.clear()
             identities.clear()
+            tones.clear()
         }
         revision.intValue++
         listeners.forEach { it() }

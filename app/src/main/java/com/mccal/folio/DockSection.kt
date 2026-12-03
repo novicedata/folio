@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.shadow.Shadow as BackdropShadow
 
@@ -114,6 +113,7 @@ internal fun BoxScope.DockSection(
     // slider move rebuilds the dock's backdrop effects at once.
     val glassRecipe = rememberGlassRecipe()
     val dockGlassAlpha = glassRecipe.tintAlpha ?: state.statusStyle.railGlass
+    val rimHighlight = rememberFolioRimHighlight()
     if (!dockAwayForToday) { Box((if (geometry.horizontalDock) (if (hinge?.active == true && hinge.vertical)
             // Half folded like a book: the bar sits centered on the trailing half, off the hinge.
             Modifier.align(Alignment.BottomEnd).padding(end = ((contentWidth / 2 - dockBarWidthShown) / 2).coerceAtLeast(0.dp))
@@ -152,8 +152,9 @@ internal fun BoxScope.DockSection(
             }
         }.then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
             effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
-            highlight = { Highlight.Default },
+            highlight = { rimHighlight },
             shadow = { BackdropShadow.Default },
+            innerShadow = { folioGlassDip() },
             // The flat frost stays as the surface colour, at the user's own strength, blended by
             // luminosity so the backdrop's colours survive inside the dock (Dock glass token).
             onDrawSurface = { drawRect(dockGlassTint.copy(alpha = dockGlassAlpha), blendMode = BlendMode.Luminosity) })

@@ -295,13 +295,13 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().border(maxWidth * .036f, Brush.verticalGradient(
                         0f to Color.White.copy(alpha = .04f), .3f to Color.White.copy(alpha = .008f),
-                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .025f)), clipShape))
+                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .026f)), clipShape))
                     Box(Modifier.fillMaxSize().border(maxWidth * .022f, Brush.verticalGradient(
                         0f to Color.White.copy(alpha = .10f), .3f to Color.White.copy(alpha = .02f),
-                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .06f)), clipShape))
+                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .065f)), clipShape))
                     Box(Modifier.fillMaxSize().border(maxWidth * .010f, Brush.verticalGradient(
                         0f to Color.White.copy(alpha = .22f), .3f to Color.White.copy(alpha = .04f),
-                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .14f)), clipShape))
+                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .143f)), clipShape))
                 }
             }
         }

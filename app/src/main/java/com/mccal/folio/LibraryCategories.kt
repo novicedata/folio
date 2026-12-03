@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.shadow.Shadow as BackdropShadow
 import androidx.compose.ui.input.pointer.pointerInput
@@ -152,6 +151,7 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     val glassRecipe = rememberGlassRecipe()
     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
     val glassTint = Glass
+    val rimHighlight = rememberFolioRimHighlight()
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // The Duo's boxes round at about 15% of their own width at every size, so the corner
         // follows the tile instead of sitting on the fixed panel token.
@@ -160,8 +160,9 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
             .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { boxShape },
                 effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                     folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
-                highlight = { Highlight.Default },
+                highlight = { rimHighlight },
                 shadow = { BackdropShadow.Default },
+                innerShadow = { folioGlassDip() },
                 onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
             else Modifier.background(FolioGlass.card))
             .clip(boxShape)

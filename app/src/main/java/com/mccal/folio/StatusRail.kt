@@ -23,6 +23,8 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.highlight.HighlightStyle
+import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.text.TextStyle
@@ -197,6 +199,48 @@ internal fun BackdropEffectScope.folioGlassEffects(blurDp: Float = GlassLab.BAKE
     // The refraction runs in a runtime shader (API 33+); without one the frosted glass above is the fallback.
     if (isRuntimeShaderSupported()) lens(bandDp.dp.toPx(), strengthDp.dp.toPx(), depthEffect = false, chromaticAberration = false)
 }
+
+/**
+ * How strong the rim light stands over a ground of this luma (0 to 1, in the weights the Duo's captures were
+ * read in). The Duo's bright edge is not a fixed line laid over the glass: its peak follows the ground it
+ * stands on, fitted off the Duo's and the SE3's libraries as peak ≈ min(253, .62 × luma + 122) on the 0–255
+ * scale. What the highlight has to add over the element's own interior is the gap between that peak and the
+ * interior, handed back as an alpha.
+ */
+internal fun folioRimAlpha(backdropLuma: Float): Float {
+    val luma = backdropLuma.coerceIn(0f, 1f) * 255f
+    val peak = minOf(253f, .62f * luma + 122f)
+    return ((peak - luma) / 255f).coerceIn(0f, 1f)
+}
+
+/**
+ * The shared rim for Folio's glass (27.b.8.7.2): a bright line on the top and bottom edges only — the kyant
+ * highlight's light turned to face straight down, so the side edges take none of it — laid over the dip
+ * ([folioGlassDip]) inside the sides. Its strength is not fixed: it is set from the tone of the wallpaper copy
+ * the glass stands over, measured once when that copy lands (see [SystemWallpaperCache.toneFor]), and falls
+ * back to the tone Android shares when no copy is in hand, so a dark ground gets a dimmer line than a bright
+ * one, the way the Duo's own glass behaves. Nothing is sampled per frame for it.
+ */
+@Composable
+internal fun rememberFolioRimHighlight(): Highlight {
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val aspect = configuration.screenWidthDp.toFloat() / configuration.screenHeightDp.coerceAtLeast(1)
+    val tone = LocalWallpaperTone.current
+    val luma = SystemWallpaperCache.toneFor(aspect) ?: tone.primary?.let { argb ->
+        (.299f * ((argb shr 16) and 0xFF) + .587f * ((argb shr 8) and 0xFF) + .114f * (argb and 0xFF)) / 255f
+    } ?: if (tone.prefersDarkText) .75f else .25f
+    return Highlight(
+        width = 1.5.dp,
+        blurRadius = .5.dp,
+        alpha = folioRimAlpha(luma),
+        style = HighlightStyle.Default(color = Color.White, blendMode = BlendMode.Plus, angle = 90f, falloff = 1f),
+    )
+}
+
+/** The dip inside the glass's side edges: no light stands there on the Duo, a shallow darkening does. */
+internal fun folioGlassDip(): InnerShadow = InnerShadow(
+    radius = 1.5.dp, offset = androidx.compose.ui.unit.DpOffset.Zero, color = Color.Black, alpha = .35f,
+    blendMode = BlendMode.SrcOver)
 
 /** Shared capsule look for the side rail (status, dock, island). */
 
@@ -373,11 +417,13 @@ fun StatusRail(
             val tight = style.tight
             val glassRecipe = rememberGlassRecipe()
             val capsuleGlassAlpha = glassRecipe.tintAlpha ?: style.railGlass
+            val rimHighlight = rememberFolioRimHighlight()
             if (hasContent) Column(Modifier.fillMaxWidth()
                 .then(if (style.background) (if (backdrop != null) Modifier.drawBackdrop(backdrop, shape = { capsule },
                         effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
-                        highlight = { Highlight.Default },
+                        highlight = { rimHighlight },
                         shadow = { Shadow.Default },
+                        innerShadow = { folioGlassDip() },
                         // The flat frost stays as the surface colour, at the user's own strength, blended by
                         // luminosity so the backdrop's colours survive inside the capsule (Dock glass token).
                         onDrawSurface = { drawRect(glassColor.copy(alpha = capsuleGlassAlpha), blendMode = BlendMode.Luminosity) })

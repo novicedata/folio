@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.BlendMode
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.shadow.Shadow as BackdropShadow
 import androidx.compose.ui.graphics.Color
@@ -131,6 +130,7 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
     val glassRecipe = rememberGlassRecipe()
     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
     val glassTint = Glass
+    val rimHighlight = rememberFolioRimHighlight()
     val centered = backdrop != null && query.isEmpty()
     val fieldShape = if (backdrop != null) RoundedCornerShape(percent = 50) else RoundedCornerShape(FolioRadius.ROW.dp)
     Box(modifier) {
@@ -138,8 +138,9 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
         .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { fieldShape },
             effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                 folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
-            highlight = { Highlight.Default },
+            highlight = { rimHighlight },
             shadow = { BackdropShadow.Default },
+            innerShadow = { folioGlassDip() },
             onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
         else Modifier.background(ink.copy(alpha = .12f)))
         .clip(fieldShape)

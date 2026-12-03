@@ -2080,9 +2080,9 @@ private fun bakeGlassLight(bitmap: Bitmap): Bitmap {
     // The rim: three shells of falling alpha stacked widest first, so the bright skin dies within a
     // few percent of the edge instead of ending in a hard line — the strokes hug the tile's own edge.
     val shells = listOf(
-        .036f to floatArrayOf(.04f, .008f, 0f, .025f),
-        .022f to floatArrayOf(.10f, .02f, 0f, .06f),
-        .010f to floatArrayOf(.22f, .04f, 0f, .14f))
+        .036f to floatArrayOf(.04f, .008f, 0f, .026f),
+        .022f to floatArrayOf(.10f, .02f, 0f, .065f),
+        .010f to floatArrayOf(.22f, .04f, 0f, .143f))
     for ((fraction, alphas) in shells) {
         val stroke = fraction * w
         val inset = stroke / 2f
