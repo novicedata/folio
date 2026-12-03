@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.isRenderEffectSupported
 
 // The App Library overlay, cut out of LauncherScreen's one large composition (section split S3): the frost
@@ -140,6 +142,16 @@ internal fun LibraryOverlay(
             drag.activeSourceScope = LIBRARY_OVERLAY_SCOPE
             onDispose { if (drag.activeSourceScope == LIBRARY_OVERLAY_SCOPE) drag.activeSourceScope = null }
         }
+        // The body's own recorded layer, and the field the header's glass samples
+        // (27.b.8.7.1): the library's list records itself into the layer as it draws —
+        // its rows and category boxes, never the header, which stands outside the
+        // recording, so nothing here samples itself — and the header's pill and round
+        // clear button sample Home's backdrop with that layer laid over it, so what
+        // scrolls under the pill bends in its lens as it passes. The category boxes
+        // stay on Home's backdrop alone: they stand inside the recording, and a box
+        // sampling the layer would be sampling itself.
+        val libraryBodyBackdrop = rememberLayerBackdrop()
+        val libraryHeaderBackdrop = rememberCombinedBackdrop(homeBackdrop, libraryBodyBackdrop)
         Box(Modifier.fillMaxSize()
             .layout { measurable, constraints ->
                 val left = libraryInsets.getLeft(libraryDensity, libraryLayoutDirection)
@@ -312,6 +324,8 @@ internal fun LibraryOverlay(
                 // strength, read in their draw phase as the ground read it in its own.
                 backdrop = homeBackdrop,
                 backdropBlurRadius = { with(density) { (state.panelBlur * 20 * entryProgressNow(0f)).dp.toPx() } },
+                bodyBackdrop = libraryBodyBackdrop,
+                headerBackdrop = libraryHeaderBackdrop,
                 // Two categories across in every posture, however wide the window measures
                 // (the Duo's upright library runs two across too, not the width's own count).
                 columnCount = 2,

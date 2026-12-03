@@ -205,10 +205,10 @@ val geometry = homeGeometry(maxWidth.value, maxHeight.value, preset, state.label
     homeBottomSpace = if (isDefaultHome) 44f else 88f,
     // What the controls really take: a window whose four rows would end under them is laid out again for it.
     controlsSpace = homeControlsSpace(isDefaultHome, bottomControlsHeight.value),
-    // The rail's round controls, counted as the column at its bottom draws them: Search without the search
-    // pill or off the Home pages, and Back to Home on Discover. Home's own count anchors the dock.
-    railControls = (if (pager.currentPage == -1) 1 else 0) + (if (!state.searchPill || pager.currentPage !in 0 until homePages) 1 else 0),
-    homeRailControls = if (state.searchPill) 0 else 1, classScale = classScale, appRows = homeAppRows,
+    // The rail's round control, counted as the column at its bottom draws it: Back to Home on
+    // Discover alone — the rail's Search button left in 27.b.8.7.1. Home's own count anchors the dock.
+    railControls = if (pager.currentPage == -1) 1 else 0,
+    homeRailControls = 0, classScale = classScale, appRows = homeAppRows,
     widgetsFillRows = fillRows,
     foldAtCenter = hinge?.vertical == true, fillSpace = state.homeRows == 0, shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
     duoSpacing = duoSpacing, topInset = topInset, bottomInset = bottomInset)

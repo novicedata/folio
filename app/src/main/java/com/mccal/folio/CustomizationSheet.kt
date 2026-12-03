@@ -2399,7 +2399,7 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
     val homePreset = duoRuntimePreset(preset, refW, refH)
     val geometry = homeGeometry(refW, refH, homePreset, state.labels, statusHeight = if (state.verticalStatus) 180f else 0f, labelHeight = 20f,
         appRows = state.homeAppRows, dockSlots = state.dock.size, fillSpace = state.homeRows == 0,
-        railControls = if (state.searchPill) 0 else 1, // the Home pages' rail, as Home lays it out
+        railControls = 0, // the Home pages' rail, as Home lays it out: no round controls at its foot since 27.b.8.7.1
         widgetsFillRows = FeatureGate.WIDGETS_FILL_ROWS.isOpen(androidx.compose.ui.platform.LocalContext.current),
         shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
         duoSpacing = FeatureGate.DUO_SPACING.isOpen(androidx.compose.ui.platform.LocalContext.current))

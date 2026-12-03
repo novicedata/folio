@@ -6,6 +6,12 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.8.7] - Unreleased
+
+### Changed
+- **The rail's Search button is gone (27.b.8.7.1):** the round Search button at the foot of the Side Bar — the one that stood over the App Library in every posture, and on the Home pages whenever the page strip wore dots instead of its search pill — is deleted, and the wiring that was only its own goes with it: the rail's controls no longer take a search action or the activity that ran it, and the geometry counts no round control at the rail's foot on Home's pages any more, so the dock's anchor and the previews that mirror Home count the same nothing. Search itself is untouched: the pill on the page strip still opens the library's search, and the Google-search choice still rides on that pill. <!-- beta 1 -->
+- **The App Library's search pill refracts the library itself (27.b.8.7.1):** the pill — and the round clear button beside it while search lasts — used to sample Home's backdrop alone, so the list scrolling under the pill never showed through its glass: what bent in the lens was the home screen standing still behind the library. The library's body now records itself as it draws — its rows and category boxes, the header never among them, so nothing samples itself — and the header's glass samples Home's backdrop with that recording laid over it, under the same field blur the elements already lay down and the same shared recipe in the same order, so at rest the pill shows what it always showed (the body's own top rest is what stands behind it then) and in a scroll the passing rows bend in its lens as they go under it. The category boxes keep Home's backdrop alone: they stand inside the recording, and a box sampling it would be sampling itself. <!-- beta 1 -->
+
 ## [27.b.8.6] - Unreleased
 
 ### Changed

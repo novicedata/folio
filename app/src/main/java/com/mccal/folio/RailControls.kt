@@ -122,8 +122,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 
 // Section split S6 (second half): the round controls at the foot of the Side Bar.
 
-/** Search (or Back to Home on Discover) at the rail's foot, swapped for Add and Done while Home is
- *  being edited and the rail has room for them. */
+/** Back to Home on Discover at the rail's foot, swapped for Add and Done while Home is being
+ *  edited and the rail has room for them. The round Search button that also stood here left in
+ *  27.b.8.7.1 — the search pill on the page strip is the way into search now. */
 @Composable
 internal fun BoxScope.RailControls(
     state: LauncherState,
@@ -138,9 +139,7 @@ internal fun BoxScope.RailControls(
     model: LauncherModel,
     picker: WidgetRequest,
     haptic: HapticFeedback,
-    onSheetChange: (String) -> Unit,
-    onGoogleSearch: (android.graphics.Rect?) -> Boolean,
-    launcherActivity: MainActivity
+    onSheetChange: (String) -> Unit
 ) {
     Column(Modifier.align(railBottom(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).padding(bottom = FolioSpace.SNUG.dp)
         .width(preset.dockWidth.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -163,12 +162,6 @@ internal fun BoxScope.RailControls(
             }
         } else if (!(homeEdit.active && geometry.expanded)) {
             if (pager.currentPage == -1) CircleControl(Icons.Rounded.ArrowForward, stringResource(R.string.back_to_home), "discover-home", controlSize) { scope.launch { pager.animateScrollToPage(0) } }
-            val searchBounds = remember { android.graphics.Rect() }
-            if (!state.searchPill || pager.currentPage !in 0 until homePages) Box(Modifier.onGloballyPositioned { searchBounds.set(it.boundsInWindow().toAndroidBounds()) }) {
-                CircleControl(Icons.Rounded.Search, if (state.googleSearch) stringResource(R.string.search_google) else stringResource(R.string.search_apps), "search", controlSize) {
-                    if (!state.googleSearch || !onGoogleSearch(searchBounds)) launcherActivity.openSpotlight()
-                }
-            }
         }
     }
 }

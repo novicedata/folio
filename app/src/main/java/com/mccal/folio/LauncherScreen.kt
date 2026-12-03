@@ -1201,8 +1201,7 @@ fun LauncherScreen(
             if (!inLibrary && !drag.active) OwnMethod {
                 RailControls(state = state, caseFitInset = caseFitInset, preset = preset, geometry = geometry,
                     homeEdit = homeEdit, editControlsOnRail = editControlsOnRail, pager = pager, homePages = homePages,
-                    scope = scope, model = model, picker = picker, haptic = haptic, onSheetChange = { sheet = it },
-                    onGoogleSearch = onGoogleSearch, launcherActivity = launcherActivity)
+                    scope = scope, model = model, picker = picker, haptic = haptic, onSheetChange = { sheet = it })
             }
             SheetHost(sheet = sheet, onSheetChange = { sheet = it }, picker = picker, dockSlot = dockSlot,
                 state = state, model = model, pinQuery = pinQuery, onPinQueryChange = { pinQuery = it },

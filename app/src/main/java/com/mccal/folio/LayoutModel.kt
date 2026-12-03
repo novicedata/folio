@@ -495,7 +495,7 @@ fun dockCapacity(heightDp: Float, homeIconSize: Float, dockSize: Float = 1f): In
     ((heightDp - 266f) / (dockIconSize(homeIconSize) * dockSize + 8f).coerceAtLeast(STANDARD_DOCK_PITCH)).toInt().coerceIn(STANDARD_DOCK_SLOTS, MAX_DOCK_SLOTS)
 
 fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Boolean, statusHeight: Float = 0f, labelHeight: Float = 20f, inLibrary: Boolean = false, homeBottomSpace: Float = 44f,
-    /** How many round controls (search, back to Home) sit at the bottom of the rail on the page shown now: 0, 1 or 2. */
+    /** How many round controls (back to Home) sit at the bottom of the rail on the page shown now: 0 or 1. */
     railControls: Int = 1,
     /** The same on the Home pages. They anchor the dock, so swiping to a page with one more control moves it only to fit. */
     homeRailControls: Int = railControls,

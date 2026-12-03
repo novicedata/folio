@@ -96,7 +96,8 @@ class LauncherIntegrationTest {
             // The overlay's open state is not a page, so recreation does not restore it: Home's page shows.
             assertPage("Home page 1 of 1")
         } else assertPage("Home page 2 of $pages")
-        compose.onNodeWithTag("search").assertIsDisplayed()
+        // The rail's Search button is gone (27.b.8.7.1): no "search" node stands on Home either.
+        compose.onNodeWithTag("search").assertDoesNotExist()
     }
 
     @Test fun keyboardSearchKeepsAllFourDockTargetsVisible() {

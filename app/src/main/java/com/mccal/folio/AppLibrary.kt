@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import androidx.compose.ui.input.pointer.pointerInput
@@ -97,6 +98,17 @@ internal fun AppLibrary(
      *  strength — the radius the entry gives the live blur everywhere else. Null outside the
      *  overlay. */
     backdropBlurRadius: (() -> Float)? = null,
+    /** The overlay only: the library body's own recorded layer. The overlay's list records
+     *  itself into it as it draws — its rows and category boxes, never the header — so the
+     *  header's glass can sample what actually stands behind it (27.b.8.7.1). Null outside
+     *  the overlay. */
+    bodyBackdrop: com.kyant.backdrop.backdrops.LayerBackdrop? = null,
+    /** The overlay only: Home's backdrop with the body's layer laid over it — the field
+     *  the header's glass (the search pill, the round clear button) samples, so what
+     *  scrolls under the pill bends in its lens as it passes (27.b.8.7.1). The category
+     *  boxes keep [backdrop] alone: they stand inside the recording, and a box sampling
+     *  this field would be sampling itself. Null outside the overlay. */
+    headerBackdrop: com.kyant.backdrop.Backdrop? = null,
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
@@ -109,6 +121,9 @@ internal fun AppLibrary(
     // The tint is a composable read, so it is taken here in the body: the draw lambdas below
     // run outside composition and cannot read it there (the pill in IosControls does the same).
     val glassTint = Glass
+    // The field the header's glass samples: the overlay's combined field (Home under the
+    // body's own recording) when the caller hands one over, Home's backdrop alone otherwise.
+    val pillBackdrop = if (overlay) headerBackdrop ?: backdrop else null
     val pinned = remember(state.homeSlots, state.leadingSlots) {
         (state.homeSlots.asSequence() + state.leadingSlots.asSequence()).filterNotNull().toSet()
     }
@@ -257,7 +272,7 @@ internal fun AppLibrary(
                 fieldModifier = Modifier.testTag("pin-search"), ink = ink)
             else Row(verticalAlignment = Alignment.CenterVertically) {
                 IosSearchField(query, onQuery, stringResource(R.string.app_library), Modifier.weight(1f).padding(vertical = FolioSpace.MEDIUM.dp),
-                    backdrop = if (overlay) backdrop else null,
+                    backdrop = pillBackdrop,
                     backdropBlurRadius = if (overlay) backdropBlurRadius else null,
                     fieldModifier = Modifier.focusRequester(searchFocus).onFocusChanged { if (it.isFocused) searchMode = true }.testTag("library-search"),
                     ink = if (overlay) Color.White else ink, onSearch = {
@@ -270,8 +285,8 @@ internal fun AppLibrary(
                     // The pill's own liquid glass (27.b.8.3.3), drawn on the same backdrop with
                     // the same recipe; the flat wash stays for the sheet, which has no backdrop.
                     Box(Modifier.padding(start = FolioSpace.SMALL.dp).size(50.dp)
-                        .then(if (overlay && backdrop != null && com.kyant.backdrop.isRenderEffectSupported())
-                            Modifier.drawBackdrop(backdrop, shape = { androidx.compose.foundation.shape.CircleShape },
+                        .then(if (overlay && pillBackdrop != null && com.kyant.backdrop.isRenderEffectSupported())
+                            Modifier.drawBackdrop(pillBackdrop, shape = { androidx.compose.foundation.shape.CircleShape },
                                 effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                                     folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                                 highlight = { com.kyant.backdrop.highlight.Highlight.Default },
@@ -442,7 +457,12 @@ internal fun AppLibrary(
             val imeBottomDp = with(density) { androidx.compose.foundation.layout.WindowInsets.ime.getBottom(this).toDp() }
             val stripBottom = maxOf(frameBottom + 12.dp, imeBottomDp + 12.dp)
             Box(root.onGloballyPositioned { bodyRect = androidx.compose.ui.geometry.Rect(it.positionInWindow(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }) {
-                LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
+                LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list")
+                    // The body records itself for the header's glass (27.b.8.7.1): the layer
+                    // stands last in the chain, past the crossfade's own layer, the way the
+                    // pager's backdrop records the pager — so the recording is the body as
+                    // it is seen, shift and fade included.
+                    .then(if (bodyBackdrop != null) Modifier.layerBackdrop(bodyBackdrop) else Modifier), state = listState,
                     contentPadding = PaddingValues(top = headerHeight + headerGap + listTopExtra, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
