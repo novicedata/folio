@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.8.5] - Unreleased
+
+### Changed
+- **The dock grabber and the first-run setup leave Home (27.b.8.5.1):** the edit-mode handle that dragged the Side Bar dock up or down is gone, and the dock stands at the fixed place the geometry gives it, as the Duo's does; the first-run setup sheet and the one-time hold and unfold hints no longer open over Home either, the phones Folio runs on having long finished with them. The wallpaper-copy permission prompt is its own flow and still appears when the copy has no access, and the gestures permission setup in Settings is untouched. Both features held captures of their own inside Home's composition, the class of weight that has kept builds from opening before, so they come out together; nothing else about Home changes. <!-- beta 1 -->
+
 ## [27.b.8.4] - Unreleased
 
 ### Changed

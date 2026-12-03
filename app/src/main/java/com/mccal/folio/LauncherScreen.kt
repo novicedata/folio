@@ -18,7 +18,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -158,10 +157,7 @@ fun LauncherScreen(
     onAppearanceManual: (String, Double, Double) -> Unit = { _, _, _ -> },
     onAppearanceDeviceLocation: () -> Unit = {},
     onAppearanceClear: () -> Unit = {},
-    showFirstRun: Boolean = false,
-    onFinishFirstRun: () -> Unit = {},
     onShadeSetup: () -> Unit = {},
-    onShowWelcome: () -> Unit = {},
     onShowWhatsNew: () -> Unit = {},
 ) {
     if (simpleHomeShown(state, model, homeRequests, onLaunch)) return // Simple Mode draws its own Home (SimpleHome.kt)
@@ -555,11 +551,11 @@ fun LauncherScreen(
     }
     // The wallpaper copy (SystemWallpaperCopy.kt) needs All files access; without it the glass quietly has no
     // wallpaper to bend, and nothing anywhere said so. Say it once per process, only while Home itself is up (not
-    // over first-run setup or a sheet), and offer the system's own screen for it: granting it there is picked up
+    // over a sheet), and offer the system's own screen for it: granting it there is picked up
     // on resume by rememberWallpaperAccess, so the prompt never has to come back.
     val copyAccess = rememberWallpaperAccess()
     var copyPromptDone by remember { mutableStateOf(false) }
-    if (!copyAccess && !copyPromptDone && !showFirstRun && sheet.isEmpty() && (state.error == null || problemDismissed)) {
+    if (!copyAccess && !copyPromptDone && sheet.isEmpty() && (state.error == null || problemDismissed)) {
         AlertDialog(onDismissRequest = { copyPromptDone = true },
             title = { Text(stringResource(R.string.wallpaper_copy)) },
             text = { Text(stringResource(R.string.wallpaper_copy_prompt)) },
@@ -918,7 +914,7 @@ fun LauncherScreen(
             val s = FolderOpening.homeScale(FolderOpening.progress); scaleX = s; scaleY = s
         }
     }.onSizeChanged { LiveDiscover.fullSize = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }.testTag("launcher-root").onGloballyPositioned { drag.landing.rootInWindow = it.boundsInWindow().topLeft }.homeDragInput(drag,
-        enabled = sheet.isEmpty() && !showFirstRun && overlays.menu == null && !resize.active && pager.currentPage >= 0,
+        enabled = sheet.isEmpty() && overlays.menu == null && !resize.active && pager.currentPage >= 0,
         page = pager.currentPage, eligiblePages = eligibleDragPages, onStart = {
             focus.clearFocus(); keyboard?.hide(); haptic.perform(FolioHaptic.PickedUp)
             // The 0.6.9 motion pass: an app carried from Home or the dock lifts where it is and later lands (DragLanding).
@@ -1013,8 +1009,8 @@ fun LauncherScreen(
             .union(rememberSideIslandInsets(state.island && androidx.compose.ui.platform.LocalConfiguration.current.let {
                 !it.fitsRegularHomeLayout() })))) {
             // Tier C: a tiny cover screen gets the focused Home instead of a full page shrunk past tappable sizes.
-            // Settings and first-run setup still open over the regular screen below.
-            if (isMicroWindow(maxWidth.value, maxHeight.value) && sheet.isEmpty() && !showFirstRun) {
+            // Settings still opens over the regular screen below.
+            if (isMicroWindow(maxWidth.value, maxHeight.value) && sheet.isEmpty()) {
                 val microApps = remember(state.dock, state.homeSlots, appsById) {
                     (state.dock + state.homeSlots).filterNotNull().distinct().mapNotNull(appsById::get)
                 }
@@ -1183,10 +1179,8 @@ fun LauncherScreen(
             var gestureOriginInRoot by remember { mutableStateOf(Offset.Zero) }
             var gestureOriginInWindow by remember { mutableStateOf(Offset.Zero) }
             var scrubberBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-            // The edit-mode dock grabber, so a downward drag on it moves the dock instead of opening Spotlight or the shade (#326).
-            var grabberBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
             val pagerInputEnabled = pager.currentPage in -firstHome..visibleHomePages && !drag.active &&
-                widgetSession == null && !resize.active && sheet.isEmpty() && !showFirstRun && overlays.menu == null &&
+                widgetSession == null && !resize.active && sheet.isEmpty() && overlays.menu == null &&
                 overlays.folder == null && overlays.emptyCell == null && overlays.newFolder == null &&
                 launcherActivity.backups.preview == null && !launcherActivity.backups.pickerPending &&
                 widgets.setupStatus == null &&
@@ -1208,9 +1202,7 @@ fun LauncherScreen(
                     // down, a downward drag scrolls the library.
                     if (inLibrary) point.y < libraryPullZone
                     else if (pager.currentPage !in 0 until visibleHomePages) false
-                    // Home's page gestures see a touch before the grabber does, so a pull down on it opened Spotlight and only
-                    // drags upward reached it: "the dock handle rarely works" (#326).
-                    else if (homeEdit.active && grabberBounds.contains(point + gestureOriginInRoot)) false else {
+                    else {
                         val region = drag.hit(point + gestureOriginInRoot, eligibleDragPages)
                         val rootOnScreen = IntArray(2).also(launcherRootView::getLocationOnScreen)
                         val screenPoint = point + gestureOriginInWindow +
@@ -1258,7 +1250,7 @@ fun LauncherScreen(
                     LiveDiscover.host.get()?.invalidateFrame()
                 }.testTag("app-pager")
                 .discoverSwipe(discoverMode && firstHome == 0 && pager.currentPage == 0 && !drag.active && sheet.isEmpty() &&
-                    !showFirstRun && overlays.menu == null, onDiscover)
+                    overlays.menu == null, onDiscover)
                 .onGloballyPositioned {
                     if (firstHome > 0 && !todayMode) {
                         val bounds = it.boundsInWindow()
@@ -1379,49 +1371,6 @@ fun LauncherScreen(
             val dockStepsAsideForToday = todayMode && firstHome > 0 && geometry.horizontalDock
             val dockAwayForToday by remember(dockStepsAsideForToday, nativePager) {
                 derivedStateOf { dockStepsAsideForToday && nativePager.currentPage + nativePager.currentPageOffsetFraction <= .02f }
-            }
-            // Edit mode: a grabber under the Side Bar dock to drag it up or down (#21). Only where the dock follows a saved
-            // position rather than the grid, and below the dock so it never takes a drag meant for a dock app.
-            if (homeEdit.active && sheet.isEmpty() && !geometry.horizontalDock && !geometry.dockBesideRail && !geometry.splitColumns &&
-                !preset.dockAlignToGrid && FeatureGate.DOCK_GRABBERS.isOpen(launcherActivity)) OwnMethod {
-                // Read through updated state: folding, unfolding or resizing keeps edit mode, and the drag below must use the new screen and height.
-                val grabScreen by rememberUpdatedState(layoutScreen)
-                val centerDp by rememberUpdatedState(dockTopShown + dockHeightShown / 2f)
-                val windowHeight by rememberUpdatedState(boxHeightDp)
-                val currentPreset by rememberUpdatedState(preset)
-                // The drag is added up here from where it started, so two moves before the screen redraws are both counted.
-                // Forget where it was once it's gone, so a stale spot never blocks a pull down later.
-                DisposableEffect(Unit) { onDispose { grabberBounds = androidx.compose.ui.geometry.Rect.Zero } }
-                var dragStartCenter by remember { mutableFloatStateOf(0f) }
-                var dragged by remember { mutableFloatStateOf(0f) }
-                // The grabber follows the dock, so it moves under the finger while it is dragged. Drag deltas in its own
-                // coordinates then shrink towards zero and the dock only moved sometimes (#326). Measure the finger in
-                // window coordinates instead: the grabber's top in the window plus where the finger is inside it.
-                var grabberTop by remember { mutableFloatStateOf(0f) }
-                var dragStartY by remember { mutableFloatStateOf(0f) }
-                val moveLabel = stringResource(R.string.move_dock)
-                val upLabel = stringResource(R.string.move_dock_up)
-                val downLabel = stringResource(R.string.move_dock_down)
-                Box(Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset)
-                    // Under the dock, but never lower than a touch target above the bottom of the window.
-                    .offset(y = minOf(dockTopShown + dockHeightShown + 4f, boxHeightDp - FolioTouch.MIN - 8f).dp).width(preset.dockWidth.dp).height(FolioTouch.MIN.dp)
-                    .onGloballyPositioned { grabberBounds = it.boundsInRoot(); grabberTop = it.positionInWindow().y }
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(onDragStart = { offset -> dragStartCenter = centerDp; dragged = 0f; dragStartY = grabberTop + offset.y }) { change, _ ->
-                            change.consume()
-                            dragged = (grabberTop + change.position.y - dragStartY) / density.density
-                            model.setPreset(grabScreen, currentPreset.copy(dockPosition = dockPositionForCenter(dragStartCenter + dragged, windowHeight)))
-                        }
-                    }.semantics {
-                        contentDescription = moveLabel
-                        customActions = listOf(
-                            androidx.compose.ui.semantics.CustomAccessibilityAction(upLabel) { model.setPreset(grabScreen, currentPreset.copy(dockPosition = dockPositionStepFrom(centerDp, windowHeight, -1))); true },
-                            androidx.compose.ui.semantics.CustomAccessibilityAction(downLabel) { model.setPreset(grabScreen, currentPreset.copy(dockPosition = dockPositionStepFrom(centerDp, windowHeight, 1))); true })
-                    }.testTag("dock-grabber"), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(width = 56.dp, height = 28.dp).background(Glass.copy(alpha = .9f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.UnfoldMore, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                    }
-                }
             }
             // The dock's glass tint, read here so the backdrop's surface lambda can use it (step 6).
             val dockGlassTint = DockGlassTint
@@ -1843,7 +1792,6 @@ fun LauncherScreen(
                             onAppearanceManual = onAppearanceManual, onAppearanceDeviceLocation = onAppearanceDeviceLocation,
                             onAppearanceClear = onAppearanceClear,
                             onShadeSetup = { sheet = ""; onShadeSetup() },
-                            onShowWelcome = { sheet = ""; onShowWelcome() },
                             onShowWhatsNew = { sheet = ""; onShowWhatsNew() },
                             onOpenMarket = { customizationPage = CustomizationPage.OVERVIEW; sheet = "market" },
                             homePage = pager.currentPage.coerceIn(0, homePages - 1))
@@ -1911,33 +1859,8 @@ fun LauncherScreen(
                         onExpand = if (placement.id in BACKUP_BUILTIN_WIDGETS || placement.id < 0) {{ sheet = "expandedWidget" }} else null)
                 }
             }
-            // One-time hints (FirstUseHints): the first Home after setup, and the first unfolded one. Doing the thing counts as having seen it.
-            LaunchedEffect(showFirstRun, homeEdit.active, overlays.menu) {
-                if (homeEdit.active || overlays.menu != null) FirstUseHints.done(launcherActivity, FirstUseHint.HOLD)
-                else if (!showFirstRun && sheet.isEmpty()) { kotlinx.coroutines.delay(2_500); FirstUseHints.show(launcherActivity, FirstUseHint.HOLD) }
-            }
-            LaunchedEffect(wide, showFirstRun) {
-                if (wide && !showFirstRun && FirstUseHints.pending(launcherActivity, FirstUseHint.UNFOLD)) {
-                    kotlinx.coroutines.delay(2_500)
-                    // The island holds one notice, so the unfold hint waits out the hold hint instead of replacing it.
-                    if (FirstUseHints.pending(launcherActivity, FirstUseHint.HOLD)) kotlinx.coroutines.delay(IslandEvents.NOTICE_SHOW_MS + 1_000)
-                    FirstUseHints.show(launcherActivity, FirstUseHint.UNFOLD)
-                }
-            }
             // iOS-style notice when editing is locked by a Focus.
             FocusLockNotice(lockNotice, focusLock, Modifier.align(Alignment.TopCenter))
-            if (showFirstRun) {
-                // Full-screen, iOS Setup Assistant style; Back steps back, Skip Setup or Get Started finishes.
-                ModalBottomSheet(onDismissRequest = onFinishFirstRun, modifier = Modifier.testTag("first-run-setup"), fullScreen = true) {
-                    Onboarding(isDefaultHome, onMakeDefault, onShadeSetup,
-                        onFinish = onFinishFirstRun, state = state, model = model,
-                        // The quiet step for a phone with Shizuku or root: setup closes and Settings opens on System Bridge.
-                        onOpenBridge = {
-                            customizationPage = CustomizationPage.SYSTEM_BRIDGE
-                            sheet = sheetForAppIcon(CustomizationPage.SYSTEM_BRIDGE, customizationPage, MarketAccess.isOpen(launcherActivity))
-                        })
-                }
-            }
             if (sheet == "widgets") OwnMethod {
                 val catalogProfiles = remember(state.profiles) { state.profiles.filter { it.isPersonal || it.isWork } }
                 val selectedProfile = catalogProfiles.firstOrNull { it.userSerial == picker.profileSerial }
