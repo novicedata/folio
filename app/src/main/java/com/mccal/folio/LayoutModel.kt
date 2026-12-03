@@ -16,8 +16,8 @@ fun dockIconSize(homeIconSize: Float, legible: Boolean = false): Float {
  * The dock ratio is a ceiling that never drops below [dockIconSize]; the row gain is capped and only spends free height.
  */
 const val DUO_DOCK_RATIO = 0.80f
-/** The cover's own share, from the 2026-11-30 Duo device recordings: dock apps of 147 px against 194 px Home apps. Inner rails keep [DUO_DOCK_RATIO] (151 of 185 px there). */
-const val DUO_PHONE_DOCK_RATIO = 0.76f
+/** The cover's own share, re-measured off the Duo's own captures (27.b.8.4.14): dock apps of 144 px against 180 px Home apps. Inner rails keep [DUO_DOCK_RATIO]. */
+const val DUO_PHONE_DOCK_RATIO = 0.80f
 const val DUO_ROW_GAIN_CAP = 0.20f
 /**
  * The most a row's pitch grows to, in dp: the Duo's measured 16.4 mm row pitch (tape photos, plus or minus 5 percent, so 17.2 mm
@@ -396,13 +396,17 @@ fun layoutScreenFor(widthDp: Float, heightDp: Float, classScale: Float = 1f): La
 /**
  * The Duo sizes, measured from the iPhone Duo references (step 11 of the floating-rail plan) and re-measured
  * against the 2026-11-30 Duo device recordings, kept as the fixed measures they are on the Duo itself:
- * on an inner screen the app icon is 62 pt and the Side Bar dock 74.6 pt wide; on a phone-sized screen
- * the icon is 64.7 pt and the dock 74.7 pt. The sizes never follow the window — a larger screen only
- * leaves more of the wallpaper around the same layout.
+ * on an inner screen the app icon is 60.5 pt and the Side Bar dock 74.6 pt wide; on a phone-sized screen
+ * the icon is 60 pt and the dock 74.7 pt. The sizes never follow the window — a larger screen only
+ * leaves more of the wallpaper around the same layout. The icon sizes were restruck in 27.b.8.4.14: the
+ * first report had read the light band and shadow into the tile (194 px wide where the hard edge is 180),
+ * which stood as 64.7 on the cover and 62 inside; the Duo's own captures give 180 px of 1398 on the cover
+ * (60.0, the owner's own measure of his Duo agreeing) and tiles of 179–189 px inside (about 60.5). The
+ * pitches, struck from centres, were never off.
  */
-const val DUO_INNER_ICON_DP = 62f
+const val DUO_INNER_ICON_DP = 60.5f
 const val DUO_INNER_DOCK_WIDTH_DP = 74.6f
-const val DUO_PHONE_ICON_DP = 64.7f
+const val DUO_PHONE_ICON_DP = 60f
 const val DUO_PHONE_DOCK_WIDTH_DP = 74.7f
 
 /**

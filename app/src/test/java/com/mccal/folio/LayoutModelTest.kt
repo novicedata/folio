@@ -90,7 +90,7 @@ class LayoutModelTest {
         val largeText = homeGeometry(475f, 700f, LayoutPreset(), true, labelHeight = 34f)
         assertEquals(regular.rowHeight, hidden.rowHeight)
         assertTrue(largeText.rowHeight >= regular.rowHeight + 14f)
-        assertTrue(regular.iconSize / (regular.gridWidth / 4f) in .70f.. .77f)
+        assertTrue(regular.iconSize / (regular.gridWidth / 4f) in .67f.. .77f)
     }
     @Test fun `new icon default preserves tuned presets and current schema values`() {
         assertEquals(66f, upgradePreset(LayoutPreset(iconSize = 60f), 2, false).iconSize)
