@@ -49,6 +49,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
@@ -233,7 +235,13 @@ internal fun PagerSection(
     model: LauncherModel,
     leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
     todayContent: @Composable (Dp, Dp, Modifier) -> Unit,
-    scrubberBounds: androidx.compose.ui.geometry.Rect
+    scrubberBounds: androidx.compose.ui.geometry.Rect,
+    /** The unfolded library's live blur (27.b.8.6.5): the blur radius in pixels the pages
+     *  draw themselves at, read in the draw phase, or null where the recorded ground still
+     *  covers the whole window. The layer wraps this section's root, outside the pager's own
+     *  recorded layer, so the recording the glass samples stays sharp — only the pages on
+     *  screen blur, and only while the library's entry is travelling. */
+    liveBlurRadius: (() -> Float)? = null
 ): PagerLayout {
     val contentHeight = maxHeight
     val contentWidth = maxWidth
@@ -353,7 +361,10 @@ internal fun PagerSection(
         // Discover opens with a pull from the first page (and is a live window when it is a page), so that
         // edge keeps today's stop.
         leadingStretch = !(firstHome == 0 && discoverMode),
-    )) {
+    ).then(if (liveBlurRadius != null) Modifier.graphicsLayer {
+        val radius = liveBlurRadius()
+        renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Decal) else null
+    } else Modifier)) {
         val pagerModifier = Modifier.align(if (state.leftHanded) Alignment.TopEnd else Alignment.TopStart)
             .fillMaxHeight().width(pagerWidth)
             .drawWithContent {

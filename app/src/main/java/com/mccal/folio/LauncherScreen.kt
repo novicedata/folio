@@ -625,6 +625,27 @@ fun LauncherScreen(
         if (!drag.active && widgetSession == null && widgets.pendingPlacement?.page != homePages)
             PagerFeel.guardedEntryProgress(pager.position, homePages - 1) else 0f
     }
+    // Unfolded only (27.b.8.6.5): the library's ground keeps to the library's own column
+    // there, and the Home standing in the open beside it — the wallpaper copy, the pages,
+    // the page strip — blurs itself, live, at the ground's own settled strength (the panel
+    // blur over the same 20 dp the ground's recording is drawn at), rising with the entry
+    // exactly as the ground's blur and alpha rise over the column. A layer blurring its own
+    // rendering is the one live blur there is; blurring a neighbour takes a recording, and
+    // the recording is what made the page beside the library a sample that could step
+    // larger as it took the live page's place. Read in the draw phase by the layers that
+    // take it, never in composition; zero whenever the pager is not travelling into the
+    // library's page, so Home at rest is untouched, and null (the parameter is simply not
+    // handed over) outside the unfolded posture or on a runtime without render effects,
+    // where the ground still covers the whole window with its recording as before.
+    val liveBlurDensity = LocalDensity.current
+    val libraryLiveBlurRadius: () -> Float = {
+        if (expandedWorkspace && isRenderEffectSupported()) {
+            val entry = entryProgressNow(0f)
+            if (entry > 0f) with(liveBlurDensity) { (state.panelBlur * 20f * entry).dp.toPx() } else 0f
+        } else 0f
+    }
+    val libraryLiveBlur: (() -> Float)? =
+        if (expandedWorkspace && isRenderEffectSupported()) libraryLiveBlurRadius else null
     // Back never closes the App Library (27.b.8.6.3, Yeonwoo's call): the library is a page of the
     // pager, and the way back is the page swipe that brought it in — the edge-swipe Back that used to
     // close it (a predictive-back handler of its own until this build) is gone, share state and all.
@@ -1018,7 +1039,8 @@ fun LauncherScreen(
                 val panelsOn = FeatureScopes.on(state.featureScopes, "appPanels", state.appPanels, screenFor(panelWide))
                 if (panelsOn && !homeEdit.active) { app: AppEntry -> haptic.perform(FolioHaptic.Open); overlays.panel = app.id } else null
             }) {
-        val backdrops = HomeBackground(copyInHand, launcherActivity.showsWallpaper, nativePager, dim, removedIcons)
+        val backdrops = HomeBackground(copyInHand, launcherActivity.showsWallpaper, nativePager, dim, removedIcons,
+            liveBlurRadius = libraryLiveBlur)
         val pagerBackdrop = backdrops.pager
         val homeBackdrop = backdrops.home
         // Home never moves for the keyboard: including IME insets here re-measured the whole grid on every
@@ -1108,7 +1130,8 @@ fun LauncherScreen(
                 insertionTarget = insertionTarget, onLaunchFrom = onLaunchFrom, focusLock = focusLock,
                 onLockNotice = { lockNotice++ }, picker = picker, onSheetChange = { sheet = it },
                 onEmptyLongPress = onEmptyLongPress, onProblem = onProblem, model = model,
-                leftPageContent = leftPageContent, todayContent = todayContent, scrubberBounds = scrubberBounds)
+                leftPageContent = leftPageContent, todayContent = todayContent, scrubberBounds = scrubberBounds,
+                liveBlurRadius = libraryLiveBlur)
             val contentWidth = pagerLayout.contentWidth
             val contentHeight = pagerLayout.contentHeight
             val windowWidth = pagerLayout.windowWidth
@@ -1147,7 +1170,8 @@ fun LauncherScreen(
                 onUseAsHome = { sheet = ""; onMakeDefault() },
                 onExitPreview = { launcherActivity.moveTaskToBack(true) },
                 openDiscover = openDiscover, openLibrary = openLibrary, openPageOverview = openPageOverview,
-                onGoogleSearch = onGoogleSearch, entryProgressNow = entryProgressNow, focusLock = focusLock, launcherActivity = launcherActivity)
+                onGoogleSearch = onGoogleSearch, entryProgressNow = entryProgressNow, focusLock = focusLock, launcherActivity = launcherActivity,
+                liveBlurRadius = libraryLiveBlur)
             // The Undo pill is a passing offer: it fades after a few seconds. Undo stays in the edit bar, the rail and Home's menu.
             UndoPill(
                 editRevision = state.editRevision,

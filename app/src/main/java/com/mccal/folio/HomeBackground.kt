@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -30,7 +33,13 @@ internal fun HomeBackground(
     showsWallpaper: Boolean,
     nativePager: PagerState,
     dim: Float,
-    removedIcons: RemovedIcons
+    removedIcons: RemovedIcons,
+    /** The unfolded library's live blur (27.b.8.6.5): the blur radius in pixels the wallpaper
+     *  copy draws itself at, read in the draw phase, or null where the recorded ground still
+     *  covers the whole window. The layer stands outside the recorded layer, so the recording
+     *  the glass samples stays sharp — only the copy on screen blurs, and only while the
+     *  library's entry is travelling. */
+    liveBlurRadius: (() -> Float)? = null
 ): HomeBackdrops {
     // Android's wallpaper is the background: drawn from Folio's kept copy of it, or showing through the
     // window itself. A see-through window with nothing behind it shows every earlier frame (#12, #35), so
@@ -50,7 +59,13 @@ internal fun HomeBackground(
     // Keeps the copy of Android's wallpaper (SystemWallpaperCopy.kt) current, so the layer above can hold the
     // wallpaper itself and not only the pages over it. Draws nothing.
     SystemWallpaperCopyKeeper()
-    if (copyInHand || !showsWallpaper) Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
+    if (copyInHand || !showsWallpaper) {
+        if (liveBlurRadius != null) Box(Modifier.graphicsLayer {
+            val radius = liveBlurRadius()
+            renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Decal) else null
+        }) { Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) } }
+        else Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
+    }
     else {
         if (backgroundMoves) SystemWallpaperParallax(nativePager)
     }

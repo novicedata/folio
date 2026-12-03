@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -43,6 +44,15 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
+
+/** The unfolded library ground's clip (27.b.8.6.5): the body's own column — the end
+ *  [EXPANDED_LIBRARY_COLUMN_FRACTION] of the window, the span AppLibrary's body modifier
+ *  takes with its CenterEnd alignment — at the window's full height. */
+private val LibraryColumnClip = object : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: Density) =
+        androidx.compose.ui.graphics.Outline.Rectangle(androidx.compose.ui.geometry.Rect(
+            size.width * (1f - EXPANDED_LIBRARY_COLUMN_FRACTION), 0f, size.width, size.height))
+}
 
 // The App Library overlay, cut out of LauncherScreen's one large composition (section split S3): the blurred
 // ground over Home and the library body standing in it, in every posture. Its coming and going are the
@@ -177,7 +187,13 @@ internal fun LibraryOverlay(
                 canStartDownwardSwipe = { point -> point.y < with(density) { 40.dp.toPx() } },
                 canStartGesture = canStartGesture,
                 onDownwardSwipe = onDownwardSwipe,
-                onTrailingOverscroll = onOpenLibrary)) {
+                onTrailingOverscroll = onOpenLibrary,
+                // The library's claim arbitrates patiently (27.b.8.6.5): a return swipe here
+                // begins on the library's own list — on the inner screens the list is nearly
+                // the whole window — and the single-sample arbitration gave those swipes to
+                // the list or dropped them as taken, so only a swipe begun on the empty
+                // ground (the cover's wide margin) ever turned the page back.
+                patientAxis = true)) {
             // The blurred ground, recorded as a layer so the library's own glass elements
             // (the category boxes, the search pill) refract this field — already blurred,
             // as the Duo's do — instead of the sharp Home underneath it.
@@ -192,6 +208,20 @@ internal fun LibraryOverlay(
             // what the blur itself does to a bright scene, so the ground takes no vibrancy
             // — that lift belongs to the glass elements — and no added shade (2026-12-01).
             Box(Modifier.fillMaxSize()
+                // Unfolded (27.b.8.6.5): the ground keeps to the library's own column. The
+                // page standing in the open beside it used to be this ground's recorded
+                // sample, stretched a twentieth past its live size — so at the moment the
+                // travel landed and the recording took the live page's place, the page's
+                // icons stepped larger and outward, a visible pop on every entry. The page
+                // now stays live and blurs itself (LauncherScreen's live blur, at this
+                // ground's own strength), and the ground draws only where the library's
+                // body stands, where its recorded field is still what the body's glass
+                // refracts. The clip stands outside the recording, so the recorded layer
+                // keeps the whole field and the glass samples it exactly as before; only
+                // the screen draw is kept to the column. Everywhere else — and on runtimes
+                // without render effects, which keep the full recorded ground — the ground
+                // still covers the window as it always has.
+                .then(if (geometry.expanded && isRenderEffectSupported()) Modifier.clip(LibraryColumnClip) else Modifier)
                 // Overscanned past the window's edges: the recorded Home backdrop falls a
                 // few dp short of the physical edges on some sides, and where the blur has
                 // nothing to draw, the sharp Home shows through as a rim.
