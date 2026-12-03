@@ -157,7 +157,7 @@ class PageEffectsTest {
     }
 
     @Test fun `Home asks the gate and Reduce Motion before any of this runs`() {
-        val screen = source("LauncherScreen.kt")
+        val screen = source("LauncherScreen.kt") + source("PagerSection.kt")
         // REL-4a: the gate is asked where the work starts, not only where the setting is drawn.
         assertTrue("the effect itself should be gated", "rememberGateOpen(FeatureGate.PAGE_EFFECTS)" in screen)
         // DYN-11 / A11Y-14: spatial motion goes away with Reduce Motion on, and it is read through the composition local.
@@ -180,7 +180,7 @@ class PageEffectsTest {
     @Test fun `every page in the pager turns, including the one left of Home`() {
         // A cube whose neighbour slides in flat is not a cube. The App Library is an overlay over Home now,
         // not a page in this pager, so the two branches the pager's page lambda still has carry the effect.
-        val screen = source("LauncherScreen.kt")
+        val screen = source("LauncherScreen.kt") + source("PagerSection.kt")
         val calls = Regex("""\.pageEffect\(pageEffect, nativePager, physicalPage\)""").findAll(screen).count()
         assertEquals("Discover and Home should each turn", 2, calls)
         assertTrue("the page on Home's left should turn",
