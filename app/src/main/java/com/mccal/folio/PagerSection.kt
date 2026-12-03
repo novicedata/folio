@@ -151,13 +151,15 @@ internal fun rememberHomePager(firstHome: Int, visibleHomePages: Int, savedPage:
 
 
 /** The pane measures the pager section lays out with, handed back to the call site: the dock, the
- *  page strip and the library overlay all read their space from these. */
+ *  page strip and the library overlay all read their space from these. [homeStride] is the visual
+ *  distance one page turn travels unfolded — the library overlay rides it into its page. */
 internal class PagerLayout(
     val contentWidth: Dp,
     val contentHeight: Dp,
     val windowWidth: Dp,
     val pagerWidth: Dp,
     val panelWidth: Dp,
+    val homeStride: Dp,
     val controlsSpace: Dp,
     val bottomSpace: Dp,
     val screenCenterShift: Dp,
@@ -450,6 +452,6 @@ internal fun PagerSection(
         }
     }
     return PagerLayout(contentWidth = contentWidth, contentHeight = contentHeight, windowWidth = windowWidth,
-        pagerWidth = pagerWidth, panelWidth = panelWidth, controlsSpace = controlsSpace, bottomSpace = bottomSpace,
+        pagerWidth = pagerWidth, panelWidth = panelWidth, homeStride = homeStride, controlsSpace = controlsSpace, bottomSpace = bottomSpace,
         screenCenterShift = screenCenterShift, dockUnderControls = dockUnderControls, dockScroll = dockScroll)
 }

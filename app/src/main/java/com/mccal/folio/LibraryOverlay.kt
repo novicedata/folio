@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -46,19 +45,18 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
 
 // The App Library overlay, cut out of LauncherScreen's one large composition (section split S3): the blurred
-// ground over Home and the library body standing in it, in every posture. Its coming and going stay the
-// caller's — the open flag, the settling progress and the predictive-back share arrive as values, the back
-// share as its state, so the body's layer still reads it while it draws, as it did in place.
+// ground over Home and the library body standing in it, in every posture. Its coming and going are the
+// pager's own: the caller hands it the open flag, the pulling flag and the stride one page turn travels,
+// and the ground and the body ride the pager's travel into the library's page and back out of it — no
+// settling spring, fade or slide of their own (27.b.8.6.2).
 @Composable
 internal fun LibraryOverlay(
     state: LauncherState,
     model: LauncherModel,
     libraryOpen: Boolean,
     homePages: Int,
-    onCloseLibrary: () -> Unit,
-    libraryProgress: Float,
     libraryPulling: Boolean,
-    libraryBack: MutableFloatState,
+    entryStride: Dp,
     libraryQuery: String,
     onLibraryQueryChange: (String) -> Unit,
     onLaunch: (AppEntry) -> Unit,
@@ -117,10 +115,11 @@ internal fun LibraryOverlay(
     val libraryCarryAlpha by animateFloatAsState(if (libraryCarrying) 0f else 1f,
         FolioMotion.spring(FolioMotion.Quick), label = "library carry fade")
     // The entry tied to the pull itself: the overlay stands from the pull's first frame
-    // (libraryPulling) and its layers draw by entryProgressNow, so the library grows out of
-    // the pull instead of springing in over a Home left frozen mid-stretch.
+    // (libraryPulling) and its layers draw by entryProgressNow — the pager's own travel —
+    // so the library rides in as the pager's next page instead of springing in over a Home
+    // left frozen mid-stretch.
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    if (libraryOpen || libraryProgress > 0f || libraryPulling) {
+    if (libraryOpen || libraryPulling) {
         // While the overlay stands, its tiles are the only sources a hold can pick up: Home's
         // cells lie exactly under them and outrank a library tile in the root's hit test, so a
         // hold on a library icon picked the Home app beneath it — or nothing, over an empty
@@ -152,7 +151,11 @@ internal fun LibraryOverlay(
             // (the category boxes, the search pill) refract this field — already blurred,
             // as the Duo's do — instead of the sharp Home underneath it.
             val libraryBackdrop = rememberLayerBackdrop()
-            // A tap on the blur, anywhere the library's elements are not, dismisses it.
+            // A tap on the blur, anywhere the library's elements are not, goes nowhere:
+            // the library is a page of the pager now, and a page does not dismiss itself
+            // when its empty ground is tapped (27.b.8.6.2 — Back is how it closes). The
+            // tap is still taken here, so it cannot land on the Home beneath the blur,
+            // and it still puts the search's focus down, as a tap outside a field does.
             // The Duo's ground never brightens: the slight darkening measured there is
             // what the blur itself does to a bright scene, so the ground takes no vibrancy
             // — that lift belongs to the glass elements — and no added shade (2026-12-01).
@@ -175,15 +178,18 @@ internal fun LibraryOverlay(
                 // has to wrap the backdrop draw itself (inside the recording, outside the
                 // draw): after the draw it scaled only the empty content and the rim
                 // survived a whole build (27.b.2.3.3, measured on device).
-                // The ground fades in on the entry progress as a whole layer; its blur
-                // itself stays at the one constant strength.
-                .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f; alpha = entryProgressNow(110.dp.toPx()) }
+                // The ground rides the pager's travel as the page's own ground: one
+                // stride out while the pager rests on the last Home page, in place when
+                // it seats on the library's page. Its blur itself stays at the one
+                // constant strength.
+                .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f
+                    translationX = (1f - entryProgressNow(110.dp.toPx())) * entryStride.toPx() }
                 .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
                 effects = { blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
                 // No render effects on this runtime: a plain dim stands in for the blur.
-                else Modifier.background(Color.Black.copy(alpha = .45f * libraryProgress)))
+                else Modifier.background(Color.Black.copy(alpha = .45f)))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                    focus.clearFocus(); onCloseLibrary()
+                    focus.clearFocus()
                 })
             // Portrait's body sits in a container padded sideways by the very insets
             // Home's box is padded by, so the body centers in the same box Home's page
@@ -217,16 +223,15 @@ internal fun LibraryOverlay(
                     else if (libraryCoverPosture) Modifier.align(Alignment.CenterStart).fillMaxHeight()
                     else Modifier.align(Alignment.Center).fillMaxHeight().offset(x = screenCenterShift))
                     .graphicsLayer {
-                        // The entry progress fades it in as it arrives from a step to the right,
-                        // the way the next page comes; predictive back pushes it back on the
-                        // same terms the library page used. No settle scale: the old .96 → 1
-                        // read on device as the library — and the ground's home with it —
-                        // swelling as it landed.
-                        val entry = entryProgressNow(110.dp.toPx())
-                        val b = libraryBack.value
-                        alpha = entry * (1f - .35f * b)
-                        scaleX = 1f - .14f * b; scaleY = scaleX
-                        translationX = size.width * (.18f * (1f - entry) + .08f * b)
+                        // The body rides the pager's travel exactly as the next page does:
+                        // one stride out while the pager rests on the last Home page, in
+                        // place when it seats on the library's page — the drag, the settle
+                        // and the walk back all read by the pager's own position, so the
+                        // entry and the exit are the page turn itself, forward and back.
+                        // No fade and no scale of its own: a page neither fades nor swells
+                        // as it lands (the old .96 → 1 read on device as the library — and
+                        // the ground's home with it — swelling as it landed).
+                        translationX = (1f - entryProgressNow(110.dp.toPx())) * entryStride.toPx()
                     }
                     // Unfolded and split keep the elements padded sideways by Home's
                     // insets here in the chain, as they always have. Portrait does not: its
