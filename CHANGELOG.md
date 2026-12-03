@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.8.6] - Unreleased
+
+### Changed
+- **The App Library entry rides the pager (27.b.8.6.1):** the library's seat is a real page of Home's pager now — one structural page past the last Home page that only the pager counts — so a pull past the end carries into it on the pager's own finger tracking and lands on the pager's own settle spring instead of a rubber band and a separate overlay spring, and closing the library walks the pager back to the last Home page with it, on the predictive back gesture, the Back button and a tap on the blurred ground alike. The page is never a Home page to anything else: the model, the page dots, the overview, editing and the saved page all keep counting Home's own pages, nothing on it can be held or dropped on, and a carry out of the library still registers against the last Home page underneath. <!-- beta 1 -->
+
 ## [27.b.8.5] - Unreleased
 
 ### Fixed

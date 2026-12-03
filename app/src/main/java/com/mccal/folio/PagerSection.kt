@@ -128,15 +128,25 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 
 /** The home pager as one remembered unit: its page count, the raw pager state and Folio's wrapper
  *  over it. Holding the three together is what lets a later step give the pager its own structural
- *  page without unpicking the call sites. */
-internal class HomePager(val pageCount: Int, val native: PagerState, val pager: LauncherPager)
+ *  page without unpicking the call sites. That step is 2.3.7: [librarySlotPage] is the structural
+ *  page past the last visible one — the App Library's seat — and [pagerPageCount] is the count the
+ *  pager itself runs on, the only count that includes the slot. [pageCount] stays the visible
+ *  pages, the count the model, the dots and the saved page all read. */
+internal class HomePager(val pageCount: Int, val librarySlotPage: Int, val pagerPageCount: Int,
+    val native: PagerState, val pager: LauncherPager)
 
 @Composable
 internal fun rememberHomePager(firstHome: Int, visibleHomePages: Int, savedPage: Int): HomePager {
     val pageCount = visibleHomePages
-    val nativePager = rememberPagerState(initialPage = savedPage.coerceIn(-firstHome, pageCount - 1) + firstHome, pageCount = { pageCount + firstHome })
+    // 2.3.7: one structural slot rides past the last visible page — the App Library's seat. Only the
+    // pager counts it (pagerPageCount); the model, the dots and the saved page all keep reading
+    // pageCount and homePages, so the slot is never a page to them. Settling on it is the library
+    // entry, which is what gives the entry the pager's own finger tracking and settle spring.
+    val librarySlotPage = pageCount
+    val pagerPageCount = pageCount + 1
+    val nativePager = rememberPagerState(initialPage = savedPage.coerceIn(-firstHome, pageCount - 1) + firstHome, pageCount = { pagerPageCount + firstHome })
     val pager = remember(nativePager, firstHome) { LauncherPager(nativePager, firstHome) }
-    return HomePager(pageCount, nativePager, pager)
+    return HomePager(pageCount, librarySlotPage, pagerPageCount, nativePager, pager)
 }
 
 
@@ -172,6 +182,7 @@ internal fun PagerSection(
     firstHome: Int,
     visibleHomePages: Int,
     homePages: Int,
+    librarySlotPage: Int,
     pager: LauncherPager,
     nativePager: PagerState,
     drag: HomeDragState,
@@ -345,7 +356,11 @@ internal fun PagerSection(
                             (bounds.right - 16 * density.density).toInt(), (bounds.bottom - padding).toInt()), bounds.width)
                 }
             }
-            .semantics { stateDescription = if (pager.currentPage == -1) launcherActivity.getString(R.string.discover) else launcherActivity.getString(R.string.home_page_1_d_of_2_d, pager.currentPage + 1, visibleHomePages)
+            .semantics { stateDescription = when {
+                    pager.currentPage == -1 -> launcherActivity.getString(R.string.discover)
+                    pager.currentPage >= librarySlotPage -> launcherActivity.getString(R.string.all_apps)
+                    else -> launcherActivity.getString(R.string.home_page_1_d_of_2_d, pager.currentPage + 1, visibleHomePages)
+                }
                 // Polite: TalkBack says the new page when a swipe lands, without cutting off what it was reading (A11Y-7).
                 liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
             // New motion's rubber band at the first and last page: the pages slide as a drawn layer, read only
@@ -359,7 +374,7 @@ internal fun PagerSection(
                 // PagerState remains the source of truth for native Discover progress,
                 // snapping, accessibility state, and programmatic page requests.
                 HorizontalPager(nativePager, Modifier.fillMaxSize(), userScrollEnabled = false,
-                    key = { if (it < firstHome) "discover" else "home-${it - firstHome}" }) { }
+                    key = { if (it < firstHome) "discover" else if (it - firstHome == librarySlotPage) "library-slot" else "home-${it - firstHome}" }) { }
                 ExpandedWorkspace(
                     nativePager = nativePager, motion = workspaceMotion!!, firstHome = firstHome,
                     visibleHomePages = visibleHomePages, panelWidth = panelWidth,
@@ -386,7 +401,7 @@ internal fun PagerSection(
                 // neighbors to avoid reinflating Home 2's RemoteViews during native exit.
                 beyondViewportPageCount = if (firstHome > 0) 2 else 1,
                 userScrollEnabled = !drag.active && !resize.active, flingBehavior = pageFling,
-                key = { if (it < firstHome) "discover" else "home-${it - firstHome}" }) { physicalPage ->
+                key = { if (it < firstHome) "discover" else if (it - firstHome == librarySlotPage) "library-slot" else "home-${it - firstHome}" }) { physicalPage ->
                 val page = physicalPage - firstHome
                 if (page == -1) {
                     // Every page in this pager turns, not only Home: a cube whose neighbour slides in flat is not
@@ -397,6 +412,10 @@ internal fun PagerSection(
                     leftPageContent(if (!geometry.horizontalDock && state.verticalStatus) (preset.dockWidth + 28f).dp else 0.dp,
                         geometry.contentTop.dp,
                         Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift))
+                } else if (page == librarySlotPage) {
+                    // The library's seat: a real page to the pager and nothing to Home — no pane,
+                    // no tiles, nothing a hold can pick up. The library's overlay draws over it.
+                    Box(Modifier.fillMaxSize())
                 } else {
                     // Centered beside the rail when the grid is narrower than the space (short, wide windows).
                     // Page Effects turn the page as it goes by, and only here, where one page fills the window.

@@ -157,7 +157,6 @@ internal fun Modifier.onePageGestures(
                 var dragSlopOffset = 0f
                 var releaseVelocity = 0f
                 var leadingDrag = 0f
-                var trailingDrag = 0f
                 var canceled = false
                 var cancelReason: String? = null
                 try {
@@ -178,7 +177,6 @@ internal fun Modifier.onePageGestures(
                         // samples and its handling of the final finger-up event.
                         tracker.addPointerInputChange(change)
                         leadingDrag = maxOf(leadingDrag, change.position.x - down.position.x)
-                        trailingDrag = minOf(trailingDrag, change.position.x - down.position.x)
                         val terminalRelease = event.type == PointerEventType.Release && change.changedToUp()
                         if (dragPositions == null && (change.pressed || terminalRelease)) {
                             val distance = change.position - down.position
@@ -258,7 +256,11 @@ internal fun Modifier.onePageGestures(
                                             if (!canceled && anchor == 0 && leadingDrag >= 72f * density) {
                                                 currentLeadingOverscroll?.invoke()
                                             }
-                                            if (!canceled && anchor == pager.pageCount - 1 && trailingDrag <= -72f * density) {
+                                            // The last native page is the App Library's structural slot (2.3.7): a
+                                            // release that lands there is the entry, however slowly it was dragged
+                                            // there — the old shape (anchor on the last page plus a 72 dp pull)
+                                            // cannot be told from an ordinary page turn once the slot exists.
+                                            if (!canceled && target == pager.pageCount - 1) {
                                                 currentTrailingOverscroll?.invoke()
                                             }
                                             if (feel) {
@@ -311,6 +313,9 @@ internal fun Modifier.onePageGestures(
                             limits.holdStretch = false
                             val target = PagerFeel.caughtPage(pager.currentPage + pager.currentPageOffsetFraction,
                                 pager.pageCount, limits.minPage)
+                            // Let go nearest the library's slot, the pages land there: that is an entry, the
+                            // same as a release aimed at it, so what lives past the end opens as they settle.
+                            if (target == pager.pageCount - 1) currentTrailingOverscroll?.invoke()
                             try {
                                 pager.scroll(MutatePriority.UserInput) {
                                     with(pager) { updateTargetPage(target) }

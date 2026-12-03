@@ -54,6 +54,7 @@ internal fun LibraryOverlay(
     state: LauncherState,
     model: LauncherModel,
     libraryOpen: Boolean,
+    homePages: Int,
     onCloseLibrary: () -> Unit,
     libraryProgress: Float,
     libraryPulling: Boolean,
@@ -254,8 +255,9 @@ internal fun LibraryOverlay(
                         else if (!geometry.expanded && !geometry.splitColumns)
                         Modifier.width((4f * geometry.cellWidth).dp) else Modifier),
                 // Its tiles register against the Home page underneath, the page a drag out of the
-                // library lands on when the overlay closes.
-                drag = drag, page = pager.currentPage, onLaunchFrom = onLaunchFrom,
+                // library lands on when the overlay closes — the last Home page, never the
+                // library's slot the pager may be seated on.
+                drag = drag, page = pager.currentPage.coerceAtMost(homePages - 1), onLaunchFrom = onLaunchFrom,
                 onTurnOnWork = { model.turnOnWork(it) }, place = libraryPlace, overlay = true,
                 // The same pick-up as carrying an app out of a Home folder, and the same end:
                 // Home takes the drop, the category closes either way, and the overlay itself
