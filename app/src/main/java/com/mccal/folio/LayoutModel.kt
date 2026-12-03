@@ -33,6 +33,16 @@ const val DUO_ROW_PITCH_MAX_DP = 108.5f
  * the rest still goes to the margins.
  */
 const val DUO_CAPPED_PITCH_MAX_DP = 99f
+/**
+ * How far a capped page sits below the balance the centering alone strikes, in dp: measured on the cover
+ * (27.b.8.4.13), where the capped grid's first row centre, extrapolated at the page's own pitch, stood at
+ * −256.0 from the screen's centre against the Duo's −254.9. The whole page moves — rows, dock and status
+ * with it — so the origin the Duo's grid keeps is the one every capped page here keeps too. The drop is
+ * struck on the centering term only: the line the page was fitted against (the bottom space) still caps
+ * it, so on a window whose balance is already spent against that line the drop gives way instead of
+ * pushing the page under its controls.
+ */
+const val DUO_CAPPED_ORIGIN_DROP_DP = 1f
 
 /** The last home geometry's balance inputs, kept so the settings banner can show them while the Duo balance is tuned. */
 internal object DuoBalanceDebug {
@@ -682,9 +692,9 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
         val room = if (duoSpacing) (maxOf(rowBeforeFill, duoPitchMax) - rowFor(icon, gap)).coerceAtLeast(0f) else Float.MAX_VALUE
         if (leftover > 0f) gap += minOf(leftover / (layoutRows + if (widgetsFillRows) 3 else 1), 12f, room)
     }
-    // A capped page's filled widget keeps the height the un-gained spacing gives it, measured here before the gain
-    // below: the widget is as wide as two columns, and at the fitted spacing it is as tall as it is wide — the
-    // square it is on the Duo. The gain is for the app rows; a widget that grew with it came out a rectangle.
+    // The fitted page, measured before the gain below: the gain's own arithmetic (its taken height) is struck
+    // against the page as fitted, not the grown one. The widget itself no longer keeps this height — it takes
+    // the gained spacing's two rows where it is set below (27.b.8.4.13).
     val cappedWidget = if (widgetsFillRows) filledWidget(icon, gap) else widget
     // DUO_SPACING: the Duo's rows are about 17% further apart than Folio's on the cover (an iPhone's, about 16 mm). Any window
     // and any row count, whose spacing was not squeezed to fit, and only out of height that is really free, never past
@@ -702,7 +712,13 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
         val effectiveAllowed = if (duoCapped) minOf(allowed, (DUO_CAPPED_PITCH_MAX_DP - rowFor(icon, gap)).coerceAtLeast(0f)) else allowed
         if (leftover > 0f && effectiveAllowed > 0f) gap += minOf(leftover / units, effectiveAllowed)
     }
-    if (widgetsFillRows) widget = if (duoCapped) cappedWidget else filledWidget(icon, gap)
+    // A filled widget is two rows tall at the spacing the page ends with, on a capped page too (27.b.8.4.13):
+    // its zone is exactly two row pitches (197.7 dp on the cover, the card 180 of it), so the top pitch is the
+    // row pitch and a page with a widget and a page without one lay their rows on the same grid. A capped page
+    // used to keep the un-gained height (167.1 dp, a 185.1 zone) — the square the widget is at the fitted
+    // spacing — and its pages without widgets, whose first rows take the row pitch itself (27.b.8.4.11), sat
+    // the whole 12.6 dp difference lower than its pages with them.
+    if (widgetsFillRows) widget = filledWidget(icon, gap)
     val row = rowFor(icon, gap)
     // Center the page vertically. Two columns: the left half (widget row plus two app rows) is the taller one; extra
     // rows continue in the right half and scroll, so they don't move the page either.
@@ -717,7 +733,7 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // fitted against, not the controls' full measured height: the last row's own space under its label may sit
     // over the controls' padding, as everywhere else in this geometry, and on a tight window (the cover) the
     // controls' whole stack is tall enough to eat the entire balance and pin the page where it already sat.
-    val duoContentTop = if (duoCapped) minOf((height - (pageHeight - gap) + bottomInset - topInset) / 2f, height - homeBottomSpace - (pageHeight - gap))
+    val duoContentTop = if (duoCapped) minOf((height - (pageHeight - gap) + bottomInset - topInset) / 2f + DUO_CAPPED_ORIGIN_DROP_DP, height - homeBottomSpace - (pageHeight - gap))
         else (height - (pageHeight - gap) - homeBottomSpace - realExtra) / 2f
     val contentTop = if (p.pageTop && !((duoCapped || duoUpright) && duoSpacing)) 16f else if (duoSpacing && !splitColumns) duoContentTop.coerceAtLeast(16f)
         else ((height - pageHeight - homeBottomSpace) / 2f).coerceIn(16f, maxOf(72f, height * .18f))
