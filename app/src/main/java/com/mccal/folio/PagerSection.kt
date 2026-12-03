@@ -236,7 +236,7 @@ internal fun PagerSection(
     leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
     todayContent: @Composable (Dp, Dp, Modifier) -> Unit,
     scrubberBounds: androidx.compose.ui.geometry.Rect,
-    /** The unfolded library's live blur (27.b.8.6.5): the blur radius in pixels the pages
+    /** The library's live blur (27.b.8.6.5 unfolded; every posture 27.b.8.6.6): the blur radius in pixels the pages
      *  draw themselves at, read in the draw phase, or null where the recorded ground still
      *  covers the whole window. The layer wraps this section's root, outside the pager's own
      *  recorded layer, so the recording the glass samples stays sharp — only the pages on

@@ -30,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -75,7 +77,15 @@ internal fun BoxScope.DockSection(
     dockAwayForToday: Boolean,
     dockStepsAsideForToday: Boolean,
     dockTopShown: Float,
-    dockHeightShown: Float
+    dockHeightShown: Float,
+    /** The library's live blur (27.b.8.6.6): the blur radius in pixels the dock's own layer
+     *  draws itself at while the library's entry travels, read in the draw phase, or null
+     *  where the recorded ground still covers the whole window. The dock is recorded into
+     *  no backdrop, so blurring its own layer feeds back into nothing. The bottom bar
+     *  steps down out of the library's way as it travels; the rail form beside the cover's
+     *  library does not, and this is what keeps it under the library's blur there now that
+     *  the ground keeps to the body's span in every posture. */
+    liveBlurRadius: (() -> Float)? = null
 ) {
     // Background and border without clipping, so Harbor-style magnified icons can grow past the rail.
     // Portrait unfolded (iPhone Duo): a horizontal dock bar centered along the bottom, above the page controls.
@@ -133,6 +143,13 @@ internal fun BoxScope.DockSection(
             // Composite the stationary dock independently of the shared pager layer (not while magnifying: it would clip).
             compositingStrategy = if (state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
                 else androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+            // The library's live blur (27.b.8.6.6), on this same layer: the dock's drawn
+            // glass and apps blur as one field, the way the library ground's blur used to
+            // take them, while the backdrop the glass samples stays sharp in its records.
+            if (liveBlurRadius != null) {
+                val radius = liveBlurRadius()
+                renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Decal) else null
+            }
         }.then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
             effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { Highlight.Default },

@@ -101,7 +101,7 @@ internal fun BoxScope.HomePageStrip(
     entryProgressNow: (Float) -> Float,
     focusLock: FocusLock?,
     launcherActivity: MainActivity,
-    /** The unfolded library's live blur (27.b.8.6.5): the blur radius in pixels the strip
+    /** The library's live blur (27.b.8.6.5 unfolded; every posture 27.b.8.6.6): the blur radius in pixels the strip
      *  draws itself at, read in the draw phase, or null where the recorded ground still
      *  covers the whole window. The strip stands in the open beside the unfolded library,
      *  over the page that now blurs live, so it takes the same blur or it would stay sharp

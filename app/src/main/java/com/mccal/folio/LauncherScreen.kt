@@ -625,27 +625,31 @@ fun LauncherScreen(
         if (!drag.active && widgetSession == null && widgets.pendingPlacement?.page != homePages)
             PagerFeel.guardedEntryProgress(pager.position, homePages - 1) else 0f
     }
-    // Unfolded only (27.b.8.6.5): the library's ground keeps to the library's own column
-    // there, and the Home standing in the open beside it — the wallpaper copy, the pages,
-    // the page strip — blurs itself, live, at the ground's own settled strength (the panel
-    // blur over the same 20 dp the ground's recording is drawn at), rising with the entry
-    // exactly as the ground's blur and alpha rise over the column. A layer blurring its own
-    // rendering is the one live blur there is; blurring a neighbour takes a recording, and
-    // the recording is what made the page beside the library a sample that could step
-    // larger as it took the live page's place. Read in the draw phase by the layers that
+    // Every posture (27.b.8.6.6; the unfolded screen only in 27.b.8.6.5): the library's
+    // ground keeps to the span the library's body stands in, and everything of Home
+    // standing outside that span — the wallpaper copy, the pages, the page strip, the
+    // dock — blurs itself, live, at the ground's own settled strength (the panel blur
+    // over the same 20 dp the ground's recording is drawn at), rising with the entry
+    // exactly as the ground's blur and alpha rise over the body. A layer blurring its own
+    // rendering is the one live blur there is; blurring a neighbour takes a recording,
+    // and the recording is what made the page beside the library a sample that could
+    // step larger as it took the live page's place — and its blur gave out within a
+    // kernel's width of the recorded layer's left edge, where the cover's and the
+    // upright screen's left rim stayed sharp under the library and the recorded field
+    // met the live page at a visible step. Read in the draw phase by the layers that
     // take it, never in composition; zero whenever the pager is not travelling into the
-    // library's page, so Home at rest is untouched, and null (the parameter is simply not
-    // handed over) outside the unfolded posture or on a runtime without render effects,
-    // where the ground still covers the whole window with its recording as before.
+    // library's page, so Home at rest is untouched, and null (the parameter is simply
+    // not handed over) on a runtime without render effects, where the ground still
+    // covers the whole window with its recording as before.
     val liveBlurDensity = LocalDensity.current
     val libraryLiveBlurRadius: () -> Float = {
-        if (expandedWorkspace && isRenderEffectSupported()) {
+        if (isRenderEffectSupported()) {
             val entry = entryProgressNow(0f)
             if (entry > 0f) with(liveBlurDensity) { (state.panelBlur * 20f * entry).dp.toPx() } else 0f
         } else 0f
     }
     val libraryLiveBlur: (() -> Float)? =
-        if (expandedWorkspace && isRenderEffectSupported()) libraryLiveBlurRadius else null
+        if (isRenderEffectSupported()) libraryLiveBlurRadius else null
     // Back never closes the App Library (27.b.8.6.3, Yeonwoo's call): the library is a page of the
     // pager, and the way back is the page swipe that brought it in — the edge-swipe Back that used to
     // close it (a predictive-back handler of its own until this build) is gone, share state and all.
@@ -1157,7 +1161,8 @@ fun LauncherScreen(
                 nativePager = nativePager, entryProgressNow = entryProgressNow, dockScroll = dockScroll,
                 dockShake = dockShake, dockReduceMotion = dockReduceMotion, wide = wide,
                 dockAwayForToday = dockAwayForToday, dockStepsAsideForToday = dockStepsAsideForToday,
-                dockTopShown = dockTopShown, dockHeightShown = dockHeightShown)
+                dockTopShown = dockTopShown, dockHeightShown = dockHeightShown,
+                liveBlurRadius = libraryLiveBlur)
             HomePageStrip(geometry = geometry, preset = preset, state = state, pager = pager,
                 nativePager = nativePager, homePages = homePages, visibleHomePages = visibleHomePages,
                 firstHome = firstHome, discoverMode = discoverMode, inLibrary = inLibrary,

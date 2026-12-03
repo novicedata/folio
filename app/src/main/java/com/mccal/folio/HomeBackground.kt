@@ -34,7 +34,7 @@ internal fun HomeBackground(
     nativePager: PagerState,
     dim: Float,
     removedIcons: RemovedIcons,
-    /** The unfolded library's live blur (27.b.8.6.5): the blur radius in pixels the wallpaper
+    /** The library's live blur (27.b.8.6.5 unfolded; every posture 27.b.8.6.6): the blur radius in pixels the wallpaper
      *  copy draws itself at, read in the draw phase, or null where the recorded ground still
      *  covers the whole window. The layer stands outside the recorded layer, so the recording
      *  the glass samples stays sharp — only the copy on screen blurs, and only while the
