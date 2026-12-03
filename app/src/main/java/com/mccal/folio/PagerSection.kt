@@ -164,7 +164,18 @@ internal class PagerLayout(
     val bottomSpace: Dp,
     val screenCenterShift: Dp,
     val dockUnderControls: Boolean,
-    val dockScroll: ScrollState
+    val dockScroll: ScrollState,
+    /** Whether a page gesture may start at all right now, struck here where every input to it
+     *  lives. The library overlay runs the pager's gesture claim too (it is a sibling of the
+     *  pager's box, not a child — see LibraryOverlay), with this same enablement. */
+    val pagerInputEnabled: Boolean,
+    /** The unfolded workspace's page mapping, when there is one; the overlay's claim maps its
+     *  drags through the same motion as this section's own. */
+    val workspaceMotion: WorkspacePageMotion?,
+    /** The start test this section's own claim runs, handed on for the overlay's claim. */
+    val canStartPagerGesture: (androidx.compose.ui.geometry.Offset) -> Boolean,
+    /** The downward-swipe action this section's own claim runs, handed on for the overlay's. */
+    val onPagerDownwardSwipe: (ShadePanel) -> Unit
 )
 
 @Composable
@@ -282,6 +293,28 @@ internal fun PagerSection(
         widgets.setupStatus == null &&
         widgets.reconfigureWidgetId == null
     val libraryPullZone = with(density) { 40.dp.toPx() }
+    // The library is a page of the pager, so a swipe on it pages like any other turn — since
+    // Back stopped closing it (27.b.8.6.3) that swipe back is the way out, and it has to be
+    // able to start anywhere on the page, not only in the top pull zone that used to be the
+    // one gesture let through the overlay. The shade pull from the library's top edge keeps
+    // its own arbitration in canStartDownwardSwipe below.
+    // Both tests are also handed back in the layout: the library overlay is a sibling of this
+    // box, so a touch on the library never travels this box's hit path and this box's claim
+    // never hears it — the overlay runs the same claim over its own root with these same
+    // tests, or a swipe inside the library pages nothing at all (27.b.8.6.4).
+    val pagerCanStartGesture: (Offset) -> Boolean =
+        { point -> geometry.expanded || homePages < 2 || !state.pageScrub || !scrubberBounds.contains(point + gestureOriginInRoot) }
+    val pagerOnDownwardSwipe: (ShadePanel) -> Unit = { panel ->
+        // The App Library has its own search field, so a pull from its top middle does nothing.
+        if (panel == ShadePanel.SEARCH) {
+            if (!inLibrary) when (state.swipeDownHome) {
+                "SPOTLIGHT" -> launcherActivity.openSpotlight()
+                // Notification Center, or Android's own shade when Folio's panels are off.
+                "NOTIFICATIONS" -> launcherActivity.openSystemShade(ShadePanel.NOTIFICATIONS)
+            }
+        }
+        else launcherActivity.openSystemShade(panel)
+    }
     Box(Modifier.fillMaxSize().onGloballyPositioned {
         gestureOriginInRoot = it.boundsInRoot().topLeft
         gestureOriginInWindow = it.boundsInWindow().topLeft
@@ -312,23 +345,8 @@ internal fun PagerSection(
                     !nativeWidgetConsumesVerticalGesture(launcherRootView, screenPoint)
             }
         },
-        // The library is a page of the pager, so a swipe on it pages like any other turn — since
-        // Back stopped closing it (27.b.8.6.3) that swipe back is the way out, and it has to be
-        // able to start anywhere on the page, not only in the top pull zone that used to be the
-        // one gesture let through the overlay. The shade pull from the library's top edge keeps
-        // its own arbitration in canStartDownwardSwipe above.
-        canStartGesture = { point -> geometry.expanded || homePages < 2 || !state.pageScrub || !scrubberBounds.contains(point + gestureOriginInRoot) },
-        onDownwardSwipe = { panel ->
-            // The App Library has its own search field, so a pull from its top middle does nothing.
-            if (panel == ShadePanel.SEARCH) {
-                if (!inLibrary) when (state.swipeDownHome) {
-                    "SPOTLIGHT" -> launcherActivity.openSpotlight()
-                    // Notification Center, or Android's own shade when Folio's panels are off.
-                    "NOTIFICATIONS" -> launcherActivity.openSystemShade(ShadePanel.NOTIFICATIONS)
-                }
-            }
-            else launcherActivity.openSystemShade(panel)
-        },
+        canStartGesture = pagerCanStartGesture,
+        onDownwardSwipe = pagerOnDownwardSwipe,
         onLeadingOverscroll = if (firstHome == 0 && discoverMode) onDiscover else null,
         // One more pull past the last Home page opens the App Library overlay, on either screen.
         onTrailingOverscroll = { onOpenLibrary() },
@@ -454,5 +472,7 @@ internal fun PagerSection(
     }
     return PagerLayout(contentWidth = contentWidth, contentHeight = contentHeight, windowWidth = windowWidth,
         pagerWidth = pagerWidth, panelWidth = panelWidth, homeStride = homeStride, controlsSpace = controlsSpace, bottomSpace = bottomSpace,
-        screenCenterShift = screenCenterShift, dockUnderControls = dockUnderControls, dockScroll = dockScroll)
+        screenCenterShift = screenCenterShift, dockUnderControls = dockUnderControls, dockScroll = dockScroll,
+        pagerInputEnabled = pagerInputEnabled, workspaceMotion = workspaceMotion,
+        canStartPagerGesture = pagerCanStartGesture, onPagerDownwardSwipe = pagerOnDownwardSwipe)
 }

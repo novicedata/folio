@@ -631,6 +631,14 @@ fun LauncherScreen(
     // The handler below still hears Back while the library stands and simply drops the search's
     // focus, the way a tap on the ground does, so the press is spent there and cannot walk the
     // pager home underneath the open library either.
+    // 27.b.8.6.4: the handler's last branch used to walk the pager back to the first page — a
+    // Home shortcut of its own, not a library close, but it was the branch Back fell through to
+    // whenever the library stood without its open flag set: the pulling window of a drag entry
+    // (the flag is only set on the release that lands there), when the branches above all pass.
+    // The press then still closed the library — to the first page, not the page before it, the
+    // giveaway on device — and the settle fold below finished the close. The shortcut is
+    // deleted outright (Yeonwoo's call): Back at the root now only ever drops the focus, and
+    // nothing in this handler scrolls the pager at all.
     BackHandler(enabled = sheet.isEmpty() && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null) { if (resize.active) resize.stop() else if (drag.active) {
         // Cancelling a carry out of the library goes back to the library: the overlay reopens (or simply
         // stays, if the app never moved and it never closed), and the pager turns back to the library's
@@ -643,7 +651,7 @@ fun LauncherScreen(
         else if (libraryOpen) { focus.clearFocus() }
         // Previewing (Folio isn't the Home app yet): Back on the first page leaves, like any other app.
         else if (!isDefaultHome && pager.currentPage == 0) launcherActivity.moveTaskToBack(true)
-        else { focus.clearFocus(); scope.launch { pager.animateScrollToPage(0) } } }
+        else { focus.clearFocus() } }
     val openDiscover = { if (firstHome > 0) scope.launch { pager.animateScrollToPage(-1) } else if (discoverMode) onDiscover(); Unit }
     // Opening the library turns the pager to its page, on the pager's own spring, as a pull does.
     val openLibrary = { libraryOpen = true; scope.launch { pager.animateScrollToPage(homePages) }; Unit }
@@ -1226,6 +1234,11 @@ fun LauncherScreen(
                 libraryQuery = libraryQuery, onLibraryQueryChange = { libraryQuery = it },
                 onLaunch = onLaunch, onLaunchFrom = onLaunchFrom,
                 onActions = { overlays.menu = it.id }, drag = drag, pager = pager,
+                pageGestures = pageGestures, pagerInputEnabled = pagerLayout.pagerInputEnabled,
+                workspaceMotion = pagerLayout.workspaceMotion,
+                canStartGesture = pagerLayout.canStartPagerGesture,
+                onDownwardSwipe = pagerLayout.onPagerDownwardSwipe,
+                onOpenLibrary = openLibrary,
                 libraryPlace = libraryPlace,
                 onCarryStart = {
                     focus.clearFocus(); keyboard?.hide(); haptic.perform(FolioHaptic.PickedUp)

@@ -47,8 +47,9 @@ import com.kyant.backdrop.isRenderEffectSupported
 // The App Library overlay, cut out of LauncherScreen's one large composition (section split S3): the blurred
 // ground over Home and the library body standing in it, in every posture. Its coming and going are the
 // pager's own: the caller hands it the open flag, the pulling flag and the stride one page turn travels,
-// and the ground and the body ride the pager's travel into the library's page and back out of it — no
-// settling spring, fade or slide of their own (27.b.8.6.2).
+// and the body rides the pager's travel into the library's page and back out of it — no settling spring,
+// fade or slide of its own (27.b.8.6.2). The ground is pinned to the window and only deepens with the
+// travel (27.b.8.6.4, at the ground itself).
 @Composable
 internal fun LibraryOverlay(
     state: LauncherState,
@@ -64,6 +65,20 @@ internal fun LibraryOverlay(
     onActions: (AppEntry) -> Unit,
     drag: HomeDragState,
     pager: LauncherPager,
+    /** The pager's gesture limits, shared with the pager section's own claim: this overlay is a
+     *  sibling of the pager's box in the root, not a child of it, so a touch on the library is
+     *  never on that box's hit path and its claim never hears the touch at all — until this
+     *  build the library could not be paged out of by swipe, only by the rail's chevron or a
+     *  carry. The overlay therefore runs the same claim over its own root, on the same pager
+     *  and the same limits, with the pager section's own enablement and start test handed in
+     *  below; the two claims can never drive at once, as a pointer lands on one path or the
+     *  other, never both (27.b.8.6.4). */
+    pageGestures: PageGestureLimits,
+    pagerInputEnabled: Boolean,
+    workspaceMotion: WorkspacePageMotion?,
+    canStartGesture: (androidx.compose.ui.geometry.Offset) -> Boolean,
+    onDownwardSwipe: (ShadePanel) -> Unit,
+    onOpenLibrary: () -> Unit,
     libraryPlace: LibraryPlace,
     onCarryStart: ((AppEntry) -> Unit)?,
     onCarryFinish: (Boolean) -> Unit,
@@ -146,7 +161,23 @@ internal fun LibraryOverlay(
             .semantics { stateDescription = launcherActivity.getString(R.string.all_apps)
                 // Polite: TalkBack says the library is showing, without cutting off what it was reading.
                 liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
-            .testTag("library-page")) {
+            .testTag("library-page")
+            // The pager's own gesture claim, run over the overlay's root (see pageGestures
+            // above): a horizontal swipe anywhere on the library — ground, boxes, list —
+            // turns the pager back to the last Home page on the pager's own spring, the way
+            // the same swipe turns any page. The claim only hears the touch in the initial
+            // pass and consumes nothing before the axis is struck, so taps still land on the
+            // tiles, a vertical drag still scrolls the list, and a hold still picks an app
+            // up; a downward pull is the shade's only from the window's top strip, as the
+            // pager section's own in-library arbitration has it, and lower down it is the
+            // list's. A release that lands on the library's own page is an entry completed,
+            // however the finger arrived there.
+            .onePageGestures(pager.state, pageGestures, motion = workspaceMotion,
+                enabled = pagerInputEnabled,
+                canStartDownwardSwipe = { point -> point.y < with(density) { 40.dp.toPx() } },
+                canStartGesture = canStartGesture,
+                onDownwardSwipe = onDownwardSwipe,
+                onTrailingOverscroll = onOpenLibrary)) {
             // The blurred ground, recorded as a layer so the library's own glass elements
             // (the category boxes, the search pill) refract this field — already blurred,
             // as the Duo's do — instead of the sharp Home underneath it.
@@ -179,24 +210,31 @@ internal fun LibraryOverlay(
                 // in behind it. The layer has to wrap the backdrop draw itself (inside
                 // the recording, outside the draw): after the draw it scaled only the
                 // empty content and the rim survived a whole build (27.b.2.3.3, measured
-                // on device). While the page is still travelling the stretch is off,
-                // though (27.b.8.6.3): at 1.05 the blurred copies of Home's icons sit
-                // five percent larger than the live icons sliding out beside them, and
-                // that step along the ground's leading edge read as a band between the
-                // pages. Drawn at the recording's own scale the blurred field aligns
-                // with the live page at the seam, and the stretch fades back in over
-                // the last tenth of the travel, when the ground covers the window and
-                // only its edges matter.
-                // The ground rides the pager's travel as the page's own ground: one
-                // stride out while the pager rests on the last Home page, in place when
-                // it seats on the library's page. Its blur itself stays at the one
-                // constant strength.
+                // on device). While the page is still travelling the stretch is off and
+                // fades back in over the last tenth of the travel (27.b.8.6.3).
+                // The ground itself no longer rides the pager's travel (27.b.8.6.4): it
+                // used to slide in as a bounded slab, one stride out while the pager
+                // rested on the last Home page, and its leading edge — the backdrop
+                // layer's own edge, which draws a bright fringe a couple of pixels wide
+                // that stands clear of the field on both sides of it in the device
+                // frames — swept across the window with it and read as a band between
+                // the pages. The overscan above only ever parked that edge off-screen
+                // once the ground had arrived. Pinned to the window instead, the
+                // ground's edges stay where the overscan put them, outside the screen,
+                // for the whole travel; what changes as the pager turns is the blur
+                // itself, deepening from nothing to its full strength with the entry,
+                // and the ground's alpha with it, so at the travel's start the ground
+                // is a clear copy of the Home beneath it and no seam can stand
+                // anywhere. The settled strength is the same constant it always was —
+                // only the travel ramps it. The library's elements keep their shared
+                // glass recipe (the pill, the boxes, the clear button); the ground
+                // never took it — no lens, no highlight, no edge, only this blur.
                 .graphicsLayer { val entry = entryProgressNow(110.dp.toPx())
                     val stretch = 1f + .05f * ((entry - .9f) / .1f).coerceIn(0f, 1f)
                     scaleX = stretch; scaleY = stretch
-                    translationX = (1f - entry) * entryStride.toPx() }
+                    alpha = entry }
                 .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
-                effects = { blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
+                effects = { blur(with(density) { (state.panelBlur * 20 * entryProgressNow(110.dp.toPx())).dp.toPx() }) })
                 // No render effects on this runtime: a plain dim stands in for the blur.
                 else Modifier.background(Color.Black.copy(alpha = .45f)))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
