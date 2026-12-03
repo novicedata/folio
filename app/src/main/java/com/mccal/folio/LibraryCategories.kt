@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.graphicsLayer
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.shadow.Shadow as BackdropShadow
@@ -136,9 +137,14 @@ internal fun libraryBoxSpec(screen: LayoutScreen): LibraryBoxSpec = when (screen
 @Composable
 internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifier, labelColor: Color = Color.White,
     drag: HomeDragState? = null, page: Int? = null, scope: String? = null,
-    /** The library overlay's blurred ground: over it the box is real glass, refracting the field
-     *  with the shared recipe, as the Duo's boxes do. Null keeps the flat card fill. */
+    /** Home's own backdrop, sharp: over it the box is real glass, refracting the field with
+     *  the shared recipe over the field blur below, as the Duo's boxes do. Null keeps the
+     *  flat card fill. */
     backdrop: Backdrop? = null,
+    /** The field blur under the shared recipe, in pixels, read in the draw phase, where the
+     *  backdrop handed over is Home's sharp field rather than a pre-blurred ground — the
+     *  library's boxes since the ground became a tint (27.b.8.6.7). Null lays none. */
+    backdropBlurRadius: (() -> Float)? = null,
     /** The box's measures for the window's screen (see [LibraryBoxSpec]); the cover's by default. */
     spec: LibraryBoxSpec = libraryBoxSpec(LayoutScreen.COVER),
     onLaunch: (AppEntry) -> Unit, onOpen: () -> Unit) {
@@ -152,7 +158,8 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
         val boxShape = RoundedCornerShape(percent = 15)
         BoxWithConstraints(Modifier.widthIn(max = spec.boxMax ?: Dp.Unspecified).fillMaxWidth().aspectRatio(1f)
             .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { boxShape },
-                effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
+                    folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                 highlight = { Highlight.Default },
                 shadow = { BackdropShadow.Default },
                 onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
@@ -216,7 +223,7 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
         }
         // iOS sets a category's title on two lines ("Productivity & Finan..." was cut at one, 27 Oct sweep F08); two 12 sp lines still fit the 48 dp target.
         Text(title, color = labelColor, fontSize = FolioType.GROUP_LABEL.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            // Over the blurred ground the Duo's white titles carry the same soft shadow Home's labels do;
+            // Over the library's field the Duo's white titles carry the same soft shadow Home's labels do;
             // on a panel there is no ground to read against, so the flat card keeps none.
             style = TextStyle(shadow = if (backdrop != null) HomeInk(dark = false).labelShadow else null),
             // The label's rest above it stands its ink at the Duo's distance under

@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.shadow.Shadow as BackdropShadow
@@ -116,12 +117,16 @@ internal fun IosSlider(value: Float, onValueChange: (Float) -> Unit, valueRange:
 @Composable
 internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
     fieldModifier: Modifier = Modifier, ink: Color = Color.White, onSearch: (() -> Unit)? = null,
-    /** The App Library overlay's blurred ground: over it the field is the Duo's full glass capsule,
+    /** The App Library overlay's field: over it the field is the Duo's full glass capsule,
      *  its icon and placeholder centred as one group until typing starts. Null keeps the flat field. */
-    backdrop: Backdrop? = null) {
+    backdrop: Backdrop? = null,
+    /** The field blur under the shared recipe, in pixels, read in the draw phase, where the
+     *  backdrop handed over is Home's sharp field rather than a pre-blurred ground — the App
+     *  Library's elements since the ground became a tint (27.b.8.6.7). Null lays none. */
+    backdropBlurRadius: (() -> Float)? = null) {
     // 40 dp at the normal text size, taller only when larger text needs it (A11Y-12). The row is as tall as its
     // content (IntrinsicSize.Min), so the clear button's fillMaxHeight fills the field, not the space around it.
-    // Over the library's blurred ground (a backdrop is passed) the field is the Duo's taller capsule: its
+    // Over the library's field (a backdrop is passed) the field is the Duo's taller capsule: its
     // measure there is about 50 dp, against the flat field's 40 (device sweep, 2026-12-01).
     val glassRecipe = rememberGlassRecipe()
     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
@@ -131,7 +136,8 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
     Box(modifier) {
     Row(Modifier.fillMaxWidth()
         .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { fieldShape },
-            effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+            effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
+                folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { Highlight.Default },
             shadow = { BackdropShadow.Default },
             onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })

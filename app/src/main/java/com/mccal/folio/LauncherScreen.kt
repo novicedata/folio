@@ -625,12 +625,12 @@ fun LauncherScreen(
         if (!drag.active && widgetSession == null && widgets.pendingPlacement?.page != homePages)
             PagerFeel.guardedEntryProgress(pager.position, homePages - 1) else 0f
     }
-    // Every posture (27.b.8.6.6; the unfolded screen only in 27.b.8.6.5): the library's
-    // ground keeps to the span the library's body stands in, and everything of Home
-    // standing outside that span — the wallpaper copy, the pages, the page strip, the
-    // dock — blurs itself, live, at the ground's own settled strength (the panel blur
-    // over the same 20 dp the ground's recording is drawn at), rising with the entry
-    // exactly as the ground's blur and alpha rise over the body. A layer blurring its own
+    // Every posture (27.b.8.6.6; the unfolded screen only in 27.b.8.6.5; the whole
+    // window since 27.b.8.6.7, whose ground is a frost tint and blurs nothing):
+    // everything of Home under the library — the wallpaper copy, the pages, the page
+    // strip, the dock — blurs itself, live, at the ground's own settled strength (the
+    // panel blur over the same 20 dp the ground's recording was drawn at), rising with
+    // the entry exactly as the ground's tint and alpha rise over the body. A layer blurring its own
     // rendering is the one live blur there is; blurring a neighbour takes a recording,
     // and the recording is what made the page beside the library a sample that could
     // step larger as it took the live page's place — and its blur gave out within a
@@ -640,7 +640,7 @@ fun LauncherScreen(
     // take it, never in composition; zero whenever the pager is not travelling into the
     // library's page, so Home at rest is untouched, and null (the parameter is simply
     // not handed over) on a runtime without render effects, where the ground still
-    // covers the whole window with its recording as before.
+    // covers the whole window with its plain dim as before.
     val liveBlurDensity = LocalDensity.current
     val libraryLiveBlurRadius: () -> Float = {
         if (isRenderEffectSupported()) {

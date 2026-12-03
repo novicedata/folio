@@ -13,6 +13,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -76,8 +77,9 @@ internal fun AppLibrary(
     /** A fixed category column count, where the layout asks for one (the unfolded overlay's right-hand
      *  column runs two across, however wide the window is); null sizes the columns from the width. */
     columnCount: Int? = null,
-    /** The overlay's blurred ground, recorded as a layer: the category boxes and the search pill
-     *  refract it with the shared glass recipe. Null keeps their flat fills (the sheet, previews). */
+    /** Home's own backdrop, sharp: over the overlay the category boxes and the search pill
+     *  refract it with the shared glass recipe, over the field blur below. Null keeps their
+     *  flat fills (the sheet, previews). */
     backdrop: com.kyant.backdrop.Backdrop? = null,
     /** The overlay's vertical frame — the window's insets plus the room Home's controls take at the
      *  bottom. The body spans the full window, so the list runs edge to edge and only its resting
@@ -88,6 +90,13 @@ internal fun AppLibrary(
      *  search field's own bottom padding — the Duo leaves about 29 dp there upright and about 35 on the
      *  cover (device sweep, 2026-12-01). Zero outside the overlay. */
     headerGap: androidx.compose.ui.unit.Dp = 0.dp,
+    /** The overlay only: the field blur the glass elements lay under their shared recipe, in
+     *  pixels, read in the draw phase (27.b.8.6.7). While the library's ground was a recording
+     *  it drew this blur into the field the elements sampled; the ground is a frost tint now
+     *  and blurs nothing, so the elements lay the blur themselves, at the ground's own old
+     *  strength — the radius the entry gives the live blur everywhere else. Null outside the
+     *  overlay. */
+    backdropBlurRadius: (() -> Float)? = null,
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
@@ -249,6 +258,7 @@ internal fun AppLibrary(
             else Row(verticalAlignment = Alignment.CenterVertically) {
                 IosSearchField(query, onQuery, stringResource(R.string.app_library), Modifier.weight(1f).padding(vertical = FolioSpace.MEDIUM.dp),
                     backdrop = if (overlay) backdrop else null,
+                    backdropBlurRadius = if (overlay) backdropBlurRadius else null,
                     fieldModifier = Modifier.focusRequester(searchFocus).onFocusChanged { if (it.isFocused) searchMode = true }.testTag("library-search"),
                     ink = if (overlay) Color.White else ink, onSearch = {
                         if (query.isNotBlank()) openEnterSearch(context, state, query)
@@ -262,7 +272,8 @@ internal fun AppLibrary(
                     Box(Modifier.padding(start = FolioSpace.SMALL.dp).size(50.dp)
                         .then(if (overlay && backdrop != null && com.kyant.backdrop.isRenderEffectSupported())
                             Modifier.drawBackdrop(backdrop, shape = { androidx.compose.foundation.shape.CircleShape },
-                                effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                                effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
+                                    folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                                 highlight = { com.kyant.backdrop.highlight.Highlight.Default },
                                 shadow = { com.kyant.backdrop.shadow.Shadow.Default },
                                 onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
@@ -299,7 +310,7 @@ internal fun AppLibrary(
                         // at 40 on the cover and upright and 50 in the wide layout.
                         Row(Modifier.fillMaxWidth().padding(bottom = boxSpec.labelZoneBottom), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             row.forEach { (cat, apps) ->
-                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = if (overlay) Color.White else ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, spec = boxSpec, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
+                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = if (overlay) Color.White else ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, backdropBlurRadius = if (overlay) backdropBlurRadius else null, spec = boxSpec, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
                             }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }

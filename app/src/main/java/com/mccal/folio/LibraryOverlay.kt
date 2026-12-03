@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -39,32 +38,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
 
-/** The library ground's clip (27.b.8.6.5 unfolded; every posture 27.b.8.6.6): the span of
- *  the window the library's body stands in, handed in as the span's left and right edges
- *  in dp from the window's left, at the window's full height. The ground draws only
- *  inside the span; outside it, what stands there blurs itself, live, at the ground's
- *  own strength (LauncherScreen's live blur), so the whole field under the library is
- *  one blur by one measure — the recorded field's blur gave out within a kernel's width
- *  of the recorded layer's left edge, which is where the cover's and the upright
- *  screen's left rim stayed sharp under the library and where the recorded field met
- *  the rest at a visible step. The clip stands outside the ground's recording, so the
- *  recorded layer the body's glass samples keeps the whole field exactly as before;
- *  only the screen draw is kept to the span. */
-private class LibraryBodyClip(private val leftDp: Float, private val rightDp: Float) : androidx.compose.ui.graphics.Shape {
-    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: Density): androidx.compose.ui.graphics.Outline {
-        val left = with(density) { leftDp.dp.toPx() }.coerceIn(0f, size.width)
-        val right = with(density) { rightDp.dp.toPx() }.coerceIn(left, size.width)
-        return androidx.compose.ui.graphics.Outline.Rectangle(androidx.compose.ui.geometry.Rect(left, 0f, right, size.height))
-    }
-}
-
-// The App Library overlay, cut out of LauncherScreen's one large composition (section split S3): the blurred
+// The App Library overlay, cut out of LauncherScreen's one large composition (section split S3): the frost
 // ground over Home and the library body standing in it, in every posture. Its coming and going are the
 // pager's own: the caller hands it the open flag, the pulling flag and the stride one page turn travels,
 // and the body rides the pager's travel into the library's page and back out of it — no settling spring,
@@ -116,8 +92,9 @@ internal fun LibraryOverlay(
     // The App Library over Home (overlay stage 2, every posture): the last child of Home's box, so
     // it covers the rail, the dock and the page controls — nothing of Home stays sharp above the blur,
     // and the status capsule can no longer collide with the library the way the centred page did.
-    // Home itself blurs: the recorded layer the rail and the dock already sample, at the panel blur
-    // the other overlays use. The library's own elements — its search pill and category cards —
+    // Home itself blurs, live: every layer under the library blurs its own rendering at the
+    // panel blur (LauncherScreen's live blur), and the ground over it is a frost tint only
+    // (27.b.8.6.7). The library's own elements — its search pill and category cards —
     // carry the glass and float on the blur, as in iOS's App Library. Unfolded, the library is no
     // longer a pane of the workspace: the same overlay stands over both Home pages, its content
     // kept to a column on the right half of the screen, two categories across, the left half left
@@ -204,110 +181,49 @@ internal fun LibraryOverlay(
                 // the list or dropped them as taken, so only a swipe begun on the empty
                 // ground (the cover's wide margin) ever turned the page back.
                 patientAxis = true)) {
-            // The blurred ground, recorded as a layer so the library's own glass elements
-            // (the category boxes, the search pill) refract this field — already blurred,
-            // as the Duo's do — instead of the sharp Home underneath it.
-            val libraryBackdrop = rememberLayerBackdrop()
             // The postures the Duo's library was swept in (2026-12-01): the cover's column
             // keeps to the left with the status ring's strip left empty on the right, the
             // wide layouts gather right, and the upright inner screen centres its column.
             val libraryCoverPosture = !geometry.expanded && !geometry.splitColumns && windowWidth < 600.dp
-            // The span of the window the ground draws in (27.b.8.6.6): the library body's
-            // own span in every posture — unfolded, the end column the body's CenterEnd
-            // alignment takes; on the cover, from the window's left edge over the body's
-            // column (its inset, the 16 dp edge margin, the 4 dp the Duo's column starts
-            // in by, its 337 dp, the far margin, and a breath of field past it); upright,
-            // the centred column of four app columns with its two edge margins and the
-            // same breath on both sides, centred where the body centres — in the inset
-            // container, under the one upright shift. Split columns take the whole
-            // window as their body and keep the whole ground, and on a runtime without
-            // render effects there is no live blur outside the span to meet, so the
-            // ground covers the window as it always has.
-            val groundClip = if (isRenderEffectSupported() && !geometry.splitColumns) Modifier.clip(when {
-                geometry.expanded -> LibraryBodyClip(
-                    windowWidth.value * (1f - EXPANDED_LIBRARY_COLUMN_FRACTION), windowWidth.value)
-                libraryCoverPosture -> LibraryBodyClip(0f,
-                    libraryPadStart.value + 16f + 4f + 337f + 16f + 12f)
-                else -> {
-                    val bodySpan = 4f * geometry.cellWidth + 32f
-                    val bodyLeft = libraryPadStart.value +
-                        (windowWidth.value - libraryPadStart.value - libraryPadEnd.value - bodySpan) / 2f +
-                        screenCenterShift.value
-                    LibraryBodyClip((bodyLeft - 12f).coerceAtLeast(0f),
-                        (bodyLeft + bodySpan + 12f).coerceAtMost(windowWidth.value))
-                }
-            }) else Modifier
+            // The ground's frost (27.b.8.6.7): the palette glass at the recipe's own tint
+            // strength — the frost the library's elements themselves wear — read here in
+            // the body, the way every composable read in this file is taken.
+            val libraryGlassRecipe = rememberGlassRecipe()
+            val libraryGroundTint = Glass
             // A tap on the blur, anywhere the library's elements are not, goes nowhere:
             // the library is a page of the pager now, and a page does not dismiss itself
             // when its empty ground is tapped — the page swipe back is how it closes
             // (27.b.8.6.3: Back no longer closes it either). The tap is still taken here,
             // so it cannot land on the Home beneath the blur, and it still puts the
             // search's focus down, as a tap outside a field does.
-            // The Duo's ground never brightens: the slight darkening measured there is
-            // what the blur itself does to a bright scene, so the ground takes no vibrancy
-            // — that lift belongs to the glass elements — and no added shade (2026-12-01).
+            // The ground (27.b.8.6.7): a frost tint and nothing else, over the whole
+            // window. The recorded ground is gone from the screen altogether — it drew
+            // Home's recorded field blurred inside the body's span while everything
+            // outside the span blurred itself live, and the two blurs never matched:
+            // a step stood where they met beside the unfolded library's page, beside
+            // the cover's rail dock and at the upright body's edges, and the recorded
+            // draw's settled stretch (a twentieth past its size, kept after landing to
+            // push the blur's weak rim off the screen) pulled the field below the
+            // window's centre down with it, so the background sat lower than the
+            // wallpaper it copied. Now every span of the field under the library is
+            // the one live blur (LauncherScreen's, at the panel strength over the same
+            // 20 dp), and this ground only lays the library's frost over it — the
+            // palette glass at the recipe's tint strength, the frost the elements
+            // themselves wear — deepening with the entry on the alpha ramp the ground
+            // has always had. A uniform tint has no span, no scale and no edge, so
+            // there is no boundary left for a step to stand on and nothing that can
+            // pull the field out of place. The Duo's ground never brightens: the
+            // slight darkening measured there is what the blur itself does to a bright
+            // scene, so the ground takes no vibrancy — that lift belongs to the glass
+            // elements — and no added shade past this frost (2026-12-01). The library's
+            // elements keep their shared glass recipe (the pill, the boxes, the clear
+            // button); they sample Home's own backdrop now and lay this ground's old
+            // blur under the recipe themselves (AppLibrary's backdropBlurRadius), so
+            // what they refract is the field they always showed.
             Box(Modifier.fillMaxSize()
-                // The ground keeps to the span the library's body stands in, in every
-                // posture (27.b.8.6.5 unfolded; 27.b.8.6.6 all — the span is struck
-                // above, with the postures). What stands outside the span used to be this
-                // ground's recorded sample: unfolded, drawn stretched a twentieth past
-                // its live size, so at the moment the travel landed and the recording
-                // took the live page's place, the page's icons stepped larger and
-                // outward; and on the cover and the upright screen the recording's blur
-                // gave out within a kernel's width of its left edge, so the screen's
-                // left rim stayed sharp under the library and a step stood where the
-                // recorded field met the rest. What stands there now stays live and
-                // blurs itself (LauncherScreen's live blur, at this ground's own
-                // strength), and the ground draws only where the library's body stands,
-                // where its recorded field is still what the body's glass refracts. The
-                // clip stands outside the recording, so the recorded layer keeps the
-                // whole field and the glass samples it exactly as before; only the
-                // screen draw is kept to the span. On runtimes without render effects
-                // the ground still covers the window as it always has.
-                .then(groundClip)
-                // Overscanned past the window's edges: the recorded Home backdrop falls a
-                // few dp short of the physical edges on some sides, and where the blur has
-                // nothing to draw, the sharp Home shows through as a rim.
-                .layout { measurable, constraints ->
-                    val rim = with(libraryDensity) { 16.dp.roundToPx() }
-                    val placeable = measurable.measure(constraints.copy(
-                        minWidth = constraints.maxWidth + rim * 2, maxWidth = constraints.maxWidth + rim * 2,
-                        minHeight = constraints.maxHeight + rim * 2, maxHeight = constraints.maxHeight + rim * 2))
-                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-rim, -rim) }
-                }
-                .layerBackdrop(libraryBackdrop)
-                // Stretched a touch past the window once it covers it: the backdrop blur
-                // loses strength within a kernel's width of the recorded layer's edge,
-                // which read as a sharp rim of wallpaper at the screen's edges; the
-                // stretch pushes that falloff off-screen and pulls fully blurred field
-                // in behind it. The layer has to wrap the backdrop draw itself (inside
-                // the recording, outside the draw): after the draw it scaled only the
-                // empty content and the rim survived a whole build (27.b.2.3.3, measured
-                // on device). While the page is still travelling the stretch is off and
-                // fades back in over the last tenth of the travel (27.b.8.6.3).
-                // The ground itself no longer rides the pager's travel (27.b.8.6.4): it
-                // used to slide in as a bounded slab, one stride out while the pager
-                // rested on the last Home page, and its leading edge — the backdrop
-                // layer's own edge, which draws a bright fringe a couple of pixels wide
-                // that stands clear of the field on both sides of it in the device
-                // frames — swept across the window with it and read as a band between
-                // the pages. The overscan above only ever parked that edge off-screen
-                // once the ground had arrived. Pinned to the window instead, the
-                // ground's edges stay where the overscan put them, outside the screen,
-                // for the whole travel; what changes as the pager turns is the blur
-                // itself, deepening from nothing to its full strength with the entry,
-                // and the ground's alpha with it, so at the travel's start the ground
-                // is a clear copy of the Home beneath it and no seam can stand
-                // anywhere. The settled strength is the same constant it always was —
-                // only the travel ramps it. The library's elements keep their shared
-                // glass recipe (the pill, the boxes, the clear button); the ground
-                // never took it — no lens, no highlight, no edge, only this blur.
-                .graphicsLayer { val entry = entryProgressNow(110.dp.toPx())
-                    val stretch = 1f + .05f * ((entry - .9f) / .1f).coerceIn(0f, 1f)
-                    scaleX = stretch; scaleY = stretch
-                    alpha = entry }
-                .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
-                effects = { blur(with(density) { (state.panelBlur * 20 * entryProgressNow(110.dp.toPx())).dp.toPx() }) })
+                .graphicsLayer { alpha = entryProgressNow(110.dp.toPx()) }
+                .then(if (isRenderEffectSupported()) Modifier.background(
+                    libraryGroundTint.copy(alpha = libraryGlassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA))
                 // No render effects on this runtime: a plain dim stands in for the blur.
                 else Modifier.background(Color.Black.copy(alpha = .45f)))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -324,7 +240,7 @@ internal fun LibraryOverlay(
             // Unfolded and split keep the full-bleed root itself as their frame.
             Box(Modifier.fillMaxSize().then(if (!geometry.expanded && !geometry.splitColumns)
                 Modifier.padding(start = libraryPadStart, end = libraryPadEnd) else Modifier)) {
-            // (The cover posture is struck above, with the ground's span.)
+            // (The cover posture is struck above, with the ground's frost.)
             val libraryWidePosture = geometry.expanded || geometry.splitColumns
             AppLibrary(state, libraryQuery, onLibraryQueryChange, onLaunch, model::setPinned,
                 onActions = onActions, modifier = (if (geometry.expanded)
@@ -391,7 +307,11 @@ internal fun LibraryOverlay(
                 homeRootOnScreen = { val at = IntArray(2); homeView.getLocationOnScreen(at)
                     androidx.compose.ui.geometry.Offset(at[0].toFloat(), at[1].toFloat()) },
                 dragScope = LIBRARY_OVERLAY_SCOPE,
-                backdrop = libraryBackdrop,
+                // Home's own backdrop, sharp: the elements lay the ground's old blur
+                // under their recipe themselves now (27.b.8.6.7), at the ground's own
+                // strength, read in their draw phase as the ground read it in its own.
+                backdrop = homeBackdrop,
+                backdropBlurRadius = { with(density) { (state.panelBlur * 20 * entryProgressNow(0f)).dp.toPx() } },
                 // Two categories across in every posture, however wide the window measures
                 // (the Duo's upright library runs two across too, not the width's own count).
                 columnCount = 2,
