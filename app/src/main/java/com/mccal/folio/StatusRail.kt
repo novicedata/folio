@@ -24,8 +24,6 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.core.Animatable
@@ -52,8 +50,15 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
@@ -214,33 +219,103 @@ internal fun folioRimAlpha(backdropLuma: Float): Float {
 }
 
 /**
- * The shared rim for Folio's glass (27.b.8.7.2): a bright line on the top and bottom edges only — the kyant
- * highlight's light turned to face straight down, so the side edges take none of it — laid over the dip
- * ([folioGlassDip]) inside the sides. Its strength is not fixed: it is set from the tone of the wallpaper copy
- * the glass stands over, measured once when that copy lands (see [SystemWallpaperCache.toneFor]), and falls
- * back to the tone Android shares when no copy is in hand, so a dark ground gets a dimmer line than a bright
- * one, the way the Duo's own glass behaves. Nothing is sampled per frame for it.
+ * The luma of the ground the shared glass stands over, from the wallpaper copy's own measure when one is in
+ * hand (see [SystemWallpaperCache.toneFor]) and the tone Android shares otherwise. The rim's strength and the
+ * trim's apex light both read it; nothing is sampled per frame for it.
  */
 @Composable
-internal fun rememberFolioRimHighlight(): Highlight {
+internal fun rememberBackdropLuma(): Float {
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val aspect = configuration.screenWidthDp.toFloat() / configuration.screenHeightDp.coerceAtLeast(1)
     val tone = LocalWallpaperTone.current
-    val luma = SystemWallpaperCache.toneFor(aspect) ?: tone.primary?.let { argb ->
+    return SystemWallpaperCache.toneFor(aspect) ?: tone.primary?.let { argb ->
         (.299f * ((argb shr 16) and 0xFF) + .587f * ((argb shr 8) and 0xFF) + .114f * (argb and 0xFF)) / 255f
     } ?: if (tone.prefersDarkText) .75f else .25f
+}
+
+/**
+ * The shared rim for Folio's glass (27.b.8.7.2): a bright line on the top and bottom edges only — the kyant
+ * highlight's light turned to face straight down, so the side edges take none of it. Its strength is not
+ * fixed: it is set from the tone of the wallpaper copy the glass stands over, measured once when that copy
+ * lands, so a dark ground gets a dimmer line than a bright one, the way the Duo's own glass behaves. The
+ * falloff is tightened in 27.b.8.7.3: sampled around a Duo pill's cap, the light's excess over the interior
+ * falls to about two fifths by 45 degrees and nearly nothing by 75 — a cubic falloff (3) against the stock
+ * linear one (1), whose shader spread (one and a half times the corner radius) otherwise carries the line
+ * halfway down the sides.
+ */
+@Composable
+internal fun rememberFolioRimHighlight(): Highlight {
     return Highlight(
         width = 1.5.dp,
         blurRadius = .5.dp,
-        alpha = folioRimAlpha(luma),
-        style = HighlightStyle.Default(color = Color.White, blendMode = BlendMode.Plus, angle = 90f, falloff = 1f),
+        alpha = folioRimAlpha(rememberBackdropLuma()),
+        style = HighlightStyle.Default(color = Color.White, blendMode = BlendMode.Plus, angle = 90f, falloff = 3f),
     )
 }
 
-/** The dip inside the glass's side edges: no light stands there on the Duo, a shallow darkening does. */
-internal fun folioGlassDip(): InnerShadow = InnerShadow(
-    radius = 1.5.dp, offset = androidx.compose.ui.unit.DpOffset.Zero, color = Color.Black, alpha = .35f,
-    blendMode = BlendMode.SrcOver)
+/**
+ * The edge the Duo's glass wears, drawn on the glass itself (27.b.8.7.3), clipped to the element's own
+ * silhouette so nothing of it can ever stand outside the shape: a dark line seated on the boundary — about
+ * three quarters of a point of it inside, down to roughly three fifths of the ground's own brightness on the
+ * Duo (a black at .38, deeper at .45 on the rail, whose long edges dip to about .54) — and, over it on the
+ * top and bottom edges, the bright band's light spreading inward, about a sixth of white at the edge easing
+ * to nothing over seven and a half points, on both edges alike (the top one reads on the Duo's captures
+ * whose ground above the box is dark; on bright grounds it hides in the glare, as the spike does).
+ *
+ * The rail's ends are not the bar's edges, though (the rim spec's rail re-measure): the long sides take the
+ * dark line alone, and each short end takes its light as a shallow pool centred on the end's midpoint, about
+ * two and a half points in from the boundary and some seventeen points to either side — the top end at the
+ * rim's own strength and a third again, the bottom at about half of that, the two ends' measured excesses
+ * over their interiors standing in about that ratio. [rail] asks for that cut; the bottom bar keeps the
+ * straight top-and-bottom glow.
+ *
+ * This replaces two stock pieces the glass used to take. The library's drop shadow (Shadow.Default: a 24 dp
+ * blur at a tenth of black, offset down) is not the Duo's at all — the Duo drops no shadow — and it is drawn
+ * outside the silhouette, so at a corner the two edges' haloes met and the glass read as squared off in a
+ * dark patch (the mark at the rail's top corner). And the inner shadow that was meant to lay the side dip
+ * never drew at all: the library's node fills the shape and clears a copy shifted by its offset, so at a
+ * zero offset the two cancel exactly. Both are gone from every glass site; this trim is the edge now.
+ */
+@Composable
+internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false): Modifier {
+    val rimAlpha = folioRimAlpha(rememberBackdropLuma())
+    return drawWithContent {
+        drawContent()
+        val path = when (val outline = shape.createOutline(size, layoutDirection, this)) {
+            is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
+            is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
+            is Outline.Generic -> outline.path
+        }
+        clipPath(path) {
+            // The dark line, centred on the boundary so the clip keeps its inside half: three quarters of
+            // a point of it, the stroke a point and a half wide.
+            drawPath(path, Color.Black, alpha = if (rail) .45f else .38f, style = Stroke(width = 1.5.dp.toPx()))
+            if (rail) {
+                folioApexGlow(size.width / 2f, 2.5.dp.toPx(), rimAlpha * 1.3f)
+                folioApexGlow(size.width / 2f, size.height - 2.5.dp.toPx(), rimAlpha * .65f)
+            } else {
+                val glow = 7.5.dp.toPx()
+                val fade = Color.White.copy(alpha = .16f)
+                drawRect(Brush.verticalGradient(listOf(fade, Color.Transparent), startY = 0f, endY = glow),
+                    topLeft = Offset.Zero, size = Size(size.width, glow), blendMode = BlendMode.Plus)
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, fade), startY = size.height - glow, endY = size.height),
+                    topLeft = Offset(0f, size.height - glow), size = Size(size.width, glow), blendMode = BlendMode.Plus)
+            }
+        }
+    }
+}
+
+/** One end of the rail's light: a shallow elliptical pool, seventeen points wide and four and a half deep. */
+private fun DrawScope.folioApexGlow(cx: Float, cy: Float, alpha: Float) {
+    if (alpha <= 0f) return
+    val rx = 17.dp.toPx()
+    // The squash pivots on the pool's own centre (the translated origin): the scale's stock pivot is the
+    // whole element's centre, which would drag the pool toward the middle of the rail by most of its height.
+    withTransform({ translate(cx, cy); scale(1f, 4.5f / 17f, Offset.Zero) }) {
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.Transparent),
+            center = Offset.Zero, radius = rx), radius = rx, center = Offset.Zero, blendMode = BlendMode.Plus)
+    }
+}
 
 /** Shared capsule look for the side rail (status, dock, island). */
 
@@ -422,13 +497,12 @@ fun StatusRail(
                 .then(if (style.background) (if (backdrop != null) Modifier.drawBackdrop(backdrop, shape = { capsule },
                         effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                         highlight = { rimHighlight },
-                        shadow = { Shadow.Default },
-                        innerShadow = { folioGlassDip() },
+                        shadow = null,
                         // The flat frost stays as the surface colour, at the user's own strength, blended by
                         // luminosity so the backdrop's colours survive inside the capsule (Dock glass token).
                         onDrawSurface = { drawRect(glassColor.copy(alpha = capsuleGlassAlpha), blendMode = BlendMode.Luminosity) })
                     else Modifier.background(glassColor.copy(alpha = capsuleGlassAlpha), capsule))
-                    .border(1.dp, LocalGlassLook.current.outlineColor, capsule) else Modifier)
+                    .folioGlassTrim(capsule) else Modifier)
                 .then(if (pressShade > 0f) Modifier.background(ink.copy(alpha = pressShade), capsule) else Modifier)
                 // Standard (4) and Compact (0) keep their old padding; the slider moves between and past them.
                 .padding(vertical = if (compact) FolioSpace.SMALL.dp else (8f + style.spacing).coerceAtMost(12f).dp),

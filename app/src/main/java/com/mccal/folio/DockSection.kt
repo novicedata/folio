@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.isRenderEffectSupported
-import com.kyant.backdrop.shadow.Shadow as BackdropShadow
 
 // Home's dock, cut out of LauncherScreen's one large composition (section split S4): its measures, its glass
 // and the apps in it, for the Side Bar rail and the bottom bar alike. The edit-mode grabber that dragged the
@@ -153,14 +152,13 @@ internal fun BoxScope.DockSection(
         }.then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
             effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { rimHighlight },
-            shadow = { BackdropShadow.Default },
-            innerShadow = { folioGlassDip() },
+            shadow = null,
             // The flat frost stays as the surface colour, at the user's own strength, blended by
             // luminosity so the backdrop's colours survive inside the dock (Dock glass token).
             onDrawSurface = { drawRect(dockGlassTint.copy(alpha = dockGlassAlpha), blendMode = BlendMode.Luminosity) })
         // No render effects on this runtime: the dock keeps its flat frost instead of the glass.
         else Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha), RoundedCornerShape(dockCorner)))
-        .border(1.dp, LocalGlassLook.current.outlineColor, RoundedCornerShape(dockCorner)).testTag("dock")) {
+        .folioGlassTrim(RoundedCornerShape(dockCorner), rail = !geometry.horizontalDock).testTag("dock")) {
         Column(if (geometry.horizontalDock) (if (dockBarScrolls) Modifier.fillMaxHeight().horizontalEdgeFade(dockBarScroll).horizontalScroll(dockBarScroll) else Modifier.fillMaxSize()).padding(horizontal = FolioSpace.SMALL.dp) else Modifier.padding(vertical = FolioSpace.SNUG.dp).edgeFade(dockScroll).verticalScroll(dockScroll)) {
             DockAppColumn(if (geometry.horizontalDock) shownDock else shownDock.take(geometry.dockShownSlots), if (geometry.horizontalDock) previewDock else previewDock.take(geometry.dockShownSlots), appsById, dockPitchShown,
                 geometry.dockIcon, drag, insertionTarget,

@@ -32,7 +32,6 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
-import com.kyant.backdrop.shadow.Shadow as BackdropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -139,9 +138,9 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
             effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                 folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { rimHighlight },
-            shadow = { BackdropShadow.Default },
-            innerShadow = { folioGlassDip() },
+            shadow = null,
             onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
+            .folioGlassTrim(fieldShape)
         else Modifier.background(ink.copy(alpha = .12f)))
         .clip(fieldShape)
         .heightIn(min = if (backdrop != null) 50.dp else 40.dp).height(IntrinsicSize.Min).padding(start = FolioSpace.COMPACT.dp, end = FolioSpace.HAIR.dp), verticalAlignment = Alignment.CenterVertically) {

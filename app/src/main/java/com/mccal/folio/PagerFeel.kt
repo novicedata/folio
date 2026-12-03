@@ -3,30 +3,29 @@ package com.mccal.folio
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
-import kotlin.math.tanh
 
 /**
  * How Home's pages feel under the finger with New motion on (beta 4): a rubber band at the true first and last page,
- * a page that is still settling caught by the next touch, and a small overshoot when a flick lands. The math lives here
- * so it is unit tested; PageGestures.kt does the moving. With New motion off none of this runs.
+ * and a page that is still settling caught by the next touch. The math lives here so it is unit tested;
+ * PageGestures.kt does the moving. With New motion off none of this runs.
  */
 internal object PagerFeel {
     /** iOS's rubber band constant: UIScrollView gives this much of the finger's travel past an end, less and less. */
     const val RESISTANCE = .55f
 
     /**
-     * How far a flick's landing may pass a page in the middle of Home, as a share of a page. Measured on the Duo
-     * (27.b.8.1): its landings pass the page by at most 1.5% and usually not at all, so the shaping is only a guard
-     * now — the spring below does the settling.
+     * The one spring every page settle runs on. Its shape was measured on the Duo across all three postures
+     * (27.b.8.1) as a single damped spring, damping .87 on stiffness 185, settling (2%) in about 0.33 s; that
+     * spring's tail, though, still breathes about a percent and a half past the page before it comes back —
+     * a small bounce the Duo's own landings do not show (its pages come to rest dead on), and while the page
+     * is still travelling back a touch on it reads as a catch instead of a tap. Since 27.b.8.7.3 the spring
+     * is critically damped instead (damping 1), so a landing approaches its page from one side only and never
+     * passes it, and its stiffness is chosen to keep the measured settle time: a critical spring reaches 2%
+     * at (1 + ωt)e^(−ωt) = .02, ωt ≈ 5.83, so ω ≈ 17.9 for the same 0.33 s — stiffness about 320, against
+     * the old spring's ln(50)/(ζω) ≈ 0.331 s. The mid-travel pace matches too: nine tenths of the way lands
+     * at about 0.22 s on both. The release velocity still carries in as the spring's start.
      */
-    const val OVERSHOOT = .01f
-
-    /**
-     * The one spring every page settle runs on, measured on the Duo across all three postures (27.b.8.1): damping
-     * .87, stiffness 185 — a response of about 0.46 s, settling in about 0.32 s with the release velocity carried
-     * in as the spring's start. A cubic-bezier easing fits the same landings about ten times worse.
-     */
-    val PageSpring = .87f to 185f
+    val PageSpring = 1f to 320f
 
     /** A settle closer than this to its page (a share of a page) has visibly stopped, so a touch is an ordinary tap. */
     const val CATCH_SLACK = .02f
@@ -43,10 +42,12 @@ internal object PagerFeel {
 
     /**
      * The share of the slot's page at the start of the entry that does not count as entering (27.b.8.6.3).
-     * A page settle on the measured spring can land a breath past the last Home page — the Duo's own
-     * landings pass a page by up to about 1.5% — and the library's ground is a full-screen layer whose
-     * leading edge sits a whole stride in from the screen's edge the moment any share of it shows, so
-     * that breath read on the unfolded screen as the library half opening during an ordinary page turn.
+     * A page settle's raw travel can run a breath past the last Home page — a flick's velocity rides into
+     * the spring, and the measured spring of 27.b.8.1 breathed about 1.5% past — and the library's ground
+     * is a full-screen layer whose leading edge sits a whole stride in from the screen's edge the moment
+     * any share of it shows, so that breath read on the unfolded screen as the library half opening during
+     * an ordinary page turn. The shown position is clamped at the page since 27.b.8.7.3; the guard stays
+     * over the raw travel the entry's share is read from.
      * The first [ENTRY_GUARD] of the travel is therefore not the entry yet; the rest is rescaled so the
      * share still reaches one exactly on the slot. Three percent of a page is about 14 dp of finger
      * travel — nothing a pull can feel — and twice the largest landing pass the Duo was measured with.
@@ -87,9 +88,12 @@ internal object PagerFeel {
     }
 
     /**
-     * Where a settling page is drawn for the spring's raw [position], on its way from [start] to [target]. Past a page in
-     * the middle the overshoot is eased so even a hard flick passes by at most [OVERSHOOT]; past a true end it is left
-     * alone, because there the rubber band takes it.
+     * Where a settling page is drawn for the spring's raw [position], on its way from [start] to [target]. The
+     * critically damped spring never passes its page on its own, but a hard flick's release velocity rides into
+     * the spring as its start and can carry the raw value a breath past a page in the middle — so there the
+     * shown position simply stops at the page (until 27.b.8.7.3 a tanh guard eased that pass to at most a
+     * hundredth of a page, the small bounce this pass removes). Past a true end the value is left alone,
+     * because there the rubber band takes it.
      */
     fun settlePosition(position: Float, start: Float, target: Int, count: Int, minPage: Int): Float {
         val over = position - target
@@ -98,7 +102,7 @@ internal object PagerFeel {
         if (sign(over) != travel) return position
         val end = if (travel > 0f) lastPage(count) else firstPage(count, minPage)
         if (target == end) return position
-        return target + travel * OVERSHOOT * tanh(abs(over) / OVERSHOOT)
+        return target.toFloat()
     }
 
     /**

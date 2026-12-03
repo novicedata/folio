@@ -291,9 +291,9 @@ internal fun AppLibrary(
                                 effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                                     folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                                 highlight = { rimHighlight },
-                                shadow = { com.kyant.backdrop.shadow.Shadow.Default },
-                                innerShadow = { folioGlassDip() },
+                                shadow = null,
                                 onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
+                                .folioGlassTrim(androidx.compose.foundation.shape.CircleShape)
                             else Modifier.background((if (overlay) Color.White else ink).copy(alpha = .22f), androidx.compose.foundation.shape.CircleShape))
                         .clip(androidx.compose.foundation.shape.CircleShape)
                         .clickable { exitSearch() }.testTag("library-search-exit"),

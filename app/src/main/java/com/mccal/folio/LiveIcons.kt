@@ -446,7 +446,10 @@ private fun ClockIcon(modifier: Modifier, palette: LivePalette) {
         // no black tile and no inner circle any more.
         BoxWithConstraints(modifier.clip(RoundedCornerShape(22)).background(palette.clockFace)) {
             val density = androidx.compose.ui.platform.LocalDensity.current
-            val numeral = with(density) { (maxWidth * .26f).toSp() }
+            // The Duo's own numerals stand about .18 of the face tall (the digits of its mini clock in the
+            // library's Utilities box, 27.b.8.7.3); at the device font's digit height of about .74 of the em,
+            // a .24 em asks for about that — the .26 before it drew them some 7% large.
+            val numeral = with(density) { (maxWidth * .24f).toSp() }
             val ring = maxWidth * .284f
             Canvas(Modifier.fillMaxSize()) {
                 tick.value // subscribes this draw to the second tick

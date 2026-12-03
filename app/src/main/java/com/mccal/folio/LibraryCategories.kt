@@ -19,7 +19,6 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
-import com.kyant.backdrop.shadow.Shadow as BackdropShadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Text
@@ -153,20 +152,21 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     val glassTint = Glass
     val rimHighlight = rememberFolioRimHighlight()
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        // The Duo's boxes round at about 15% of their own width at every size, so the corner
-        // follows the tile instead of sitting on the fixed panel token.
-        val boxShape = RoundedCornerShape(percent = 15)
+        // The Duo's boxes round at about 17% of their own width at every size (re-measured off the
+        // Duo's and the SE3's boxes in 27.b.8.7.3: a circular arc of about 27 points on a 159-point
+        // box, 26.5 on the SE3's 147 — the corner is a plain circular arc, not a squircle), so the
+        // corner follows the tile instead of sitting on the fixed panel token.
+        val boxShape = RoundedCornerShape(percent = 17)
         BoxWithConstraints(Modifier.widthIn(max = spec.boxMax ?: Dp.Unspecified).fillMaxWidth().aspectRatio(1f)
             .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { boxShape },
                 effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                     folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                 highlight = { rimHighlight },
-                shadow = { BackdropShadow.Default },
-                innerShadow = { folioGlassDip() },
+                shadow = null,
                 onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
             else Modifier.background(FolioGlass.card))
             .clip(boxShape)
-            .border(FolioGlass.edge, boxShape)) {
+            .folioGlassTrim(boxShape)) {
             // The Duo's big icons in a library box are 60 pt in every posture —
             // re-measured off the Duo's own captures for the device check of
             // 27.b.8.4.8, which found the re-audit's 64.7/62 had carried the Home
