@@ -424,7 +424,9 @@ class MainActivity : ComponentActivity() {
                     onAppearanceManual = { place, lat, lon -> cancelAppearanceLocation(); appearance.setManual(place, lat, lon, systemDark()) },
                     onAppearanceDeviceLocation = ::useAppearanceLocation,
                     onAppearanceClear = { cancelAppearanceLocation(); appearance.clearLocation(systemDark()) },
-                    onShadeSetup = ::showShadeSetup, onShowWhatsNew = { whatsNewRequested.value = true })
+                    showFirstRun = showFirstRun.value,
+                    onFinishFirstRun = ::finishFirstRun,
+                    onShadeSetup = ::showShadeSetup, onShowWelcome = { SetupReplay.active = true; showFirstRun.value = true }, onShowWhatsNew = { whatsNewRequested.value = true })
                 }
                 // StandBy's ways in (Settings › Fold & Displays): half-open as before, and behind the 0.6.8 gate,
                 // charging on its side and a tent on the cover.
@@ -675,6 +677,12 @@ class MainActivity : ComponentActivity() {
             } }
             .show()
         shadeSetupUp.value = true
+    }
+
+    private fun finishFirstRun() {
+        setupExperience.finish()
+        showFirstRun.value = false
+        SetupReplay.active = false
     }
 
     private fun ownShadeSetupExternally() {
