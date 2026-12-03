@@ -58,7 +58,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
@@ -254,20 +253,17 @@ internal fun rememberFolioRimHighlight(): Highlight {
 }
 
 /**
- * The edge the Duo's glass wears, drawn on the glass itself (27.b.8.7.3), clipped to the element's own
- * silhouette so nothing of it can ever stand outside the shape: a dark line seated on the boundary — about
- * three quarters of a point of it inside, down to roughly three fifths of the ground's own brightness on the
- * Duo (a black at .38, deeper at .45 on the rail, whose long edges dip to about .54) — and, over it on the
- * top and bottom edges, the bright band's light spreading inward, about a sixth of white at the edge easing
- * to nothing over seven and a half points, on both edges alike (the top one reads on the Duo's captures
- * whose ground above the box is dark; on bright grounds it hides in the glare, as the spike does).
+ * The edge the Duo's glass wears, drawn on the glass itself (27.b.8.7.3; light retuned in 27.b.8.7.5),
+ * clipped to the element's own silhouette so nothing of it can ever stand outside the shape: a dark line
+ * seated on the boundary — about three fifths of a point of it inside, at .24 of black (.28 on the rail)
+ * since 8.7.5, the measured dip core standing at about three fifths of the ground's brightness — and, over
+ * it on the top and bottom edges, the bright band's light spreading inward on the measured stop curves of
+ * [folioEdgeGlow]: asymmetric, the top weaker and shorter than the bottom.
  *
  * The rail's ends are not the bar's edges, though (the rim spec's rail re-measure): the long sides take the
- * dark line alone, and each short end takes its light as a shallow pool centred on the end's midpoint, about
- * two and a half points in from the boundary and some seventeen points to either side — the top end at the
- * rim's own strength and a third again, the bottom at about half of that, the two ends' measured excesses
- * over their interiors standing in about that ratio. [rail] asks for that cut; the bottom bar keeps the
- * straight top-and-bottom glow.
+ * dark line alone, and each short end takes an edge glow seated on the boundary itself — the elliptical
+ * pools of 8.7.3, centred two and a half points in, read as dots on the device and are gone in 8.7.5.
+ * [rail] asks for that cut; the bottom bar keeps the straight top-and-bottom glow.
  *
  * This replaces two stock pieces the glass used to take. The library's drop shadow (Shadow.Default: a 24 dp
  * blur at a tenth of black, offset down) is not the Duo's at all — the Duo drops no shadow — and it is drawn
@@ -278,7 +274,6 @@ internal fun rememberFolioRimHighlight(): Highlight {
  */
 @Composable
 internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false): Modifier {
-    val rimAlpha = folioRimAlpha(rememberBackdropLuma())
     return drawWithContent {
         drawContent()
         val path = when (val outline = shape.createOutline(size, layoutDirection, this)) {
@@ -288,32 +283,67 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false): Modif
         }
         clipPath(path) {
             // The dark line, centred on the boundary so the clip keeps its inside half: three quarters of
-            // a point of it, the stroke a point and a half wide.
-            drawPath(path, Color.Black, alpha = if (rail) .45f else .38f, style = Stroke(width = 1.5.dp.toPx()))
+            // a point of it, the stroke a point and a quarter wide.
+            drawPath(path, Color.Black, alpha = if (rail) .28f else .24f, style = Stroke(width = 1.25.dp.toPx()))
             if (rail) {
-                folioApexGlow(size.width / 2f, 2.5.dp.toPx(), rimAlpha * 1.3f)
-                folioApexGlow(size.width / 2f, size.height - 2.5.dp.toPx(), rimAlpha * .65f)
+                // 27.b.8.7.5 (rim spec 9.1, main plan): the elliptical apex pools are gone. Each short end
+                // takes the box's edge glow instead, seated on the boundary itself (no 2.5 dp inset), so
+                // the silhouette's own arc makes the horizontal falloff the Duo shows (about 31 pt wide,
+                // gone by about 21 pt either side). Top: alpha .13 over 6.5 dp on the box-top stop curve.
+                // Bottom: alpha .17 over 8 dp on a ^1.9 falloff. The kyant rim highlight still lays its
+                // spike over this; the two together must not pass the Duo core's +74 over the interior.
+                folioEdgeGlow(top = true, alpha0 = .13f, lengthDp = 6.5f, stops = FOLIO_GLOW_TOP_STOPS)
+                folioEdgeGlow(top = false, alpha0 = .17f, lengthDp = 8f, stops = FOLIO_GLOW_RAIL_BOTTOM_STOPS)
             } else {
-                val glow = 7.5.dp.toPx()
-                val fade = Color.White.copy(alpha = .16f)
-                drawRect(Brush.verticalGradient(listOf(fade, Color.Transparent), startY = 0f, endY = glow),
-                    topLeft = Offset.Zero, size = Size(size.width, glow), blendMode = BlendMode.Plus)
-                drawRect(Brush.verticalGradient(listOf(Color.Transparent, fade), startY = size.height - glow, endY = size.height),
-                    topLeft = Offset(0f, size.height - glow), size = Size(size.width, glow), blendMode = BlendMode.Plus)
+                // 27.b.8.7.5 (rim spec 9.2): asymmetric stop curves, not the old symmetric linear fade.
+                // Top alpha .14 over 7 dp; bottom alpha .28 over 9.5 dp (the knob starts high because the
+                // bottom glow renders at about .55x through the lens darkening; the target total curve is
+                // the alpha .20 one in the spec, to be confirmed on a device capture of the same ground).
+                folioEdgeGlow(top = true, alpha0 = .14f, lengthDp = 7f, stops = FOLIO_GLOW_TOP_STOPS)
+                folioEdgeGlow(top = false, alpha0 = .28f, lengthDp = 9.5f, stops = FOLIO_GLOW_BOTTOM_STOPS)
             }
         }
     }
 }
 
-/** One end of the rail's light: a shallow elliptical pool, seventeen points wide and four and a half deep. */
-private fun DrawScope.folioApexGlow(cx: Float, cy: Float, alpha: Float) {
-    if (alpha <= 0f) return
-    val rx = 17.dp.toPx()
-    // The squash pivots on the pool's own centre (the translated origin): the scale's stock pivot is the
-    // whole element's centre, which would drag the pool toward the middle of the rail by most of its height.
-    withTransform({ translate(cx, cy); scale(1f, 4.5f / 17f, Offset.Zero) }) {
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.Transparent),
-            center = Offset.Zero, radius = rx), radius = rx, center = Offset.Zero, blendMode = BlendMode.Plus)
+/**
+ * Measured glow stops (rim spec 9.2): distance in dp from the edge paired with the fraction of the
+ * edge alpha still standing there. The Duo's glow is not an exponential or a straight fade: it drops
+ * fast at the head and keeps a long tail, so the table is used as measured.
+ */
+private val FOLIO_GLOW_TOP_STOPS = listOf(
+    0f to 1f, .75f to .75f, 1.5f to .42f, 2.3f to .29f, 3f to .18f,
+    3.8f to .13f, 4.6f to .10f, 5.4f to .055f, 6.2f to .02f, 7f to 0f,
+)
+private val FOLIO_GLOW_BOTTOM_STOPS = listOf(
+    0f to 1f, 1.7f to .80f, 2.5f to .60f, 3.2f to .48f, 3.9f to .40f,
+    4.6f to .32f, 5.4f to .21f, 6.2f to .14f, 7f to .09f, 7.9f to .05f, 9.5f to 0f,
+)
+
+/** The rail's bottom end (rim spec 9.1): a ^1.9 falloff sampled every dp over its 8 dp length. */
+private val FOLIO_GLOW_RAIL_BOTTOM_STOPS: List<Pair<Float, Float>> =
+    (0..8).map { d -> d.toFloat() to Math.pow(1.0 - d / 8.0, 1.9).toFloat() }
+
+/**
+ * One edge's inward glow (27.b.8.7.5), drawn inside the caller's silhouette clip: a white Plus band
+ * seated on the edge itself, easing through [stops] (dp from the edge, fraction of [alpha0]) and gone
+ * by [lengthDp]. Stops past the length are dropped and the last stop is pinned to the length, so the
+ * rail's shorter top glow reuses the box's top curve shape.
+ */
+private fun DrawScope.folioEdgeGlow(top: Boolean, alpha0: Float, lengthDp: Float, stops: List<Pair<Float, Float>>) {
+    if (alpha0 <= 0f) return
+    val length = lengthDp.dp.toPx()
+    val within = stops.filter { it.first < lengthDp }
+    val fractions = (within + (lengthDp to 0f)).map { (d, r) ->
+        (d / lengthDp) to Color.White.copy(alpha = alpha0 * r)
+    }.toTypedArray()
+    if (top) {
+        drawRect(Brush.verticalGradient(colorStops = fractions, startY = 0f, endY = length),
+            topLeft = Offset.Zero, size = Size(size.width, length), blendMode = BlendMode.Plus)
+    } else {
+        val reversed = fractions.map { (f, c) -> (1f - f) to c }.reversed().toTypedArray()
+        drawRect(Brush.verticalGradient(colorStops = reversed, startY = size.height - length, endY = size.height),
+            topLeft = Offset(0f, size.height - length), size = Size(size.width, length), blendMode = BlendMode.Plus)
     }
 }
 
