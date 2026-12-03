@@ -1,0 +1,289 @@
+package com.mccal.folio
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.isRenderEffectSupported
+
+// The App Library overlay, cut out of LauncherScreen's one large composition (section split S3): the blurred
+// ground over Home and the library body standing in it, in every posture. Its coming and going stay the
+// caller's — the open flag, the settling progress and the predictive-back share arrive as values, the back
+// share as its state, so the body's layer still reads it while it draws, as it did in place.
+@Composable
+internal fun LibraryOverlay(
+    state: LauncherState,
+    model: LauncherModel,
+    libraryOpen: Boolean,
+    onCloseLibrary: () -> Unit,
+    libraryProgress: Float,
+    libraryPulling: Boolean,
+    libraryBack: MutableFloatState,
+    libraryQuery: String,
+    onLibraryQueryChange: (String) -> Unit,
+    onLaunch: (AppEntry) -> Unit,
+    onLaunchFrom: (AppEntry, android.graphics.Rect?) -> Unit,
+    onActions: (AppEntry) -> Unit,
+    drag: HomeDragState,
+    pager: LauncherPager,
+    libraryPlace: LibraryPlace,
+    onCarryStart: () -> Unit,
+    onCarryFinish: (Boolean) -> Unit,
+    homeView: android.view.View,
+    geometry: HomeGeometry,
+    preset: LayoutPreset,
+    windowWidth: Dp,
+    bottomSpace: Dp,
+    screenCenterShift: Dp,
+    homeBackdrop: Backdrop,
+    entryProgressNow: (Float) -> Float,
+    density: Density,
+    launcherActivity: MainActivity
+) {
+    // The App Library over Home (overlay stage 2, every posture): the last child of Home's box, so
+    // it covers the rail, the dock and the page controls — nothing of Home stays sharp above the blur,
+    // and the status capsule can no longer collide with the library the way the centred page did.
+    // Home itself blurs: the recorded layer the rail and the dock already sample, at the panel blur
+    // the other overlays use. The library's own elements — its search pill and category cards —
+    // carry the glass and float on the blur, as in iOS's App Library. Unfolded, the library is no
+    // longer a pane of the workspace: the same overlay stands over both Home pages, its content
+    // kept to a column on the right half of the screen, two categories across, the left half left
+    // as empty blur — the iPhone's unfolded skeleton. Folded and upright keep a centered body
+    // as wide as Home's four app columns, the blur empty on either side of it.
+    // Full bleed: this box lives inside Home's window-inset padding (status, the hidden camera's
+    // keep-out, the island's strip), so an overlay that merely fills it stops that far short of the
+    // screen's edges — on the real device the blur sat visibly inset on the camera side and at the
+    // bottom. The overlay's ground is the whole screen: its root measures itself out by the very
+    // insets Home's padding is made of and sits on the window's own edges, while the library's
+    // elements keep the padding (below) and rest where they rested. The recorded backdrop is
+    // sampled by window position, so the blur still lines up with the Home it covers.
+    val libraryInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+        .union(rememberHiddenCameraInsets())
+        .union(rememberSideIslandInsets(state.island &&
+            androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout().not()))
+    val libraryDensity = density
+    val libraryLayoutDirection = LocalLayoutDirection.current
+    // The same union read as plain values, the way the full-bleed root below reads it:
+    // start and end pad portrait's container, top and bottom become AppLibrary's frame.
+    val libraryPadStart = with(libraryDensity) { libraryInsets.getLeft(libraryDensity, libraryLayoutDirection).toDp() }
+    val libraryPadEnd = with(libraryDensity) { libraryInsets.getRight(libraryDensity, libraryLayoutDirection).toDp() }
+    val libraryPadTop = with(libraryDensity) { libraryInsets.getTop(libraryDensity).toDp() }
+    val libraryPadBottom = with(libraryDensity) { libraryInsets.getBottom(libraryDensity).toDp() }
+    // An app carried out of a category folder: the folder's window holds the finger and Home's
+    // drag has the app, so the overlay only steps aside — faded out, but composed, because the
+    // folder is hosted here and closing the overlay would tear its window down mid-carry. It
+    // fades back if the carry is cancelled, and closes for real when the app lands.
+    val libraryCarrying = drag.active && drag.source?.scope == LIBRARY_CATEGORY_SCOPE
+    val libraryCarryAlpha by animateFloatAsState(if (libraryCarrying) 0f else 1f,
+        FolioMotion.spring(FolioMotion.Quick), label = "library carry fade")
+    // The entry tied to the pull itself: the overlay stands from the pull's first frame
+    // (libraryPulling) and its layers draw by entryProgressNow, so the library grows out of
+    // the pull instead of springing in over a Home left frozen mid-stretch.
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    if (libraryOpen || libraryProgress > 0f || libraryPulling) {
+        // While the overlay stands, its tiles are the only sources a hold can pick up: Home's
+        // cells lie exactly under them and outrank a library tile in the root's hit test, so a
+        // hold on a library icon picked the Home app beneath it — or nothing, over an empty
+        // cell. FolderPanel's scope discipline, applied to the overlay and restored after it.
+        DisposableEffect(drag) {
+            drag.activeSourceScope = LIBRARY_OVERLAY_SCOPE
+            onDispose { if (drag.activeSourceScope == LIBRARY_OVERLAY_SCOPE) drag.activeSourceScope = null }
+        }
+        Box(Modifier.fillMaxSize()
+            .layout { measurable, constraints ->
+                val left = libraryInsets.getLeft(libraryDensity, libraryLayoutDirection)
+                val right = libraryInsets.getRight(libraryDensity, libraryLayoutDirection)
+                val top = libraryInsets.getTop(libraryDensity)
+                val bottom = libraryInsets.getBottom(libraryDensity)
+                val width = constraints.maxWidth + left + right
+                val height = constraints.maxHeight + top + bottom
+                val placeable = measurable.measure(constraints.copy(
+                    minWidth = width, maxWidth = width, minHeight = height, maxHeight = height))
+                // Report Home's size, so nothing around the overlay moves; the content itself is
+                // the full window, placed back over the window's own top-left corner.
+                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-left, -top) }
+            }
+            .graphicsLayer { alpha = libraryCarryAlpha }
+            .semantics { stateDescription = launcherActivity.getString(R.string.all_apps)
+                // Polite: TalkBack says the library is showing, without cutting off what it was reading.
+                liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
+            .testTag("library-page")) {
+            // The blurred ground, recorded as a layer so the library's own glass elements
+            // (the category boxes, the search pill) refract this field — already blurred,
+            // as the Duo's do — instead of the sharp Home underneath it.
+            val libraryBackdrop = rememberLayerBackdrop()
+            // A tap on the blur, anywhere the library's elements are not, dismisses it.
+            // The Duo's ground never brightens: the slight darkening measured there is
+            // what the blur itself does to a bright scene, so the ground takes no vibrancy
+            // — that lift belongs to the glass elements — and no added shade (2026-12-01).
+            Box(Modifier.fillMaxSize()
+                // Overscanned past the window's edges: the recorded Home backdrop falls a
+                // few dp short of the physical edges on some sides, and where the blur has
+                // nothing to draw, the sharp Home shows through as a rim.
+                .layout { measurable, constraints ->
+                    val rim = with(libraryDensity) { 16.dp.roundToPx() }
+                    val placeable = measurable.measure(constraints.copy(
+                        minWidth = constraints.maxWidth + rim * 2, maxWidth = constraints.maxWidth + rim * 2,
+                        minHeight = constraints.maxHeight + rim * 2, maxHeight = constraints.maxHeight + rim * 2))
+                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-rim, -rim) }
+                }
+                .layerBackdrop(libraryBackdrop)
+                // Stretched a touch past the window: the backdrop blur loses strength
+                // within a kernel's width of the recorded layer's edge, which read as a
+                // sharp rim of wallpaper at the screen's edges; the stretch pushes that
+                // falloff off-screen and pulls fully blurred field in behind it. The layer
+                // has to wrap the backdrop draw itself (inside the recording, outside the
+                // draw): after the draw it scaled only the empty content and the rim
+                // survived a whole build (27.b.2.3.3, measured on device).
+                // The ground fades in on the entry progress as a whole layer; its blur
+                // itself stays at the one constant strength.
+                .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f; alpha = entryProgressNow(110.dp.toPx()) }
+                .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
+                effects = { blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
+                // No render effects on this runtime: a plain dim stands in for the blur.
+                else Modifier.background(Color.Black.copy(alpha = .45f * libraryProgress)))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    focus.clearFocus(); onCloseLibrary()
+                })
+            // Portrait's body sits in a container padded sideways by the very insets
+            // Home's box is padded by, so the body centers in the same box Home's page
+            // centers in and the one upright shift Home applies then lands it on the
+            // screen's center. The padding is struck from the union's raw values (above),
+            // not the windowInsetsPadding form: Home's box has already consumed those
+            // insets for this subtree, so the form would apply nothing. Top and bottom are
+            // NOT padded here any more: the library's list runs the window's full height,
+            // and the vertical frame is AppLibrary's own (frameTop / frameBottom below).
+            // Unfolded and split keep the full-bleed root itself as their frame.
+            Box(Modifier.fillMaxSize().then(if (!geometry.expanded && !geometry.splitColumns)
+                Modifier.padding(start = libraryPadStart, end = libraryPadEnd) else Modifier)) {
+            // The postures the Duo's library was swept in (2026-12-01): the cover's column
+            // keeps to the left with the status ring's strip left empty on the right, the
+            // wide layouts gather right, and the upright inner screen centres its column.
+            val libraryCoverPosture = !geometry.expanded && !geometry.splitColumns && windowWidth < 600.dp
+            val libraryWidePosture = geometry.expanded || geometry.splitColumns
+            AppLibrary(state, libraryQuery, onLibraryQueryChange, onLaunch, model::setPinned,
+                onActions = onActions, modifier = (if (geometry.expanded)
+                    // Unfolded, the body keeps to a column on the right half of the screen: the
+                    // blur ground still covers the whole window, only the content gathers right.
+                    Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                        .fillMaxWidth(EXPANDED_LIBRARY_COLUMN_FRACTION)
+                    else if (geometry.splitColumns) Modifier.fillMaxSize()
+                    // Portrait: the body gathers in the middle (its width is set at the end of
+                    // the chain, inside the edge margins), centered in the container above —
+                    // the same inset-padded box Home's page centers in — with the same single
+                    // upright shift Home applies on top of that centering. The two cancel the
+                    // same way they cancel for the grid and the dock bar, in either rotation:
+                    // the per-side insets and the shift struck from them flip together.
+                    else if (libraryCoverPosture) Modifier.align(Alignment.CenterStart).fillMaxHeight()
+                    else Modifier.align(Alignment.Center).fillMaxHeight().offset(x = screenCenterShift))
+                    .graphicsLayer {
+                        // The entry progress fades it in as it arrives from a step to the right,
+                        // the way the next page comes; predictive back pushes it back on the
+                        // same terms the library page used. No settle scale: the old .96 → 1
+                        // read on device as the library — and the ground's home with it —
+                        // swelling as it landed.
+                        val entry = entryProgressNow(110.dp.toPx())
+                        val b = libraryBack.value
+                        alpha = entry * (1f - .35f * b)
+                        scaleX = 1f - .14f * b; scaleY = scaleX
+                        translationX = size.width * (.18f * (1f - entry) + .08f * b)
+                    }
+                    // Unfolded and split keep the elements padded sideways by Home's
+                    // insets here in the chain, as they always have. Portrait does not: its
+                    // container above already wears those insets, the way Home's box wears
+                    // them, and a second helping here would move the body off the center
+                    // the container struck. The vertical insets are nobody's padding now:
+                    // they reach AppLibrary as its frame (frameTop / frameBottom below).
+                    .then(if (!geometry.expanded && !geometry.splitColumns) Modifier
+                        else Modifier.windowInsetsPadding(libraryInsets.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)))
+                    // The same margin on both sides in every posture, like Home (the spans-window
+                    // form): the capsule needs no lane kept clear of an overlay that covers it.
+                    .padding(libraryEdges(false, preset.dockWidth, state.leftHanded, spansWindow = true))
+                    // On the cover the Duo's column starts about 4.3% of the width in — the
+                    // edge margin plus this brings the body's left edge to that measure.
+                    .then(if (libraryCoverPosture) Modifier.padding(start = 4.dp) else Modifier)
+                    // Unfolded with the rail down the end edge, the column also stops short of
+                    // the rail's lane (its dock width plus the edge gap — together with the
+                    // margin above, libraryEdges' own rail measure), so no card slides under it.
+                    .then(if (geometry.expanded && state.verticalStatus && !state.leftHanded)
+                        Modifier.padding(end = (preset.dockWidth + 12f).dp) else Modifier)
+                    // Portrait: inside the insets and the edge margins, the body is exactly as
+                    // wide as Home's four app columns (four column pitches). The search field,
+                    // the category cards and the A–Z list all live in this one body, so they
+                    // narrow together and the blur stands empty on both sides.
+                    .then(if (libraryCoverPosture) Modifier.width(337.dp) // the Duo's cover column: 337 pt, a fixed measure
+                        else if (!geometry.expanded && !geometry.splitColumns)
+                        Modifier.width((4f * geometry.cellWidth).dp) else Modifier),
+                // Its tiles register against the Home page underneath, the page a drag out of the
+                // library lands on when the overlay closes.
+                drag = drag, page = pager.currentPage, onLaunchFrom = onLaunchFrom,
+                onTurnOnWork = { model.turnOnWork(it) }, place = libraryPlace, overlay = true,
+                // The same pick-up as carrying an app out of a Home folder, and the same end:
+                // Home takes the drop, the category closes either way, and the overlay itself
+                // only closes once the app has landed (on a cancel it fades back instead).
+                onCarryStart = onCarryStart,
+                onCarryFinish = onCarryFinish,
+                homeRootOnScreen = { val at = IntArray(2); homeView.getLocationOnScreen(at)
+                    androidx.compose.ui.geometry.Offset(at[0].toFloat(), at[1].toFloat()) },
+                dragScope = LIBRARY_OVERLAY_SCOPE,
+                backdrop = libraryBackdrop,
+                // Two categories across in every posture, however wide the window measures
+                // (the Duo's upright library runs two across too, not the width's own count).
+                columnCount = 2,
+                // The vertical frame the rows rest inside: the window's own insets, the
+                // breathing room the body used to take as top padding, and at the bottom
+                // the room Home's controls (the strip and the dock bar) take. The per-posture
+                // term lands the search pill where the Duo's rests — about 88 dp from the top
+                // upright, 56 across, 59 on the cover — against this device's insets, and the
+                // header gap leaves the Duo's rest between the pill and the first row
+                // (about 29 dp upright, 35 on the cover; device sweep, 2026-12-01).
+                frameTop = libraryPadTop + FolioSpace.LARGE.dp + when {
+                    libraryCoverPosture -> (-27).dp
+                    libraryWidePosture -> (-25).dp
+                    else -> 42.dp
+                },
+                headerGap = if (libraryCoverPosture) 23.dp else 17.dp,
+                frameBottom = libraryPadBottom + bottomSpace)
+            }
+        }
+    }
+}

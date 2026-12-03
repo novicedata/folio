@@ -1,0 +1,60 @@
+package com.mccal.folio
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+
+/** The recorded layers Home's glass samples, made by [HomeBackground]: the wallpaper's own layer, the pager's,
+ *  and the two combined. The rail, the dock and the library read the combined one; the pager writes its own. */
+internal class HomeBackdrops(
+    val wallpaper: Backdrop,
+    val pager: Backdrop,
+    val home: Backdrop
+)
+
+// Home's background, cut out of LauncherScreen's one large composition (section split S2): the kept copy of
+// Android's wallpaper (or the window showing through), its dim, and a removed icon's copy playing out. It makes
+// the backdrops the rest of Home samples and hands them back; what it draws and when is unchanged.
+@Composable
+internal fun HomeBackground(
+    copyInHand: Boolean,
+    showsWallpaper: Boolean,
+    nativePager: PagerState,
+    dim: Float,
+    removedIcons: RemovedIcons
+): HomeBackdrops {
+    // Android's wallpaper is the background: drawn from Folio's kept copy of it, or showing through the
+    // window itself. A see-through window with nothing behind it shows every earlier frame (#12, #35), so
+    // the worst case is a plain surface, never a smear. Only the original drifts, and the system is what
+    // moves it (DYN-11: Reduce Motion leaves it still); the copy is a picture with no spare width to slide,
+    // so it stays where it is.
+    val backgroundMoves = !LocalReduceMotion.current
+    // Floating-rail patch, step 5: the live backdrop the Side Bar's glass samples. The wallpaper and the
+    // pager are recorded into separate layers and combined; the rail and the dock are never recorded, so
+    // the glass cannot feed back on itself (MainActivity's homeLayer records the whole screen, rail
+    // included, and would). Only when Android's wallpaper itself shows through is there nothing of Folio's
+    // to record, and the pager's layer carries the backdrop on its own; a kept copy of that wallpaper is
+    // Folio's to draw, so it is recorded like any background of Folio's, which is what lets the glass bend it.
+    val wallpaperBackdrop = rememberLayerBackdrop()
+    val pagerBackdrop = rememberLayerBackdrop()
+    val homeBackdrop = rememberCombinedBackdrop(wallpaperBackdrop, pagerBackdrop)
+    // Keeps the copy of Android's wallpaper (SystemWallpaperCopy.kt) current, so the layer above can hold the
+    // wallpaper itself and not only the pages over it. Draws nothing.
+    SystemWallpaperCopyKeeper()
+    if (copyInHand || !showsWallpaper) Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
+    else {
+        if (backgroundMoves) SystemWallpaperParallax(nativePager)
+    }
+    if (dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
+    // Behind the grid: a removed icon's copy plays out in the cell that was just emptied.
+    RemovedIconsHost(removedIcons)
+    return HomeBackdrops(wallpaperBackdrop, pagerBackdrop, homeBackdrop)
+}

@@ -35,7 +35,9 @@ class AppChoosersTest {
         val state = LauncherState(apps = listOf(mail, diary), hiddenApps = setOf(diary.id))
         assertEquals(listOf(mail), pickerApps(state))
         // Every list is built from it: the dock's chooser, the apps Create Folder offers to go with the first, and Add Apps in a folder.
-        val screen = java.io.File(root, "app/src/main/java/com/mccal/folio/LauncherScreen.kt").readText()
+        // The dock's chooser lives in SheetHost since the sheet host was split out of LauncherScreen (27.b.8.5.5).
+        val screen = java.io.File(root, "app/src/main/java/com/mccal/folio/LauncherScreen.kt").readText() +
+            java.io.File(root, "app/src/main/java/com/mccal/folio/SheetHost.kt").readText()
         assertFalse("the dock's chooser lists every app", "AppPicker(state.apps" in screen)
         assertEquals("every chooser should leave hidden apps out", 3, Regex("""pickerApps\(state\)""").findAll(screen).count())
     }
