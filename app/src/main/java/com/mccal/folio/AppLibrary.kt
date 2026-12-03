@@ -553,7 +553,19 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
                     // proportional share, 2.5 sp at 13, on the letter alone: the cell,
                     // the dot and the touch are untouched (27.b.8.4.11, the device check
                     // of 27.b.8.4.10).
-                    modifier = Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -(2.5.sp.roundToPx())) },
+                    // The lift is struck on the Hangul ink, though, and a Latin capital
+                    // rides higher in the same span — its cap height stands about 1.5 dp
+                    // above where the Hangul block stands — so at the Hangul lift the
+                    // Latin letters overshot their cells' centres by that much and the
+                    // letter-to-dot rhythm zigzagged through the A–Z run (3.1–3.6 against
+                    // 6.3–6.8) in every posture while the Hangul run stood even. Latin
+                    // letters and the # take 1.5 dp less lift; the Hangul initials keep
+                    // the full share (27.b.8.4.12, the device check of 27.b.8.4.11).
+                    modifier = Modifier.offset {
+                        val hangul = letter.firstOrNull()?.let { it in 'ㄱ'..'ㅎ' } == true
+                        val lift = 2.5.sp.roundToPx() - if (hangul) 0 else 1.5.dp.roundToPx()
+                        androidx.compose.ui.unit.IntOffset(0, -lift)
+                    },
                     style = androidx.compose.ui.text.TextStyle(lineHeight = 13.sp,
                         platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
                         lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
