@@ -154,10 +154,14 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // The Duo's boxes round on a superellipse arc, the icons' own curve family (fitted off the
         // Duo's and the SE3's boxes in 27.b.8.7.4, duo-liquid-rim-spec §8: exponent about 2.5,
-        // tangent length about 22% of the box's width). The 17% circular arc 27.b.8.7.3 laid here
-        // read only the diagonal gap, where the two curves agree; along the edges the arc leaves
-        // the side too early, which is the difference the eye caught.
-        val boxShape = LibraryBoxShape
+        // tangent length about 22% of the box's width) — but the box wears the 17% circular arc
+        // again in 27.b.8.7.6. The superellipse points themselves audit clean offline (finite,
+        // monotone, no self-intersection at every box size and aspect), yet 27.b.8.7.5 died
+        // entering the library in both postures, and the box is the one surface whose Generic
+        // polyline outline feeds the backdrop lens — a combination no other glass surface runs.
+        // The box returns to the arc 27.b.8.7.3 shipped while the superellipse box is debugged
+        // offline; LibraryBoxShape stays defined in SuperellipseShape.kt for that work.
+        val boxShape = RoundedCornerShape(percent = 17)
         BoxWithConstraints(Modifier.widthIn(max = spec.boxMax ?: Dp.Unspecified).fillMaxWidth().aspectRatio(1f)
             .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { boxShape },
                 effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }

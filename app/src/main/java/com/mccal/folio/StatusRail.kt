@@ -292,15 +292,15 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false): Modif
                 // gone by about 21 pt either side). Top: alpha .13 over 6.5 dp on the box-top stop curve.
                 // Bottom: alpha .17 over 8 dp on a ^1.9 falloff. The kyant rim highlight still lays its
                 // spike over this; the two together must not pass the Duo core's +74 over the interior.
-                folioEdgeGlow(top = true, alpha0 = .13f, lengthDp = 6.5f, stops = FOLIO_GLOW_TOP_STOPS)
-                folioEdgeGlow(top = false, alpha0 = .17f, lengthDp = 8f, stops = FOLIO_GLOW_RAIL_BOTTOM_STOPS)
+                folioEdgeGlow(alpha0 = .13f, lengthDp = 6.5f, stops = FOLIO_GLOW_TOP_STOPS)
+                folioEdgeGlowBottom(alpha0 = .17f, lengthDp = 8f, fractions = FOLIO_GLOW_RAIL_BOTTOM_FRACTIONS)
             } else {
                 // 27.b.8.7.5 (rim spec 9.2): asymmetric stop curves, not the old symmetric linear fade.
                 // Top alpha .14 over 7 dp; bottom alpha .28 over 9.5 dp (the knob starts high because the
                 // bottom glow renders at about .55x through the lens darkening; the target total curve is
                 // the alpha .20 one in the spec, to be confirmed on a device capture of the same ground).
-                folioEdgeGlow(top = true, alpha0 = .14f, lengthDp = 7f, stops = FOLIO_GLOW_TOP_STOPS)
-                folioEdgeGlow(top = false, alpha0 = .28f, lengthDp = 9.5f, stops = FOLIO_GLOW_BOTTOM_STOPS)
+                folioEdgeGlow(alpha0 = .14f, lengthDp = 7f, stops = FOLIO_GLOW_TOP_STOPS)
+                folioEdgeGlowBottom(alpha0 = .28f, lengthDp = 9.5f, fractions = FOLIO_GLOW_BOTTOM_FRACTIONS)
             }
         }
     }
@@ -315,35 +315,84 @@ private val FOLIO_GLOW_TOP_STOPS = listOf(
     0f to 1f, .75f to .75f, 1.5f to .42f, 2.3f to .29f, 3f to .18f,
     3.8f to .13f, 4.6f to .10f, 5.4f to .055f, 6.2f to .02f, 7f to 0f,
 )
-private val FOLIO_GLOW_BOTTOM_STOPS = listOf(
-    0f to 1f, 1.7f to .80f, 2.5f to .60f, 3.2f to .48f, 3.9f to .40f,
-    4.6f to .32f, 5.4f to .21f, 6.2f to .14f, 7f to .09f, 7.9f to .05f, 9.5f to 0f,
+/**
+ * The bottom edges' stops, struck directly as gradient fractions (27.b.8.7.6): the fraction along
+ * the gradient — 0 at the band's inner end, 1 at the edge itself — paired with the fraction of the
+ * edge alpha standing there. The values are the measured bottom curve (rim spec 9.2: at distance d
+ * over 9.5 dp the ratios 1, .80, .60, .48, .40, .32, .21, .14, .09, .05, 0) read in gradient order,
+ * the measure at distance d standing at fraction 1 − d/9.5. Nothing is flipped or reversed at draw
+ * time any more: 27.b.8.7.5 built its bottom stops by mirroring the distance table on every draw,
+ * and that mirroring was the one piece of new arithmetic in the build that died entering the
+ * library, so the table is now written exactly as the gradient takes it.
+ */
+private val FOLIO_GLOW_BOTTOM_FRACTIONS = listOf(
+    0f to 0f, .1684f to .05f, .2632f to .09f, .3474f to .14f, .4316f to .21f,
+    .5158f to .32f, .5895f to .40f, .6632f to .48f, .7368f to .60f, .8211f to .80f, 1f to 1f,
 )
 
-/** The rail's bottom end (rim spec 9.1): a ^1.9 falloff sampled every dp over its 8 dp length. */
-private val FOLIO_GLOW_RAIL_BOTTOM_STOPS: List<Pair<Float, Float>> =
-    (0..8).map { d -> d.toFloat() to Math.pow(1.0 - d / 8.0, 1.9).toFloat() }
+/** The rail's bottom end (rim spec 9.1) in gradient fractions: the alpha ratio is the fraction ^1.9. */
+private val FOLIO_GLOW_RAIL_BOTTOM_FRACTIONS: List<Pair<Float, Float>> =
+    (0..8).map { k -> (k / 8f) to Math.pow(k / 8.0, 1.9).toFloat() }
 
 /**
- * One edge's inward glow (27.b.8.7.5), drawn inside the caller's silhouette clip: a white Plus band
- * seated on the edge itself, easing through [stops] (dp from the edge, fraction of [alpha0]) and gone
- * by [lengthDp]. Stops past the length are dropped and the last stop is pinned to the length, so the
- * rail's shorter top glow reuses the box's top curve shape.
+ * One top edge's inward glow (27.b.8.7.5), drawn inside the caller's silhouette clip: a white Plus
+ * band seated on the edge itself, easing through [stops] (dp from the edge, fraction of [alpha0])
+ * and gone by [lengthDp]. Stops past the length are dropped and the last stop is pinned to the
+ * length, so the rail's shorter top glow reuses the box's top curve shape.
  */
-private fun DrawScope.folioEdgeGlow(top: Boolean, alpha0: Float, lengthDp: Float, stops: List<Pair<Float, Float>>) {
+private fun DrawScope.folioEdgeGlow(alpha0: Float, lengthDp: Float, stops: List<Pair<Float, Float>>) {
     if (alpha0 <= 0f) return
     val length = lengthDp.dp.toPx()
     val within = stops.filter { it.first < lengthDp }
     val fractions = (within + (lengthDp to 0f)).map { (d, r) ->
         (d / lengthDp) to Color.White.copy(alpha = alpha0 * r)
-    }.toTypedArray()
+    }
+    drawGlowBand(top = true, length, normalizeGlowStops(fractions))
+}
+
+/**
+ * One bottom edge's inward glow, the mirror image of [folioEdgeGlow] in position only: its stops
+ * arrive as gradient fractions ([FOLIO_GLOW_BOTTOM_FRACTIONS]), 0 at the band's inner end and 1 at
+ * the edge, and are used as they stand — no mirroring arithmetic at draw time (27.b.8.7.6).
+ */
+private fun DrawScope.folioEdgeGlowBottom(alpha0: Float, lengthDp: Float, fractions: List<Pair<Float, Float>>) {
+    if (alpha0 <= 0f) return
+    val length = lengthDp.dp.toPx()
+    val stops = fractions.map { (f, r) -> f to Color.White.copy(alpha = alpha0 * r) }
+    drawGlowBand(top = false, length, normalizeGlowStops(stops))
+}
+
+/** The glow band itself, shared by both edges: a Plus rect of [length] seated on the chosen edge. */
+private fun DrawScope.drawGlowBand(top: Boolean, length: Float, stops: Array<Pair<Float, Color>>) {
     if (top) {
-        drawRect(Brush.verticalGradient(colorStops = fractions, startY = 0f, endY = length),
+        drawRect(Brush.verticalGradient(colorStops = stops, startY = 0f, endY = length),
             topLeft = Offset.Zero, size = Size(size.width, length), blendMode = BlendMode.Plus)
     } else {
-        val reversed = fractions.map { (f, c) -> (1f - f) to c }.reversed().toTypedArray()
-        drawRect(Brush.verticalGradient(colorStops = reversed, startY = size.height - length, endY = size.height),
+        drawRect(Brush.verticalGradient(colorStops = stops, startY = size.height - length, endY = size.height),
             topLeft = Offset(0f, size.height - length), size = Size(size.width, length), blendMode = BlendMode.Plus)
+    }
+}
+
+/**
+ * Makes a gradient's stops safe for the shader whatever a table's arithmetic produced (27.b.8.7.6):
+ * non-finite fractions are dropped, the rest are clamped into [0, 1] and sorted ascending, duplicate
+ * fractions collapse keeping the later stop, and at least two stops are guaranteed — a single
+ * surviving stop is spread to both ends, and an empty list becomes a clear band. Pure, so the unit
+ * tests can hold it.
+ */
+internal fun normalizeGlowStops(stops: List<Pair<Float, Color>>): Array<Pair<Float, Color>> {
+    val cleaned = stops.filter { it.first.isFinite() }
+        .map { it.first.coerceIn(0f, 1f) to it.second }
+        .sortedBy { it.first }
+    val deduped = ArrayList<Pair<Float, Color>>(cleaned.size)
+    for (stop in cleaned) {
+        if (deduped.isNotEmpty() && deduped[deduped.lastIndex].first == stop.first) deduped[deduped.lastIndex] = stop
+        else deduped.add(stop)
+    }
+    return when {
+        deduped.size >= 2 -> deduped.toTypedArray()
+        deduped.size == 1 -> arrayOf(0f to deduped[0].second, 1f to deduped[0].second)
+        else -> arrayOf(0f to Color.Transparent, 1f to Color.Transparent)
     }
 }
 
