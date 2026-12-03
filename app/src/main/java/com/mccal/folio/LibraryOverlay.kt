@@ -66,7 +66,7 @@ internal fun LibraryOverlay(
     drag: HomeDragState,
     pager: LauncherPager,
     libraryPlace: LibraryPlace,
-    onCarryStart: () -> Unit,
+    onCarryStart: ((AppEntry) -> Unit)?,
     onCarryFinish: (Boolean) -> Unit,
     homeView: android.view.View,
     geometry: HomeGeometry,

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -15,8 +16,8 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 /** The recorded layers Home's glass samples, made by [HomeBackground]: the wallpaper's own layer, the pager's,
  *  and the two combined. The rail, the dock and the library read the combined one; the pager writes its own. */
 internal class HomeBackdrops(
-    val wallpaper: Backdrop,
-    val pager: Backdrop,
+    val wallpaper: LayerBackdrop,
+    val pager: LayerBackdrop,
     val home: Backdrop
 )
 

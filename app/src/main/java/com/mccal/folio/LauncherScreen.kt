@@ -1335,7 +1335,8 @@ fun LauncherScreen(
                 dockUnderControls = dockUnderControls, screenCenterShift = screenCenterShift,
                 nativePager = nativePager, entryProgressNow = entryProgressNow, dockScroll = dockScroll,
                 dockShake = dockShake, dockReduceMotion = dockReduceMotion, wide = wide,
-                dockAwayForToday = dockAwayForToday, dockTopShown = dockTopShown, dockHeightShown = dockHeightShown)
+                dockAwayForToday = dockAwayForToday, dockStepsAsideForToday = dockStepsAsideForToday,
+                dockTopShown = dockTopShown, dockHeightShown = dockHeightShown)
             HomePageStrip(geometry = geometry, preset = preset, state = state, pager = pager,
                 nativePager = nativePager, homePages = homePages, visibleHomePages = visibleHomePages,
                 firstHome = firstHome, discoverMode = discoverMode, inLibrary = inLibrary,
@@ -1488,7 +1489,7 @@ fun LauncherScreen(
                 onAppearanceAccent = onAppearanceAccent, onAppearanceManual = onAppearanceManual,
                 onAppearanceDeviceLocation = onAppearanceDeviceLocation, onAppearanceClear = onAppearanceClear,
                 onShadeSetup = onShadeSetup, onShowWhatsNew = onShowWhatsNew, onMakeDefault = onMakeDefault,
-                marketSession = marketSession, launcherActivity = launcherActivity)
+                marketSession = marketSession, widgets = widgets, launcherActivity = launcherActivity)
             // The widget's hold menu: a popover beside the widget, not a sheet (WidgetContextMenu).
             if (sheet == "widgetActions") OwnMethod {
                 model.placement(picker.slot)?.let { placement ->
