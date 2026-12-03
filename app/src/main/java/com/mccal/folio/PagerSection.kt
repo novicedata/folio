@@ -192,7 +192,6 @@ internal fun PagerSection(
     pageFling: TargetedFlingBehavior,
     pageEffect: PageEffectSpec?,
     inLibrary: Boolean,
-    libraryOpen: Boolean,
     onOpenLibrary: () -> Unit,
     eligibleDragPages: Set<Int>,
     launcherRootView: android.view.View,
@@ -313,10 +312,12 @@ internal fun PagerSection(
                     !nativeWidgetConsumesVerticalGesture(launcherRootView, screenPoint)
             }
         },
-        // With the library overlay open, Home does not page under it: only the top pull zone keeps
-        // its gesture, for the shade the library lets through from its top edge.
-        canStartGesture = { point -> (geometry.expanded || homePages < 2 || !state.pageScrub || !scrubberBounds.contains(point + gestureOriginInRoot)) &&
-            (!libraryOpen || point.y < libraryPullZone) },
+        // The library is a page of the pager, so a swipe on it pages like any other turn — since
+        // Back stopped closing it (27.b.8.6.3) that swipe back is the way out, and it has to be
+        // able to start anywhere on the page, not only in the top pull zone that used to be the
+        // one gesture let through the overlay. The shade pull from the library's top edge keeps
+        // its own arbitration in canStartDownwardSwipe above.
+        canStartGesture = { point -> geometry.expanded || homePages < 2 || !state.pageScrub || !scrubberBounds.contains(point + gestureOriginInRoot) },
         onDownwardSwipe = { panel ->
             // The App Library has its own search field, so a pull from its top middle does nothing.
             if (panel == ShadePanel.SEARCH) {

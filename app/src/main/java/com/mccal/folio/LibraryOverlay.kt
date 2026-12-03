@@ -153,9 +153,10 @@ internal fun LibraryOverlay(
             val libraryBackdrop = rememberLayerBackdrop()
             // A tap on the blur, anywhere the library's elements are not, goes nowhere:
             // the library is a page of the pager now, and a page does not dismiss itself
-            // when its empty ground is tapped (27.b.8.6.2 — Back is how it closes). The
-            // tap is still taken here, so it cannot land on the Home beneath the blur,
-            // and it still puts the search's focus down, as a tap outside a field does.
+            // when its empty ground is tapped — the page swipe back is how it closes
+            // (27.b.8.6.3: Back no longer closes it either). The tap is still taken here,
+            // so it cannot land on the Home beneath the blur, and it still puts the
+            // search's focus down, as a tap outside a field does.
             // The Duo's ground never brightens: the slight darkening measured there is
             // what the blur itself does to a bright scene, so the ground takes no vibrancy
             // — that lift belongs to the glass elements — and no added shade (2026-12-01).
@@ -171,19 +172,29 @@ internal fun LibraryOverlay(
                     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-rim, -rim) }
                 }
                 .layerBackdrop(libraryBackdrop)
-                // Stretched a touch past the window: the backdrop blur loses strength
-                // within a kernel's width of the recorded layer's edge, which read as a
-                // sharp rim of wallpaper at the screen's edges; the stretch pushes that
-                // falloff off-screen and pulls fully blurred field in behind it. The layer
-                // has to wrap the backdrop draw itself (inside the recording, outside the
-                // draw): after the draw it scaled only the empty content and the rim
-                // survived a whole build (27.b.2.3.3, measured on device).
+                // Stretched a touch past the window once it covers it: the backdrop blur
+                // loses strength within a kernel's width of the recorded layer's edge,
+                // which read as a sharp rim of wallpaper at the screen's edges; the
+                // stretch pushes that falloff off-screen and pulls fully blurred field
+                // in behind it. The layer has to wrap the backdrop draw itself (inside
+                // the recording, outside the draw): after the draw it scaled only the
+                // empty content and the rim survived a whole build (27.b.2.3.3, measured
+                // on device). While the page is still travelling the stretch is off,
+                // though (27.b.8.6.3): at 1.05 the blurred copies of Home's icons sit
+                // five percent larger than the live icons sliding out beside them, and
+                // that step along the ground's leading edge read as a band between the
+                // pages. Drawn at the recording's own scale the blurred field aligns
+                // with the live page at the seam, and the stretch fades back in over
+                // the last tenth of the travel, when the ground covers the window and
+                // only its edges matter.
                 // The ground rides the pager's travel as the page's own ground: one
                 // stride out while the pager rests on the last Home page, in place when
                 // it seats on the library's page. Its blur itself stays at the one
                 // constant strength.
-                .graphicsLayer { scaleX = 1.05f; scaleY = 1.05f
-                    translationX = (1f - entryProgressNow(110.dp.toPx())) * entryStride.toPx() }
+                .graphicsLayer { val entry = entryProgressNow(110.dp.toPx())
+                    val stretch = 1f + .05f * ((entry - .9f) / .1f).coerceIn(0f, 1f)
+                    scaleX = stretch; scaleY = stretch
+                    translationX = (1f - entry) * entryStride.toPx() }
                 .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { androidx.compose.ui.graphics.RectangleShape },
                 effects = { blur(with(density) { (state.panelBlur * 20).dp.toPx() }) })
                 // No render effects on this runtime: a plain dim stands in for the blur.

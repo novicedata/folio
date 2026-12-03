@@ -104,4 +104,29 @@ class PagerFeelTest {
         assertEquals(1f, PagerFeel.entryProgress(3.6f, lastHomePage = 2), .0001f)
         assertEquals(0f, PagerFeel.entryProgress(1.5f, lastHomePage = 2), .0001f)
     }
+
+    @Test fun `a landing's breath past the last home page is not the library entering`() {
+        // A settle can land up to about a fiftieth of a page past its page; the guarded share
+        // stays at zero through three hundredths and still reaches one exactly on the slot.
+        assertEquals(0f, PagerFeel.guardedEntryProgress(2.015f, lastHomePage = 2), .0001f)
+        assertEquals(0f, PagerFeel.guardedEntryProgress(2.03f, lastHomePage = 2), .0001f)
+        assertEquals(.5f, PagerFeel.guardedEntryProgress(2.515f, lastHomePage = 2), .0001f)
+        assertEquals(1f, PagerFeel.guardedEntryProgress(3f, lastHomePage = 2), .0001f)
+        assertEquals(0f, PagerFeel.guardedEntryProgress(1.9f, lastHomePage = 2), .0001f)
+    }
+
+    @Test fun `a caught gesture releases by the travel from where it caught the pages`() {
+        // Caught at 1.4 on the way to page 2 (the anchor a caught gesture is given) and let go
+        // almost where it was caught: the pages complete their journey to the destination
+        // instead of falling back a page, which measuring from the anchor itself would give.
+        assertEquals(2, releasePage(1.45f, anchor = 2, count = 6, velocity = 0f, threshold = 250f,
+            displacement = 1.45f - 1.4f))
+        // Dragged on from the catch by half a page and let go slowly: one page past the
+        // destination, no further — the same bound the drag itself is clamped by.
+        assertEquals(3, releasePage(1.9f, anchor = 2, count = 6, velocity = 0f, threshold = 250f,
+            displacement = 1.9f - 1.4f))
+        // Dragged back from the catch: one page back from the destination.
+        assertEquals(1, releasePage(1.1f, anchor = 2, count = 6, velocity = 0f, threshold = 250f,
+            displacement = 1.1f - 1.4f))
+    }
 }

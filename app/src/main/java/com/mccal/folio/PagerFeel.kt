@@ -42,6 +42,24 @@ internal object PagerFeel {
     fun entryProgress(position: Float, lastHomePage: Int): Float = (position - lastHomePage).coerceIn(0f, 1f)
 
     /**
+     * The share of the slot's page at the start of the entry that does not count as entering (27.b.8.6.3).
+     * A page settle on the measured spring can land a breath past the last Home page — the Duo's own
+     * landings pass a page by up to about 1.5% — and the library's ground is a full-screen layer whose
+     * leading edge sits a whole stride in from the screen's edge the moment any share of it shows, so
+     * that breath read on the unfolded screen as the library half opening during an ordinary page turn.
+     * The first [ENTRY_GUARD] of the travel is therefore not the entry yet; the rest is rescaled so the
+     * share still reaches one exactly on the slot. Three percent of a page is about 14 dp of finger
+     * travel — nothing a pull can feel — and twice the largest landing pass the Duo was measured with.
+     */
+    const val ENTRY_GUARD = .03f
+
+    /** [entryProgress] with the landing guard struck out: zero until the pull is past [ENTRY_GUARD] of the slot's page. */
+    fun guardedEntryProgress(position: Float, lastHomePage: Int): Float {
+        val raw = entryProgress(position, lastHomePage)
+        return if (raw <= ENTRY_GUARD) 0f else (raw - ENTRY_GUARD) / (1f - ENTRY_GUARD)
+    }
+
+    /**
      * How far the pages move for [excess] pixels of finger travel past an end: iOS's curve, which gives less and less
      * and never reaches [dimension] (the page width). The sign follows [excess].
      */

@@ -73,8 +73,7 @@ internal fun boundedPagePosition(position: Float, anchor: Int, count: Int, minPa
 }
 
 internal fun releasePage(position: Float, anchor: Int, count: Int, velocity: Float, threshold: Float,
-    distanceThreshold: Float = .2f, minPage: Int = 0): Int {
-    val displacement = position - anchor
+    distanceThreshold: Float = .2f, minPage: Int = 0, displacement: Float = position - anchor): Int {
     val candidate = when {
         velocity < -threshold -> floor(position + .0001f).toInt() + 1
         velocity > threshold -> ceil(position - .0001f).toInt() - 1
@@ -130,19 +129,26 @@ internal fun Modifier.onePageGestures(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val gestureEnabled = currentEnabled && currentCanStartGesture(down.position)
-                val anchor = pager.currentPage
-                val trace = DuoMotionTrace.begin(anchor,
-                    pager.currentPage + pager.currentPageOffsetFraction, down.position.x, down.position.y)
+                val downPosition = pager.currentPage + pager.currentPageOffsetFraction
+                // Like iOS, a touch on a page that is still moving stops it there, on touch-down rather than after
+                // touch slop, and that touch does not open the app under it.
+                val caught = currentCatch && PagerFeel.catches(motionJob?.isActive == true,
+                    downPosition, pager.targetPage, limits.stretch, 2f * density)
+                // A caught gesture is measured from where the pages were already going, not from the page
+                // nearest the touch: currentPage names the page being left until the position crosses the
+                // midpoint, so anchoring there capped this gesture's travel at the destination itself —
+                // a swipe continuing out of a catch could never carry past it (into the App Library's
+                // slot, or one page further either way), and the release's own target was capped the
+                // same way. The destination is the anchor; the release below still measures how far
+                // the finger travelled from where it caught the pages (27.b.8.6.3).
+                val anchor = if (caught) pager.targetPage else pager.currentPage
+                val trace = DuoMotionTrace.begin(anchor, downPosition, down.position.x, down.position.y)
                 if (!gestureEnabled) {
                     trace?.cancel("disabled", pager.currentPage + pager.currentPageOffsetFraction)
                     return@awaitEachGesture
                 }
                 val feel = currentFeel
                 limits.leadingStretch = currentLeadingStretch
-                // Like iOS, a touch on a page that is still moving stops it there, on touch-down rather than after
-                // touch slop, and that touch does not open the app under it.
-                val caught = currentCatch && PagerFeel.catches(motionJob?.isActive == true,
-                    pager.currentPage + pager.currentPageOffsetFraction, pager.targetPage, limits.stretch, 2f * density)
                 var carried = 0f
                 if (caught) {
                     carried = limits.stretch
@@ -211,6 +217,12 @@ internal fun Modifier.onePageGestures(
                                     limits.holdStretch = false
                                     try {
                                         pager.scroll(MutatePriority.UserInput) {
+                                            // Trace only: when the drag's own scroll begins against when the
+                                            // finger went down tells a starved scroll (it starts at the
+                                            // release) from a live one, and place_clamp below tells whether
+                                            // the one-page bound is what holds a pull back (27.b.8.6.3).
+                                            if (DuoMotionTrace.enabled) DuoMotionTrace.event("drag_scroll_acquired",
+                                                "anchor=$anchor caught=$caught position=${position()}")
                                             with(pager) { updateTargetPage((anchor - sign(distance.x).toInt()).coerceIn(limits.minPage.coerceAtMost(pager.pageCount - 1), pager.pageCount - 1)) }
                                             fun moveBy(pixels: Float) {
                                                 val current = position()
@@ -245,7 +257,11 @@ internal fun Modifier.onePageGestures(
                                                 ?.takeIf { it > 0f } ?: stride()
                                             val target = if (canceled) position().roundToInt() else releasePage(
                                                 position(), anchor, pager.pageCount, velocity, 250f * density,
-                                                distanceThreshold = minOf(.2f, 72f * density / releaseStride), minPage = limits.minPage
+                                                distanceThreshold = minOf(.2f, 72f * density / releaseStride), minPage = limits.minPage,
+                                                // A caught gesture's anchor is the settle's destination, a page
+                                                // the finger never rested on: how far the release commits is
+                                                // measured from where the finger caught the pages instead.
+                                                displacement = position() - if (caught) downPosition else anchor.toFloat()
                                             )
                                             trace?.release(position(), velocity, target, canceled)
                                             with(pager) { updateTargetPage(target) }
@@ -351,6 +367,8 @@ private fun ScrollScope.placeFeel(pager: PagerState, motion: WorkspacePageMotion
     val current = pager.currentPage + pager.currentPageOffsetFraction
     val requested = motion?.position(desired) ?: (desired / stride)
     val clamped = clampTo(requested)
+    if (clamped != requested && DuoMotionTrace.enabled) DuoMotionTrace.event("place_clamp",
+        "requested=$requested clamped=$clamped current=$current")
     val side = if (stretchy) PagerFeel.stretchSide(requested, clamped, pager.pageCount, limits.minPage, limits.leadingStretch) else 0
     limits.stretch = if (side == 0) 0f else PagerFeel.rubberBand(desired - (motion?.offset(clamped) ?: (clamped * stride)), width)
     scrollBy((clamped - current) * stride)

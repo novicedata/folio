@@ -496,7 +496,15 @@ fun LauncherScreen(
         previousHomePages = homePages
         previousEditRevision = state.editRevision
     }
-    LaunchedEffect(pager.settledPage, libraryOpen) { if (pager.settledPage != homePages && !libraryOpen) focus.clearFocus() }
+    // The library folds when the pager settles off its page (27.b.8.6.3): Back no longer closes
+    // it, so the page swipe back is the way out, and settling on a Home page is what puts the
+    // overlay away — after which the search is left behind below, as it always was. A carry is
+    // exempt while it is active: it walks the pager to the last Home page itself and, for a
+    // category carry, keeps the library standing over the drag until the app lands.
+    LaunchedEffect(pager.settledPage, libraryOpen) {
+        if (libraryOpen && !drag.active && pager.settledPage != homePages) libraryOpen = false
+        else if (pager.settledPage != homePages && !libraryOpen) focus.clearFocus()
+    }
     // Paging away from the App Library, closing its overlay, or the Home button taking you back, leaves its
     // search behind like iOS does.
     LaunchedEffect(pager.settledPage, visibleHomePages, libraryOpen) {
@@ -588,11 +596,6 @@ fun LauncherScreen(
     }
     BackHandler(enabled = sheet == "widgets") { widgetPickerBack() }
     // Off while Spotlight or a top panel is open, so Back always closes those first, whatever order the handlers registered in.
-    // App Library, predictive back: the gesture's share is still tracked here, but it no longer moves
-    // the library — a completed Back closes it by turning the pager back to the last Home page on the
-    // pager's own spring, the page turn in reverse, and nothing else moves (27.b.8.6.2).
-    val libraryBackState = remember { mutableFloatStateOf(0f) }
-    var libraryBack by libraryBackState
     // A pull into the library's slot is under way: derived, so the flag flips once when the pull
     // starts and once when it ends instead of recomposing Home on every position frame. The gate
     // keeps a drag session's temporary page — which also sits one past the last Home page — from
@@ -600,7 +603,7 @@ fun LauncherScreen(
     val libraryPulling by remember(homePages) {
         derivedStateOf {
             !libraryOpen && !drag.active && widgetSession == null && widgets.pendingPlacement?.page != homePages &&
-                pager.position > homePages - 1f
+                PagerFeel.guardedEntryProgress(pager.position, homePages - 1) > 0f
         }
     }
     // The entry's progress, read where motion belongs — inside a graphics layer's draw block, the
@@ -614,23 +617,21 @@ fun LauncherScreen(
     // an effect's radius: the ground's blur keeps its one constant strength (27.b.6.9.2 fed the
     // blur a moving value and would not run on device; every other backdrop here works from
     // constant recipes). The run the callers pass measured the old rubber-band pull and measures
-    // nothing now.
+    // nothing now. The share is the guarded one (PagerFeel.ENTRY_GUARD, 27.b.8.6.3): a settle that
+    // lands a breath past the last Home page is not an entry, so the ground never flashes over an
+    // ordinary page turn on the unfolded screen, where a breath of share already puts the ground's
+    // edge mid-window.
     val entryProgressNow: (Float) -> Float = { _ ->
         if (!drag.active && widgetSession == null && widgets.pendingPlacement?.page != homePages)
-            PagerFeel.entryProgress(pager.position, homePages - 1) else 0f
+            PagerFeel.guardedEntryProgress(pager.position, homePages - 1) else 0f
     }
-    // Closing the library walks the pager home with it: the slot is the overlay's seat now, so
-    // folding the overlay away alone would leave Home sitting on the empty page.
-    val closeLibrary: () -> Unit = {
-        libraryOpen = false
-        if (pager.position > homePages - 1f) scope.launch { pager.animateScrollToPage(homePages - 1) }
-    }
-    val libraryBackActive = sheet.isEmpty() && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null &&
-        libraryShown && !resize.active && !drag.active && overlays.menu == null && !homeEdit.active
-    PredictiveBack(enabled = libraryBackActive, onProgress = { libraryBack = it }, onCancel = { libraryBack = 0f },
-        onBack = { focus.clearFocus(); if (libraryOpen) { closeLibrary(); libraryBack = 0f }
-            else scope.launch { pager.animateScrollToPage(0); libraryBack = 0f } })
-    BackHandler(enabled = sheet.isEmpty() && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null && !libraryBackActive) { if (resize.active) resize.stop() else if (drag.active) {
+    // Back never closes the App Library (27.b.8.6.3, Yeonwoo's call): the library is a page of the
+    // pager, and the way back is the page swipe that brought it in — the edge-swipe Back that used to
+    // close it (a predictive-back handler of its own until this build) is gone, share state and all.
+    // The handler below still hears Back while the library stands and simply drops the search's
+    // focus, the way a tap on the ground does, so the press is spent there and cannot walk the
+    // pager home underneath the open library either.
+    BackHandler(enabled = sheet.isEmpty() && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null) { if (resize.active) resize.stop() else if (drag.active) {
         // Cancelling a carry out of the library goes back to the library: the overlay reopens (or simply
         // stays, if the app never moved and it never closed), and the pager turns back to the library's
         // own page — the seat it was pulled from — on the pager's own spring (27.b.8.6.2).
@@ -639,7 +640,7 @@ fun LauncherScreen(
         drag.clear(); if (fromLibrary) libraryOpen = true
         scope.launch { if (fromLibrary) pager.animateScrollToPage(destination) else pager.scrollToPage(destination) }
     } else if (overlays.menu != null) overlays.menu = null else if (homeEdit.active) homeEdit.stop()
-        else if (libraryOpen) { focus.clearFocus(); closeLibrary() }
+        else if (libraryOpen) { focus.clearFocus() }
         // Previewing (Folio isn't the Home app yet): Back on the first page leaves, like any other app.
         else if (!isDefaultHome && pager.currentPage == 0) launcherActivity.moveTaskToBack(true)
         else { focus.clearFocus(); scope.launch { pager.animateScrollToPage(0) } } }
@@ -1089,7 +1090,7 @@ fun LauncherScreen(
                 homeEdit = homeEdit, firstHome = firstHome, visibleHomePages = visibleHomePages, homePages = homePages,
                 librarySlotPage = homePager.librarySlotPage,
                 pager = pager, nativePager = nativePager, drag = drag, pageGestures = pageGestures, pageFling = pageFling,
-                pageEffect = pageEffect, inLibrary = inLibrary, libraryOpen = libraryOpen,
+                pageEffect = pageEffect, inLibrary = inLibrary,
                 onOpenLibrary = { libraryOpen = true; scope.launch { pager.animateScrollToPage(homePages) } },
                 eligibleDragPages = eligibleDragPages, launcherRootView = launcherRootView, wide = wide,
                 launcherActivity = launcherActivity, sheet = sheet, overlays = overlays, widgets = widgets,
