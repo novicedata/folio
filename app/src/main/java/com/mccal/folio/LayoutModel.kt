@@ -295,7 +295,7 @@ fun pageControlGlyph(legible: Boolean): Float = if (legible) PAGE_CONTROL_GLYPH_
  */
 data class HomeCellLayout(val cellWidth: Float, val topPitch: Float, val rowHeight: Float, val splitRow: Int?, val zoneGap: Float,
     val widgetsOnTop: Boolean = true, val inset: Float = 0f) {
-    /** Rows 0–1 are widget-height halves, except on a two-column page with no widgets up there (then they're app rows). */
+    /** Rows 0–1 are widget-height halves, except on a page with no widgets up there (then they're app rows). */
     fun pitch(row: Int) = if (row < 2 && (splitRow == null || widgetsOnTop)) topPitch else rowHeight
     private fun onRight(row: Int) = splitRow != null && row >= splitRow
     fun x(column: Int, row: Int) = inset + (if (onRight(row)) 4f * cellWidth + zoneGap else 0f) + column * cellWidth
@@ -309,7 +309,13 @@ data class HomeCellLayout(val cellWidth: Float, val topPitch: Float, val rowHeig
          * four app rows split between the halves; extra rows (More rows) continue in the right half after its rows.
          */
         fun forPage(geometry: HomeGeometry, widgets: List<Pair<Int, Int>>): HomeCellLayout {
-            val topPitch = (geometry.widgetHeight + 18f) / 2f
+            // A page with no widgets has no widget rows for its first two rows to halve: they are app
+            // rows like the rest, so the row pitch itself rules them. Left to the widget height, a
+            // capped cover page without widgets split its rows — the first two gaps at the widget
+            // height's frozen, un-gained pitch (92.7) and the rest at the gained pitch (99) — where a
+            // page with widgets, whose first app rows hang under the widget, showed no split
+            // (27.b.8.4.11, the device check of 27.b.8.4.10). Pages with widgets are untouched.
+            val topPitch = if (widgets.isEmpty()) geometry.rowHeight else (geometry.widgetHeight + 18f) / 2f
             val split = if (!geometry.splitColumns) null else
                 // Like iPhone Duo's Home: widgets top-left with two app rows under them, the other app rows on the right.
                 (if (widgets.any { it.first < 2 }) listOf(4, 2, 3) else listOf(3, 4, 2))

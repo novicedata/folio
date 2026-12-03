@@ -533,7 +533,7 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
     }) {
         cells.forEach { (letter, _) ->
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (letter != null) Text(letter, color = ink.copy(alpha = .75f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                if (letter != null) Text(letter, color = ink.copy(alpha = .75f), fontSize = 13.sp, fontWeight = FontWeight.Normal,
                     // A dot is a box, so it sits on its cell's centre exactly; a letter is
                     // ink inside a line box, and the font's own padding pushed that ink
                     // about 4.5 dp below the centre — the letter-to-dot rhythm crushed to
@@ -542,11 +542,19 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
                     // letter's line is struck at its own height with the font padding
                     // trimmed away and the line centred — the badge count's own recipe
                     // (LiveIcons) — so its ink lands on the cell's centre like the dot's.
-                    // 16 sp, not the old 10: at 10 the device font's ink stood only
-                    // 2.7–4.9 dp tall against the Duo's 4.7–9.7 pt; at 16 it stands about
-                    // 4.3–7.8, the tallest glyph still clear of its neighbours in a
-                    // 12.6 dp cell.
-                    style = androidx.compose.ui.text.TextStyle(lineHeight = 16.sp,
+                    // 13 sp, not 16: at 16 the Hangul ink stood about 6.1–6.5 dp against
+                    // the Duo's 4.7–5.6 pt (the Latin already matched, and stands a touch
+                    // small at 13 — the strip is mostly initial sounds, so the Hangul
+                    // rules), and the letters stood semibold where the Duo's are regular.
+                    // One miss the trim cannot reach: even trimmed and centred, the ink
+                    // still stood about 3.1 dp low at 16 sp, because the device font sets
+                    // its Hangul ink low in its own ascent–descent span — a proportion of
+                    // the size, not a fixed distance — so the letter is lifted by the
+                    // proportional share, 2.5 sp at 13, on the letter alone: the cell,
+                    // the dot and the touch are untouched (27.b.8.4.11, the device check
+                    // of 27.b.8.4.10).
+                    modifier = Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -(2.5.sp.roundToPx())) },
+                    style = androidx.compose.ui.text.TextStyle(lineHeight = 13.sp,
                         platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
                         lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
                             androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
