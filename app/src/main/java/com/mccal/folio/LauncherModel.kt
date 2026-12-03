@@ -12,7 +12,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -2034,12 +2033,16 @@ internal object IconSubstitution {
     }
 }
 
-/** The one corner every icon carries: the tile's radius (26% of the tile, the Duo's measured corner), baked in. */
+/**
+ * The one corner every icon carries, baked in: the pack's own measured corner — a superellipse arc
+ * (n 2.33, tangent length 28.7% of the tile), not the circular arc that stood in for it before
+ * (27.b.8.7.4, duo-liquid-rim-spec §8). The same curve [TileIconShape] draws at render time.
+ */
 private fun tileClip(bitmap: Bitmap): Bitmap {
     val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
-    val radius = bitmap.width * 37f / 144f
-    canvas.clipPath(Path().apply { addRoundRect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), radius, radius, Path.Direction.CW) })
+    canvas.clipPath(superellipseAndroidPath(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(),
+        TILE_ICON_EXPONENT, bitmap.width * TILE_ICON_TANGENT_FRACTION))
     canvas.drawBitmap(bitmap, 0f, 0f, null)
     return out
 }
@@ -2058,14 +2061,14 @@ private fun bakeGlassLight(bitmap: Bitmap): Bitmap {
     val canvas = Canvas(out)
     canvas.drawBitmap(bitmap, 0f, 0f, null)
     val w = bitmap.width.toFloat(); val h = bitmap.height.toFloat()
-    val radius = bitmap.width * 37f / 144f
+    val tangent = w * TILE_ICON_TANGENT_FRACTION
     fun white(alpha: Float) = Color.argb((alpha * 255).toInt(), 255, 255, 255)
     fun black(alpha: Float) = Color.argb((alpha * 255).toInt(), 0, 0, 0)
     fun gradient(y0: Float, y1: Float, colors: IntArray, stops: FloatArray) = Paint().apply {
         shader = LinearGradient(0f, y0, 0f, y1, colors, stops, Shader.TileMode.CLAMP)
     }
     canvas.save()
-    canvas.clipPath(Path().apply { addRoundRect(0f, 0f, w, h, radius, radius, Path.Direction.CW) })
+    canvas.clipPath(superellipseAndroidPath(0f, 0f, w, h, TILE_ICON_EXPONENT, tangent))
     // The body's own shading: lifts toward the top, settles toward the bottom.
     canvas.drawRect(0f, 0f, w, h, gradient(0f, h,
         intArrayOf(white(.16f), white(0f), black(0f), black(.085f)), floatArrayOf(0f, .55f, .55f, 1f)))
@@ -2092,9 +2095,8 @@ private fun bakeGlassLight(bitmap: Bitmap): Bitmap {
                 intArrayOf(white(alphas[0]), white(alphas[1]), white(alphas[2]), white(alphas[3])),
                 floatArrayOf(0f, .3f, .6f, 1f), Shader.TileMode.CLAMP)
         }
-        canvas.drawPath(Path().apply {
-            addRoundRect(inset, inset, w - inset, h - inset, maxOf(0f, radius - inset), maxOf(0f, radius - inset), Path.Direction.CW)
-        }, paint)
+        canvas.drawPath(superellipseAndroidPath(inset, inset, w - inset * 2f, h - inset * 2f,
+            TILE_ICON_EXPONENT, maxOf(0f, tangent - inset)), paint)
     }
     canvas.restore()
     return out

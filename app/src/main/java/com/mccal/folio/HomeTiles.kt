@@ -241,9 +241,9 @@ internal fun DockAppColumn(
                             // Grow toward the screen, away from the edge the dock sits on.
                             transformOrigin = if (horizontal) androidx.compose.ui.graphics.TransformOrigin(.5f, 1f)
                                 else androidx.compose.ui.graphics.TransformOrigin(if (leftHanded) 0f else 1f, .5f)
-                        }, shape = RoundedCornerShape(11.dp))
+                        }, shape = TileIconShape)
                         if (edit.active && savedIndex >= 0) JiggleRemoveButton(stringResource(R.string.remove_from_dock, app.label), inset = 6.dp) {
-                            removedIcons?.launch(app, launchBounds[savedIndex], iconSize.dp, 11.dp, false)
+                            removedIcons?.launch(app, launchBounds[savedIndex], iconSize.dp, false)
                             edit.onRemove(DropTarget.Dock(savedIndex))
                         }
                     }
@@ -360,7 +360,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
         Box(Modifier.size(size.dp).graphicsLayer { scaleX = lift; scaleY = lift
                 if (FolioMotion.v2) alpha = FolderOpening.tileAlpha(folder.id, FolderOpening.id, FolderOpening.progress) }
             .onGloballyPositioned { bounds.set(it.boundsInWindow().toAndroidBounds()); IconBounds.update(folder.id, bounds) }
-            .jiggle(folder.id).foldMotionIcon().pressFeedback(pressed || opening, lifted, size * .26f, kind = PressFeedback.Kind.FOLDER)) {
+            .jiggle(folder.id).foldMotionIcon().pressFeedback(pressed || opening, lifted, TileIconShape, kind = PressFeedback.Kind.FOLDER)) {
             // Like iOS: a folder's badge is the total of its apps' badges (each app counted once).
             val look = LocalIconLook.current
             val counts = LocalBadgeCounts.current
@@ -369,14 +369,14 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             val total = if (look.badges == BadgeStyle.OFF) 0 else keys.sumOf { counts[it] ?: 0 }
             // One app with a count Folio cannot trust makes the folder's total just as unsure.
             val folderBadge = badgeShape(look.badges, keys.any { it in dots && (counts[it] ?: 0) > 0 })
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape((size * .26f).dp))
-                .background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), RoundedCornerShape((size * .26f).dp))
+            Box(Modifier.fillMaxSize().clip(TileIconShape)
+                .background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)
                 .testTag("folder-drop-${folder.id}")) {
             folder.appIds.take(4).forEachIndexed { index, id ->
                 apps[id]?.let { app ->
                     AppIcon(app, null, Modifier.align(when (index) {
                         0 -> Alignment.TopStart; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.BottomEnd
-                    }).padding(5.dp).size((size * .38f).dp).clip(RoundedCornerShape(6.dp)))
+                    }).padding(5.dp).size((size * .38f).dp).clip(TileIconShape))
                 }
             }
             }
@@ -423,7 +423,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
     val bounds = remember { android.graphics.Rect() }
     // Removing leaves a copy of the icon behind to shrink away (RemovedIcons); the layout itself changes at once.
     val removedIcons = LocalRemovedIcons.current
-    val removeIcon = onRemove?.let { remove -> { removedIcons?.launch(app, bounds, size.dp, (size * .26f).dp, labels); remove() } }
+    val removeIcon = onRemove?.let { remove -> { removedIcons?.launch(app, bounds, size.dp, labels); remove() } }
     val openPanel = LocalAppPanel.current
     // Icon Actions: an icon with saved actions gets swipes, a double tap and TalkBack actions for them; any other runs
     // exactly the code it always did (see rememberIconGestures).
@@ -460,7 +460,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
                 val p = plate()
                 alpha = if (still) p else if (p > .001f) 1f else 0f
                 val grown = 1f + FolderOrRoom.PLATE_GROWTH * (if (still) 1f else p); scaleX = grown; scaleY = grown
-            }.background(Glass.copy(alpha = .72f), RoundedCornerShape((size * .26f).dp)).border(1.dp, Color.White.copy(alpha = .55f), RoundedCornerShape((size * .26f).dp)))
+            }.background(Glass.copy(alpha = .72f), TileIconShape).border(1.dp, Color.White.copy(alpha = .55f), TileIconShape))
             if (app.id in LocalStackedApps.current) StackPeek(iconSize)
             AppIcon(app, null, Modifier.fillMaxSize()
                 .graphicsLayer {
@@ -468,7 +468,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
                     // An app that is turned off keeps its place, dimmed, until it comes back (see keptWhileDisabled).
                     if (!app.available) alpha = UNAVAILABLE_APP_ALPHA
                 }
-                .pressFeedback(pressed || launching, lifted, size * .26f, kind = PressFeedback.Kind.APP), shape = RoundedCornerShape((size * .26f).dp))
+                .pressFeedback(pressed || launching, lifted, TileIconShape, kind = PressFeedback.Kind.APP), shape = TileIconShape)
             if (removeIcon != null) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = removeIcon)
         }
         val ink = LocalHomeInk.current

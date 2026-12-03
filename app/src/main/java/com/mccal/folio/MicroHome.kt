@@ -93,7 +93,7 @@ internal fun MicroHome(apps: List<AppEntry>, status: DeviceStatus, width: Dp, he
         if (shown.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(MICRO_GAP.dp)) {
             shown.forEach { app ->
                 Box(Modifier.size(MICRO_ICON.dp).clickable(onClickLabel = stringResource(R.string.open_named, app.label)) { onLaunch(app) }) {
-                    AppIcon(app, app.label, Modifier.size(MICRO_ICON.dp), shape = RoundedCornerShape(12.dp))
+                    AppIcon(app, app.label, Modifier.size(MICRO_ICON.dp), shape = TileIconShape)
                 }
             }
         }

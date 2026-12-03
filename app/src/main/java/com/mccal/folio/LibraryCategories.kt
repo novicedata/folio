@@ -152,11 +152,12 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     val glassTint = Glass
     val rimHighlight = rememberFolioRimHighlight()
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        // The Duo's boxes round at about 17% of their own width at every size (re-measured off the
-        // Duo's and the SE3's boxes in 27.b.8.7.3: a circular arc of about 27 points on a 159-point
-        // box, 26.5 on the SE3's 147 — the corner is a plain circular arc, not a squircle), so the
-        // corner follows the tile instead of sitting on the fixed panel token.
-        val boxShape = RoundedCornerShape(percent = 17)
+        // The Duo's boxes round on a superellipse arc, the icons' own curve family (fitted off the
+        // Duo's and the SE3's boxes in 27.b.8.7.4, duo-liquid-rim-spec §8: exponent about 2.5,
+        // tangent length about 22% of the box's width). The 17% circular arc 27.b.8.7.3 laid here
+        // read only the diagonal gap, where the two curves agree; along the edges the arc leaves
+        // the side too early, which is the difference the eye caught.
+        val boxShape = LibraryBoxShape
         BoxWithConstraints(Modifier.widthIn(max = spec.boxMax ?: Dp.Unspecified).fillMaxWidth().aspectRatio(1f)
             .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { boxShape },
                 effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
@@ -195,8 +196,8 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                         when {
                             index < big.size -> AppIcon(big[index], spokenName(big[index]), Modifier.size(cell)
                                 .then(if (drag != null) Modifier.dropRegion(drag, DropTarget.Library(big[index].id), big[index].id, page, scope = scope) else Modifier)
-                                .clickable { onLaunch(big[index]) }, shape = RoundedCornerShape(cell * .24f))
-                            index == 3 && rest.isNotEmpty() -> Box(Modifier.size(cell).clip(RoundedCornerShape(cell * .24f))
+                                .clickable { onLaunch(big[index]) }, shape = TileIconShape)
+                            index == 3 && rest.isNotEmpty() -> Box(Modifier.size(cell).clip(TileIconShape)
                                 .clickable(onClick = onOpen).semantics { contentDescription = showAllText },
                                 // The Duo centres the cluster in its cell (about 4 pt in
                                 // from the cell's corner, every posture); at the corner
@@ -211,7 +212,7 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     rest.take(4).chunked(2).forEach { pair ->
                                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            pair.forEach { AppIcon(it, null, Modifier.size(mini).clip(RoundedCornerShape(mini * .24f))) }
+                                            pair.forEach { AppIcon(it, null, Modifier.size(mini).clip(TileIconShape)) }
                                         }
                                     }
                                 }
@@ -445,7 +446,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                     else Modifier.combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app) })
                                 .padding(vertical = FolioSpace.TINY.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                AppIcon(app, null, Modifier.size(54.dp), shape = RoundedCornerShape(13.dp))
+                                AppIcon(app, null, Modifier.size(54.dp), shape = TileIconShape)
                                 Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
                                 // A clone sits beside its original with the same name, as in the A to Z list.

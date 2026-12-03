@@ -255,7 +255,7 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
         // Saved bitmaps are normalised to fill their tile, and the live icons fill theirs too: one visual size.
         when {
             // Real icons come masked; a picture is a plain square, so with no shape to clip to it gets the usual rounded corners.
-            picture != null -> { val shown = remember(picture) { picture!!.asImageBitmap() }; Image(shown, null, if (clipShape != null) fill else Modifier.fillMaxSize().clip(RoundedCornerShape(22))) }
+            picture != null -> { val shown = remember(picture) { picture!!.asImageBitmap() }; Image(shown, null, if (clipShape != null) fill else Modifier.fillMaxSize().clip(TileIconShape)) }
             liveKind == LiveIcons.Kind.CALENDAR -> CalendarIcon(Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette)
             liveKind == LiveIcons.Kind.CLOCK -> ClockIcon(Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette)
             look.style == IconStyle.CLEAR -> ClearIcon(src, packIcon, fill)

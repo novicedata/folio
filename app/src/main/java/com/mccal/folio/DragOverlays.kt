@@ -142,7 +142,7 @@ internal fun BoxScope.DragGhostOverlay(
     val landing = drag.landing
     (if (drag.active && landing.lifted) drag.source?.appId else landing.flyingId)?.let { appsById[it] }?.let { app ->
         val side = with(LocalDensity.current) { landing.size.toDp() }
-        val shape = RoundedCornerShape(side * .24f)
+        val shape = TileIconShape
         AppIcon(app, stringResource(R.string.moving_named, app.label), Modifier
             .offset {
                 val p = if (drag.active) landing.heldAt(drag.pointer - drag.rootOrigin) else landing.position.value
@@ -167,7 +167,7 @@ internal fun BoxScope.DragGhostOverlay(
             val px = with(LocalDensity.current) { size.toPx() }
             AppIcon(app, stringResource(R.string.moving_named, app.label), Modifier
                 .offset { IntOffset((drag.pointer.x - drag.rootOrigin.x - px / 2).roundToInt(), (drag.pointer.y - drag.rootOrigin.y - px * .65f).roundToInt()) }
-                .size(size).shadow(16.dp, RoundedCornerShape(FolioRadius.GROUP.dp)).clip(RoundedCornerShape(FolioRadius.GROUP.dp)).testTag("drag-ghost"))
+                .size(size).shadow(16.dp, TileIconShape).clip(TileIconShape).testTag("drag-ghost"))
         }
         drag.source?.appId?.let { state.layout.folder(it) }?.let { folder ->
             Surface(Modifier.offset { IntOffset((drag.pointer.x - drag.rootOrigin.x - 42.dp.toPx()).roundToInt(),

@@ -23,7 +23,7 @@ class RemovedIconsTest {
 
     @Test fun anIconWithNoPlaceYetLeavesNothing() {
         val removed = RemovedIcons()
-        removed.launch(app, Rect(), 60.dp, 14.dp, true)
+        removed.launch(app, Rect(), 60.dp, true)
         assertTrue(removed.icons.isEmpty())
     }
 
@@ -44,8 +44,8 @@ class RemovedIconsTest {
 
     @Test fun finishedDropsOnlyThatCopy() {
         val removed = RemovedIcons()
-        removed.launch(app, Rect(10, 20, 70, 80), 60.dp, 14.dp, true)
-        removed.launch(app, Rect(100, 20, 160, 80), 60.dp, 14.dp, false)
+        removed.launch(app, Rect(10, 20, 70, 80), 60.dp, true)
+        removed.launch(app, Rect(100, 20, 160, 80), 60.dp, false)
         removed.finished(removed.icons.first())
         assertEquals(1, removed.icons.size)
         assertEquals(100f, removed.icons.single().left)
@@ -53,7 +53,7 @@ class RemovedIconsTest {
 
     @Test fun theCopyKeepsWhereTheIconWas() {
         val removed = RemovedIcons()
-        removed.launch(app, Rect(10, 20, 70, 80), 60.dp, 14.dp, true)
+        removed.launch(app, Rect(10, 20, 70, 80), 60.dp, true)
         val icon = removed.icons.single()
         assertEquals(10f, icon.left)
         assertEquals(20f, icon.top)
@@ -63,7 +63,7 @@ class RemovedIconsTest {
         val removed = RemovedIcons()
         compose.mainClock.autoAdvance = false
         compose.setContent { RemovedIconsHost(removed) }
-        removed.launch(app, Rect(10, 20, 70, 80), 60.dp, 14.dp, true)
+        removed.launch(app, Rect(10, 20, 70, 80), 60.dp, true)
         compose.mainClock.advanceTimeBy(50)
         assertEquals("still playing a moment in", 1, removed.icons.size)
         compose.mainClock.autoAdvance = true
@@ -75,7 +75,7 @@ class RemovedIconsTest {
         val removed = RemovedIcons()
         compose.mainClock.autoAdvance = false
         compose.setContent { CompositionLocalProvider(LocalReduceMotion provides true) { RemovedIconsHost(removed) } }
-        removed.launch(app, Rect(10, 20, 70, 80), 60.dp, 14.dp, false)
+        removed.launch(app, Rect(10, 20, 70, 80), 60.dp, false)
         compose.mainClock.advanceTimeBy(30)
         assertEquals(1, removed.icons.size)
         compose.mainClock.autoAdvance = true

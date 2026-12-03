@@ -2449,7 +2449,7 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
                             val row = local / GRID_COLUMNS
                             Column(Modifier.offset(x = cells.x(local % GRID_COLUMNS, row).dp, y = cells.y(row).dp).width(geometry.cellWidth.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                if (app != null) AppIcon(app, null, Modifier.size(iconSize.dp), shape = RoundedCornerShape((iconSize * .26f).dp))
+                                if (app != null) AppIcon(app, null, Modifier.size(iconSize.dp), shape = TileIconShape)
                                 else if (folder != null) PreviewFolder(folder, apps, iconSize)
                                 if (labels) Text(app?.label ?: folder?.title.orEmpty(), color = ink.primary, fontSize = (LocalLabelSize.current.sp * glanceFontFactor(LocalDensity.current.fontScale)).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp),
@@ -2467,7 +2467,7 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
                         .border(1.dp, LocalGlassLook.current.outlineColor, RoundedCornerShape(FolioRadius.RAIL.dp)).padding(horizontal = FolioSpace.SMALL.dp), verticalAlignment = Alignment.CenterVertically) {
                         state.dock.forEach { id ->
                             Box(Modifier.width(geometry.dockPitch.dp), contentAlignment = Alignment.Center) {
-                                id?.let(apps::get)?.let { AppIcon(it, null, Modifier.size(geometry.dockIcon.dp), shape = RoundedCornerShape(11.dp)) }
+                                id?.let(apps::get)?.let { AppIcon(it, null, Modifier.size(geometry.dockIcon.dp), shape = TileIconShape) }
                             }
                         }
                     } }
@@ -2476,7 +2476,7 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
                         .border(1.dp, LocalGlassLook.current.outlineColor, RoundedCornerShape(FolioRadius.RAIL.dp)).padding(vertical = FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         state.dock.forEach { id ->
                             Box(Modifier.fillMaxWidth().height(geometry.dockRowHeight.dp), contentAlignment = Alignment.Center) {
-                                id?.let(apps::get)?.let { AppIcon(it, null, Modifier.size(geometry.dockIcon.dp), shape = RoundedCornerShape(11.dp)) }
+                                id?.let(apps::get)?.let { AppIcon(it, null, Modifier.size(geometry.dockIcon.dp), shape = TileIconShape) }
                             }
                         }
                     }
@@ -3077,7 +3077,7 @@ private class DuetHome(val layer: androidx.compose.ui.graphics.layer.GraphicsLay
     Text(stringResource(R.string.hidden_apps), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = FolioSpace.SNUG.dp))
     hidden.forEach { app ->
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(app, null, Modifier.size(32.dp), shape = RoundedCornerShape(8.dp))
+            AppIcon(app, null, Modifier.size(32.dp), shape = TileIconShape)
             Spacer(Modifier.width(12.dp))
             Text(app.label, Modifier.weight(1f))
             TextButton(onClick = { model.setHidden(app.id, false) }) { Text(stringResource(R.string.unhide)) }
@@ -3087,7 +3087,7 @@ private class DuetHome(val layer: androidx.compose.ui.graphics.layer.GraphicsLay
 
 /** A folder as Home draws it (first four apps on glass or the folder's color), without Home's drag and launch hooks. */
 @Composable private fun PreviewFolder(folder: FolderEntry, apps: Map<String, AppEntry>, size: Float) {
-    val shape = RoundedCornerShape((size * .26f).dp)
+    val shape = TileIconShape
     val tint = LocalFolderColors.current[folder.id]?.let { androidx.compose.ui.graphics.Color(it) }
     Box(Modifier.size(size.dp).clip(shape).background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f))
         .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = .55f), shape)) {
@@ -3095,7 +3095,7 @@ private class DuetHome(val layer: androidx.compose.ui.graphics.layer.GraphicsLay
             apps[id]?.let { app ->
                 AppIcon(app, null, Modifier.align(when (index) {
                     0 -> Alignment.TopStart; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.BottomEnd
-                }).padding(5.dp).size((size * .38f).dp).clip(RoundedCornerShape(6.dp)))
+                }).padding(5.dp).size((size * .38f).dp).clip(TileIconShape))
             }
         }
     }

@@ -752,7 +752,7 @@ internal fun LeadingGlyph(content: IslandContent, size: Dp) {
             }
             is IslandEvent.Bluetooth -> Icon(if (e.speaker) Icons.Rounded.Speaker else Icons.Rounded.Headphones, null, tint = IslandBlue, modifier = Modifier.size(size * .8f))
             is IslandEvent.Message -> MessageAvatar(e, size)
-            is IslandEvent.Notice -> e.appIcon?.let { Image(it.asImageBitmap(), null, Modifier.size(size).clip(RoundedCornerShape(size * .24f))) }
+            is IslandEvent.Notice -> e.appIcon?.let { Image(it.asImageBitmap(), null, Modifier.size(size).clip(TileIconShape)) }
                 ?: CircleGlyph(Icons.Rounded.Info, IslandInk, size)
         }
         is IslandContent.Live -> when (val a = content.activity) {
@@ -907,7 +907,7 @@ private fun MessageAvatar(message: IslandEvent.Message, size: Dp) {
     val bitmap = message.avatar ?: message.appIcon
     // People are round, like iOS; other apps' pictures (album covers, photos, logos) keep a rounded square.
     val person = message.avatar != null && !message.alert
-    if (bitmap != null) Image(bitmap.asImageBitmap(), null, Modifier.size(size).clip(if (person) CircleShape else RoundedCornerShape(size * .24f)),
+    if (bitmap != null) Image(bitmap.asImageBitmap(), null, Modifier.size(size).clip(if (person) CircleShape else TileIconShape),
         contentScale = androidx.compose.ui.layout.ContentScale.Crop)
     else Box(Modifier.size(size).clip(CircleShape).background(FolioColors.MenuSurface), contentAlignment = Alignment.Center) {
         Text(message.sender.take(1).uppercase(), color = Color.White, fontSize = (size.value * .42f).sp, fontWeight = FontWeight.SemiBold)
