@@ -1637,19 +1637,44 @@ fun LauncherScreen(
                 }
             } }
             // The Undo pill is a passing offer: it fades after a few seconds. Undo stays in the edit bar, the rail and Home's menu.
-            UndoPill(
-                editRevision = state.editRevision,
-                canUndoEdit = state.canUndoEdit,
-                sheetEmpty = sheet.isEmpty(),
-                dragActive = drag.active,
+            var undoPillShown by remember { mutableStateOf(false) }
+            LaunchedEffect(state.editRevision, state.canUndoEdit) {
+                undoPillShown = state.canUndoEdit
+                if (state.canUndoEdit) { kotlinx.coroutines.delay(UNDO_PILL_MS); undoPillShown = false }
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = undoPillShown && state.canUndoEdit && sheet.isEmpty() && !drag.active,
                 // Above the dock when it runs along the bottom, not on top of its icons.
-                bottomPadding = bottomControlsHeight + FolioSpace.COMFY.dp +
-                    (if (geometry.horizontalDock && !geometry.dockBesideRail) (geometry.dockBarHeight + 8f).dp else 0.dp),
-                onUndo = {
-                    haptic.perform(FolioHaptic.Commit)
-                    model.undoEdit()
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomControlsHeight + FolioSpace.COMFY.dp +
+                    (if (geometry.horizontalDock && !geometry.dockBesideRail) (geometry.dockBarHeight + 8f).dp else 0.dp)),
+                // Settle in, Firm out; Reduce Motion fades in place with no slide (DYN-6, DYN-11).
+                enter = if (LocalReduceMotion.current) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(FolioMotion.FADE_MS))
+                    else androidx.compose.animation.fadeIn(FolioMotion.spring(FolioMotion.Settle)) +
+                        androidx.compose.animation.slideInVertically(FolioMotion.spring(FolioMotion.Settle, androidx.compose.ui.unit.IntOffset(1, 1))) { it / 2 },
+                exit = if (LocalReduceMotion.current) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(FolioMotion.FADE_MS))
+                    else androidx.compose.animation.fadeOut(FolioMotion.spring(FolioMotion.Firm)) +
+                        androidx.compose.animation.slideOutVertically(FolioMotion.spring(FolioMotion.Firm, androidx.compose.ui.unit.IntOffset(1, 1))) { it / 2 }
+            ) {
+                androidx.compose.material3.Surface(
+                    onClick = {
+                        haptic.perform(FolioHaptic.Commit)
+                        model.undoEdit()
+                    },
+                    shape = CircleShape,
+                    color = FolioColors.PopoverSurface.copy(alpha = .95f),
+                    border = FolioGlass.edge,
+                    shadowElevation = 8.dp
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = FolioSpace.COMFY.dp, vertical = FolioSpace.SMALL.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null, tint = LocalAccent.current.ink, modifier = Modifier.size(16.dp))
+                        Text(stringResource(R.string.undo), color = Color.White, fontSize = FolioType.CAPTION.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
-            )
+            }
             // Unfolded, a camera off the middle puts the island pill over the far page's edit pills: Done then sits to the right of the pill and
             // the other pills to its left. Judged from where the pill is and where the bar's pills run, not from the layout that results.
             val barRightPx = with(density) { pagerWidth.toPx() - FolioSpace.COMFY.dp.toPx() }
