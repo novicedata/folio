@@ -261,7 +261,7 @@ internal fun CustomizeHomeOverlay(
 @Composable
 internal fun EmptyCellMenuOverlay(
     overlays: HomeOverlays,
-    editPillBounds: IntRect,
+    editPillBounds: IntRect?,
     homeEdit: HomeEditMode,
     picker: WidgetRequest,
     model: LauncherModel,

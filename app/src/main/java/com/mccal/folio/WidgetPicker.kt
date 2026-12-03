@@ -586,7 +586,9 @@ internal fun galleryIsEmpty(loaded: Boolean, systemWidgets: Int, folioWidgets: I
 // Section split S9: the widget picker's state and its VisualWidgetPicker call, out of
 // LauncherScreen's giant lambda. The three caller-owned states arrive as slots so the moved
 // body keeps reading and writing them exactly as it did inline (several picker callbacks read
-// the session at event time, long after the composition that installed them).
+// the session at event time, long after the composition that installed them). The caller's
+// current draft and its leave-the-temporary-page step arrive as plain parameters, as they do
+// for the placement overlay (S10), which binds the step to the same local name.
 
 /** A get/set handle to a state the caller owns, so an extracted section can keep a delegated
  *  local for it and every read/write lands on the caller's state. */
@@ -613,6 +615,7 @@ internal fun WidgetPicker(
     visibleRows: Int,
     pageRows: (Int) -> Int,
     draftAt: (Int, WidgetSpan, Int) -> WidgetPlacement?,
+    widgetDraft: WidgetPlacement?,
     expandedWorkspace: Boolean,
     homePages: Int,
     launcherActivity: MainActivity,
@@ -622,12 +625,14 @@ internal fun WidgetPicker(
     scope: CoroutineScope,
     pager: LauncherPager,
     lastHomePage: () -> Int,
+    onLeaveTemporaryWidgetPage: () -> Unit,
     onBack: () -> Unit
 ): WidgetPickerContext {
     var sheet by sheetSlot
     var widgetSession by widgetSessionSlot
     var widgetPlacementMessage by widgetPlacementMessageSlot
     val widgetPickerBack = onBack
+    val leaveTemporaryWidgetPage = onLeaveTemporaryWidgetPage
     val catalogProfiles = remember(state.profiles) { state.profiles.filter { it.isPersonal || it.isWork } }
     val selectedProfile = catalogProfiles.firstOrNull { it.userSerial == picker.profileSerial }
         ?: catalogProfiles.firstOrNull { it.isPersonal } ?: AppProfile(0, stringResource(R.string.personal), true, false, false, true, true)

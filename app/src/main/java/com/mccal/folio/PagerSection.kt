@@ -177,7 +177,7 @@ internal fun PagerSection(
     drag: HomeDragState,
     pageGestures: PageGestureLimits,
     pageFling: TargetedFlingBehavior,
-    pageEffect: PageEffectSpec,
+    pageEffect: PageEffectSpec?,
     inLibrary: Boolean,
     libraryOpen: Boolean,
     onOpenLibrary: () -> Unit,
@@ -428,6 +428,7 @@ internal fun PagerSection(
                     }
                 }
             }
+        }
     }
     return PagerLayout(contentWidth = contentWidth, contentHeight = contentHeight, windowWidth = windowWidth,
         pagerWidth = pagerWidth, panelWidth = panelWidth, controlsSpace = controlsSpace, bottomSpace = bottomSpace,

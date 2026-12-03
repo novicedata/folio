@@ -1163,11 +1163,13 @@ fun LauncherScreen(
             if (sheet == "widgets") OwnMethod {
                 val pickerContext = WidgetPicker(state = state, picker = picker, widgets = widgets, model = model,
                     geometry = geometry, visibleRows = visibleRows, pageRows = ::pageRows, draftAt = ::draftAt,
+                    widgetDraft = widgetDraft,
                     expandedWorkspace = expandedWorkspace, homePages = homePages, launcherActivity = launcherActivity,
                     sheetSlot = StateSlot({ sheet }, { sheet = it }),
                     widgetSessionSlot = StateSlot({ widgetSession }, { widgetSession = it }),
                     widgetPlacementMessageSlot = StateSlot({ widgetPlacementMessage }, { widgetPlacementMessage = it }),
-                    scope = scope, pager = pager, lastHomePage = { lastHomePage }, onBack = widgetPickerBack)
+                    scope = scope, pager = pager, lastHomePage = { lastHomePage },
+                    onLeaveTemporaryWidgetPage = ::leaveTemporaryWidgetPage, onBack = widgetPickerBack)
                 WidgetPlacementOverlay(context = pickerContext, widgetDraft = widgetDraft, widgetRawTarget = widgetRawTarget,
                     drag = drag, eligibleDragPages = eligibleDragPages, geometry = geometry, widgets = widgets, picker = picker,
                     launcherActivity = launcherActivity, expandedWorkspace = expandedWorkspace, homePages = homePages,
@@ -1218,7 +1220,6 @@ fun LauncherScreen(
                     RailLiveActivity(IslandListenerService.activity.collectAsStateWithLifecycle().value
                         ?.takeUnless { it is IslandActivity.Call && "CALL" in state.islandEventsOff }, preset.dockWidth.dp)
                 }) else null)
-        }
         DragGhostOverlay(drag = drag, appsById = appsById, state = state, widgets = widgets, swappedApps = swappedApps,
             launcherActivity = launcherActivity, pager = pager, homePages = homePages, edge = edge, blockedDock = blockedDock,
             target = target, expandedWorkspace = expandedWorkspace, caseFitInset = caseFitInset)
