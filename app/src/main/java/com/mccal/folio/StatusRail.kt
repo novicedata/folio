@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asAndroidColorFilter
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.draw.drawWithContent
@@ -248,7 +250,9 @@ internal val FolioVibrantColorFilter: ColorFilter =
  * Lab's blur still settles the boxes live while the lab runs.
  */
 internal fun folioPlateBakeEffect(blurPx: Float): RenderEffect {
-    val vibrant = RenderEffect.createColorFilterEffect(FolioVibrantColorFilter)
+    val vibrant = android.graphics.RenderEffect
+        .createColorFilterEffect(FolioVibrantColorFilter.asAndroidColorFilter())
+        .asComposeRenderEffect()
     return if (blurPx > .5f) BlurEffect(vibrant, blurPx, blurPx, TileMode.Clamp) else vibrant
 }
 
