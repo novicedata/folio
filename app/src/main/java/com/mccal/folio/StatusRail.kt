@@ -422,6 +422,9 @@ private val FOLIO_GLOW_RAIL_BOTTOM_FRACTIONS: List<Pair<Float, Float>> =
  * length are dropped and the last stop is pinned to the length — the same cut 27.b.8.7.5's glow
  * made, so the rail's shorter top band reuses the box curve's head exactly as it did.
  */
+/** DIAGNOSTIC (8.7.15 CI bisect): see folioEdgeGlowFan. */
+private const val FAN_PATH_ENABLED = false
+
 internal fun glowTopCurve(lengthDp: Float, sizeK: Float): List<Pair<Float, Float>> {
     val scaled = FOLIO_GLOW_TOP_STOPS.map { (d, r) -> (d * sizeK) to r }
     return scaled.filter { it.first < lengthDp } + (lengthDp to 0f)
@@ -532,7 +535,9 @@ private fun DrawScope.folioEdgeGlowFan(alpha0: Float, lengthDp: Float, curve: Li
         (if (top) d / lengthDp else 1f - d / lengthDp) to
             Color.White.copy(alpha = (alpha0 * r).coerceIn(0f, 1f))
     })
-    val corners = if (fanK > 0f) glowCorners(outline, top) else null
+    // DIAGNOSTIC (8.7.15 CI bisect): the fan path is disabled for one run to tell whether the
+    // build failure lives in the fan's drawing or elsewhere in the build. Restore after.
+    val corners = if (fanK > 0f && FAN_PATH_ENABLED) glowCorners(outline, top) else null
     if (corners == null) {
         drawGlowBand(top = top, length = length, stops = bandStops)
         return
