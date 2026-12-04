@@ -48,6 +48,7 @@ import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -526,6 +527,10 @@ private data class PlateRecordKey(val entry: Float, val panelBlur: Float,
 private class FrostPlateBackdrop(
     val graphicsLayer: GraphicsLayer,
     val onDraw: ContentDrawScope.() -> Unit,
+    /** The standing's density, read where the backdrop is remembered (the panel picture's
+     *  way in MainActivity): a node cannot read the composition's density as it draws, so the
+     *  recording strikes at this one. */
+    val density: Density,
 ) : Backdrop {
     override val isCoordinatesDependent: Boolean = true
     var layerCoordinates: LayoutCoordinates? by mutableStateOf(null)
@@ -551,7 +556,8 @@ private class FrostPlateBackdrop(
 @Composable
 private fun rememberFrostPlateBackdrop(onDraw: ContentDrawScope.() -> Unit): FrostPlateBackdrop {
     val layer = rememberGraphicsLayer()
-    return remember(layer, onDraw) { FrostPlateBackdrop(layer, onDraw) }
+    val density = LocalDensity.current
+    return remember(layer, onDraw, density) { FrostPlateBackdrop(layer, onDraw, density) }
 }
 
 /** Stands the plate's recording node on a box (see [FrostPlateNode]). */
@@ -616,7 +622,7 @@ private class FrostPlateNode(
         val sizeNow = size.toIntSize()
         if (key != lastKey || sizeNow != lastSize) {
             val layer = backdrop.graphicsLayer
-            val nodeDensity = requireDensity()
+            val nodeDensity = backdrop.density
             layer.record(sizeNow) {
                 val previousDensity = drawContext.density
                 drawContext.density = nodeDensity

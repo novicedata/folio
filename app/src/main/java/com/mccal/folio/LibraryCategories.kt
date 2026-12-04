@@ -10,7 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDownOnPass
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -600,8 +600,8 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectFo
         dragAmount: androidx.compose.ui.geometry.Offset) -> Unit,
 ) {
     awaitEachGesture {
-        val down = awaitFirstDownOnPass(androidx.compose.ui.input.pointer.PointerEventPass.Initial,
-            requireUnconsumed = false)
+        val down = awaitFirstDown(requireUnconsumed = false,
+            pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
         onWaitStart()
         val held = try {
             awaitGeometricLongPressOrCancellation(down, slopMultiplier = 2f, logTag = "folder")
