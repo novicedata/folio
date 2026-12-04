@@ -299,10 +299,31 @@ internal fun folioBoxBottomGlowAlpha(localLuma: Float): Float {
 }
 
 /**
+ * The rail's dark line strength over a ground of this luma (0 to 1), struck off rim spec §14.1 and
+ * §14.3 (27.b.8.7.22). The line every glass surface wears read two ways off the rail's captures: on
+ * a bright ground Folio's dip stood at .43–.50 of the ground against the Duo's .35–.38, and on a
+ * dark ground Folio's edge kept no notch at all — a smooth ramp where the Duo's boundary dips in a
+ * narrow V to .46–.48 of the ground beside it, the same dip its bottom end carries at .5–.7 of the
+ * ground outside. So the rail's line is drawn unclipped, centred on the boundary, its outer half
+ * darkening the ground itself — the notch then stands whatever the glass interior does — and its
+ * alpha follows the ground: .52 over a dark ground (the outer half lands at .48 of it), easing to
+ * .42 over a bright one, whose inside core the deeper stroke pulls down toward the Duo's band. The
+ * other surfaces keep the clipped line they have always worn. Provisional in the standing way of
+ * these knobs: the next rail captures re-measure the dip on both grounds, and only this line moves
+ * if it misses.
+ */
+internal fun folioRailTrimAlpha(backdropLuma: Float): Float {
+    val t = ((backdropLuma.coerceIn(0f, 1f) - .35f) / .35f).coerceIn(0f, 1f)
+    return .52f - .10f * t
+}
+
+/**
  * The edge the Duo's glass wears, drawn on the glass itself (27.b.8.7.3; light retuned in 27.b.8.7.5),
  * clipped to the element's own silhouette so nothing of it can ever stand outside the shape: a dark line
- * seated on the boundary — about three fifths of a point of it inside, at .30 of black (.28 on the rail)
- * since 8.7.8, aimed at the measured dip core of −40 to −45% on a bright ground — and, over
+ * seated on the boundary — about three fifths of a point of it inside, at .30 of black
+ * since 8.7.8, aimed at the measured dip core of −40 to −45% on a bright ground (the rail's surfaces
+ * leave that cut in 27.b.8.7.22 for an unclipped line whose strength follows the ground, the one
+ * deliberate exception to the clip — see [folioRailTrimAlpha]) — and, over
  * it on the top and bottom edges, the bright band's light spreading inward on the measured stop curves of
  * [folioEdgeGlowFan]: asymmetric, the top weaker and shorter than the bottom.
  *
@@ -337,6 +358,9 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
     val fanK = if (railKnobs) recipe.railFanStrength else recipe.fanStrength
     val glowK = if (railKnobs) recipe.railGlowStrength else recipe.glowStrength
     val sizeK = if (railKnobs) recipe.railGlowSize else recipe.glowSize
+    // The rail's line and its bottom band follow the ground the surface stands on (27.b.8.7.22, rim
+    // spec §14): read once here, the same reading the rim's own strength takes at these sites.
+    val groundLuma = rememberBackdropLuma()
     return drawWithContent {
         drawContent()
         val outline = shape.createOutline(size, layoutDirection, this)
@@ -345,13 +369,22 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
             is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
             is Outline.Generic -> outline.path
         }
+        if (railKnobs) {
+            // The rail's dark line, unclipped (27.b.8.7.22, rim spec §14.1/§14.3): centred on the
+            // boundary, so its outer half stands on the ground itself and the Duo's notch — a dip
+            // below the ground beside the edge — stands on dark grounds too, where the clipped
+            // line below kept only the inside half and the edge read as a smooth ramp. Its alpha
+            // follows the ground through folioRailTrimAlpha.
+            drawPath(path, Color.Black, alpha = folioRailTrimAlpha(groundLuma), style = Stroke(width = 1.25.dp.toPx()))
+        }
         clipPath(path) {
             // The dark line, centred on the boundary so the clip keeps its inside half: three quarters of
             // a point of it, the stroke a point and a quarter wide. The .30 alpha is provisional in
             // 27.b.8.7.8: 8.7.3's .38 rendered a −70% dip against the −40 to −45% target, so the alpha
             // does not interpolate linearly to the dip, and this step from .24 is to be confirmed by
             // re-measuring the dip core on the next same-ground capture before it is treated as final.
-            drawPath(path, Color.Black, alpha = if (rail) .28f else .30f, style = Stroke(width = 1.25.dp.toPx()))
+            // The rail's surfaces (railKnobs) draw their line unclipped above and skip this one.
+            if (!railKnobs) drawPath(path, Color.Black, alpha = if (rail) .28f else .30f, style = Stroke(width = 1.25.dp.toPx()))
             if (rail) {
                 // 27.b.8.7.5 (rim spec 9.1, main plan): the elliptical apex pools are gone. Each short end
                 // takes the box's edge glow instead, seated on the boundary itself (no 2.5 dp inset), so
@@ -362,11 +395,17 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // 27.b.8.7.15 (rim spec §14): the cap's light is a fan off the cap's own centre now, on
                 // the rail's flat taper — the Duo's rail light holds .85 to the whole of its apex
                 // strength all the way around the cap, where the boxes' light decays.
+                // 27.b.8.7.22 (rim spec §14.3): the bottom end's band rises from .17 to .22 — on a
+                // bright ground the band never stood at all (an excess of +5 at most) where the Duo's
+                // reads +35 to +65 over the interior, seated half a point to a point inside the
+                // boundary — and its falloff follows the ground through folioRailBottomFractions, so
+                // over a dark ground the band climbs wide the way the Duo's does. The dip the Duo
+                // pairs with the band is the unclipped line drawn above.
                 folioEdgeGlowFan(alpha0 = .13f * glowK, lengthDp = 6.5f * sizeK,
                     curve = glowTopCurve(6.5f * sizeK, sizeK), outline = outline, top = true,
                     taper = FOLIO_GLOW_RAIL_TAPER, fanK = fanK)
-                folioEdgeGlowFan(alpha0 = .17f * glowK, lengthDp = 8f * sizeK,
-                    curve = glowDistanceCurve(FOLIO_GLOW_RAIL_BOTTOM_FRACTIONS, 8f * sizeK),
+                folioEdgeGlowFan(alpha0 = .22f * glowK, lengthDp = 8f * sizeK,
+                    curve = glowDistanceCurve(folioRailBottomFractions(groundLuma), 8f * sizeK),
                     outline = outline, top = false, taper = FOLIO_GLOW_RAIL_TAPER, fanK = fanK)
             } else {
                 // 27.b.8.7.5 (rim spec 9.2): asymmetric stop curves, not the old symmetric linear fade.
@@ -418,9 +457,19 @@ private val FOLIO_GLOW_BOTTOM_FRACTIONS = listOf(
     .5158f to .32f, .5895f to .40f, .6632f to .48f, .7368f to .60f, .8211f to .80f, 1f to 1f,
 )
 
-/** The rail's bottom end (rim spec 9.1) in gradient fractions: the alpha ratio is the fraction ^1.9. */
-private val FOLIO_GLOW_RAIL_BOTTOM_FRACTIONS: List<Pair<Float, Float>> =
-    (0..8).map { k -> (k / 8f) to Math.pow(k / 8.0, 1.9).toFloat() }
+/**
+ * The rail's bottom end (rim spec 9.1) in gradient fractions: the alpha ratio is the fraction
+ * raised to an exponent the ground sets (27.b.8.7.22, rim spec §14.3). At 1.9 the rise crowds
+ * against the edge — the shape struck on a bright ground — but the Duo's dark-ground band climbs
+ * wide, spread over points of the end, where Folio's stood in one thin sample at the centre; so
+ * over a dark ground the exponent eases to 1.25 and the same alpha stands further in, and over a
+ * bright ground it keeps 1.9.
+ */
+private fun folioRailBottomFractions(backdropLuma: Float): List<Pair<Float, Float>> {
+    val t = ((backdropLuma.coerceIn(0f, 1f) - .35f) / .35f).coerceIn(0f, 1f)
+    val exponent = 1.25 + .65 * t
+    return (0..8).map { k -> (k / 8f) to Math.pow(k / 8.0, exponent).toFloat() }
+}
 
 /**
  * The top glow's stop curve cut for a band of [lengthDp] under the lab's reach multiplier [sizeK]

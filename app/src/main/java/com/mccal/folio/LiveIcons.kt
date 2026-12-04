@@ -448,8 +448,10 @@ private fun ClockIcon(modifier: Modifier, palette: LivePalette) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             // The Duo's own numerals stand about .18 of the face tall (the digits of its mini clock in the
             // library's Utilities box, 27.b.8.7.3); at the device font's digit height of about .74 of the em,
-            // a .24 em asks for about that — the .26 before it drew them some 7% large.
-            val numeral = with(density) { (maxWidth * .24f).toSp() }
+            // a .24 em asks for about that — the .26 before it drew them some 7% large. 27.b.8.7.22 halves
+            // the ask to .12 on the owner's word — a deliberate step off the Duo's measured size; the
+            // numerals' places and weight and the rest of the face do not move.
+            val numeral = with(density) { (maxWidth * .12f).toSp() }
             val ring = maxWidth * .284f
             Canvas(Modifier.fillMaxSize()) {
                 tick.value // subscribes this draw to the second tick
