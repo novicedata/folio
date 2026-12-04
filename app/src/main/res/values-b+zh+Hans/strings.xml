@@ -2847,6 +2847,7 @@
     <string name="glass_lab_duo_library">Duo — 资料库</string>
     <string name="glass_lab_duo_home">Duo — 主屏幕</string>
     <string name="glass_lab_folio">Folio — 实时</string>
+    <string name="glass_lab_compare">与 Duo 对比</string>
     <string name="glass_lab_reset">恢复为当前配方</string>
     <string name="glass_lab_note">用于调整程序坞和状态玻璃的临时实验室。数值立即生效；配方确定后实验室将被移除并固定数值。</string>
 </resources>

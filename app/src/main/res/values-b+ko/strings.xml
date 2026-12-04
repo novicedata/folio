@@ -2869,6 +2869,7 @@
     <string name="glass_lab_duo_library">듀오 — 보관함</string>
     <string name="glass_lab_duo_home">듀오 — 홈</string>
     <string name="glass_lab_folio">폴리오 — 실시간</string>
+    <string name="glass_lab_compare">듀오와 비교</string>
     <string name="glass_lab_reset">현재 레시피로 되돌리기</string>
     <string name="glass_lab_note">독과 상태 캡슐의 글래스를 조정하는 임시 실험실입니다. 값이 바로 적용되고, 레시피가 확정되면 실험실은 사라지고 그 값이 고정됩니다.</string>
 </resources>

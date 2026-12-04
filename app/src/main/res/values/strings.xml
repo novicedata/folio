@@ -2922,6 +2922,7 @@
     <string name="glass_lab_duo_library">Duo — App Library</string>
     <string name="glass_lab_duo_home">Duo — Home</string>
     <string name="glass_lab_folio">Folio — live</string>
+    <string name="glass_lab_compare">Compare with the Duo</string>
     <string name="glass_lab_reset">Reset to the current recipe</string>
     <string name="glass_lab_note">Temporary tuning for the dock and status glass. Values apply at once; when the recipe is settled the lab goes away and the values are baked in.</string>
 </resources>

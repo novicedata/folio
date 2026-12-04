@@ -7,18 +7,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +37,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -48,39 +48,101 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The Glass Lab's comparison bench (27.b.8.7.16): the Duo's own captures at the top, whole frames
- * as they were taken — never cropped, only scaled to the room they have — and under them a live
- * Folio scene over Folio's kept copy of the wallpaper, so a slider move can be judged against the
- * Duo's glass on the same screen, in the same light.
+ * The Glass Lab's comparison bench (27.b.8.7.16, standing upright in 27.b.8.7.17): a room of its
+ * own that fills the screen, split in half — the Duo's own capture on the left, a whole frame as
+ * it was taken, never cropped, only fitted to its half — and Folio's live glass on the right,
+ * answering the sliders as they move. The bench tunes one family of glass at a time, the library
+ * or the rail: a switch at the head of the floating panel chooses the target, and the panel —
+ * translucent, so both halves stay in view under it while a value is dragged — carries only that
+ * target's three knobs and the mechanism switch (the fan, or the straight band the glass wore
+ * before it). The card this bench grew in stacked the stills above the scene in a scrolling
+ * sheet, where the two could never be seen in one glance and the sheet's own translucency let
+ * the home behind it wash over the stills; the split and the panel are the answer to both.
  *
- * What stands in the scene is the real thing wherever the real thing can stand in a sheet. The
- * library half is the library itself: the real search pill and the real [CategoryCard]s, over the
- * library's own ground — the palette glass at the recipe's tint, the frost [LibraryOverlay] lays —
- * sampling a recording of the wallpaper copy and laying the settled entry's field blur under the
- * recipe exactly as the settled library does (panelBlur × 13.5 at the entry's rest). The cards are
- * fed the device's own apps, grouped the way [AppLibrary] groups them; only their taps are inert.
+ * What stands on the live half is the real thing wherever the real thing can stand in a dialog.
+ * The library half is the library itself: the real search pill and the real [CategoryCard]s, over
+ * the library's own ground — the palette glass at the recipe's tint, the frost [LibraryOverlay]
+ * lays — sampling a recording of the wallpaper copy and laying the settled entry's field blur
+ * under the recipe exactly as the settled library does (panelBlur × 13.5 at the entry's rest).
+ * Four boxes stand there, not two, spread down the frame so each stands on a different ground —
+ * sky, ridge, sand — because a box's light rides on the ground under its own bounds (27.b.8.7.9)
+ * and one box on one ground could not settle it. The cards are fed the device's own apps, grouped
+ * the way [AppLibrary] groups them; only their taps are inert.
  *
  * The rail half is the one stand-in, and the reason is structural: the dock is not a widget but a
  * section of Home's frame (DockSection), driven by the pager's state, the drag state and the
- * library entry's springs — machinery a settings sheet does not have, whose gestures would have
- * no host here. What stands instead is the dock's own glass surface struck through the very code
- * the dock itself runs: the rail form's shape from the screen's own preset (its width, and the
- * Duo's third-of-the-short-side corner), the rail's own blur beside the shared recipe's band and
+ * library entry's springs — machinery a dialog does not have, whose gestures would have no host
+ * here. What stands instead is the dock's own glass surface struck through the very code the
+ * dock itself runs: the rail form's shape from the screen's own preset (its width, and the Duo's
+ * third-of-the-short-side corner), the rail's own blur beside the shared recipe's band and
  * strength, the dock's tint at the status style's strength, the shared rim highlight, and the
  * trim with the rail branch and the rail group's knobs — over the same recorded wallpaper, with
  * the dock's own apps standing in it at the dock's own icon size. The glass the knobs tune is
  * identical; only the tiles' drag and launch are absent, and neither moves the light.
  */
+
+/** Which family of glass the bench is settling: the library's boxes and pill, or the rail's. */
+private enum class LabTarget { LIBRARY, RAIL }
+
 @Composable
-internal fun GlassLabPreview(state: LauncherState) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
-            DuoStill("lab/duo-library.b64", R.string.glass_lab_duo_library, Modifier.weight(1f))
-            DuoStill("lab/duo-home.b64", R.string.glass_lab_duo_home, Modifier.weight(1f))
+internal fun GlassLabCompare(state: LauncherState, onDone: () -> Unit) {
+    var target by remember { mutableStateOf(LabTarget.LIBRARY) }
+    Dialog(onDismissRequest = onDone,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            Row(Modifier.fillMaxSize()) {
+                DuoStill(
+                    if (target == LabTarget.LIBRARY) "lab/duo-library.b64" else "lab/duo-home.b64",
+                    if (target == LabTarget.LIBRARY) R.string.glass_lab_duo_library else R.string.glass_lab_duo_home,
+                    Modifier.weight(1f).fillMaxHeight())
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    when (target) {
+                        LabTarget.LIBRARY -> GlassLabLibraryScene(state, Modifier.fillMaxSize())
+                        LabTarget.RAIL -> GlassLabRailScene(state, Modifier.fillMaxSize())
+                    }
+                    LabHalfLabel(stringResource(R.string.glass_lab_folio), Modifier.align(Alignment.TopStart))
+                }
+            }
+            LabControlPanel(target, { target = it }, onDone,
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp))
         }
-        Text(stringResource(R.string.glass_lab_folio), color = Color.White.copy(alpha = .55f),
-            fontSize = FolioType.FOOTNOTE.sp)
-        GlassLabScene(state)
+    }
+}
+
+/** A small dark chip naming a half of the bench, seated where it cannot hide the glass it names. */
+@Composable
+private fun LabHalfLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text, color = Color.White.copy(alpha = .75f), fontSize = FolioType.FOOTNOTE.sp,
+        modifier = modifier.padding(10.dp).background(Color.Black.copy(alpha = .35f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp))
+}
+
+/** The bench's floating controls: the target switch and Done at the head, the mechanism switch,
+ *  and the chosen target's three knobs — on a translucent panel, so the split behind it stays in
+ *  view while a slider is dragged. */
+@Composable
+private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = .55f))
+        .padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.SMALL.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IosSegmented(listOf(LabTarget.LIBRARY to stringResource(R.string.glass_group_library),
+                LabTarget.RAIL to stringResource(R.string.glass_group_rail)), target, onTarget,
+                Modifier.weight(1f), tag = "glass-lab-target")
+            TextButton(onClick = onDone) { Text(stringResource(R.string.done), color = Color.White) }
+        }
+        SettingsSwitch(stringResource(R.string.glass_fan_mode), GlassLab.fanMode, { GlassLab.applyFanMode(it) }, "glass-fan-mode-switch")
+        when (target) {
+            LabTarget.LIBRARY -> {
+                CustomizationSlider(stringResource(R.string.glass_fan), "${(GlassLab.fanStrength * 100).toInt()}%", GlassLab.fanStrength, 0f..1.5f, 1f, peek = true) { GlassLab.applyFan(it) }
+                CustomizationSlider(stringResource(R.string.glass_glow_strength), "${(GlassLab.glowStrength * 100).toInt()}%", GlassLab.glowStrength, 0.5f..1.5f, 1f, peek = true) { GlassLab.applyGlowStrength(it) }
+                CustomizationSlider(stringResource(R.string.glass_glow_size), "${(GlassLab.glowSize * 100).toInt()}%", GlassLab.glowSize, 0.5f..1.5f, 1f, peek = true) { GlassLab.applyGlowSize(it) }
+            }
+            LabTarget.RAIL -> {
+                CustomizationSlider(stringResource(R.string.glass_rail_fan), "${(GlassLab.railFanStrength * 100).toInt()}%", GlassLab.railFanStrength, 0f..1.5f, 1f, peek = true) { GlassLab.applyRailFan(it) }
+                CustomizationSlider(stringResource(R.string.glass_rail_glow_strength), "${(GlassLab.railGlowStrength * 100).toInt()}%", GlassLab.railGlowStrength, 0.5f..1.5f, 1f, peek = true) { GlassLab.applyRailGlowStrength(it) }
+                CustomizationSlider(stringResource(R.string.glass_rail_glow_size), "${(GlassLab.railGlowSize * 100).toInt()}%", GlassLab.railGlowSize, 0.5f..1.5f, 1f, peek = true) { GlassLab.applyRailGlowSize(it) }
+            }
+        }
     }
 }
 
@@ -98,71 +160,85 @@ private fun rememberLabStill(asset: String): ImageBitmap? {
     }
 }
 
-/** One Duo capture, whole: fitted into its share of the row at its own aspect, never cropped. */
+/** One Duo capture, whole: fitted into its half of the split at its own aspect, never cropped. */
 @Composable
 private fun DuoStill(asset: String, labelRes: Int, modifier: Modifier = Modifier) {
     val bitmap = rememberLabStill(asset)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(FolioSpace.TINY.dp)) {
-        Text(stringResource(labelRes), color = Color.White.copy(alpha = .55f), fontSize = FolioType.FOOTNOTE.sp)
-        if (bitmap != null) Image(bitmap, null,
-            Modifier.fillMaxWidth().aspectRatio(bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1))
-                .clip(RoundedCornerShape(12.dp)),
-            contentScale = ContentScale.Fit)
+    Box(modifier.background(Color.Black)) {
+        if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        LabHalfLabel(stringResource(labelRes), Modifier.align(Alignment.TopStart))
     }
 }
 
-/** The live half of the bench: the library's pill and boxes and the rail dock's glass, over a
- *  recording of the wallpaper copy, all of it answering the lab's sliders as they move. */
+/** The library half of the bench, live: the real search pill and four real [CategoryCard]s spread
+ *  down the frame over the library's own ground, each box standing on a different ground of the
+ *  recorded wallpaper, all of it answering the library group's sliders as they move. */
 @Composable
-private fun GlassLabScene(state: LauncherState) {
+private fun GlassLabLibraryScene(state: LauncherState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val recipe = rememberGlassRecipe()
     val screen = layoutScreenFor(configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat(),
         configuration.classScale)
-    val preset = duoRuntimePreset(state.presetFor(screen), configuration.screenWidthDp.toFloat(),
-        configuration.screenHeightDp.toFloat(), configuration.classScale)
     val spec = libraryBoxSpec(screen)
-    val previewBackdrop = rememberLayerBackdrop()
+    val sceneBackdrop = rememberLayerBackdrop()
     // The device's own categories, grouped and ordered the way AppLibrary groups and orders them.
     val categories by produceState(emptyList<Pair<LibraryCategory, List<AppEntry>>>(), state.apps) {
         value = withContext(Dispatchers.Default) {
             val pm = context.packageManager
             state.apps.groupBy { LibraryCategory.of(pm, (it.iconFrom ?: it).component.packageName) }
                 .entries.sortedWith(compareBy({ it.key == LibraryCategory.OTHER }, { -it.value.size }))
-                .take(2).map { it.key to it.value }
+                .take(4).map { it.key to it.value }
         }
     }
-    val appsById = remember(state.apps) { state.apps.associateBy { it.id } }
-    val dockApps = remember(state.dock, appsById) { state.dock.filterNotNull().mapNotNull(appsById::get).take(5) }
     var query by remember { mutableStateOf("") }
     // The settled library's field blur, as LibraryOverlay hands it to the elements at the entry's rest.
     val fieldBlur: () -> Float = { with(density) { (state.panelBlur * 13.5f).dp.toPx() } }
-    Box(Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(18.dp))) {
-        Box(Modifier.fillMaxSize().layerBackdrop(previewBackdrop)) { DuneWallpaper(Modifier.fillMaxSize()) }
+    Box(modifier) {
+        Box(Modifier.fillMaxSize().layerBackdrop(sceneBackdrop)) { DuneWallpaper(Modifier.fillMaxSize()) }
         // The library's ground (27.b.8.6.7): the palette glass at the recipe's tint, and nothing else.
         Box(Modifier.fillMaxSize().background(Glass.copy(alpha = recipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA)))
-        Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                IosSearchField(query, { query = it }, stringResource(R.string.app_library),
-                    backdrop = previewBackdrop, backdropBlurRadius = fieldBlur)
-                Row(horizontalArrangement = Arrangement.spacedBy(spec.gapH)) {
-                    categories.forEach { (category, apps) ->
-                        CategoryCard(stringResource(category.title), apps,
-                            Modifier.weight(1f).widthIn(max = 176.dp),
-                            backdrop = previewBackdrop, backdropBlurRadius = fieldBlur, spec = spec,
-                            onLaunch = {}, onOpen = {})
-                    }
-                    if (categories.isEmpty()) Spacer(Modifier.weight(1f))
+        Column(Modifier.fillMaxSize().padding(12.dp)) {
+            IosSearchField(query, { query = it }, stringResource(R.string.app_library),
+                backdrop = sceneBackdrop, backdropBlurRadius = fieldBlur)
+            // Spread down the whole frame, so the four boxes stand one apiece on the wallpaper's
+            // own bands — bright sky, dark ridge, lit sand — and their ground-read light (27.b.8.7.9)
+            // can be judged side by side with the Duo's in one glance.
+            Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.SpaceEvenly,
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                categories.forEach { (category, apps) ->
+                    CategoryCard(stringResource(category.title), apps,
+                        Modifier.fillMaxWidth().widthIn(max = 168.dp),
+                        backdrop = sceneBackdrop, backdropBlurRadius = fieldBlur, spec = spec,
+                        onLaunch = {}, onOpen = {})
                 }
             }
-            GlassLabRail(state, preset, previewBackdrop, dockApps)
         }
     }
 }
 
-/** The rail dock's glass surface, through the dock's own code path (see [GlassLabPreview]): the
+/** The rail half of the bench, live: the rail dock's glass surface over the recorded wallpaper,
+ *  answering the rail group's sliders as they move. */
+@Composable
+private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifier) {
+    val configuration = LocalConfiguration.current
+    val screen = layoutScreenFor(configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat(),
+        configuration.classScale)
+    val preset = duoRuntimePreset(state.presetFor(screen), configuration.screenWidthDp.toFloat(),
+        configuration.screenHeightDp.toFloat(), configuration.classScale)
+    val sceneBackdrop = rememberLayerBackdrop()
+    val appsById = remember(state.apps) { state.apps.associateBy { it.id } }
+    val dockApps = remember(state.dock, appsById) { state.dock.filterNotNull().mapNotNull(appsById::get).take(5) }
+    Box(modifier) {
+        Box(Modifier.fillMaxSize().layerBackdrop(sceneBackdrop)) { DuneWallpaper(Modifier.fillMaxSize()) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            GlassLabRail(state, preset, sceneBackdrop, dockApps)
+        }
+    }
+}
+
+/** The rail dock's glass surface, through the dock's own code path (see [GlassLabCompare]): the
  *  rail form's shape and blur, the dock tint, the rail branch of the trim on the rail group's
  *  knobs, and the dock's own apps at the dock's own icon size standing in it. */
 @Composable

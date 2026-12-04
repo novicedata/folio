@@ -637,16 +637,11 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             CustomizationSlider(stringResource(R.string.glass_band), "%.1f dp".format(GlassLab.bandDp), GlassLab.bandDp, 2f..32f, GlassLab.BAKED_BAND_DP, peek = true) { GlassLab.setBand(it) }
                             CustomizationSlider(stringResource(R.string.glass_strength), stringResource(R.string.dp_value, GlassLab.strengthDp.roundToInt()), GlassLab.strengthDp, 0f..120f, GlassLab.BAKED_STRENGTH_DP, peek = true) { GlassLab.setStrength(it) }
                             CustomizationSlider(stringResource(R.string.glass_tint), "${(GlassLab.tintAlpha * 100).toInt()}%", GlassLab.tintAlpha, 0f..0.6f, GlassLab.BAKED_TINT_ALPHA, peek = true) { GlassLab.setTint(it) }
-                            GlassLabPreview(state)
-                            SettingsSwitch(stringResource(R.string.glass_fan_mode), GlassLab.fanMode, { GlassLab.applyFanMode(it) }, "glass-fan-mode-switch")
-                            SheetGroupLabel(stringResource(R.string.glass_group_library))
-                            CustomizationSlider(stringResource(R.string.glass_fan), "${(GlassLab.fanStrength * 100).toInt()}%", GlassLab.fanStrength, 0f..1.5f, 1f, peek = true) { GlassLab.applyFan(it) }
-                            CustomizationSlider(stringResource(R.string.glass_glow_strength), "${(GlassLab.glowStrength * 100).toInt()}%", GlassLab.glowStrength, 0.5f..1.5f, 1f, peek = true) { GlassLab.applyGlowStrength(it) }
-                            CustomizationSlider(stringResource(R.string.glass_glow_size), "${(GlassLab.glowSize * 100).toInt()}%", GlassLab.glowSize, 0.5f..1.5f, 1f, peek = true) { GlassLab.applyGlowSize(it) }
-                            SheetGroupLabel(stringResource(R.string.glass_group_rail))
-                            CustomizationSlider(stringResource(R.string.glass_rail_fan), "${(GlassLab.railFanStrength * 100).toInt()}%", GlassLab.railFanStrength, 0f..1.5f, 1f, peek = true) { GlassLab.applyRailFan(it) }
-                            CustomizationSlider(stringResource(R.string.glass_rail_glow_strength), "${(GlassLab.railGlowStrength * 100).toInt()}%", GlassLab.railGlowStrength, 0.5f..1.5f, 1f, peek = true) { GlassLab.applyRailGlowStrength(it) }
-                            CustomizationSlider(stringResource(R.string.glass_rail_glow_size), "${(GlassLab.railGlowSize * 100).toInt()}%", GlassLab.railGlowSize, 0.5f..1.5f, 1f, peek = true) { GlassLab.applyRailGlowSize(it) }
+                            // The per-target knobs live on the comparison bench (GlassLabPreview.kt): a
+                            // full-screen room of its own, the Duo's frame beside Folio's live glass.
+                            var comparing by remember { mutableStateOf(false) }
+                            CardAction(stringResource(R.string.glass_lab_compare), onClick = { comparing = true })
+                            if (comparing) GlassLabCompare(state, onDone = { comparing = false })
                             CardAction(stringResource(R.string.glass_lab_reset), onClick = { GlassLab.reset() })
                         }
                         CardNote(stringResource(R.string.glass_lab_note))
@@ -1584,6 +1579,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.notification_sections to CustomizationPage.NOTIFICATIONS,
     R.string.control_center_side to CustomizationPage.NOTIFICATIONS,
     R.string.glass_lab_apply to CustomizationPage.STATUS,
+    R.string.glass_lab_compare to CustomizationPage.STATUS,
     R.string.glass_blur to CustomizationPage.STATUS,
     R.string.glass_band to CustomizationPage.STATUS,
     R.string.glass_strength to CustomizationPage.STATUS,
@@ -3306,7 +3302,7 @@ private class DuetHome(val layer: androidx.compose.ui.graphics.layer.GraphicsLay
  * [peek]: a Home layout slider, so Settings fades while it's dragged by touch (TalkBack and keys change it without a
  * press, so they don't). [default]: a light tick as the value crosses it.
  */
-@Composable private fun CustomizationSlider(label: String, valueLabel: String, value: Float,
+@Composable internal fun CustomizationSlider(label: String, valueLabel: String, value: Float,
     range: ClosedFloatingPointRange<Float>, default: Float? = null, peek: Boolean = false, onChange: (Float) -> Unit) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val dragged by interaction.collectIsDraggedAsState()
