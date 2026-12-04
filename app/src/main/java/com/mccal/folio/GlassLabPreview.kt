@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -271,8 +272,9 @@ private fun GlassLabLibraryScene(state: LauncherState, modifier: Modifier = Modi
             // scene that moves, so the grid's two rows stand on different bands of the
             // picture (the upper on the bright ground, the lower on the dark), the way the
             // library's own first rows do.
-            Box(Modifier.matchParentSize().layerBackdrop(sceneBackdrop)) {
-                Box(Modifier.align(Alignment.Center).fillMaxWidth().fillMaxHeight(LAB_STAGE_WALLPAPER_SPAN)) {
+            BoxWithConstraints(Modifier.matchParentSize().layerBackdrop(sceneBackdrop)) {
+                Box(Modifier.align(Alignment.Center).fillMaxWidth()
+                    .height(maxHeight * LAB_STAGE_WALLPAPER_SPAN)) {
                     DuneWallpaper(Modifier.fillMaxSize())
                 }
             }
