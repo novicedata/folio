@@ -637,9 +637,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             CustomizationSlider(stringResource(R.string.glass_band), "%.1f dp".format(GlassLab.bandDp), GlassLab.bandDp, 2f..32f, GlassLab.BAKED_BAND_DP, peek = true) { GlassLab.setBand(it) }
                             CustomizationSlider(stringResource(R.string.glass_strength), stringResource(R.string.dp_value, GlassLab.strengthDp.roundToInt()), GlassLab.strengthDp, 0f..120f, GlassLab.BAKED_STRENGTH_DP, peek = true) { GlassLab.setStrength(it) }
                             CustomizationSlider(stringResource(R.string.glass_tint), "${(GlassLab.tintAlpha * 100).toInt()}%", GlassLab.tintAlpha, 0f..0.6f, GlassLab.BAKED_TINT_ALPHA, peek = true) { GlassLab.setTint(it) }
-                            CustomizationSlider(stringResource(R.string.glass_fan), "${(GlassLab.fanStrength * 100).toInt()}%", GlassLab.fanStrength, 0f..1.5f, 1f, peek = true) { GlassLab.setFan(it) }
-                            CustomizationSlider(stringResource(R.string.glass_glow_strength), "${(GlassLab.glowStrength * 100).toInt()}%", GlassLab.glowStrength, 0.5f..1.5f, 1f, peek = true) { GlassLab.setGlowStrength(it) }
-                            CustomizationSlider(stringResource(R.string.glass_glow_size), "${(GlassLab.glowSize * 100).toInt()}%", GlassLab.glowSize, 0.5f..1.5f, 1f, peek = true) { GlassLab.setGlowSize(it) }
                             CardAction(stringResource(R.string.glass_lab_reset), onClick = { GlassLab.reset() })
                         }
                         CardNote(stringResource(R.string.glass_lab_note))
@@ -1581,9 +1578,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.glass_band to CustomizationPage.STATUS,
     R.string.glass_strength to CustomizationPage.STATUS,
     R.string.glass_tint to CustomizationPage.STATUS,
-    R.string.glass_fan to CustomizationPage.STATUS,
-    R.string.glass_glow_strength to CustomizationPage.STATUS,
-    R.string.glass_glow_size to CustomizationPage.STATUS,
     R.string.glass_lab_reset to CustomizationPage.STATUS,
     R.string.badge_size to CustomizationPage.STATUS,
     R.string.battery_percentage to CustomizationPage.STATUS,

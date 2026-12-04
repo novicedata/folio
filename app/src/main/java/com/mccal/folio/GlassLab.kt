@@ -35,16 +35,6 @@ object GlassLab {
     /** Tint veil strength while the lab is on; null in the recipe means "use the status style's own". */
     var tintAlpha by mutableStateOf(BAKED_TINT_ALPHA)
         private set
-    /** The corner fan's share of the edge glow (27.b.8.7.15): 1 is the design state, 0 turns the fan
-     *  off and the glow stands as the straight band it was before the fan. */
-    var fanStrength by mutableStateOf(1f)
-        private set
-    /** A plain multiplier on the edge glow's alpha while the lab is on (27.b.8.7.15). */
-    var glowStrength by mutableStateOf(1f)
-        private set
-    /** A plain multiplier on the edge glow's reach while the lab is on (27.b.8.7.15). */
-    var glowSize by mutableStateOf(1f)
-        private set
 
     fun load(context: Context) {
         if (loaded) return
@@ -56,9 +46,6 @@ object GlassLab {
         bandDp = prefs.getFloat("band", BAKED_BAND_DP)
         strengthDp = prefs.getFloat("strength", BAKED_STRENGTH_DP)
         tintAlpha = prefs.getFloat("tint", BAKED_TINT_ALPHA)
-        fanStrength = prefs.getFloat("fan", 1f)
-        glowStrength = prefs.getFloat("glow_strength", 1f)
-        glowSize = prefs.getFloat("glow_size", 1f)
     }
 
     private fun save(key: String, value: Any) {
@@ -76,9 +63,6 @@ object GlassLab {
     fun setBand(value: Float) { bandDp = value; save("band", value) }
     fun setStrength(value: Float) { strengthDp = value; save("strength", value) }
     fun setTint(value: Float) { tintAlpha = value; save("tint", value) }
-    fun setFan(value: Float) { fanStrength = value; save("fan", value) }
-    fun setGlowStrength(value: Float) { glowStrength = value; save("glow_strength", value) }
-    fun setGlowSize(value: Float) { glowSize = value; save("glow_size", value) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -86,22 +70,15 @@ object GlassLab {
         setBand(BAKED_BAND_DP)
         setStrength(BAKED_STRENGTH_DP)
         setTint(BAKED_TINT_ALPHA)
-        setFan(1f)
-        setGlowStrength(1f)
-        setGlowSize(1f)
     }
 }
 
-/** The glass numbers in force: the lab's while it is on, the baked recipe otherwise. The glow
- *  multipliers (27.b.8.7.15) stand at 1 whenever the lab is off, so the trim's fan and bands run
- *  at their design state. */
-internal class GlassRecipe(val blurDp: Float, val bandDp: Float, val strengthDp: Float, val tintAlpha: Float?,
-    val fanStrength: Float = 1f, val glowStrength: Float = 1f, val glowSize: Float = 1f)
+/** The glass numbers in force: the lab's while it is on, the baked recipe otherwise. */
+internal class GlassRecipe(val blurDp: Float, val bandDp: Float, val strengthDp: Float, val tintAlpha: Float?)
 
 @Composable
 internal fun rememberGlassRecipe(): GlassRecipe {
     GlassLab.load(LocalContext.current)
-    return if (GlassLab.enabled) GlassRecipe(GlassLab.blurDp, GlassLab.bandDp, GlassLab.strengthDp, GlassLab.tintAlpha,
-        GlassLab.fanStrength, GlassLab.glowStrength, GlassLab.glowSize)
+    return if (GlassLab.enabled) GlassRecipe(GlassLab.blurDp, GlassLab.bandDp, GlassLab.strengthDp, GlassLab.tintAlpha)
     else GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
 }
