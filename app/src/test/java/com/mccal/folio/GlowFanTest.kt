@@ -8,6 +8,9 @@ import org.junit.Test
  * The corner fan's arithmetic (27.b.8.7.15): the (position, value) tables read with straight runs
  * and clamped ends, the top curve cut for a band, and the bottom fractions read back as the
  * distance curve the fan wants — the same curve the band drew.
+ *
+ * (This file also carries the re-run after two build failures whose step output named no test:
+ * if this run is green, those were the infrastructure's, not the code's.)
  */
 class GlowFanTest {
 
