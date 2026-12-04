@@ -5,8 +5,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -15,8 +13,6 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 internal data class DragRegion(val target: DropTarget, val bounds: Rect, val appId: String?, val page: Int?,
     val widgetId: Int? = null, val folderId: String? = null, val scope: String? = null) {
@@ -202,13 +198,17 @@ internal fun adjustedWidgetDropIndex(
 }
 
 /**
- * A native collection widget consumes its own MOVE events even while the finger has only
- * jittered. Compose's stock long-press helper treats that consumption as cancellation, so a
- * Calendar-style widget could scroll but could no longer be picked up. The root observes the
+ * Some surfaces standing between a tile and this root arbiter consume MOVE events in the Main
+ * pass while the finger has only jittered: a native collection widget scrolling its own
+ * content, and the App Library's column scrolling its rows. Compose's stock long-press helper
+ * treats any such consumption as cancellation, so a Calendar-style widget could scroll but
+ * could no longer be picked up — and a library tile could never be picked up at all, the
+ * column's axis being the very axis a holding finger drifts along. The root observes the
  * Initial pass and arbitrates intent from geometry instead: jitter keeps waiting, while a real
- * move, release/cancel, or second pointer yields the stream to the provider.
+ * move past touch slop, a release or a second pointer cancels the wait, and another consumer's
+ * claim on a change is simply not read.
  */
-private suspend fun AwaitPointerEventScope.awaitWidgetLongPressOrCancellation(
+private suspend fun AwaitPointerEventScope.awaitGeometricLongPressOrCancellation(
     down: PointerInputChange,
 ): PointerInputChange? {
     var current = down
@@ -240,52 +240,29 @@ internal fun Modifier.homeDragInput(
     val currentEligiblePages by rememberUpdatedState(eligiblePages)
     val start by rememberUpdatedState(onStart)
     val finish by rememberUpdatedState(onFinish)
-    // TEMPORARY pick-up probe (27.b.8.7.29 — struck to be removed by the next build): a hold
-    // on a library tile dies somewhere in this arbiter, and two passes of reading the code
-    // have not settled where — the pick-up path here is word-for-word what the last build
-    // where a library hold is known to have worked ran — so the arbiter answers out loud
-    // for one build, in counted ticks, while the library's overlay owns the drag scope:
-    // one tick when a press reaches it, one long buzz when its hit finds no movable region,
-    // two ticks when the long-press arbitration lets the hold through, three when the
-    // pick-up actually starts. The judgement itself is untouched — the probe only listens,
-    // on its own coroutine, after the fact — and a press anywhere else (Home's tiles above
-    // all, which never stand in the library's scope) hears nothing.
-    val probeHaptic = LocalHapticFeedback.current
-    val probeScope = rememberCoroutineScope()
-    val probeTicks = remember(probeHaptic, probeScope) {
-        { ticks: Int ->
-            probeScope.launch {
-                repeat(ticks) { tick ->
-                    probeHaptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    if (tick < ticks - 1) delay(170)
-                }
-            }
-        }
-    }
-    val probeMiss = remember(probeHaptic, probeScope) {
-        { probeScope.launch { probeHaptic.performHapticFeedback(HapticFeedbackType.LongPress) } }
-    }
     return onGloballyPositioned { drag.rootBounds = it.boundsInRoot() }.pointerInput(drag) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             if (!currentEnabled) return@awaitEachGesture
-            val probing = drag.activeSourceScope == LIBRARY_OVERLAY_SCOPE
-            if (probing) probeTicks(1)
             val point = down.position + drag.rootOrigin
-            val region = drag.hit(point, currentEligiblePages)?.takeIf { it.movable } ?: run {
-                if (probing) probeMiss()
-                return@awaitEachGesture
-            }
+            val region = drag.hit(point, currentEligiblePages)?.takeIf { it.movable }
+                ?: return@awaitEachGesture
             var movedAlready = false
             if (currentImmediate) {
                 val result = awaitSlopOrLongPress(down) ?: return@awaitEachGesture
                 movedAlready = result
-            } else if (region.target is DropTarget.Widget && (region.widgetId ?: EMPTY_WIDGET) >= 0) {
-                awaitWidgetLongPressOrCancellation(down) ?: return@awaitEachGesture
+            } else if (region.target is DropTarget.Library ||
+                (region.target is DropTarget.Widget && (region.widgetId ?: EMPTY_WIDGET) >= 0)) {
+                // The library's tiles stand inside the column that scrolls them, and the column
+                // claims a holding finger's drift in the Main pass — which the stock helper
+                // reads as cancellation, so a library hold died there however long it stood.
+                // The geometric wait reads the Initial pass, upstream of that claim, and
+                // cancels on geometry alone; a widget with a provider of its own rides it for
+                // the reason it always did. Home's and the dock's targets keep the stock wait.
+                awaitGeometricLongPressOrCancellation(down) ?: return@awaitEachGesture
             } else {
                 awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
             }
-            if (probing) probeTicks(2)
             drag.source = region
             drag.pointer = point
             drag.origin = point
@@ -293,7 +270,6 @@ internal fun Modifier.homeDragInput(
             drag.moved = movedAlready
             drag.track(down.uptimeMillis, point)
             start()
-            if (probing) probeTicks(3)
             try {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
