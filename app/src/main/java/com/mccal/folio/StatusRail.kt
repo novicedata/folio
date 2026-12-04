@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -406,6 +407,46 @@ internal fun folioRailTrimAlpha(backdropLuma: Float): Float {
 }
 
 /**
+ * One trim site's struck outline and path, kept between draws (27.b.8.7.27): both are pure
+ * functions of the shape, the element's size, the layout direction and the density, so the cache
+ * holds the pair for the key last drawn and restrikes it only when the key moves. What it hands
+ * back is the very outline and path the uncached strike produced — the cache holds results,
+ * never approximations — and a surface that changes size (a box mid-scroll never does; a rail
+ * across a fold does) simply restrikes on its first frame at the new size.
+ */
+private class FolioTrimDrawCache {
+    private var keyShape: Shape? = null
+    private var keySize: Size = Size.Zero
+    private var keyLayoutDirection: LayoutDirection? = null
+    private var keyDensity: Float = 0f
+    private var keyFontScale: Float = 0f
+    private var struckOutline: Outline? = null
+
+    /** The path struck from [outline]'s return, valid until the next restrike. */
+    var path: Path = Path()
+        private set
+
+    fun outline(shape: Shape, size: Size, layoutDirection: LayoutDirection,
+        density: Float, fontScale: Float): Outline {
+        struckOutline?.let {
+            if (keyShape == shape && keySize == size && keyLayoutDirection == layoutDirection &&
+                keyDensity == density && keyFontScale == fontScale) return it
+        }
+        val struck = shape.createOutline(size, layoutDirection,
+            androidx.compose.ui.unit.Density(density, fontScale))
+        keyShape = shape; keySize = size; keyLayoutDirection = layoutDirection
+        keyDensity = density; keyFontScale = fontScale
+        struckOutline = struck
+        path = when (struck) {
+            is Outline.Rounded -> Path().apply { addRoundRect(struck.roundRect) }
+            is Outline.Rectangle -> Path().apply { addRect(struck.rect) }
+            is Outline.Generic -> struck.path
+        }
+        return struck
+    }
+}
+
+/**
  * The edge the Duo's glass wears, drawn on the glass itself (27.b.8.7.3; light retuned in 27.b.8.7.5),
  * clipped to the element's own silhouette so nothing of it can ever stand outside the shape: a dark line
  * seated on the boundary — about three fifths of a point of it inside, at .30 of black
@@ -451,14 +492,15 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
     // The rail's line and its bottom band follow the ground the surface stands on (27.b.8.7.22, rim
     // spec §14): read once here, the same reading the rim's own strength takes at these sites.
     val groundLuma = rememberBackdropLuma()
+    // The drawn geometry is kept between draws (27.b.8.7.27): a scroll redraws these surfaces every
+    // frame at sizes that stand still for pages at a time, and the outline and its path are pure
+    // functions of the shape, the size, the layout direction and the density — so the pair is struck
+    // once per such key and re-read, never rebuilt per frame. The drawing itself is untouched.
+    val trimCache = remember { FolioTrimDrawCache() }
     return drawWithContent {
         drawContent()
-        val outline = shape.createOutline(size, layoutDirection, this)
-        val path = when (outline) {
-            is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
-            is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
-            is Outline.Generic -> outline.path
-        }
+        val outline = trimCache.outline(shape, size, layoutDirection, density, fontScale)
+        val path = trimCache.path
         if (railKnobs) {
             // The rail's dark line, unclipped (27.b.8.7.22, rim spec §14.1/§14.3): centred on the
             // boundary, so its outer half stands on the ground itself and the Duo's notch — a dip
@@ -568,10 +610,38 @@ private val FOLIO_GLOW_BOTTOM_FRACTIONS = listOf(
  * over a dark ground the exponent eases to 1.25 and the same alpha stands further in, and over a
  * bright ground it keeps 1.9.
  */
-private fun folioRailBottomFractions(backdropLuma: Float): List<Pair<Float, Float>> {
-    val t = ((backdropLuma.coerceIn(0f, 1f) - .35f) / .35f).coerceIn(0f, 1f)
-    val exponent = 1.25 + .65 * t
-    return (0..8).map { k -> (k / 8f) to Math.pow(k / 8.0, exponent).toFloat() }
+private fun folioRailBottomFractions(backdropLuma: Float): List<Pair<Float, Float>> =
+    cachedCurve(railBottomFractionsCache, backdropLuma) {
+        val t = ((backdropLuma.coerceIn(0f, 1f) - .35f) / .35f).coerceIn(0f, 1f)
+        val exponent = 1.25 + .65 * t
+        (0..8).map { k -> (k / 8f) to Math.pow(k / 8.0, exponent).toFloat() }
+    }
+
+/**
+ * The struck stop curves, kept (27.b.8.7.27): the curves below are pure functions of their
+ * measures, and the trim had been restriking them — list mappings, a sort, a run of powers —
+ * on every draw of every glass surface, which in a scroll is every frame. The strikes are kept
+ * in small bounded caches keyed by the measures themselves, so a frame re-reads the list the
+ * first strike made. The lists handed back are the very ones the uncached functions compute,
+ * and no caller mutates them — the fan and the band only read.
+ */
+private fun <K> glowCurveCache(): MutableMap<K, List<Pair<Float, Float>>> =
+    java.util.Collections.synchronizedMap(
+        object : java.util.LinkedHashMap<K, List<Pair<Float, Float>>>(16, .75f, true) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<K, List<Pair<Float, Float>>>?) = size > 64
+        })
+
+private val glowTopCurveCache = glowCurveCache<Pair<Float, Float>>()
+private val glowDistanceCurveCache = glowCurveCache<Pair<List<Pair<Float, Float>>, Float>>()
+private val railBottomFractionsCache = glowCurveCache<Float>()
+
+private fun <K> cachedCurve(cache: MutableMap<K, List<Pair<Float, Float>>>, key: K,
+    strike: () -> List<Pair<Float, Float>>): List<Pair<Float, Float>> {
+    synchronized(cache) { cache[key]?.let { return it } }
+    val struck = strike()
+    synchronized(cache) { cache[key] = struck }
+    return struck
 }
 
 /**
@@ -580,10 +650,11 @@ private fun folioRailBottomFractions(backdropLuma: Float): List<Pair<Float, Floa
  * length are dropped and the last stop is pinned to the length — the same cut 27.b.8.7.5's glow
  * made, so the rail's shorter top band reuses the box curve's head exactly as it did.
  */
-internal fun glowTopCurve(lengthDp: Float, sizeK: Float): List<Pair<Float, Float>> {
-    val scaled = FOLIO_GLOW_TOP_STOPS.map { (d, r) -> (d * sizeK) to r }
-    return scaled.filter { it.first < lengthDp } + (lengthDp to 0f)
-}
+internal fun glowTopCurve(lengthDp: Float, sizeK: Float): List<Pair<Float, Float>> =
+    cachedCurve(glowTopCurveCache, lengthDp to sizeK) {
+        val scaled = FOLIO_GLOW_TOP_STOPS.map { (d, r) -> (d * sizeK) to r }
+        scaled.filter { it.first < lengthDp } + (lengthDp to 0f)
+    }
 
 /**
  * A bottom curve struck as gradient fractions ([FOLIO_GLOW_BOTTOM_FRACTIONS]: 0 at the band's
@@ -593,7 +664,9 @@ internal fun glowTopCurve(lengthDp: Float, sizeK: Float): List<Pair<Float, Float
  * fractions used to draw and the fan draw the same curve.
  */
 internal fun glowDistanceCurve(fractions: List<Pair<Float, Float>>, lengthDp: Float): List<Pair<Float, Float>> =
-    fractions.map { (f, r) -> ((1f - f) * lengthDp) to r }.sortedBy { it.first }
+    cachedCurve(glowDistanceCurveCache, fractions to lengthDp) {
+        fractions.map { (f, r) -> ((1f - f) * lengthDp) to r }.sortedBy { it.first }
+    }
 
 /**
  * How the corner light eases as it rides the arc (27.b.8.7.15, rim spec §12): arc distance in dp

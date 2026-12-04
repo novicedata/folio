@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onSizeChanged
@@ -109,6 +110,19 @@ internal fun AppLibrary(
      *  boxes keep [backdrop] alone: they stand inside the recording, and a box sampling
      *  this field would be sampling itself. Null outside the overlay. */
     headerBackdrop: com.kyant.backdrop.Backdrop? = null,
+    /** The browsing categories struck ahead of time, handed over by a caller that keeps this
+     *  library's ground warm (the overlay strikes them at Home's idle, 27.b.8.7.27): they stand
+     *  as the category computation's opening value, so the library's first frame already wears
+     *  its boxes instead of standing empty until the computation lands. The computation itself
+     *  still runs on the same keys and settles the same map, so a stale or missing seed costs
+     *  exactly what it cost before — a frame or two of the old behaviour — and never more. */
+    categoriesSeed: Map<LibraryCategory, List<AppEntry>>? = null,
+    /** Whether the library stands presented — open, or riding in on the pager's travel. The
+     *  overlay keeps this composed a page early, seated on the last Home page, so the entry's
+     *  first frame is already struck (27.b.8.7.27); while it only stands by, the one piece
+     *  that lives in a window of its own — an open category's folder — stays down, and rises
+     *  with the library itself. True for every other host, and whenever the library stands. */
+    presented: Boolean = true,
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
@@ -175,30 +189,15 @@ internal fun AppLibrary(
     }
     // Hidden apps stay out of the App Library entirely, like iOS; they're listed (after unlocking) in Settings.
     val visibleApps = remember(state.apps, state.loading, query, showWork, workSwitch, hasWork, state.hiddenApps, editing) {
-        val text = query.trim()
-        // At a start Home's apps come first; the library waits for all of them rather than show a part as everything.
-        // A renamed app answers to both names here, the same as in Spotlight.
-        (if (state.loading) emptyList() else state.apps).filter { (if (workSwitch) (it.kind == ProfileKind.WORK) == showWork else !(hasWork && it.kind == ProfileKind.WORK)) &&
-            appMatches(it, text) && (editing || it.id !in state.hiddenApps) }
+        libraryVisibleApps(state, query, showWork, editing)
     }
     // iOS-style App Library: category tiles while browsing; the A–Z list for search, hidden and editing.
     var openCategory by kept::category
     val browsing = state.libraryCategories && !editing && !searchMode && query.isBlank()
     val cleared by SuggestionsHistory.generation.collectAsStateWithLifecycle()
-    val categorized by produceState(emptyMap<LibraryCategory, List<AppEntry>>(), visibleApps, browsing, cleared) {
+    val categorized by produceState(categoriesSeed ?: emptyMap(), visibleApps, browsing, cleared) {
         if (!browsing) return@produceState
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val pm = context.packageManager
-            val byId = visibleApps.associateBy { it.id }
-            val suggestions = RecentApps.load(context).mapNotNull(byId::get).take(8)
-            val collator = java.text.Collator.getInstance()
-            val grouped = visibleApps.groupBy { LibraryCategory.of(pm, (it.iconFrom ?: it).component.packageName) }
-                .mapValues { (_, apps) -> apps.sortedWith(compareBy(collator) { it.label }) }
-            buildMap {
-                if (suggestions.isNotEmpty()) put(LibraryCategory.SUGGESTIONS, suggestions)
-                grouped.entries.sortedWith(compareBy({ it.key == LibraryCategory.OTHER }, { -it.value.size })).forEach { put(it.key, it.value) }
-            }
-        }
+        value = categorizeLibraryApps(context, visibleApps)
     }
     val groups = remember(visibleApps) {
         visibleApps.groupBy {
@@ -233,7 +232,10 @@ internal fun AppLibrary(
             .collect { (index, offset) -> kept.index = index; kept.offset = offset }
     }
     // Like iOS, a category opens as an expanded folder over the library instead of replacing it.
-    openCategory?.takeIf { browsing }?.let { category ->
+    // The folder lives in a window of its own, so it also waits for the library to stand
+    // presented: a library composed a page early, standing by on the last Home page, never
+    // raises one over Home (27.b.8.7.27).
+    openCategory?.takeIf { browsing && presented }?.let { category ->
         CategoryFolder(stringResource(category.title), categorized[category].orEmpty(), onDismiss = { openCategory = null },
             onLaunch = { openCategory = null; onLaunchFrom(it, null) },
             // The menu opens over the still-open folder: clearing the category here would tear the
@@ -458,14 +460,34 @@ internal fun AppLibrary(
             // from the span actually visible — the portrait strip thins too, now.
             val imeBottomDp = with(density) { androidx.compose.foundation.layout.WindowInsets.ime.getBottom(this).toDp() }
             val stripBottom = maxOf(frameBottom + 12.dp, imeBottomDp + 12.dp)
+            // The band the body's recording is struck on (27.b.8.7.27): the header's whole
+            // reach — the measured header's foot, floored so the first frame's unmeasured
+            // header already stands inside it — and a margin past it, for the sampling's
+            // own overshoot. Nothing below this band is ever sampled: the pill and the
+            // clear button stand inside the header's reach in every posture and state.
+            val bodyBandHeight = maxOf(headerHeight, 200.dp) + 24.dp
             Box(root.onGloballyPositioned { bodyRect = androidx.compose.ui.geometry.Rect(it.positionInWindow(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }) {
-                LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list")
-                    // The body records itself for the header's glass (27.b.8.7.1): the layer
-                    // stands last in the chain, past the crossfade's own layer, the way the
-                    // pager's backdrop records the pager — so the recording is the body as
-                    // it is seen, shift and fade included.
-                    .then(if (bodyBackdrop != null) Modifier.layerBackdrop(bodyBackdrop) else Modifier), state = listState,
-                    contentPadding = PaddingValues(top = headerHeight + headerGap + listTopExtra, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
+                // The recording wrapper: it reports the band's height alone, while the
+                // column inside is measured at the body's full size and placed at its
+                // head — so the column draws, scrolls and answers touches over the whole
+                // body exactly as it did standing alone, and only the recording shrinks.
+                // The layer is keyed to the recording node's own size and seated on its
+                // window position, and the wrapper's head is the body's head, so the
+                // layer's coordinates — and every sampling offset struck from them —
+                // stand exactly as they stood when the column itself recorded. What
+                // scrolls below the band is never recorded at all (27.b.8.7.27, for
+                // 27.b.8.7.1's recording).
+                Box(Modifier.fillMaxWidth()
+                    .then(if (bodyBackdrop != null) Modifier.layerBackdrop(bodyBackdrop) else Modifier)
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                        layout(constraints.maxWidth, bodyBandHeight.roundToPx().coerceIn(0, constraints.maxHeight)) {
+                            placeable.placeRelative(0, 0)
+                        }
+                    }) {
+                    LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
+                        contentPadding = PaddingValues(top = headerHeight + headerGap + listTopExtra, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
+                }
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
                     Column(Modifier.padding(top = frameTop + 18.dp + pillShift)) { header() }
@@ -492,6 +514,45 @@ internal fun AppLibrary(
         contentColor = ink,
         border = if (glass) BorderStroke(1.dp, Color.White.copy(alpha = .38f)) else null) { body(Modifier) }
 }
+
+/**
+ * The apps the library lists, struck the one way every reader strikes them: at a start Home's
+ * apps come first and the library waits for all of them rather than show a part as everything;
+ * a renamed app answers to both names, the same as in Spotlight; the work switch, when the
+ * device carries one, parts the two profiles; hidden apps stay out. The overlay's idle seed
+ * of the categories reads this same strike, so the seed and the library can never part.
+ */
+internal fun libraryVisibleApps(state: LauncherState, query: String, showWork: Boolean,
+    editing: Boolean): List<AppEntry> {
+    val hasWork = state.profiles.any { it.isWork } || state.apps.any { it.kind == ProfileKind.WORK }
+    val workSwitch = hasWork && state.libraryWork
+    val text = query.trim()
+    return (if (state.loading) emptyList() else state.apps).filter {
+        (if (workSwitch) (it.kind == ProfileKind.WORK) == showWork else !(hasWork && it.kind == ProfileKind.WORK)) &&
+            appMatches(it, text) && (editing || it.id !in state.hiddenApps) }
+}
+
+/**
+ * The browsing categories struck off a visible list: the recents stand first as their own
+ * category, the rest group by their store category, largest first with the leavings last, each
+ * group in name order. Struck on IO, the way the library has always struck it — the overlay
+ * strikes it at Home's idle and hands the map over as the seed (27.b.8.7.27), and the strike
+ * itself is unchanged, so the seeded library and the struck one wear the same boxes.
+ */
+internal suspend fun categorizeLibraryApps(context: android.content.Context,
+    visibleApps: List<AppEntry>): Map<LibraryCategory, List<AppEntry>> =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val pm = context.packageManager
+        val byId = visibleApps.associateBy { it.id }
+        val suggestions = RecentApps.load(context).mapNotNull(byId::get).take(8)
+        val collator = java.text.Collator.getInstance()
+        val grouped = visibleApps.groupBy { LibraryCategory.of(pm, (it.iconFrom ?: it).component.packageName) }
+            .mapValues { (_, apps) -> apps.sortedWith(compareBy(collator) { it.label }) }
+        buildMap {
+            if (suggestions.isNotEmpty()) put(LibraryCategory.SUGGESTIONS, suggestions)
+            grouped.entries.sortedWith(compareBy({ it.key == LibraryCategory.OTHER }, { -it.value.size })).forEach { put(it.key, it.value) }
+        }
+    }
 
 /**
  * The index strip down the list's right edge (27.b.2.4): the letters the list actually has, in

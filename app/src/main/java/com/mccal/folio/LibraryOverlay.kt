@@ -21,8 +21,11 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -133,12 +136,50 @@ internal fun LibraryOverlay(
     // so the library rides in as the pager's next page instead of springing in over a Home
     // left frozen mid-stretch.
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    if (libraryOpen || libraryPulling) {
+    // Whether the library stands: open, or riding in on the pager's travel.
+    val standing = libraryOpen || libraryPulling
+    // The library is struck a page early (27.b.8.7.27): seated on the last Home page — the
+    // page the library's own slot follows — the overlay composes, lays out and makes its
+    // first recording, placed a full window past the edge where nothing of it can be seen
+    // or touched, so the pull that opens it meets a library already built instead of paying
+    // the whole first composition, the first layout and the first recording on its first
+    // frame. Nothing of the standing library's conduct runs while it only stands by — no
+    // gesture claim, no drag scope, no semantics, no folder window — and the two pieces
+    // that outlive a composition are put down when the library closes, exactly as its
+    // leaving used to put them down: the search's focus (and the keyboard it holds up) and
+    // the rail's search signal.
+    val standingBy = !standing && homePages >= 1 && pager.currentPage >= homePages - 1
+    LaunchedEffect(standing) {
+        if (!standing) {
+            focus.clearFocus()
+            LibrarySearchSignal.active = false
+        }
+    }
+    // The browsing categories, struck at Home's idle and handed to the library as its seed
+    // (27.b.8.7.27): the classification used to run only once the library stood, so its
+    // boxes arrived a beat after the entry and landed as a second wave of composition over
+    // the settling page. Struck here — off the same visible list the library itself strikes,
+    // by the same strike — the seed is ready before the first pull, and the library's own
+    // computation still settles the same map over it.
+    val libraryContext = androidx.compose.ui.platform.LocalContext.current
+    val seedVisibleApps = remember(state.apps, state.loading, libraryQuery, libraryPlace.work,
+        state.hiddenApps, state.libraryWork, state.profiles) {
+        libraryVisibleApps(state, libraryQuery, libraryPlace.work, editing = false)
+    }
+    val seedCleared by SuggestionsHistory.generation.collectAsStateWithLifecycle()
+    val seedBrowsing = state.libraryCategories && libraryQuery.isBlank()
+    val seedCategories by produceState<Map<LibraryCategory, List<AppEntry>>?>(null,
+        seedVisibleApps, seedBrowsing, seedCleared) {
+        value = if (seedBrowsing) categorizeLibraryApps(libraryContext, seedVisibleApps) else null
+    }
+    if (standing || standingBy) {
         // While the overlay stands, its tiles are the only sources a hold can pick up: Home's
         // cells lie exactly under them and outrank a library tile in the root's hit test, so a
         // hold on a library icon picked the Home app beneath it — or nothing, over an empty
         // cell. FolderPanel's scope discipline, applied to the overlay and restored after it.
-        DisposableEffect(drag) {
+        // It runs only while the library stands: a library standing by on the last Home page
+        // leaves Home's own holds exactly as they were.
+        if (standing) DisposableEffect(drag) {
             drag.activeSourceScope = LIBRARY_OVERLAY_SCOPE
             onDispose { if (drag.activeSourceScope == LIBRARY_OVERLAY_SCOPE) drag.activeSourceScope = null }
         }
@@ -163,14 +204,18 @@ internal fun LibraryOverlay(
                 val placeable = measurable.measure(constraints.copy(
                     minWidth = width, maxWidth = width, minHeight = height, maxHeight = height))
                 // Report Home's size, so nothing around the overlay moves; the content itself is
-                // the full window, placed back over the window's own top-left corner.
-                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-left, -top) }
+                // the full window, placed back over the window's own top-left corner. Standing
+                // by, it is placed a full window past the edge instead (27.b.8.7.27): composed,
+                // laid out and recorded, and neither seen nor touched.
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    placeable.place(if (standing) -left else width, -top)
+                }
             }
             .graphicsLayer { alpha = libraryCarryAlpha }
-            .semantics { stateDescription = launcherActivity.getString(R.string.all_apps)
+            .then(if (standing) Modifier.semantics { stateDescription = launcherActivity.getString(R.string.all_apps)
                 // Polite: TalkBack says the library is showing, without cutting off what it was reading.
                 liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
-            .testTag("library-page")
+                .testTag("library-page") else Modifier)
             // The pager's own gesture claim, run over the overlay's root (see pageGestures
             // above): a horizontal swipe anywhere on the library — ground, boxes, list —
             // turns the pager back to the last Home page on the pager's own spring, the way
@@ -181,7 +226,7 @@ internal fun LibraryOverlay(
             // pager section's own in-library arbitration has it, and lower down it is the
             // list's. A release that lands on the library's own page is an entry completed,
             // however the finger arrived there.
-            .onePageGestures(pager.state, pageGestures, motion = workspaceMotion,
+            .then(if (standing) Modifier.onePageGestures(pager.state, pageGestures, motion = workspaceMotion,
                 enabled = pagerInputEnabled,
                 canStartDownwardSwipe = { point -> point.y < with(density) { 40.dp.toPx() } },
                 canStartGesture = canStartGesture,
@@ -192,7 +237,7 @@ internal fun LibraryOverlay(
                 // the whole window — and the single-sample arbitration gave those swipes to
                 // the list or dropped them as taken, so only a swipe begun on the empty
                 // ground (the cover's wide margin) ever turned the page back.
-                patientAxis = true)) {
+                patientAxis = true) else Modifier)) {
             // The postures the Duo's library was swept in (2026-12-01): the cover's column
             // keeps to the left with the status ring's strip left empty on the right, the
             // wide layouts gather right, and the upright inner screen centres its column.
@@ -326,6 +371,10 @@ internal fun LibraryOverlay(
                 backdropBlurRadius = { with(density) { (state.panelBlur * 13.5f * entryProgressNow(0f)).dp.toPx() } },
                 bodyBackdrop = libraryBodyBackdrop,
                 headerBackdrop = libraryHeaderBackdrop,
+                // The categories struck at Home's idle (above), and whether the library
+                // stands: while it only stands by, its folder window stays down.
+                categoriesSeed = seedCategories,
+                presented = standing,
                 // Two categories across in every posture, however wide the window measures
                 // (the Duo's upright library runs two across too, not the width's own count).
                 columnCount = 2,
