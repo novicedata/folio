@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocationOn
@@ -21,6 +23,7 @@ import com.kyant.backdrop.isRuntimeShaderSupported
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.runtimeShaderEffect
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
@@ -206,26 +209,186 @@ internal val STATUS_GLYPH_MAX_COMPACT = 36.dp
  * The liquid-glass recipe shared by the rail's capsule and the dock (floating-rail patch, step 6): a
  * saturation lift, a light frost, and the edge refraction that makes it glass rather than a translucent
  * panel. This library takes effect radii in pixels, so dp values convert against the scope's own density.
+ *
+ * Since 27.b.8.7.33 the chain is folded: the lift and the refraction are one strike, not two —
+ * [folioFusedLens] runs the library's own refraction shader with the saturation folded into its
+ * tail (see there), so the chain is the frost and the fused lens, two effect nodes where three
+ * stood. The platform does not run a chain as one pass — it unfolds the chain into a graph and
+ * strikes an intermediate target per node (the optimisation industry survey), so every node
+ * folded away is a target a frame no longer allocates. On a runtime without runtime shaders
+ * (below API 33) the refraction never ran either, and the chain is the lift and the frost
+ * exactly as it was — the fold changes nothing there.
  */
 internal fun BackdropEffectScope.folioGlassEffects(blurDp: Float = GlassLab.BAKED_BLUR_DP,
     bandDp: Float = GlassLab.BAKED_BAND_DP, strengthDp: Float = GlassLab.BAKED_STRENGTH_DP) {
-    vibrancy()
-    blur(blurDp.dp.toPx())
-    // The refraction runs in a runtime shader (API 33+); without one the frosted glass above is the fallback.
-    if (isRuntimeShaderSupported()) lens(bandDp.dp.toPx(), strengthDp.dp.toPx(), depthEffect = false, chromaticAberration = false)
+    if (isRuntimeShaderSupported()) {
+        val blurPx = blurDp.dp.toPx()
+        blur(blurPx)
+        // The padding the old chain arrived at, struck by hand: the library's blur only raises
+        // the scope's padding when an effect already stands in the chain (the lift used to be
+        // that effect), so with the lift folded into the lens the raise is laid here instead,
+        // and the fused lens takes its band back out of it exactly as the stock lens did —
+        // the surface's layer stands the size it always stood.
+        if (blurPx > padding) padding = blurPx
+        folioFusedLens(bandDp.dp.toPx(), strengthDp.dp.toPx())
+    } else {
+        vibrancy()
+        blur(blurDp.dp.toPx())
+    }
 }
 
 /**
- * The shared recipe's lens alone, for a surface whose vibrancy and recipe blur already stand
- * struck into the field it samples — the library boxes over the frost plate since 27.b.8.7.29,
- * whose recording carries the recipe's first two strikes (see [folioPlateBakeEffect]). The lens
- * is the one strike that is the surface's own, seated on its own shape, so it stays in the
- * surface's chain; and nothing of the chain's measures moves with the split — the blur's padding
- * was already the lens's to take back to nothing, so the surface's layer stands the size it stood.
+ * The shared recipe over the frost plate, for a surface whose field already stands struck into
+ * the recording it samples — the library boxes over the plate. The recipe's blur stands in the
+ * recording (the plate's bake, [folioPlateBakeEffect]); its lift does not — since 27.b.8.7.33
+ * the lift rides at the tail of the surface's own fused lens instead, so the box's chain is
+ * the one fused strike and nothing else. The split is invisible in the result: the lift is a
+ * per-pixel linear map and the refraction only chooses which pixel of the field to read, so
+ * the two commute — the pixel the lens lands on carries the same colour lifted before the
+ * landing or after it. On a runtime without runtime shaders the fused lens cannot run, and
+ * there the plate's bake keeps the lift struck into the recording as it always did (the bake
+ * reads the same support test), so the box wears it either way.
  */
 internal fun BackdropEffectScope.folioGlassLens(bandDp: Float = GlassLab.BAKED_BAND_DP,
     strengthDp: Float = GlassLab.BAKED_STRENGTH_DP) {
-    if (isRuntimeShaderSupported()) lens(bandDp.dp.toPx(), strengthDp.dp.toPx(), depthEffect = false, chromaticAberration = false)
+    if (isRuntimeShaderSupported()) folioFusedLens(bandDp.dp.toPx(), strengthDp.dp.toPx())
+}
+
+/**
+ * The library lens's own refraction shader, carried in Folio since 27.b.8.7.33 with the
+ * recipe's saturation lift folded into its tail: the shader is the backdrop library's plain
+ * refraction (its text stands in the library's AAR in the open), struck here through the
+ * library's public runtimeShaderEffect with the same uniforms the stock lens sets — size,
+ * offset, cornerRadii, refractionHeight, refractionAmount (negated, as the stock lens passes
+ * it), depthEffect — and the same padding the stock lens leaves. The one change is at the
+ * shader's two exits: the sampled colour runs through the shader's folioVibrant helper — the
+ * saturation
+ * of [FolioVibrantColorFilter] written in the shader (the luma weights 0.213 / 0.715 / 0.072,
+ * mixed at 1.5) — before it stands. Folding the lift into the lens's tail takes one effect
+ * node (and its intermediate target) out of every glass chain in the app, every frame.
+ */
+private const val FOLIO_FUSED_LENS_SHADER = """
+uniform shader content;
+
+uniform float2 size;
+uniform float2 offset;
+uniform float4 cornerRadii;
+uniform float refractionHeight;
+uniform float refractionAmount;
+uniform float depthEffect;
+
+
+float radiusAt(float2 coord, float4 radii) {
+    if (coord.x >= 0.0) {
+        if (coord.y <= 0.0) return radii.y;
+        else return radii.z;
+    } else {
+        if (coord.y <= 0.0) return radii.x;
+        else return radii.w;
+    }
+}
+
+float sdRoundedRect(float2 coord, float2 halfSize, float radius) {
+    float2 cornerCoord = abs(coord) - (halfSize - float2(radius));
+    float outside = length(max(cornerCoord, 0.0)) - radius;
+    float inside = min(max(cornerCoord.x, cornerCoord.y), 0.0);
+    return outside + inside;
+}
+
+float2 gradSdRoundedRect(float2 coord, float2 halfSize, float radius) {
+    float2 cornerCoord = abs(coord) - (halfSize - float2(radius));
+    if (cornerCoord.x >= 0.0 || cornerCoord.y >= 0.0) {
+        return sign(coord) * normalize(max(cornerCoord, 0.0));
+    } else {
+        float gradX = step(cornerCoord.y, cornerCoord.x);
+        return sign(coord) * float2(gradX, 1.0 - gradX);
+    }
+}
+
+float circleMap(float x) {
+    return 1.0 - sqrt(1.0 - x * x);
+}
+
+half4 folioVibrant(half4 color) {
+    float luma = dot(float3(color.rgb), float3(0.213, 0.715, 0.072));
+    color.rgb = half3(mix(float3(luma), float3(color.rgb), 1.5));
+    return color;
+}
+
+half4 main(float2 coord) {
+    float2 halfSize = size * 0.5;
+    float2 centeredCoord = (coord + offset) - halfSize;
+    float radius = radiusAt(coord, cornerRadii);
+
+    float sd = sdRoundedRect(centeredCoord, halfSize, radius);
+    if (-sd >= refractionHeight) {
+        return folioVibrant(content.eval(coord));
+    }
+    sd = min(sd, 0.0);
+
+    float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
+    float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
+    float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius) + depthEffect * normalize(centeredCoord));
+
+    float2 refractedCoord = coord + d * grad;
+    return folioVibrant(content.eval(refractedCoord));
+}
+"""
+
+/**
+ * The fused lens: the stock lens's own bookkeeping — its guard, its padding taken back by the
+ * band, its corner radii struck off the scope's shape, its uniforms — with Folio's fused
+ * shader standing where the stock refraction stood, under a cache key of Folio's own so the
+ * library's shader cache never confuses the two. A shape the stock lens cannot read (anything
+ * but a corner-based one) throws the stock lens's own exception, word for word: the fold does
+ * not widen what the glass accepts. (In the shader the lift is the folioVibrant helper at its
+ * two exits.)
+ */
+private fun BackdropEffectScope.folioFusedLens(refractionHeightPx: Float, refractionAmountPx: Float) {
+    if (refractionHeightPx <= 0f || refractionAmountPx <= 0f) return
+    if (padding > 0f) padding = (padding - refractionHeightPx).coerceAtLeast(0f)
+    val radii = folioCornerRadii()
+        ?: throw UnsupportedOperationException("Only RoundedRectangularShape or CornerBasedShape is supported in lens effects.")
+    runtimeShaderEffect("FolioRefractionVibrant", FOLIO_FUSED_LENS_SHADER, "content") {
+        setFloatUniform("size", size.width, size.height)
+        setFloatUniform("offset", -padding, -padding)
+        setFloatUniform("cornerRadii", radii)
+        setFloatUniform("refractionHeight", refractionHeightPx)
+        setFloatUniform("refractionAmount", -refractionAmountPx)
+        setFloatUniform("depthEffect", 0f)
+    }
+}
+
+/**
+ * A scope shape's corner radii in the stock lens's own order (top-left, top-right,
+ * bottom-right, bottom-left), each capped at half the shape's smaller side — the extraction
+ * the library's lens runs privately, restruck here for the fused lens off the same two shape
+ * families Folio's glass wears. (The library's third family, its own rounded-rectangle shape,
+ * no Folio surface wears, and it falls to the exception above as an unread shape would.)
+ */
+private fun BackdropEffectScope.folioCornerRadii(): FloatArray? = when (val shape = shape) {
+    is AbsoluteRoundedCornerShape -> {
+        val maxRadius = size.minDimension / 2f
+        floatArrayOf(
+            shape.topStart.toPx(size, this).coerceAtMost(maxRadius),
+            shape.topEnd.toPx(size, this).coerceAtMost(maxRadius),
+            shape.bottomEnd.toPx(size, this).coerceAtMost(maxRadius),
+            shape.bottomStart.toPx(size, this).coerceAtMost(maxRadius))
+    }
+    is CornerBasedShape -> {
+        val maxRadius = size.minDimension / 2f
+        val isLtr = layoutDirection == LayoutDirection.Ltr
+        val topLeft = if (isLtr) shape.topStart.toPx(size, this) else shape.topEnd.toPx(size, this)
+        val topRight = if (isLtr) shape.topEnd.toPx(size, this) else shape.topStart.toPx(size, this)
+        val bottomRight = if (isLtr) shape.bottomEnd.toPx(size, this) else shape.bottomStart.toPx(size, this)
+        val bottomLeft = if (isLtr) shape.bottomStart.toPx(size, this) else shape.bottomEnd.toPx(size, this)
+        floatArrayOf(
+            topLeft.coerceAtMost(maxRadius),
+            topRight.coerceAtMost(maxRadius),
+            bottomRight.coerceAtMost(maxRadius),
+            bottomLeft.coerceAtMost(maxRadius))
+    }
+    else -> null
 }
 
 /**
@@ -233,27 +396,36 @@ internal fun BackdropEffectScope.folioGlassLens(bandDp: Float = GlassLab.BAKED_B
  * a saturation of 1.5 through the 0.213 / 0.715 / 0.072 luma weights, with no brightness and
  * no contrast laid on — which is exactly the matrix [ColorMatrix.setToSaturation] builds, the
  * same strike the backdrop library's vibrancy() lays through its own colour-controls matrix.
- * The frost plate strikes it into its recording through [folioPlateBakeEffect], so the boxes
- * that sample the plate wear the lift without striking it again inside their own chains.
+ * The fused lens carries the same lift in its shader (see [folioFusedLens]); this filter form
+ * stands for the plate's bake on a runtime without runtime shaders, where the lift is struck
+ * into the recording through [folioPlateBakeEffect] because no fused lens runs there.
  */
 internal val FolioVibrantColorFilter: ColorFilter =
     ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.5f) })
 
 /**
  * The strikes the frost plate bakes into its recording for the boxes (27.b.8.7.29): the recipe's
- * vibrancy, then its blur at [blurPx]. Both strikes are linear — the lift per pixel, the blur
- * per channel — so they commute with the field blur the plate's own drawing already wears: a
- * field struck at R and then at r is the field struck at √(R² + r²), and the lift lands on the
- * same pixels either way, so the recording is the very field the boxes' old chain read (vibrancy,
- * then the recipe blur, then the lens), with its first two strikes already in it and only the
- * lens left to the box. Built fresh at each recording, off the recipe in force, so the Glass
- * Lab's blur still settles the boxes live while the lab runs.
+ * blur at [blurPx], and — only where the boxes cannot strike the lift themselves — its vibrancy
+ * ahead of it. The blur is linear, so it commutes with the field blur the plate's own drawing
+ * already wears: a field struck at R and then at r is the field struck at √(R² + r²), so the
+ * recording is the very field the boxes' old chain read, with the blur already in it. The lift
+ * stood here too until 27.b.8.7.33: it rides at the tail of the boxes' fused lens now (see
+ * [folioGlassLens]), one strike nearer the eye for the same colour — the lift and the
+ * refraction commute, so which side of the landing it stands on cannot be seen — and the bake
+ * keeps it only on a runtime without runtime shaders, where no fused lens runs and the box
+ * would otherwise lose the lift altogether ([bakeVibrancy], struck off the same support test
+ * the lens reads, so the two never part). Built fresh at each recording, off the recipe in
+ * force, so the Glass Lab's blur still settles the boxes live while the lab runs. Null when
+ * there is nothing to bake: no lift owed and no blur worth the name.
  */
-internal fun folioPlateBakeEffect(blurPx: Float): RenderEffect {
-    val vibrant = android.graphics.RenderEffect
+internal fun folioPlateBakeEffect(blurPx: Float, bakeVibrancy: Boolean): RenderEffect? {
+    val vibrant = if (bakeVibrancy) android.graphics.RenderEffect
         .createColorFilterEffect(FolioVibrantColorFilter.asAndroidColorFilter())
-        .asComposeRenderEffect()
-    return if (blurPx > .5f) BlurEffect(vibrant, blurPx, blurPx, TileMode.Clamp) else vibrant
+        .asComposeRenderEffect() else null
+    return if (blurPx > .5f) {
+        if (vibrant != null) BlurEffect(vibrant, blurPx, blurPx, TileMode.Clamp)
+        else BlurEffect(null, blurPx, blurPx, TileMode.Clamp)
+    } else vibrant
 }
 
 /**

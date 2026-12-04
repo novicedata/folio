@@ -467,6 +467,10 @@ internal fun AppLibrary(
                     // hit testing accumulates in-bounds down the layout path — and holds
                     // there stopped reaching the root's drag arbiter at all.
                     .then(if (bodyBackdrop != null) Modifier.layerBackdrop(bodyBackdrop) else Modifier), state = listState,
+                    // A library tile's hold locks the column for its arbitration (27.b.8.7.33):
+                    // the drag state carries the flag, and the column — this one and the sheet's
+                    // below — stands still while a wait is struck over one of its tiles.
+                    userScrollEnabled = drag == null || !drag.libraryScrollLock,
                     contentPadding = PaddingValues(top = headerHeight + headerGap + listTopExtra, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
@@ -482,6 +486,7 @@ internal fun AppLibrary(
             header()
             Box(Modifier.weight(1f)) {
                 LazyColumn(Modifier.fillMaxSize().edgeFade(listState).graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
+                    userScrollEnabled = drag == null || !drag.libraryScrollLock,
                     contentPadding = PaddingValues(bottom = 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
                 if (stripShown) LibraryIndexStrip(sectionStarts, ink, listState, stripScope,
                     Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(top = 6.dp, bottom = 6.dp, end = 2.dp).testTag("library-index"))

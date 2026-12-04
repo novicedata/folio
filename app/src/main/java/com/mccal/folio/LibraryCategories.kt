@@ -9,7 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDownOnPass
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -134,6 +135,21 @@ internal fun libraryBoxSpec(screen: LayoutScreen): LibraryBoxSpec = when (screen
         labelTop = 1.dp, labelZoneBottom = 17.dp)
 }
 
+/**
+ * The last strike of a [CategoryCard]'s ground reading, kept in plain fields off snapshot
+ * state (27.b.8.7.33): the bounds and the strike's other inputs as they stood when the
+ * reading was last struck, so the layout callback can tell a moved box from a changed
+ * reading — the bounds move on every scroll frame, the reading, rounded to hundredths,
+ * mostly does not.
+ */
+private class LumaMemo {
+    var bounds: androidx.compose.ui.geometry.Rect? = null
+    var revision: Int = Int.MIN_VALUE
+    var windowWidthPx: Float = 0f
+    var windowHeightPx: Float = 0f
+    var backdrop: Backdrop? = null
+}
+
 /** iOS App Library tile: three big icons and a mini cluster that opens the whole category. */
 @Composable
 internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifier, labelColor: Color = Color.White,
@@ -173,23 +189,13 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     // or the flat card a sheet shows, which stands on no wallpaper — leaves the box at the shared
     // settings it had: the whole-picture tone for the spike, the fixed .14 for the glow. The reading
     // is rounded to hundredths so a hair of scroll does not restrike the box's light.
-    var boxBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var localLuma by remember { mutableStateOf<Float?>(null) }
+    val lumaMemo = remember { LumaMemo() }
     val groundRevision = SystemWallpaperCache.revision.intValue
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val windowWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
     val windowHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
-    val localLuma = remember(boxBounds, groundRevision, windowWidthPx, windowHeightPx, backdrop) {
-        val bounds = boxBounds
-        val raw = if (backdrop == null || bounds == null) null else {
-            val aspect = configuration.screenWidthDp.toFloat() / configuration.screenHeightDp.coerceAtLeast(1)
-            SystemWallpaperCache.copyAndGridFor(aspect)?.let { (bitmap, grid) ->
-                wallpaperLumaBehind(grid, bitmap.width, bitmap.height, windowWidthPx, windowHeightPx,
-                    WallpaperPlacement.fraction, bounds.left, bounds.top, bounds.width, bounds.height)
-            }
-        }
-        raw?.let { (it * 100).roundToInt() / 100f }
-    }
     val rimHighlight = rememberFolioRimHighlight(localLuma)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // The Duo's boxes round on a superellipse arc, the icons' own curve family (fitted off the
@@ -202,7 +208,41 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
         // The box returns to the arc 27.b.8.7.3 shipped while the superellipse box is debugged
         // offline; LibraryBoxShape stays defined in SuperellipseShape.kt for that work.
         val boxShape = RoundedCornerShape(percent = 17)
-        BoxWithConstraints(Modifier.onGloballyPositioned { boxBounds = it.boundsInWindow() }
+        BoxWithConstraints(Modifier.onGloballyPositioned { coordinates ->
+                // The ground reading is struck here, in the layout phase (27.b.8.7.33,
+                // codebase audit H1): the bounds land in the memo's plain fields, the luma
+                // is struck off them at once, and only the rounded reading itself — the one
+                // value the composition reads — is snapshot state, written when it actually
+                // changes. The bounds stood as state before, written on every layout, so
+                // through a scroll every visible box recomposed on every frame and restruck
+                // its rim and its backdrop node with the recomposition, though the reading
+                // it recomposed for is rounded to hundredths and stands still for whole
+                // runs of the scroll. The strike is the same arithmetic over the same grid,
+                // carried into the picture by the same cover placement; only its keeping
+                // changes, and neither the reading nor the light moves.
+                val bounds = coordinates.boundsInWindow()
+                val memo = lumaMemo
+                if (bounds != memo.bounds || groundRevision != memo.revision ||
+                    windowWidthPx != memo.windowWidthPx || windowHeightPx != memo.windowHeightPx ||
+                    backdrop !== memo.backdrop) {
+                    memo.bounds = bounds
+                    memo.revision = groundRevision
+                    memo.windowWidthPx = windowWidthPx
+                    memo.windowHeightPx = windowHeightPx
+                    memo.backdrop = backdrop
+                    val raw = if (backdrop == null) null else {
+                        val aspect = configuration.screenWidthDp.toFloat() /
+                            configuration.screenHeightDp.coerceAtLeast(1)
+                        SystemWallpaperCache.copyAndGridFor(aspect)?.let { (bitmap, grid) ->
+                            wallpaperLumaBehind(grid, bitmap.width, bitmap.height, windowWidthPx,
+                                windowHeightPx, WallpaperPlacement.fraction, bounds.left, bounds.top,
+                                bounds.width, bounds.height)
+                        }
+                    }
+                    val rounded = raw?.let { (it * 100).roundToInt() / 100f }
+                    if (rounded != localLuma) localLuma = rounded
+                }
+            }
             .widthIn(max = spec.boxMax ?: Dp.Unspecified).fillMaxWidth().aspectRatio(1f)
             // The box stands in no layer of its own (27.b.8.7.32, optimisation pass five):
             // 27.b.8.7.29 stood it in one so the body's recording would composite the
@@ -380,6 +420,10 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                 windowPoint - latestHomeOrigin()
         }
         var draggingAppId by remember { mutableStateOf<String?>(null) }
+        // The grid's scroll lock for a tile's hold arbitration (27.b.8.7.33): while a tile's
+        // geometric wait stands, the grid does not scroll — the same lock the library's
+        // columns take from the drag state, kept here because this grid's arbiter is its own.
+        var gridScrollLock by remember { mutableStateOf(false) }
         var dragOffset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         // Where the dragged app's cell was centered when it was picked up: the finger is that plus how
         // far it has moved, so the icon can follow the finger before the hand-over.
@@ -410,7 +454,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                             .onGloballyPositioned { cardBounds = it.boundsInWindow() }
                             .pointerInput(Unit) { detectTapGestures() }
                             .edgeFade(gridState).testTag("category-folder"),
-                        state = gridState, contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
+                        state = gridState, userScrollEnabled = !gridScrollLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
                         verticalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
                         items(apps.size, key = { apps[it].id }) { index ->
                             val app = apps[index]
@@ -420,8 +464,15 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                     // Holding still is the menu (combinedClickable below, as always);
                                     // holding and moving picks the app up, and past the card's edge
                                     // Home's drag takes it over — FolderPanel's gesture, minus the
-                                    // reordering a category's sorted grid has no use for.
-                                    detectDragGesturesAfterLongPress(
+                                    // reordering a category's sorted grid has no use for. The wait
+                                    // is the arbiter's geometric one, under the grid's own lock
+                                    // (27.b.8.7.33): the stock detector this replaces read the
+                                    // grid's Main-pass claim on a drifting finger as a
+                                    // cancellation — the library columns' first disease, standing
+                                    // here in its second host.
+                                    detectFolderDragAfterLongPress(
+                                        onWaitStart = { gridScrollLock = true },
+                                        onWaitEnd = { gridScrollLock = false },
                                         onDragStart = { draggingAppId = app.id; dragOffset = androidx.compose.ui.geometry.Offset.Zero
                                             dragStart = childBounds[app.id]?.center ?: androidx.compose.ui.geometry.Offset.Zero
                                             // The menu's one chance: a further still hold after the pickup.
@@ -465,12 +516,12 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                     ) { change, amount ->
                                         change.consume()
                                         // The menu fired and owns this hold now: swallow the movement.
-                                        if (menuFired[0]) return@detectDragGesturesAfterLongPress
+                                        if (menuFired[0]) return@detectFolderDragAfterLongPress
                                         menuJob?.cancel()
                                         dragOffset += amount
-                                        val anchor = childBounds[app.id] ?: return@detectDragGesturesAfterLongPress
+                                        val anchor = childBounds[app.id] ?: return@detectFolderDragAfterLongPress
                                         val point = dragStart + dragOffset
-                                        if (carrying) { carryDrag.pointer = toHome(point); return@detectDragGesturesAfterLongPress }
+                                        if (carrying) { carryDrag.pointer = toHome(point); return@detectFolderDragAfterLongPress }
                                         val carry = latestCarryStart
                                         if (carry != null && cardBounds != androidx.compose.ui.geometry.Rect.Zero && !cardBounds.contains(point)) {
                                             // Over the edge: hand the drag to Home, which draws the icon
@@ -486,7 +537,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                             carrying = true
                                             haptic.perform(FolioHaptic.Step)
                                             carry(app)
-                                            return@detectDragGesturesAfterLongPress
+                                            return@detectFolderDragAfterLongPress
                                         }
                                     }
                                 } else Modifier)
@@ -521,6 +572,68 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The open category's own drag-after-hold detector (27.b.8.7.33): the stock
+ * detectDragGesturesAfterLongPress it replaces waited on the stock long-press helper, which
+ * reads the grid scroller's Main-pass claim on a drifting finger as a cancellation — the
+ * library columns' first disease, standing in its second host (the audit's H2 family). The
+ * wait here is the root arbiter's geometric one ([awaitGeometricLongPressOrCancellation]),
+ * read on the Initial pass upstream of the grid's claim, at the doubled radius, with the
+ * grid's scroll locked while it stands ([onWaitStart] / [onWaitEnd], struck by the caller so
+ * the lock and the wait can never part). Past the wait the contract is the stock detector's
+ * own: the pick-up fires [onDragStart], each move hands its delta to [onDrag] (which
+ * consumes the change, as it always did), an unconsumed release ends the drag, a consumed
+ * one — or a second pointer, or the change gone — cancels it, and a wait that cancels fires
+ * nothing at all.
+ */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectFolderDragAfterLongPress(
+    onWaitStart: () -> Unit,
+    onWaitEnd: () -> Unit,
+    onDragStart: () -> Unit,
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit,
+    onDrag: (change: androidx.compose.ui.input.pointer.PointerInputChange,
+        dragAmount: androidx.compose.ui.geometry.Offset) -> Unit,
+) {
+    awaitEachGesture {
+        val down = awaitFirstDownOnPass(androidx.compose.ui.input.pointer.PointerEventPass.Initial,
+            requireUnconsumed = false)
+        onWaitStart()
+        val held = try {
+            awaitGeometricLongPressOrCancellation(down, slopMultiplier = 2f, logTag = "folder")
+        } finally {
+            onWaitEnd()
+        }
+        held ?: return@awaitEachGesture
+        onDragStart()
+        var previous = held.position
+        var ended = false
+        try {
+            while (!ended) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id }
+                when {
+                    change == null || event.changes.any { it.id != down.id && it.pressed } -> {
+                        onDragCancel(); ended = true
+                    }
+                    !change.pressed -> {
+                        if (change.isConsumed) onDragCancel() else onDragEnd()
+                        ended = true
+                    }
+                    else -> {
+                        val amount = change.position - previous
+                        previous = change.position
+                        if (amount != androidx.compose.ui.geometry.Offset.Zero) onDrag(change, amount)
+                    }
+                }
+            }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            onDragCancel()
+            throw cancel
         }
     }
 }

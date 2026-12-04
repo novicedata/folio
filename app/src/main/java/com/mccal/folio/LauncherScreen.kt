@@ -644,10 +644,19 @@ fun LauncherScreen(
     // not handed over) on a runtime without render effects, where the ground still
     // covers the whole window with its plain dim as before.
     val liveBlurDensity = LocalDensity.current
+    // The gate narrows to the travel itself (27.b.8.7.33, the pager survey's loose end): the
+    // four layers used to keep the full settled radius for as long as the library stood, so
+    // through the whole scroll the window's field was struck again on every frame the layers
+    // redrew — though once the pager seats on the library's page the frost plate covers the
+    // whole window at its full alpha and nothing under it can be seen at all. Seated, the
+    // radius is nothing; the walk back reopens it the moment the pager stirs — its scroll in
+    // progress, or its seat no longer the library's page — so the layers take the blur up
+    // again exactly as the plate's own cover lifts, and the boundary cannot show.
     val libraryLiveBlurRadius: () -> Float = {
         if (isRenderEffectSupported()) {
             val entry = entryProgressNow(0f)
-            if (entry > 0f) with(liveBlurDensity) { (state.panelBlur * 13.5f * entry).dp.toPx() } else 0f
+            val travelling = pager.state.isScrollInProgress || pager.currentPage != homePages
+            if (entry > 0f && travelling) with(liveBlurDensity) { (state.panelBlur * 13.5f * entry).dp.toPx() } else 0f
         } else 0f
     }
     val libraryLiveBlur: (() -> Float)? =

@@ -21,18 +21,33 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -43,13 +58,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toIntSize
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
+import com.kyant.backdrop.isRuntimeShaderSupported
 import kotlin.math.roundToInt
 
 // The App Library overlay, cut out of LauncherScreen's one large composition (section split S3): the frost
@@ -190,19 +206,46 @@ internal fun LibraryOverlay(
         // drawing into this layer; the boxes sample the layer and strike no field blur of
         // their own. The plate re-records only when Home's backdrop or the radius moves —
         // through the entry's ramp — and stands frozen for the whole scroll after.
+        // The frozen half of that sentence is enforced, not hoped for, since 27.b.8.7.33: the
+        // plate's recording node is Folio's own (see FrostPlateBackdrop below), and it strikes
+        // a recording only when the recording's key — everything the recording is struck from,
+        // read in the draw phase — or the plate's size has moved since the last one. The
+        // backdrop library's own layer node carries no such gate: it records on every draw,
+        // and the draws kept coming through the settled scroll (the pass-five trace's
+        // recording frames, alternating one-for-one with the screen's), each one striking the
+        // whole window's field and its bake again and uploading the texture anew.
         // The recipe in force, kept standing for the recording below: a recording runs in
         // the draw phase, off composition, so it reads the recipe through this updated
         // state, the way the drag arbiter reads its own standing values.
         val plateRecipe = rememberGlassRecipe()
-        val plateRecipeNow by rememberUpdatedState(plateRecipe)
+        val plateRecipeState = rememberUpdatedState(plateRecipe)
+        val plateRecipeNow by plateRecipeState
+        // The recording's key (27.b.8.7.33): the entry's progress (the field blur's own
+        // drive), the panel blur, the recipe's baked blur and the wallpaper copy's revision.
+        // The entry and the panel blur are read through their own updated states — the state
+        // itself is a copy struck per change, so a lambda that captured it would read a
+        // standing from before the change forever — and the rest are read where the key is
+        // struck, in the plate node's draw, so a change to any of them redraws the plate and
+        // re-strikes the recording. Nothing the list's scroll moves is among them.
+        val entryProgressState = rememberUpdatedState(entryProgressNow)
+        val panelBlurState = rememberUpdatedState(state.panelBlur)
+        val plateRecordKey: () -> PlateRecordKey = remember {
+            {
+                PlateRecordKey(entryProgressState.value(0f), panelBlurState.value,
+                    plateRecipeState.value.blurDp, SystemWallpaperCache.revision.intValue)
+            }
+        }
         // The plate's baking layer (27.b.8.7.29, optimisation pass three): the recording
-        // carries two strikes more than the plate's drawing — the recipe's vibrancy and its
-        // blur, which the boxes used to strike inside their own chains on every frame (the
-        // trace's leading cost: not the strikes' arithmetic but the offscreen target each
-        // pass struck fresh, sixty to eighty allocations a frame with none handed back).
-        // Both strikes are linear, so they commute with the field blur the drawing wears,
-        // and struck here, once per recording, they leave a box's own chain with its lens
-        // alone. The split is clean because the layer node's draw is two passes, not one:
+        // carries the recipe's blur struck into it — the blur the boxes used to strike inside
+        // their own chains on every frame (the trace's leading cost: not the strike's
+        // arithmetic but the offscreen target each pass struck fresh, sixty to eighty
+        // allocations a frame with none handed back). The blur is linear, so it commutes
+        // with the field blur the drawing wears, and struck here, once per recording, it
+        // leaves a box's own chain with its lens alone. The recipe's vibrancy rode in the
+        // bake too until 27.b.8.7.33: it rides at the tail of the boxes' fused lens now,
+        // and the bake strikes it only on a runtime without runtime shaders, where no fused
+        // lens runs (the bake reads the same support test, so the two never part). The
+        // split is clean because the layer node's draw is two passes, not one:
         // the content goes to the screen as it always did, and the recording is struck
         // afterwards, through the backdrop's own draw — so the bake stands in the recording
         // alone, through this scratch layer, and the plate's drawing on the screen, the
@@ -210,13 +253,14 @@ internal fun LibraryOverlay(
         // runtime without render effects there is nothing to bake with, and the recording
         // is the plain drawing, as it was.
         val plateBakeLayer = rememberGraphicsLayer()
-        val libraryFrostPlate = rememberLayerBackdrop(onDraw = plateBake@{
+        val libraryFrostPlate = rememberFrostPlateBackdrop(onDraw = plateBake@{
             if (!isRenderEffectSupported()) { drawContent(); return@plateBake }
             val layerWidth = size.width.roundToInt()
             val layerHeight = size.height.roundToInt()
             if (layerWidth <= 0 || layerHeight <= 0) { drawContent(); return@plateBake }
             val nodeDensity = drawContext.density
-            plateBakeLayer.renderEffect = folioPlateBakeEffect(plateRecipeNow.blurDp.dp.toPx())
+            plateBakeLayer.renderEffect = folioPlateBakeEffect(plateRecipeNow.blurDp.dp.toPx(),
+                bakeVibrancy = !isRuntimeShaderSupported())
             plateBakeLayer.record(IntSize(layerWidth, layerHeight)) {
                 drawContext.density = nodeDensity
                 this@plateBake.drawContent()
@@ -274,10 +318,13 @@ internal fun LibraryOverlay(
             // keeps to the left with the status ring's strip left empty on the right, the
             // wide layouts gather right, and the upright inner screen centres its column.
             val libraryCoverPosture = !geometry.expanded && !geometry.splitColumns && windowWidth < 600.dp
-            // The ground's frost (27.b.8.6.7): the palette glass at the recipe's own tint
-            // strength — the frost the library's elements themselves wear — read here in
-            // the body, the way every composable read in this file is taken.
-            val libraryGlassRecipe = rememberGlassRecipe()
+            // The ground's tint is the ground's own (27.b.8.7.33): a fixed measure, the
+            // shipped tint the recipe itself bakes at, and not the Glass Lab's tint knob —
+            // the knob settles the glass elements (the boxes, the pill, the dock, the
+            // capsule, the search field), and the ground under them is not an element: on
+            // the device, raising the lab's tint washed the library's whole ground with it,
+            // the background's frost deepening behind the very glass being settled. The
+            // ground keeps the value it shipped at, whatever the knob does.
             val libraryGroundTint = Glass
             // A tap on the blur, anywhere the library's elements are not, goes nowhere:
             // the library is a page of the pager now, and a page does not dismiss itself
@@ -297,8 +344,8 @@ internal fun LibraryOverlay(
             // wallpaper it copied. Now every span of the field under the library is
             // the one live blur (LauncherScreen's, at the panel strength over 13.5 dp
             // since 27.b.8.7.7), and this ground only lays the library's frost over it — the
-            // palette glass at the recipe's tint strength, the frost the elements
-            // themselves wear — deepening with the entry on the alpha ramp the ground
+            // palette glass at the ground's own fixed tint (27.b.8.7.33: the tint knob is the
+            // elements', not the ground's) — deepening with the entry on the alpha ramp the ground
             // has always had. A uniform tint has no span, no scale and no edge, so
             // there is no boundary left for a step to stand on and nothing that can
             // pull the field out of place. The Duo's ground never brightens: the
@@ -324,7 +371,7 @@ internal fun LibraryOverlay(
             // fills there, as they always have, and never sample it.
             Box(Modifier.fillMaxSize()
                 .graphicsLayer { alpha = entryProgressNow(110.dp.toPx()) }
-                .layerBackdrop(libraryFrostPlate)
+                .frostPlate(libraryFrostPlate, plateRecordKey)
                 .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop,
                     shape = { androidx.compose.ui.graphics.RectangleShape },
                     effects = { val radius = libraryFieldBlurRadius(); if (radius > .5f) blur(radius) },
@@ -336,7 +383,7 @@ internal fun LibraryOverlay(
             Box(Modifier.fillMaxSize()
                 .graphicsLayer { alpha = entryProgressNow(110.dp.toPx()) }
                 .then(if (isRenderEffectSupported()) Modifier.background(
-                    libraryGroundTint.copy(alpha = libraryGlassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA))
+                    libraryGroundTint.copy(alpha = GlassLab.BAKED_TINT_ALPHA))
                 // No render effects on this runtime: a plain dim stands in for the blur.
                 else Modifier.background(Color.Black.copy(alpha = .45f)))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -451,5 +498,144 @@ internal fun LibraryOverlay(
                 frameBottom = libraryPadBottom + bottomSpace)
             }
         }
+    }
+}
+
+/**
+ * Everything the frost plate's recording is struck from (27.b.8.7.33): the entry's progress,
+ * which drives the field blur's radius; the panel blur behind that radius; the recipe's blur,
+ * which the bake strikes; and the wallpaper copy's revision, which stands for the field itself
+ * changing hands. The plate's node reads the key in its draw (see [plateRecordKey]'s striking
+ * in the overlay) and re-strikes the recording only when the key — or the plate's size — has
+ * moved since the last recording. Nothing the library list's scroll moves is in the key, so
+ * through a settled scroll the recording stands.
+ */
+private data class PlateRecordKey(val entry: Float, val panelBlur: Float,
+    val recipeBlurDp: Float, val wallpaperRevision: Int)
+
+/**
+ * The frost plate's backdrop (27.b.8.7.33): the backdrop library's layer backdrop, kept by
+ * Folio — the same recorded layer, the same window-coordinates keeping, the same sampling
+ * draw — because the library's node records on every draw with no gate of its own, and the
+ * gate is the whole point here (see [FrostPlateNode]). The one liberty: the library applies
+ * the inverse of a consumer's layer block when sampling, and the plate's only consumers —
+ * the category boxes — composite plainly and pass no block, so no inverse is struck here;
+ * a future consumer that transforms itself as it samples would need that piece back.
+ */
+@Stable
+private class FrostPlateBackdrop(
+    val graphicsLayer: GraphicsLayer,
+    val onDraw: ContentDrawScope.() -> Unit,
+) : Backdrop {
+    override val isCoordinatesDependent: Boolean = true
+    var layerCoordinates: LayoutCoordinates? by mutableStateOf(null)
+
+    override fun DrawScope.drawBackdrop(density: Density, coordinates: LayoutCoordinates?,
+        layerBlock: (GraphicsLayerScope.() -> Unit)?) {
+        val coordinates = coordinates ?: return
+        val layerCoordinates = layerCoordinates ?: return
+        withTransform({
+            val offset = try {
+                layerCoordinates.localPositionOf(coordinates)
+            } catch (_: Exception) {
+                coordinates.positionInWindow() - layerCoordinates.positionInWindow()
+            }
+            translate(-offset.x, -offset.y)
+        }) {
+            drawLayer(graphicsLayer)
+        }
+    }
+}
+
+/** The plate's backdrop, remembered the way the library's own is: a fresh layer per standing. */
+@Composable
+private fun rememberFrostPlateBackdrop(onDraw: ContentDrawScope.() -> Unit): FrostPlateBackdrop {
+    val layer = rememberGraphicsLayer()
+    return remember(layer, onDraw) { FrostPlateBackdrop(layer, onDraw) }
+}
+
+/** Stands the plate's recording node on a box (see [FrostPlateNode]). */
+private fun Modifier.frostPlate(backdrop: FrostPlateBackdrop, recordKey: () -> PlateRecordKey): Modifier =
+    this then FrostPlateElement(backdrop, recordKey)
+
+private class FrostPlateElement(
+    val backdrop: FrostPlateBackdrop,
+    val recordKey: () -> PlateRecordKey,
+) : ModifierNodeElement<FrostPlateNode>() {
+    override fun create(): FrostPlateNode = FrostPlateNode(backdrop, recordKey)
+
+    override fun update(node: FrostPlateNode) {
+        if (node.backdrop != backdrop) {
+            node.backdrop.layerCoordinates = null
+            node.backdrop = backdrop
+        }
+        node.recordKey = recordKey
+        node.invalidateDraw()
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "frostPlate"
+        properties["backdrop"] = backdrop
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is FrostPlateElement) return false
+        if (backdrop != other.backdrop) return false
+        if (recordKey != other.recordKey) return false
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = backdrop.hashCode()
+        result = 31 * result + recordKey.hashCode()
+        return result
+    }
+}
+
+/**
+ * The plate's recording node: the content goes to the screen on every draw, exactly as the
+ * library's layer node draws it, and the recording is struck afterwards — but only when the
+ * recording's key or the plate's size has moved since the last strike. The library's node
+ * records unconditionally, and through a settled scroll its draws kept coming (the pass-five
+ * trace's recording frames), each re-striking the whole window's field and its bake and
+ * uploading the texture anew beside the screen's own frame: the recording, not the drawing,
+ * was the scroll's fixed floor. Gated, the entry's ramp still re-strikes every frame — the
+ * key rides the entry's progress — and the settled scroll strikes none.
+ */
+private class FrostPlateNode(
+    var backdrop: FrostPlateBackdrop,
+    var recordKey: () -> PlateRecordKey,
+) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
+    private var lastKey: PlateRecordKey? = null
+    private var lastSize: IntSize = IntSize.Zero
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        val key = recordKey()
+        val sizeNow = size.toIntSize()
+        if (key != lastKey || sizeNow != lastSize) {
+            val layer = backdrop.graphicsLayer
+            val nodeDensity = requireDensity()
+            layer.record(sizeNow) {
+                val previousDensity = drawContext.density
+                drawContext.density = nodeDensity
+                try {
+                    backdrop.onDraw(this@draw)
+                } finally {
+                    drawContext.density = previousDensity
+                }
+            }
+            lastKey = key
+            lastSize = sizeNow
+        }
+    }
+
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        if (coordinates.isAttached) backdrop.layerCoordinates = coordinates
+    }
+
+    override fun onDetach() {
+        backdrop.layerCoordinates = null
     }
 }

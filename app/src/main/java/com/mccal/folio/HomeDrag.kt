@@ -36,6 +36,13 @@ internal class HomeDragState {
     var originPage = 0
     var moved by mutableStateOf(false)
     var activeSourceScope by mutableStateOf<String?>(null)
+    /** A library tile's hold is being arbitrated (27.b.8.7.33): while the arbiter's geometric
+     *  wait stands, the library's columns do not scroll — a holding finger's drift is read as
+     *  the wait's own evidence, not as the list's travel, so the list no longer starts under
+     *  the finger and carries the tile out from under the hold. Struck by the arbiter for a
+     *  movable library target alone, and cleared the moment the wait ends — a pick-up, a
+     *  cancellation, a release — so a scroll begun anywhere else is never held by it. */
+    var libraryScrollLock by mutableStateOf(false)
     val active get() = source != null
     /** The 0.6.9 motion pass's lift and landing for the app being carried ([DragLanding]). */
     val landing = DragLanding()
@@ -205,23 +212,53 @@ internal fun adjustedWidgetDropIndex(
  * could no longer be picked up — and a library tile could never be picked up at all, the
  * column's axis being the very axis a holding finger drifts along. The root observes the
  * Initial pass and arbitrates intent from geometry instead: jitter keeps waiting, while a real
- * move past touch slop, a release or a second pointer cancels the wait, and another consumer's
- * claim on a change is simply not read.
+ * move past the cancelling radius, a release or a second pointer cancels the wait, and another
+ * consumer's claim on a change is simply not read.
+ *
+ * The cancelling radius is [slopMultiplier] times the touch slop, struck wider where a
+ * scroller is locked for the wait's length (the library and the open category's grid,
+ * 27.b.8.7.33: a holding finger's settle drift runs one to three millimetres — one to three
+ * times the one slop the wait first allowed — so most holds died inside it). A [logTag] asks
+ * for one FolioDrag line when the wait ends (see the strike inside).
  */
-private suspend fun AwaitPointerEventScope.awaitGeometricLongPressOrCancellation(
+internal suspend fun AwaitPointerEventScope.awaitGeometricLongPressOrCancellation(
     down: PointerInputChange,
+    slopMultiplier: Float = 1f,
+    logTag: String? = null,
 ): PointerInputChange? {
     var current = down
     var canceled = false
+    var reason = "TIMEOUT"
+    var maxDrift = 0f
+    var lastMs = down.uptimeMillis
+    val slop = viewConfiguration.touchSlop * slopMultiplier
     withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
         while (!canceled) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val change = event.changes.firstOrNull { it.id == down.id }
-            canceled = change == null || !change.pressed ||
-                event.changes.any { it.id != down.id && it.pressed } ||
-                (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+            if (change != null) {
+                lastMs = change.uptimeMillis
+                val drift = (change.position - down.position).getDistance()
+                if (drift > maxDrift) maxDrift = drift
+            }
+            canceled = when {
+                change == null -> { reason = "GONE"; true }
+                !change.pressed -> { reason = "UP"; true }
+                event.changes.any { it.id != down.id && it.pressed } -> { reason = "SECOND"; true }
+                (change.position - down.position).getDistance() > slop -> { reason = "SLOP"; true }
+                else -> false
+            }
             if (!canceled) current = change!!
         }
+    }
+    if (logTag != null) {
+        // TEMPORARY (27.b.8.7.33): one line per tagged wait, for the on-device verification of
+        // the library hold — read it with adb logcat -d -s FolioDrag:*. Remove once the hold
+        // is confirmed on the device; the arbiter is silent again after.
+        val atMs = if (reason == "TIMEOUT") viewConfiguration.longPressTimeoutMillis
+            else lastMs - down.uptimeMillis
+        android.util.Log.i("FolioDrag", "WAIT_END tag=$logTag result=${if (canceled) "CANCEL" else "HELD"} " +
+            "reason=$reason maxDriftDp=${"%.1f".format(java.util.Locale.US, maxDrift / density)} atMs=$atMs")
     }
     return current.takeUnless { canceled }
 }
@@ -245,14 +282,36 @@ internal fun Modifier.homeDragInput(
             val down = awaitFirstDown(requireUnconsumed = false)
             if (!currentEnabled) return@awaitEachGesture
             val point = down.position + drag.rootOrigin
-            val region = drag.hit(point, currentEligiblePages)?.takeIf { it.movable }
+            var region = drag.hit(point, currentEligiblePages)?.takeIf { it.movable }
                 ?: return@awaitEachGesture
             var movedAlready = false
             if (currentImmediate) {
                 val result = awaitSlopOrLongPress(down) ?: return@awaitEachGesture
                 movedAlready = result
-            } else if (region.target is DropTarget.Library ||
-                (region.target is DropTarget.Widget && (region.widgetId ?: EMPTY_WIDGET) >= 0)) {
+            } else if (region.target is DropTarget.Library) {
+                // The library's hold, arbitrated in three strikes (27.b.8.7.33, drag
+                // diagnosis three): the column is locked for the wait's length, so a holding
+                // finger's drift is no longer answered by the list starting under it and
+                // carrying the tile away — the feedback loop that made a firmer press drift
+                // further and fail again; the wait's cancelling radius doubles, to about
+                // 16 dp, past the settle drift's common run of one to three millimetres,
+                // which the one slop (about 8 dp) read as a cancellation inside the wait's
+                // first moments; and what is picked up is struck again where the finger
+                // rests at the timeout — a hold that drifted onto a neighbour picks the
+                // neighbour up, or nothing, never the tile the finger left. The lock is
+                // cleared as the wait ends, however it ends, so no scroll is held by it.
+                drag.libraryScrollLock = true
+                val held = try {
+                    awaitGeometricLongPressOrCancellation(down, slopMultiplier = 2f, logTag = "library")
+                } finally {
+                    drag.libraryScrollLock = false
+                }
+                held ?: return@awaitEachGesture
+                val rehit = drag.hit(held.position + drag.rootOrigin, currentEligiblePages)
+                    ?.takeIf { it.movable }
+                if (rehit == null || rehit.target != region.target) return@awaitEachGesture
+                region = rehit
+            } else if (region.target is DropTarget.Widget && (region.widgetId ?: EMPTY_WIDGET) >= 0) {
                 // The library's tiles stand inside the column that scrolls them, and the column
                 // claims a holding finger's drift in the Main pass — which the stock helper
                 // reads as cancellation, so a library hold died there however long it stood.

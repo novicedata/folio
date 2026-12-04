@@ -91,9 +91,9 @@ import kotlinx.coroutines.withContext
  *
  * The library scene is the cover's library itself: the real search pill and the real
  * [CategoryCard]s over the library's own ground — the wallpaper copy over the whole stage,
- * recorded, and the palette glass at the recipe's tint over it, the frost [LibraryOverlay]
- * lays — the elements laying the settled entry's field blur under the recipe exactly as the
- * settled library does (panelBlur × 13.5 at the entry's rest). The body stands where the
+ * recorded, and the palette glass at the ground's own fixed tint over it, the frost
+ * [LibraryOverlay] lays — the elements laying the settled entry's field blur under the
+ * recipe exactly as the settled library does (panelBlur × 13.5 at the entry's rest). The body stands where the
  * cover's body stands: the Duo's 337 pt column at its own start (the 16 dp edge margin and
  * the column's 4 dp on top of it), the pill resting where the cover's rests, the boxes under
  * it at the header's own gap, two across at the body's own spacing. Four boxes stand there,
@@ -260,7 +260,6 @@ private fun DuoStill(asset: String, labelRes: Int, modifier: Modifier = Modifier
 private fun GlassLabLibraryScene(state: LauncherState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val recipe = rememberGlassRecipe()
     val spec = libraryBoxSpec(LayoutScreen.COVER)
     val sceneBackdrop = rememberLayerBackdrop()
     // The device's own categories, grouped and ordered the way AppLibrary groups and orders them.
@@ -280,8 +279,11 @@ private fun GlassLabLibraryScene(state: LauncherState, modifier: Modifier = Modi
             // The stage's ground, recorded for its glass: the kept wallpaper copy over the
             // whole stage, as it stands on the cover screen itself.
             Box(Modifier.matchParentSize().layerBackdrop(sceneBackdrop)) { DuneWallpaper(Modifier.fillMaxSize()) }
-            // The library's ground (27.b.8.6.7): the palette glass at the recipe's tint, and nothing else.
-            Box(Modifier.matchParentSize().background(Glass.copy(alpha = recipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA)))
+            // The library's ground: the palette glass at the ground's own fixed tint — since
+            // 27.b.8.7.33 the real ground no longer answers the recipe's tint knob, and the
+            // bench's ground stands as the real one stands, or the bench would settle the
+            // boxes against a ground the library never wears.
+            Box(Modifier.matchParentSize().background(Glass.copy(alpha = GlassLab.BAKED_TINT_ALPHA)))
             // The body where the cover's body stands: the Duo's 337 pt column at its own
             // start, the pill at its own rest, the boxes under it at the header's own gap,
             // two across on a 20 dp spacing with the label zone under each row — so a box's
