@@ -42,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
@@ -73,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.time.format.DateTimeFormatter
-import kotlin.math.abs
 
 /** How the side-rail status capsule looks. Saved with the launcher state. */
 data class StatusStyle(
@@ -304,7 +302,7 @@ internal fun folioBoxBottomGlowAlpha(localLuma: Float): Float {
  * seated on the boundary — about three fifths of a point of it inside, at .30 of black (.28 on the rail)
  * since 8.7.8, aimed at the measured dip core of −40 to −45% on a bright ground — and, over
  * it on the top and bottom edges, the bright band's light spreading inward on the measured stop curves of
- * [folioEdgeGlowFan]: asymmetric, the top weaker and shorter than the bottom.
+ * [folioEdgeGlow]: asymmetric, the top weaker and shorter than the bottom.
  *
  * The rail's ends are not the bar's edges, though (the rim spec's rail re-measure): the long sides take the
  * dark line alone, and each short end takes an edge glow seated on the boundary itself — the elliptical
@@ -324,17 +322,9 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
      *  box, 27.b.8.7.9): the box's bottom glow follows it through [folioBoxBottomGlowAlpha]. Null —
      *  every other caller, and a box with no ground in hand — keeps 27.b.8.7.8's fixed .14. */
     boxGlowLuma: Float? = null): Modifier {
-    // The lab's glow knobs (27.b.8.7.15) ride in on the shared recipe: all three stand at 1 while
-    // the lab is off, so the trim below runs at its design state — the fan on, the glow's strength
-    // and reach unscaled.
-    val recipe = rememberGlassRecipe()
-    val fanK = recipe.fanStrength
-    val glowK = recipe.glowStrength
-    val sizeK = recipe.glowSize
     return drawWithContent {
         drawContent()
-        val outline = shape.createOutline(size, layoutDirection, this)
-        val path = when (outline) {
+        val path = when (val outline = shape.createOutline(size, layoutDirection, this)) {
             is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
             is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
             is Outline.Generic -> outline.path
@@ -353,15 +343,8 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // gone by about 21 pt either side). Top: alpha .13 over 6.5 dp on the box-top stop curve.
                 // Bottom: alpha .17 over 8 dp on a ^1.9 falloff. The kyant rim highlight still lays its
                 // spike over this; the two together must not pass the Duo core's +74 over the interior.
-                // 27.b.8.7.15 (rim spec §14): the cap's light is a fan off the cap's own centre now, on
-                // the rail's flat taper — the Duo's rail light holds .85 to the whole of its apex
-                // strength all the way around the cap, where the boxes' light decays.
-                folioEdgeGlowFan(alpha0 = .13f * glowK, lengthDp = 6.5f * sizeK,
-                    curve = glowTopCurve(6.5f * sizeK, sizeK), outline = outline, top = true,
-                    taper = FOLIO_GLOW_RAIL_TAPER, fanK = fanK)
-                folioEdgeGlowFan(alpha0 = .17f * glowK, lengthDp = 8f * sizeK,
-                    curve = glowDistanceCurve(FOLIO_GLOW_RAIL_BOTTOM_FRACTIONS, 8f * sizeK),
-                    outline = outline, top = false, taper = FOLIO_GLOW_RAIL_TAPER, fanK = fanK)
+                folioEdgeGlow(alpha0 = .13f, lengthDp = 6.5f, stops = FOLIO_GLOW_TOP_STOPS)
+                folioEdgeGlowBottom(alpha0 = .17f, lengthDp = 8f, fractions = FOLIO_GLOW_RAIL_BOTTOM_FRACTIONS)
             } else {
                 // 27.b.8.7.5 (rim spec 9.2): asymmetric stop curves, not the old symmetric linear fade.
                 // Top alpha .14 over 7 dp. The bottom's knob splits by surface since 27.b.8.7.7 (rim
@@ -372,17 +355,8 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // 27.b.8.7.9 (rim spec §11): the sweep found the Duo's glow riding on the ground
                 // under each box, so a box that hands its ground's luma over takes
                 // folioBoxBottomGlowAlpha of it, and only a box with no ground measured keeps .14.
-                // 27.b.8.7.15 (rim spec §12): in each corner the band hands over to a fan — a radial
-                // gradient off the corner arc's own centre, the stop curve read by radial distance
-                // from the arc and eased down the Duo's measured decay along it. No stroke rides the
-                // outline and no band edge stands inside the corner for the eye to read as a rim:
-                // the two path attempts (27.b.8.7.10, 27.b.8.7.12) died of exactly that (§15).
-                folioEdgeGlowFan(alpha0 = .14f * glowK, lengthDp = 7f * sizeK,
-                    curve = glowTopCurve(7f * sizeK, sizeK), outline = outline, top = true,
-                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
-                folioEdgeGlowFan(alpha0 = (if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f else .09f) * glowK,
-                    lengthDp = 9.5f * sizeK, curve = glowDistanceCurve(FOLIO_GLOW_BOTTOM_FRACTIONS, 9.5f * sizeK),
-                    outline = outline, top = false, taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
+                folioEdgeGlow(alpha0 = .14f, lengthDp = 7f, stops = FOLIO_GLOW_TOP_STOPS)
+                folioEdgeGlowBottom(alpha0 = if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f else .09f, lengthDp = 9.5f, fractions = FOLIO_GLOW_BOTTOM_FRACTIONS)
             }
         }
     }
@@ -417,202 +391,41 @@ private val FOLIO_GLOW_RAIL_BOTTOM_FRACTIONS: List<Pair<Float, Float>> =
     (0..8).map { k -> (k / 8f) to Math.pow(k / 8.0, 1.9).toFloat() }
 
 /**
- * The top glow's stop curve cut for a band of [lengthDp] under the lab's reach multiplier [sizeK]
- * (27.b.8.7.15): the measured curve's distances stretch by the multiplier, stops past the band's
- * length are dropped and the last stop is pinned to the length — the same cut 27.b.8.7.5's glow
- * made, so the rail's shorter top band reuses the box curve's head exactly as it did.
+ * One top edge's inward glow (27.b.8.7.5), drawn inside the caller's silhouette clip: a white Plus
+ * band seated on the edge itself, easing through [stops] (dp from the edge, fraction of [alpha0])
+ * and gone by [lengthDp]. Stops past the length are dropped and the last stop is pinned to the
+ * length, so the rail's shorter top glow reuses the box's top curve shape.
  */
-/** DIAGNOSTIC (8.7.15 CI bisect): see folioEdgeGlowFan. */
-private const val FAN_PATH_ENABLED = false
-
-internal fun glowTopCurve(lengthDp: Float, sizeK: Float): List<Pair<Float, Float>> {
-    val scaled = FOLIO_GLOW_TOP_STOPS.map { (d, r) -> (d * sizeK) to r }
-    return scaled.filter { it.first < lengthDp } + (lengthDp to 0f)
-}
-
-/**
- * A bottom curve struck as gradient fractions ([FOLIO_GLOW_BOTTOM_FRACTIONS]: 0 at the band's
- * inner end, 1 at the edge) read back as a distance curve over a band of [lengthDp] — the fan
- * below wants every curve as distance-from-the-edge. The conversion is the gradient's own
- * geometry (a point d in from the edge stands at fraction 1 − d/length), so the band the
- * fractions used to draw and the fan draw the same curve.
- */
-internal fun glowDistanceCurve(fractions: List<Pair<Float, Float>>, lengthDp: Float): List<Pair<Float, Float>> =
-    fractions.map { (f, r) -> ((1f - f) * lengthDp) to r }.sortedBy { it.first }
-
-/**
- * How the corner light eases as it rides the arc (27.b.8.7.15, rim spec §12): arc distance in dp
- * from the tangent point paired with the share of the edge's strength still standing there — the
- * Duo's own decay, whole at the tangent, about .76 at 17 dp around the turn, .45 at 30, with a
- * held tail past the measured run.
- */
-private val FOLIO_GLOW_ARC_TAPER = listOf(
-    0f to 1f, 6f to .95f, 10f to .88f, 14.5f to .76f, 19.5f to .64f, 24.5f to .56f, 29.5f to .45f, 40f to .40f,
-)
-
-/**
- * The rail cap's own easing (rim spec §14): the Duo's rail light does not decay around its cap
- * but holds between .85 and the whole of its apex strength all the way around, so the cap's fan
- * rides this flat run rather than the boxes' decay — the two tables are separate and never
- * shared, the same separation 27.b.8.7.12 kept for its tapers.
- */
-private val FOLIO_GLOW_RAIL_TAPER = listOf(
-    0f to 1f, 13f to .97f, 25f to .92f, 40f to .87f, 64f to .85f,
-)
-
-/** A (position, value) table read at [x] with straight runs between its points, clamped at both
- *  ends. Pure, so the unit tests can hold it. */
-internal fun glowTableAt(table: List<Pair<Float, Float>>, x: Float): Float {
-    if (table.isEmpty()) return 0f
-    if (x <= table.first().first) return table.first().second
-    if (x >= table.last().first) return table.last().second
-    for (i in 1 until table.size) {
-        if (x <= table[i].first) {
-            val (x0, y0) = table[i - 1]
-            val (x1, y1) = table[i]
-            return if (x1 > x0) y0 + (y1 - y0) * (x - x0) / (x1 - x0) else y1
-        }
-    }
-    return table.last().second
-}
-
-/** One corner of a rounded outline, ready for its fan: the arc's centre, its radius, the square
- *  of element the quarter arc stands in, and the boundary's angles at the horizontal edge's
- *  tangent point and the vertical edge's (degrees, the canvas's own measure). */
-private class GlowCorner(val center: Offset, val radiusPx: Float, val quarter: Rect,
-    val startAngle: Float, val endAngle: Float)
-
-/**
- * The two corners of one horizontal edge of [outline], or null when the outline is not a rounded
- * rect at all (a free path keeps the straight band it has always worn). A corner whose arc is
- * not circular — an ellipse the radial fan cannot follow — comes back null on its own side and
- * that side keeps the band.
- */
-private fun glowCorners(outline: Outline, top: Boolean): Pair<GlowCorner?, GlowCorner?>? {
-    if (outline !is Outline.Rounded) return null
-    val rr = outline.roundRect
-    fun corner(cx: Float, cy: Float, radius: CornerRadius, left: Boolean, start: Float, end: Float): GlowCorner? {
-        if (radius.x <= 0f || abs(radius.x - radius.y) > 1f) return null
-        val r = radius.x
-        val qLeft = if (left) cx - r else cx
-        val qTop = if (top) cy - r else cy
-        return GlowCorner(Offset(cx, cy), r, Rect(qLeft, qTop, qLeft + r, qTop + r), start, end)
-    }
-    return if (top) {
-        corner(rr.left + rr.topLeftCornerRadius.x, rr.top + rr.topLeftCornerRadius.y,
-            rr.topLeftCornerRadius, left = true, start = -90f, end = -180f) to
-        corner(rr.right - rr.topRightCornerRadius.x, rr.top + rr.topRightCornerRadius.y,
-            rr.topRightCornerRadius, left = false, start = -90f, end = 0f)
-    } else {
-        corner(rr.left + rr.bottomLeftCornerRadius.x, rr.bottom - rr.bottomLeftCornerRadius.y,
-            rr.bottomLeftCornerRadius, left = true, start = 90f, end = 180f) to
-        corner(rr.right - rr.bottomRightCornerRadius.x, rr.bottom - rr.bottomRightCornerRadius.y,
-            rr.bottomRightCornerRadius, left = false, start = 90f, end = 0f)
-    }
-}
-
-/**
- * One edge's inward glow (27.b.8.7.5's band, 27.b.8.7.15's fan), drawn inside the caller's
- * silhouette clip: a white Plus light easing through [curve] (dp from the edge, fraction of
- * [alpha0]) and gone by [lengthDp]. The straight run between the corners keeps the band exactly
- * as it was; in each corner the light is a fan instead — a radial gradient centred on the corner
- * arc's own centre, the same curve read by radial distance from the arc, eased along the arc by
- * [taper]. The fan draws no stroke and seats no band on the outline, so no inner edge stands in
- * the corner for the eye to read as a rim — the fault both path attempts died of (rim spec §15).
- * At the tangent line the two agree exactly: below the arc's centre the fan's radial distance is
- * the band's depth, so the light is continuous across the seam. [fanK] is the lab's fan knob:
- * at 0 the corners keep the plain band and the glow stands as it did before the fan; between 0
- * and 1 the band's share of the corner hands over to the fan; past 1 the fan stands stronger.
- */
-private fun DrawScope.folioEdgeGlowFan(alpha0: Float, lengthDp: Float, curve: List<Pair<Float, Float>>,
-    outline: Outline, top: Boolean, taper: List<Pair<Float, Float>>, fanK: Float) {
+private fun DrawScope.folioEdgeGlow(alpha0: Float, lengthDp: Float, stops: List<Pair<Float, Float>>) {
     if (alpha0 <= 0f) return
     val length = lengthDp.dp.toPx()
-    // The band's gradient stops off the distance curve: the top's gradient runs from the edge
-    // (fraction 0) inward, the bottom's from the band's inner end (fraction 0) to the edge —
-    // the same stops the pre-fan glow drew, so the straight run is unchanged.
-    val bandStops = normalizeGlowStops(curve.map { (d, r) ->
-        (if (top) d / lengthDp else 1f - d / lengthDp) to
-            Color.White.copy(alpha = (alpha0 * r).coerceIn(0f, 1f))
-    })
-    // DIAGNOSTIC (8.7.15 CI bisect): the fan path is disabled for one run to tell whether the
-    // build failure lives in the fan's drawing or elsewhere in the build. Restore after.
-    val corners = if (fanK > 0f && FAN_PATH_ENABLED) glowCorners(outline, top) else null
-    if (corners == null) {
-        drawGlowBand(top = top, length = length, stops = bandStops)
-        return
+    val within = stops.filter { it.first < lengthDp }
+    val fractions = (within + (lengthDp to 0f)).map { (d, r) ->
+        (d / lengthDp) to Color.White.copy(alpha = alpha0 * r)
     }
-    val (left, right) = corners
-    drawGlowBand(top = top, length = length, stops = bandStops,
-        fromX = left?.center?.x ?: 0f, toX = right?.center?.x ?: size.width)
-    for (corner in listOfNotNull(left, right)) {
-        if (fanK < 1f) drawGlowBand(top = top, length = length,
-            stops = normalizeGlowStops(bandStops.map { (f, c) -> f to c.copy(alpha = c.alpha * (1f - fanK)) }),
-            fromX = corner.quarter.left, toX = corner.quarter.right)
-        drawCornerFan(corner, curve, alpha0, taper, fanK)
-    }
+    drawGlowBand(top = true, length, normalizeGlowStops(fractions))
 }
 
 /**
- * One corner's fan: the quarter arc cut into sectors, each sector a radial gradient off the
- * arc's centre with the stop curve read by radial distance, its strength eased by the sector's
- * own place along the arc. Twelve sectors keep the easing's steps at a few hundredths of the
- * edge alpha — under the light's own noise on a real ground — and every sector is clipped to
- * its slice of the corner's square, so nothing of the fan stands outside the arc's quarter.
+ * One bottom edge's inward glow, the mirror image of [folioEdgeGlow] in position only: its stops
+ * arrive as gradient fractions ([FOLIO_GLOW_BOTTOM_FRACTIONS]), 0 at the band's inner end and 1 at
+ * the edge, and are used as they stand — no mirroring arithmetic at draw time (27.b.8.7.6).
  */
-private fun DrawScope.drawCornerFan(corner: GlowCorner, curve: List<Pair<Float, Float>>, alpha0: Float,
-    taper: List<Pair<Float, Float>>, fanK: Float) {
-    val sectors = 12
-    val c = corner.center
-    val r = corner.radiusPx
-    val oval = Rect(c.x - r, c.y - r, c.x + r, c.y + r)
-    for (j in 0 until sectors) {
-        val a0 = corner.startAngle + (corner.endAngle - corner.startAngle) * j / sectors
-        val a1 = corner.startAngle + (corner.endAngle - corner.startAngle) * (j + 1) / sectors
-        val sDp = (r * abs((a0 + a1) / 2f - corner.startAngle) * (Math.PI / 180.0).toFloat()) / density
-        val mult = fanK * glowTableAt(taper, sDp)
-        if (mult <= 0f) continue
-        val sector = Path().apply {
-            moveTo(c.x, c.y)
-            arcTo(oval, a0, a1 - a0, false)
-            close()
-        }
-        clipPath(sector) {
-            drawRect(glowFanBrush(curve, r, c, alpha0, mult),
-                topLeft = Offset(corner.quarter.left, corner.quarter.top),
-                size = Size(corner.quarter.width, corner.quarter.height), blendMode = BlendMode.Plus)
-        }
-    }
+private fun DrawScope.folioEdgeGlowBottom(alpha0: Float, lengthDp: Float, fractions: List<Pair<Float, Float>>) {
+    if (alpha0 <= 0f) return
+    val length = lengthDp.dp.toPx()
+    val stops = fractions.map { (f, r) -> f to Color.White.copy(alpha = alpha0 * r) }
+    drawGlowBand(top = false, length, normalizeGlowStops(stops))
 }
 
-/**
- * The fan's radial brush for one sector: the stop curve turned inside out — each measured
- * distance from the edge becomes a radius in from the arc, its colour the curve's share of
- * [alpha0] at the sector's own strength [mult]. The centre stop reads the curve a radius deep,
- * which is nothing at all past the glow's reach, so the fan dies before the corner's heart.
- */
-private fun DrawScope.glowFanBrush(curve: List<Pair<Float, Float>>, radiusPx: Float, center: Offset,
-    alpha0: Float, mult: Float): Brush {
-    val raw = ArrayList<Pair<Float, Color>>(curve.size + 1)
-    for ((dDp, ratio) in curve) {
-        val rho = radiusPx - dDp.dp.toPx()
-        if (rho >= 0f) raw += (rho / radiusPx) to Color.White.copy(alpha = (alpha0 * ratio * mult).coerceIn(0f, 1f))
-    }
-    raw += 0f to Color.White.copy(alpha = (alpha0 * glowTableAt(curve, radiusPx / density) * mult).coerceIn(0f, 1f))
-    return Brush.radialGradient(colorStops = normalizeGlowStops(raw), center = center, radius = radiusPx)
-}
-
-/** The glow band itself, shared by both edges: a Plus rect of [length] seated on the chosen
- *  edge, over the span [fromX, toX) — the whole width unless a corner fan takes the ends. */
-private fun DrawScope.drawGlowBand(top: Boolean, length: Float, stops: Array<Pair<Float, Color>>,
-    fromX: Float = 0f, toX: Float = size.width) {
-    if (toX <= fromX) return
+/** The glow band itself, shared by both edges: a Plus rect of [length] seated on the chosen edge. */
+private fun DrawScope.drawGlowBand(top: Boolean, length: Float, stops: Array<Pair<Float, Color>>) {
     if (top) {
         drawRect(Brush.verticalGradient(colorStops = stops, startY = 0f, endY = length),
-            topLeft = Offset(fromX, 0f), size = Size(toX - fromX, length), blendMode = BlendMode.Plus)
+            topLeft = Offset.Zero, size = Size(size.width, length), blendMode = BlendMode.Plus)
     } else {
         drawRect(Brush.verticalGradient(colorStops = stops, startY = size.height - length, endY = size.height),
-            topLeft = Offset(fromX, size.height - length), size = Size(toX - fromX, length), blendMode = BlendMode.Plus)
+            topLeft = Offset(0f, size.height - length), size = Size(size.width, length), blendMode = BlendMode.Plus)
     }
 }
 
