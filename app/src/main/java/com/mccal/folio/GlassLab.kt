@@ -20,6 +20,17 @@ object GlassLab {
     const val BAKED_STRENGTH_DP = 80f
     const val BAKED_TINT_ALPHA = .06f
 
+    /** The glow multipliers settled on the comparison bench and baked as the shipped defaults
+     *  (27.b.8.7.21): the library group's fan, glow strength and glow size first, then the rail
+     *  group's own three. The lab's sliders start and reset at these, and the recipe carries
+     *  them whether the lab is on or off. */
+    const val BAKED_FAN_STRENGTH = .09f
+    const val BAKED_GLOW_STRENGTH = .88f
+    const val BAKED_GLOW_SIZE = 1.5f
+    const val BAKED_RAIL_FAN_STRENGTH = .07f
+    const val BAKED_RAIL_GLOW_STRENGTH = .92f
+    const val BAKED_RAIL_GLOW_SIZE = 1.5f
+
     private const val PREFS = "glass_lab"
     private var loaded = false
     private var appContext: Context? = null
@@ -35,25 +46,26 @@ object GlassLab {
     /** Tint veil strength while the lab is on; null in the recipe means "use the status style's own". */
     var tintAlpha by mutableStateOf(BAKED_TINT_ALPHA)
         private set
-    /** The corner fan's share of the edge glow (27.b.8.7.15): 1 is the design state, 0 turns the fan
-     *  off and the glow stands as the straight band it was before the fan. */
-    var fanStrength by mutableStateOf(1f)
+    /** The corner fan's share of the edge glow (27.b.8.7.15): 0 turns the fan off and the glow
+     *  stands as the straight band it was before the fan. Stands at the value settled on the
+     *  bench and baked in 27.b.8.7.21 until the lab says otherwise. */
+    var fanStrength by mutableStateOf(BAKED_FAN_STRENGTH)
         private set
-    /** A plain multiplier on the edge glow's alpha while the lab is on (27.b.8.7.15). */
-    var glowStrength by mutableStateOf(1f)
+    /** A plain multiplier on the edge glow's alpha (27.b.8.7.15), baked at the settled value. */
+    var glowStrength by mutableStateOf(BAKED_GLOW_STRENGTH)
         private set
-    /** A plain multiplier on the edge glow's reach while the lab is on (27.b.8.7.15). */
-    var glowSize by mutableStateOf(1f)
+    /** A plain multiplier on the edge glow's reach (27.b.8.7.15), baked at the settled value. */
+    var glowSize by mutableStateOf(BAKED_GLOW_SIZE)
         private set
     /** The rail group's own three knobs (27.b.8.7.16): the rail's surfaces — its caps, the status
      *  capsule, the dock in its rail form — tune apart from the library group above (the category
      *  boxes, the search pill, the clear button), whose knobs the first three remain. All three
-     *  stand at 1 until the lab says otherwise, exactly as the library set does. */
-    var railFanStrength by mutableStateOf(1f)
+     *  stand at their baked values until the lab says otherwise, exactly as the library set does. */
+    var railFanStrength by mutableStateOf(BAKED_RAIL_FAN_STRENGTH)
         private set
-    var railGlowStrength by mutableStateOf(1f)
+    var railGlowStrength by mutableStateOf(BAKED_RAIL_GLOW_STRENGTH)
         private set
-    var railGlowSize by mutableStateOf(1f)
+    var railGlowSize by mutableStateOf(BAKED_RAIL_GLOW_SIZE)
         private set
     /** The corner light's mechanism, chosen in the lab (27.b.8.7.16): true runs the fan of
      *  27.b.8.7.15, false stands both groups' fan strengths at 0, which is the straight band the
@@ -72,12 +84,12 @@ object GlassLab {
         bandDp = prefs.getFloat("band", BAKED_BAND_DP)
         strengthDp = prefs.getFloat("strength", BAKED_STRENGTH_DP)
         tintAlpha = prefs.getFloat("tint", BAKED_TINT_ALPHA)
-        fanStrength = prefs.getFloat("fan", 1f)
-        glowStrength = prefs.getFloat("glow_strength", 1f)
-        glowSize = prefs.getFloat("glow_size", 1f)
-        railFanStrength = prefs.getFloat("rail_fan", 1f)
-        railGlowStrength = prefs.getFloat("rail_glow_strength", 1f)
-        railGlowSize = prefs.getFloat("rail_glow_size", 1f)
+        fanStrength = prefs.getFloat("fan", BAKED_FAN_STRENGTH)
+        glowStrength = prefs.getFloat("glow_strength", BAKED_GLOW_STRENGTH)
+        glowSize = prefs.getFloat("glow_size", BAKED_GLOW_SIZE)
+        railFanStrength = prefs.getFloat("rail_fan", BAKED_RAIL_FAN_STRENGTH)
+        railGlowStrength = prefs.getFloat("rail_glow_strength", BAKED_RAIL_GLOW_STRENGTH)
+        railGlowSize = prefs.getFloat("rail_glow_size", BAKED_RAIL_GLOW_SIZE)
         fanMode = prefs.getBoolean("fan_mode", true)
     }
 
@@ -110,24 +122,26 @@ object GlassLab {
         setBand(BAKED_BAND_DP)
         setStrength(BAKED_STRENGTH_DP)
         setTint(BAKED_TINT_ALPHA)
-        applyFan(1f)
-        applyGlowStrength(1f)
-        applyGlowSize(1f)
-        applyRailFan(1f)
-        applyRailGlowStrength(1f)
-        applyRailGlowSize(1f)
+        applyFan(BAKED_FAN_STRENGTH)
+        applyGlowStrength(BAKED_GLOW_STRENGTH)
+        applyGlowSize(BAKED_GLOW_SIZE)
+        applyRailFan(BAKED_RAIL_FAN_STRENGTH)
+        applyRailGlowStrength(BAKED_RAIL_GLOW_STRENGTH)
+        applyRailGlowSize(BAKED_RAIL_GLOW_SIZE)
         applyFanMode(true)
     }
 }
 
 /** The glass numbers in force: the lab's while it is on, the baked recipe otherwise. The glow
- *  multipliers (27.b.8.7.15) stand at 1 whenever the lab is off, so the trim's fan and bands run
- *  at their design state. The rail group's three (27.b.8.7.16) ride beside the library group's:
- *  a surface takes its own group's set through the trim, and the lab's mechanism switch stands
- *  both fan values at 0 while it is off, which is the straight band exactly. */
+ *  multipliers (27.b.8.7.15) stand at the values settled on the comparison bench and baked in
+ *  27.b.8.7.21 whenever the lab is off, so the trim's fan and bands run at the settled state.
+ *  The rail group's three (27.b.8.7.16) ride beside the library group's: a surface takes its
+ *  own group's set through the trim, and the lab's mechanism switch stands both fan values at
+ *  0 while it is off, which is the straight band exactly. */
 internal class GlassRecipe(val blurDp: Float, val bandDp: Float, val strengthDp: Float, val tintAlpha: Float?,
-    val fanStrength: Float = 1f, val glowStrength: Float = 1f, val glowSize: Float = 1f,
-    val railFanStrength: Float = 1f, val railGlowStrength: Float = 1f, val railGlowSize: Float = 1f)
+    val fanStrength: Float = GlassLab.BAKED_FAN_STRENGTH, val glowStrength: Float = GlassLab.BAKED_GLOW_STRENGTH,
+    val glowSize: Float = GlassLab.BAKED_GLOW_SIZE, val railFanStrength: Float = GlassLab.BAKED_RAIL_FAN_STRENGTH,
+    val railGlowStrength: Float = GlassLab.BAKED_RAIL_GLOW_STRENGTH, val railGlowSize: Float = GlassLab.BAKED_RAIL_GLOW_SIZE)
 
 @Composable
 internal fun rememberGlassRecipe(): GlassRecipe {
