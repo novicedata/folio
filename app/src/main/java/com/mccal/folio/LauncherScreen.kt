@@ -629,7 +629,9 @@ fun LauncherScreen(
     // window since 27.b.8.6.7, whose ground is a frost tint and blurs nothing):
     // everything of Home under the library — the wallpaper copy, the pages, the page
     // strip, the dock — blurs itself, live, at the ground's own settled strength (the
-    // panel blur over the same 20 dp the ground's recording was drawn at), rising with
+    // panel blur over 13.5 dp since 27.b.8.7.7: the 20 dp it was drawn at first measured
+    // about half again the Duo's own frost, a sigma near 10 dp against its 6.5–7 — rim
+    // spec 10.1), rising with
     // the entry exactly as the ground's tint and alpha rise over the body. A layer blurring its own
     // rendering is the one live blur there is; blurring a neighbour takes a recording,
     // and the recording is what made the page beside the library a sample that could
@@ -645,7 +647,7 @@ fun LauncherScreen(
     val libraryLiveBlurRadius: () -> Float = {
         if (isRenderEffectSupported()) {
             val entry = entryProgressNow(0f)
-            if (entry > 0f) with(liveBlurDensity) { (state.panelBlur * 20f * entry).dp.toPx() } else 0f
+            if (entry > 0f) with(liveBlurDensity) { (state.panelBlur * 13.5f * entry).dp.toPx() } else 0f
         } else 0f
     }
     val libraryLiveBlur: (() -> Float)? =

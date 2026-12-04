@@ -240,12 +240,16 @@ internal fun rememberBackdropLuma(): Float {
  * falloff is tightened in 27.b.8.7.3: sampled around a Duo pill's cap, the light's excess over the interior
  * falls to about two fifths by 45 degrees and nearly nothing by 75 — a cubic falloff (3) against the stock
  * linear one (1), whose shader spread (one and a half times the corner radius) otherwise carries the line
- * halfway down the sides.
+ * halfway down the sides. The stroke narrows in 27.b.8.7.7 from 1.5 dp to .5 (rim spec 10.3): the library
+ * draws it centred on the boundary, so the outer half of the old width stood outside the silhouette and,
+ * blurred, lit the ground beyond the edge — an excess of +22–27 a point out, where the Duo's edge dips
+ * dark instead. The narrower stroke's outer half is gone, its light seated inside the edge; the spike's
+ * own strength, the alpha above, stands exactly as measured.
  */
 @Composable
 internal fun rememberFolioRimHighlight(): Highlight {
     return Highlight(
-        width = 1.5.dp,
+        width = .5.dp,
         blurRadius = .5.dp,
         alpha = folioRimAlpha(rememberBackdropLuma()),
         style = HighlightStyle.Default(color = Color.White, blendMode = BlendMode.Plus, angle = 90f, falloff = 3f),
@@ -273,7 +277,7 @@ internal fun rememberFolioRimHighlight(): Highlight {
  * zero offset the two cancel exactly. Both are gone from every glass site; this trim is the edge now.
  */
 @Composable
-internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false): Modifier {
+internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: Boolean = false): Modifier {
     return drawWithContent {
         drawContent()
         val path = when (val outline = shape.createOutline(size, layoutDirection, this)) {
@@ -296,11 +300,15 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false): Modif
                 folioEdgeGlowBottom(alpha0 = .17f, lengthDp = 8f, fractions = FOLIO_GLOW_RAIL_BOTTOM_FRACTIONS)
             } else {
                 // 27.b.8.7.5 (rim spec 9.2): asymmetric stop curves, not the old symmetric linear fade.
-                // Top alpha .14 over 7 dp; bottom alpha .28 over 9.5 dp (the knob starts high because the
-                // bottom glow renders at about .55x through the lens darkening; the target total curve is
-                // the alpha .20 one in the spec, to be confirmed on a device capture of the same ground).
+                // Top alpha .14 over 7 dp. The bottom's knob splits by surface since 27.b.8.7.7 (rim
+                // spec 10.3): the box keeps .28 over 9.5 dp — that knob starts high because the box's
+                // bottom glow renders at about .55x through its lens darkening, and the same-ground
+                // pair capture confirmed the total curve it lands on — while every other surface (the
+                // pill, the clear button, the bar dock, the capsule) renders its bottom glow
+                // unattenuated, so the shared .28 stood three to four times the Duo's there; those
+                // take .09, about a third of the box's knob, on the same 9.5 dp curve.
                 folioEdgeGlow(alpha0 = .14f, lengthDp = 7f, stops = FOLIO_GLOW_TOP_STOPS)
-                folioEdgeGlowBottom(alpha0 = .28f, lengthDp = 9.5f, fractions = FOLIO_GLOW_BOTTOM_FRACTIONS)
+                folioEdgeGlowBottom(alpha0 = if (box) .28f else .09f, lengthDp = 9.5f, fractions = FOLIO_GLOW_BOTTOM_FRACTIONS)
             }
         }
     }

@@ -171,7 +171,7 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                 onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
             else Modifier.background(FolioGlass.card))
             .clip(boxShape)
-            .folioGlassTrim(boxShape)) {
+            .folioGlassTrim(boxShape, box = true)) {
             // The Duo's big icons in a library box are 60 pt in every posture —
             // re-measured off the Duo's own captures for the device check of
             // 27.b.8.4.8, which found the re-audit's 64.7/62 had carried the Home

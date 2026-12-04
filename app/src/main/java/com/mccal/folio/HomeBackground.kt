@@ -60,9 +60,15 @@ internal fun HomeBackground(
     // wallpaper itself and not only the pages over it. Draws nothing.
     SystemWallpaperCopyKeeper()
     if (copyInHand || !showsWallpaper) {
+        // The blur samples clamped, not decal (27.b.8.7.7, rim spec 10.2): this layer is exactly the
+        // window's size, so a decal kernel starved within a radius of every edge, its alpha fell, and
+        // the live wallpaper behind the window — framed differently, so a different colour — mixed in
+        // as a dark, cool band some 17–25 dp wide. Clamping repeats the edge pixel instead, and the
+        // frost reaches the window's edge uniform, the way the Duo's does. The part-window layers
+        // (the page strip, the dock) keep their decal: their edge fade is inside their own design.
         if (liveBlurRadius != null) Box(Modifier.graphicsLayer {
             val radius = liveBlurRadius()
-            renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Decal) else null
+            renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Clamp) else null
         }) { Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) } }
         else Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
     }

@@ -363,7 +363,10 @@ internal fun PagerSection(
         leadingStretch = !(firstHome == 0 && discoverMode),
     ).then(if (liveBlurRadius != null) Modifier.graphicsLayer {
         val radius = liveBlurRadius()
-        renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Decal) else null
+        // Clamped, not decal, like the wallpaper copy's layer (27.b.8.7.7, rim spec 10.2): a
+        // window-sized layer's decal blur starves at its edges and lets the differently framed
+        // live wallpaper behind the window mix in as a dark band.
+        renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Clamp) else null
     } else Modifier)) {
         val pagerModifier = Modifier.align(if (state.leftHanded) Alignment.TopEnd else Alignment.TopStart)
             .fillMaxHeight().width(pagerWidth)

@@ -218,8 +218,8 @@ internal fun LibraryOverlay(
             // push the blur's weak rim off the screen) pulled the field below the
             // window's centre down with it, so the background sat lower than the
             // wallpaper it copied. Now every span of the field under the library is
-            // the one live blur (LauncherScreen's, at the panel strength over the same
-            // 20 dp), and this ground only lays the library's frost over it — the
+            // the one live blur (LauncherScreen's, at the panel strength over 13.5 dp
+            // since 27.b.8.7.7), and this ground only lays the library's frost over it — the
             // palette glass at the recipe's tint strength, the frost the elements
             // themselves wear — deepening with the entry on the alpha ramp the ground
             // has always had. A uniform tint has no span, no scale and no edge, so
@@ -323,7 +323,7 @@ internal fun LibraryOverlay(
                 // under their recipe themselves now (27.b.8.6.7), at the ground's own
                 // strength, read in their draw phase as the ground read it in its own.
                 backdrop = homeBackdrop,
-                backdropBlurRadius = { with(density) { (state.panelBlur * 20 * entryProgressNow(0f)).dp.toPx() } },
+                backdropBlurRadius = { with(density) { (state.panelBlur * 13.5f * entryProgressNow(0f)).dp.toPx() } },
                 bodyBackdrop = libraryBodyBackdrop,
                 headerBackdrop = libraryHeaderBackdrop,
                 // Two categories across in every posture, however wide the window measures
