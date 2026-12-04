@@ -20,6 +20,8 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** App Library categories, from the category apps declare plus simple package hints. */
 internal enum class LibraryCategory(@androidx.annotation.StringRes val title: Int) {
@@ -150,7 +153,34 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     val glassRecipe = rememberGlassRecipe()
     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
     val glassTint = Glass
-    val rimHighlight = rememberFolioRimHighlight()
+    // The ground this box itself stands on (27.b.8.7.9, rim spec §11): the Duo's boxes are not lit
+    // alike — their bottom glow and their spike ride on the brightness of the ground under the box —
+    // so the box keeps its own window bounds as they are laid out (below), and the luma of the kept
+    // wallpaper copy's region behind them is read off the grid the copy was measured into when it
+    // landed, the bounds carried into the picture by the same cover placement that draws it. Nothing
+    // is sampled per frame: the grid is struck once per copy, and this read is arithmetic over it,
+    // redone only when the bounds, the copy or the window changes. No ground in hand — no copy kept,
+    // or the flat card a sheet shows, which stands on no wallpaper — leaves the box at the shared
+    // settings it had: the whole-picture tone for the spike, the fixed .14 for the glow. The reading
+    // is rounded to hundredths so a hair of scroll does not restrike the box's light.
+    var boxBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val groundRevision = SystemWallpaperCache.revision.intValue
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val windowWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
+    val windowHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
+    val localLuma = remember(boxBounds, groundRevision, windowWidthPx, windowHeightPx, backdrop) {
+        val bounds = boxBounds
+        val raw = if (backdrop == null || bounds == null) null else {
+            val aspect = configuration.screenWidthDp.toFloat() / configuration.screenHeightDp.coerceAtLeast(1)
+            SystemWallpaperCache.copyAndGridFor(aspect)?.let { (bitmap, grid) ->
+                wallpaperLumaBehind(grid, bitmap.width, bitmap.height, windowWidthPx, windowHeightPx,
+                    WallpaperPlacement.fraction, bounds.left, bounds.top, bounds.width, bounds.height)
+            }
+        }
+        raw?.let { (it * 100).roundToInt() / 100f }
+    }
+    val rimHighlight = rememberFolioRimHighlight(localLuma)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // The Duo's boxes round on a superellipse arc, the icons' own curve family (fitted off the
         // Duo's and the SE3's boxes in 27.b.8.7.4, duo-liquid-rim-spec §8: exponent about 2.5,
@@ -162,7 +192,8 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
         // The box returns to the arc 27.b.8.7.3 shipped while the superellipse box is debugged
         // offline; LibraryBoxShape stays defined in SuperellipseShape.kt for that work.
         val boxShape = RoundedCornerShape(percent = 17)
-        BoxWithConstraints(Modifier.widthIn(max = spec.boxMax ?: Dp.Unspecified).fillMaxWidth().aspectRatio(1f)
+        BoxWithConstraints(Modifier.onGloballyPositioned { boxBounds = it.boundsInWindow() }
+            .widthIn(max = spec.boxMax ?: Dp.Unspecified).fillMaxWidth().aspectRatio(1f)
             .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { boxShape },
                 effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                     folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
@@ -171,7 +202,7 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                 onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
             else Modifier.background(FolioGlass.card))
             .clip(boxShape)
-            .folioGlassTrim(boxShape, box = true)) {
+            .folioGlassTrim(boxShape, box = true, boxGlowLuma = localLuma)) {
             // The Duo's big icons in a library box are 60 pt in every posture —
             // re-measured off the Duo's own captures for the device check of
             // 27.b.8.4.8, which found the re-audit's 64.7/62 had carried the Home

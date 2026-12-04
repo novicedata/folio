@@ -245,15 +245,41 @@ internal fun rememberBackdropLuma(): Float {
  * blurred, lit the ground beyond the edge — an excess of +22–27 a point out, where the Duo's edge dips
  * dark instead. The narrower stroke's outer half is gone, its light seated inside the edge; the spike's
  * own strength, the alpha above, stands exactly as measured.
+ *
+ * A caller standing on a ground it has measured for itself hands that luma over as [lumaOverride]
+ * (27.b.8.7.9): the library box reads the ground under its own bounds, because the Duo's spike rides
+ * on the ground under each element — the whole-picture tone this otherwise reads leaves a box on the
+ * dark ridge lit like one under the sky. The relation the alpha is set by does not change, only the
+ * ground it is set from; no override keeps the shared tone, as every other surface takes.
  */
 @Composable
-internal fun rememberFolioRimHighlight(): Highlight {
+internal fun rememberFolioRimHighlight(lumaOverride: Float? = null): Highlight {
+    val groundLuma = rememberBackdropLuma()
     return Highlight(
         width = .5.dp,
         blurRadius = .5.dp,
-        alpha = folioRimAlpha(rememberBackdropLuma()),
+        alpha = folioRimAlpha(lumaOverride ?: groundLuma),
         style = HighlightStyle.Default(color = Color.White, blendMode = BlendMode.Plus, angle = 90f, falloff = 3f),
     )
+}
+
+/**
+ * The library box's bottom-glow knob over a ground of this luma (0 to 1): a function of the ground,
+ * not a fixed alpha (27.b.8.7.9, rim spec §11). The sweep of the whole Duo library, box by box
+ * against the ground each stands on, read the bottom glow's excess at 1.7 pt as a line in that
+ * ground — about 19 over an interior of 132, about 46 over one of 176, on the 0–255 scale — where
+ * Folio's fixed band laid the same 48–66 over every ground alike, three times the Duo's over the
+ * darkest boxes. A Plus band on this curve renders its excess at about 204 × its alpha, the mild
+ * rise of the render with the ground folded in (the .28 knob's 48–66 across the sweep), so the
+ * alpha that lands the Duo's line is the line through the two rendered anchors, about
+ * .0023 × luma − .213 on the 0–255 scale: floored at .01 where the Duo's glow is spent, capped at
+ * .20 just past its brightest measured ground. Provisional in this knob's standing way: the next
+ * same-ground capture re-measures the total curve ground by ground, and only this line moves if
+ * it misses.
+ */
+internal fun folioBoxBottomGlowAlpha(localLuma: Float): Float {
+    val luma = localLuma.coerceIn(0f, 1f) * 255f
+    return (.00228f * luma - .213f).coerceIn(.01f, .20f)
 }
 
 /**
@@ -277,7 +303,11 @@ internal fun rememberFolioRimHighlight(): Highlight {
  * zero offset the two cancel exactly. Both are gone from every glass site; this trim is the edge now.
  */
 @Composable
-internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: Boolean = false): Modifier {
+internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: Boolean = false,
+    /** The luma of the ground this box itself stands on, when its caller has measured it (the library
+     *  box, 27.b.8.7.9): the box's bottom glow follows it through [folioBoxBottomGlowAlpha]. Null —
+     *  every other caller, and a box with no ground in hand — keeps 27.b.8.7.8's fixed .14. */
+    boxGlowLuma: Float? = null): Modifier {
     return drawWithContent {
         drawContent()
         val path = when (val outline = shape.createOutline(size, layoutDirection, this)) {
@@ -307,13 +337,12 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // spec 10.3): every surface but the box (the pill, the clear button, the bar dock, the
                 // capsule) renders its bottom glow unattenuated, so the shared .28 stood three to four
                 // times the Duo's there; those take .09 on the same 9.5 dp curve. The box's own knob
-                // drops from .28 to .14 in 27.b.8.7.8: the .28 start allowed for the box's lens
-                // darkening (rendered at about .55x), but the 8.7.7 verification capture still read the
-                // box's total bottom curve over the spec 9.2 target, so .14 now aims at +41±8 at
-                // 1.7 dp and +25±6 at 3.2 dp — provisional until the next same-ground capture confirms
-                // the total curve, per the spec's own rule for this knob.
+                // halved to .14 in 27.b.8.7.8 and is a function of the box's own ground since
+                // 27.b.8.7.9 (rim spec §11): the sweep found the Duo's glow riding on the ground
+                // under each box, so a box that hands its ground's luma over takes
+                // folioBoxBottomGlowAlpha of it, and only a box with no ground measured keeps .14.
                 folioEdgeGlow(alpha0 = .14f, lengthDp = 7f, stops = FOLIO_GLOW_TOP_STOPS)
-                folioEdgeGlowBottom(alpha0 = if (box) .14f else .09f, lengthDp = 9.5f, fractions = FOLIO_GLOW_BOTTOM_FRACTIONS)
+                folioEdgeGlowBottom(alpha0 = if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f else .09f, lengthDp = 9.5f, fractions = FOLIO_GLOW_BOTTOM_FRACTIONS)
             }
         }
     }

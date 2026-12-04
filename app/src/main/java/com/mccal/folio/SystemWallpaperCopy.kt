@@ -39,6 +39,9 @@ import java.nio.file.StandardCopyOption
  * one used to be silent.
  */
 
+/** The side of the square grid a kept copy's lumas are measured into (see [SystemWallpaperCache]). */
+internal const val LUMA_GRID_CELLS = 32
+
 private const val SYSTEM_WALLPAPER_COPY_FILE = "system-wallpaper-copy.jpg"
 private const val SYSTEM_WALLPAPER_COPY_COVER_FILE = "system-wallpaper-copy-cover.jpg"
 private const val SYSTEM_WALLPAPER_COPY_INNER_FILE = "system-wallpaper-copy-inner.jpg"
@@ -72,6 +75,59 @@ internal fun wallpaperDisplayFor(configuration: android.content.res.Configuratio
 }
 
 /**
+ * The mean luma (0 to 1) of the ground a window rect stands on, read off a kept copy's luma [grid]:
+ * the copy is placed on the window exactly as [drawLauncherBackground] places it — cropped to cover,
+ * centred down it and set across the spare width at [horizontalFraction] — so the rect is carried
+ * into the picture by that same placement, and the grid cells it covers are averaged by the area
+ * each covers of it. Pure arithmetic over a grid measured when the copy landed: no pixel of the
+ * picture is read here, and nothing is sampled per frame for it. Null when the rect or the grid
+ * says nothing (an empty grid, a degenerate rect, a rect standing wholly off the picture).
+ */
+internal fun wallpaperLumaBehind(grid: FloatArray, bitmapWidth: Int, bitmapHeight: Int,
+    windowWidth: Float, windowHeight: Float, horizontalFraction: Float,
+    rectLeft: Float, rectTop: Float, rectWidth: Float, rectHeight: Float): Float? {
+    if (grid.size < LUMA_GRID_CELLS * LUMA_GRID_CELLS || bitmapWidth <= 0 || bitmapHeight <= 0 ||
+        windowWidth <= 0f || windowHeight <= 0f || rectWidth <= 0f || rectHeight <= 0f) return null
+    val sourceAspect = bitmapWidth.toFloat() / bitmapHeight
+    val destinationAspect = windowWidth / windowHeight
+    val sourceWidth: Float
+    val sourceHeight: Float
+    if (sourceAspect > destinationAspect) {
+        sourceHeight = bitmapHeight.toFloat()
+        sourceWidth = sourceHeight * destinationAspect
+    } else {
+        sourceWidth = bitmapWidth.toFloat()
+        sourceHeight = sourceWidth / destinationAspect
+    }
+    val sourceX = (bitmapWidth - sourceWidth) * horizontalFraction.coerceIn(0f, 1f)
+    val sourceY = (bitmapHeight - sourceHeight) / 2f
+    val left = sourceX + rectLeft / windowWidth * sourceWidth
+    val top = sourceY + rectTop / windowHeight * sourceHeight
+    val right = sourceX + (rectLeft + rectWidth) / windowWidth * sourceWidth
+    val bottom = sourceY + (rectTop + rectHeight) / windowHeight * sourceHeight
+    val cellWidth = bitmapWidth.toFloat() / LUMA_GRID_CELLS
+    val cellHeight = bitmapHeight.toFloat() / LUMA_GRID_CELLS
+    val firstColumn = (left / cellWidth).toInt().coerceIn(0, LUMA_GRID_CELLS - 1)
+    val lastColumn = ((right - 1e-3f) / cellWidth).toInt().coerceIn(firstColumn, LUMA_GRID_CELLS - 1)
+    val firstRow = (top / cellHeight).toInt().coerceIn(0, LUMA_GRID_CELLS - 1)
+    val lastRow = ((bottom - 1e-3f) / cellHeight).toInt().coerceIn(firstRow, LUMA_GRID_CELLS - 1)
+    var weighted = 0.0
+    var total = 0.0
+    for (row in firstRow..lastRow) {
+        val overlapY = minOf(bottom, (row + 1) * cellHeight) - maxOf(top, row * cellHeight)
+        if (overlapY <= 0f) continue
+        for (column in firstColumn..lastColumn) {
+            val overlapX = minOf(right, (column + 1) * cellWidth) - maxOf(left, column * cellWidth)
+            if (overlapX <= 0f) continue
+            val area = (overlapX * overlapY).toDouble()
+            weighted += grid[row * LUMA_GRID_CELLS + column] * area
+            total += area
+        }
+    }
+    return if (total > 0.0) (weighted / total).toFloat() else null
+}
+
+/**
  * The copies as currently kept: one decoded bitmap per screen, what each is a picture of, and a revision
  * everything drawing them keys on. Both screens' copies stay decoded, so folding or unfolding draws the
  * other screen's picture at once instead of fading through a decode (found on device, 2026-12-01). Never
@@ -91,6 +147,15 @@ internal object SystemWallpaperCache {
      * is a rare event — never per frame, and the full-resolution copy is never read back for it.
      */
     private val tones = mutableStateMapOf<WallpaperDisplay, Float>()
+
+    /**
+     * Each screen's copy as a grid of lumas, measured with its tone when it lands: the luma of each
+     * cell of the same 32 × 32 shrink the tone is read off, row by row, 0 to 1 in the same weights.
+     * The tone is the whole picture in one number; the grid is what a single element's own ground
+     * reads (see [wallpaperLumaBehind]), so a box standing on the dark ridge is not lit like one
+     * standing under the sky. Plain storage like the bitmaps': readers key on [revision].
+     */
+    private val grids = java.util.EnumMap<WallpaperDisplay, FloatArray>(WallpaperDisplay::class.java)
     val revision = mutableIntStateOf(0)
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
 
@@ -121,6 +186,32 @@ internal object SystemWallpaperCache {
         return (sum / pixels.size / 255.0).toFloat()
     }
 
+    /**
+     * The copy kept for a window of this aspect with its luma grid, as one pair, so a reader never
+     * pairs one screen's picture with the other's measures. Null when either is not in hand.
+     */
+    fun copyAndGridFor(aspect: Float): Pair<Bitmap, FloatArray>? {
+        wallpaperDisplayForAspect(aspect)?.let { display ->
+            bitmapFor(display)?.let { bitmap -> grids[display]?.let { grid -> return bitmap to grid } }
+        }
+        for (display in WallpaperDisplay.values()) {
+            bitmapFor(display)?.let { bitmap -> grids[display]?.let { grid -> return bitmap to grid } }
+        }
+        return null
+    }
+
+    /** A picture as a grid of lumas: each cell of a 32 × 32 shrink, row by row, 0 to 1 in [meanLuma]'s weights. */
+    private fun lumaGrid(bitmap: Bitmap): FloatArray {
+        val shrunk = Bitmap.createScaledBitmap(bitmap, LUMA_GRID_CELLS, LUMA_GRID_CELLS, true)
+        val pixels = IntArray(LUMA_GRID_CELLS * LUMA_GRID_CELLS)
+        shrunk.getPixels(pixels, 0, LUMA_GRID_CELLS, 0, 0, LUMA_GRID_CELLS, LUMA_GRID_CELLS)
+        if (shrunk !== bitmap) shrunk.recycle()
+        return FloatArray(pixels.size) { index ->
+            val pixel = pixels[index]
+            ((.299 * ((pixel shr 16) and 0xFF) + .587 * ((pixel shr 8) and 0xFF) + .114 * (pixel and 0xFF)) / 255.0).toFloat()
+        }
+    }
+
     /** The token [display]'s in-memory copy was decoded or read from, for the loader's freshness check. */
     fun identityFor(display: WallpaperDisplay): String? = identities[display]
 
@@ -132,12 +223,14 @@ internal object SystemWallpaperCache {
             bitmaps[display] = bitmap
             if (identity != null) identities[display] = identity else identities.remove(display)
             tones[display] = meanLuma(bitmap)
+            grids[display] = lumaGrid(bitmap)
         } else if (bitmap == null) {
             // A clear (memory pressure) drops every screen's decoded copy, as the single shared copy
             // was dropped before the split.
             bitmaps.clear()
             identities.clear()
             tones.clear()
+            grids.clear()
         }
         revision.intValue++
         listeners.forEach { it() }
