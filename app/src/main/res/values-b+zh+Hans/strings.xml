@@ -2838,6 +2838,15 @@
     <string name="glass_fan">拐角扇光</string>
     <string name="glass_glow_strength">辉光强度</string>
     <string name="glass_glow_size">辉光大小</string>
+    <string name="glass_fan_mode">使用拐角扇光</string>
+    <string name="glass_group_library">资料库</string>
+    <string name="glass_group_rail">侧栏</string>
+    <string name="glass_rail_fan">侧栏扇光</string>
+    <string name="glass_rail_glow_strength">侧栏辉光强度</string>
+    <string name="glass_rail_glow_size">侧栏辉光大小</string>
+    <string name="glass_lab_duo_library">Duo — 资料库</string>
+    <string name="glass_lab_duo_home">Duo — 主屏幕</string>
+    <string name="glass_lab_folio">Folio — 实时</string>
     <string name="glass_lab_reset">恢复为当前配方</string>
     <string name="glass_lab_note">用于调整程序坞和状态玻璃的临时实验室。数值立即生效；配方确定后实验室将被移除并固定数值。</string>
 </resources>

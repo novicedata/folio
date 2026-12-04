@@ -323,14 +323,20 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
     /** The luma of the ground this box itself stands on, when its caller has measured it (the library
      *  box, 27.b.8.7.9): the box's bottom glow follows it through [folioBoxBottomGlowAlpha]. Null —
      *  every other caller, and a box with no ground in hand — keeps 27.b.8.7.8's fixed .14. */
-    boxGlowLuma: Float? = null): Modifier {
+    boxGlowLuma: Float? = null,
+    /** Whose lab knobs tune this surface's glow (27.b.8.7.16): the rail group's — the rail dock and
+     *  the status capsule — or the library group's, which is every other caller and the default.
+     *  The drawing branches below are untouched by the choice: the capsule still takes the plain
+     *  branch it always took, only the multipliers it reads are its own group's. */
+    railKnobs: Boolean = false): Modifier {
     // The lab's glow knobs (27.b.8.7.15) ride in on the shared recipe: all three stand at 1 while
     // the lab is off, so the trim below runs at its design state — the fan on, the glow's strength
-    // and reach unscaled.
+    // and reach unscaled. Since 27.b.8.7.16 the recipe carries the rail group's own three beside
+    // the library group's, and a surface reads its own group's set.
     val recipe = rememberGlassRecipe()
-    val fanK = recipe.fanStrength
-    val glowK = recipe.glowStrength
-    val sizeK = recipe.glowSize
+    val fanK = if (railKnobs) recipe.railFanStrength else recipe.fanStrength
+    val glowK = if (railKnobs) recipe.railGlowStrength else recipe.glowStrength
+    val sizeK = if (railKnobs) recipe.railGlowSize else recipe.glowSize
     return drawWithContent {
         drawContent()
         val outline = shape.createOutline(size, layoutDirection, this)
@@ -819,7 +825,7 @@ fun StatusRail(
                         // luminosity so the backdrop's colours survive inside the capsule (Dock glass token).
                         onDrawSurface = { drawRect(glassColor.copy(alpha = capsuleGlassAlpha), blendMode = BlendMode.Luminosity) })
                     else Modifier.background(glassColor.copy(alpha = capsuleGlassAlpha), capsule))
-                    .folioGlassTrim(capsule) else Modifier)
+                    .folioGlassTrim(capsule, railKnobs = true) else Modifier)
                 .then(if (pressShade > 0f) Modifier.background(ink.copy(alpha = pressShade), capsule) else Modifier)
                 // Standard (4) and Compact (0) keep their old padding; the slider moves between and past them.
                 .padding(vertical = if (compact) FolioSpace.SMALL.dp else (8f + style.spacing).coerceAtMost(12f).dp),

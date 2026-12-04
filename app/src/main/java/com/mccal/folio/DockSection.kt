@@ -158,7 +158,8 @@ internal fun BoxScope.DockSection(
             onDrawSurface = { drawRect(dockGlassTint.copy(alpha = dockGlassAlpha), blendMode = BlendMode.Luminosity) })
         // No render effects on this runtime: the dock keeps its flat frost instead of the glass.
         else Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha), RoundedCornerShape(dockCorner)))
-        .folioGlassTrim(RoundedCornerShape(dockCorner), rail = !geometry.horizontalDock).testTag("dock")) {
+        .folioGlassTrim(RoundedCornerShape(dockCorner), rail = !geometry.horizontalDock,
+            railKnobs = !geometry.horizontalDock).testTag("dock")) {
         Column(if (geometry.horizontalDock) (if (dockBarScrolls) Modifier.fillMaxHeight().horizontalEdgeFade(dockBarScroll).horizontalScroll(dockBarScroll) else Modifier.fillMaxSize()).padding(horizontal = FolioSpace.SMALL.dp) else Modifier.padding(vertical = FolioSpace.SNUG.dp).edgeFade(dockScroll).verticalScroll(dockScroll)) {
             DockAppColumn(if (geometry.horizontalDock) shownDock else shownDock.take(geometry.dockShownSlots), if (geometry.horizontalDock) previewDock else previewDock.take(geometry.dockShownSlots), appsById, dockPitchShown,
                 geometry.dockIcon, drag, insertionTarget,

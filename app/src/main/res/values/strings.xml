@@ -2913,6 +2913,15 @@
     <string name="glass_fan">Corner fan light</string>
     <string name="glass_glow_strength">Glow strength</string>
     <string name="glass_glow_size">Glow size</string>
+    <string name="glass_fan_mode">Use corner fan</string>
+    <string name="glass_group_library">App Library</string>
+    <string name="glass_group_rail">Side Rail</string>
+    <string name="glass_rail_fan">Rail fan light</string>
+    <string name="glass_rail_glow_strength">Rail glow strength</string>
+    <string name="glass_rail_glow_size">Rail glow size</string>
+    <string name="glass_lab_duo_library">Duo — App Library</string>
+    <string name="glass_lab_duo_home">Duo — Home</string>
+    <string name="glass_lab_folio">Folio — live</string>
     <string name="glass_lab_reset">Reset to the current recipe</string>
     <string name="glass_lab_note">Temporary tuning for the dock and status glass. Values apply at once; when the recipe is settled the lab goes away and the values are baked in.</string>
 </resources>
