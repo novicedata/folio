@@ -318,19 +318,42 @@ internal class FolioBoxTrim(val alpha: Float, val passes: Int)
  * an alpha of 1 the stroke is laid twice instead, the second pass deepening the same 1.25 dp line
  * — compositing's own arithmetic, 1 − (1 − cα)² — so the darkest boxes approach the drop without
  * the band growing wider. A box with no ground in hand never reaches this function: it keeps the
- * standing .30, as every other surface does. Provisional in this knob's standing way: the next
- * same-ground capture re-measures the dip box by box, and only this fit moves if it misses.
+ * standing .30, as every other surface does.
+ *
+ * The first device still (rim spec §16.6, 27.b.8.7.25) read the fit deep everywhere: drops of
+ * 100–102 over the sky grounds, 123 over the ridge and 90–104 over the sand, against the Duo's
+ * 73–83 — the coverage had been fitted off a recording, whose compression blurs a dip this narrow
+ * shallow, so the alphas it solved ran deep on a still. The solved alpha is scaled back by
+ * [folioBoxTrimCorrection], the still's own ratios per ground — about .77 over the sky, .64 over
+ * the ridge, .80 over the sand — and the pass count is decided on the corrected alpha, so a ground
+ * the correction pulls back under an alpha of 1 takes the single pass again. Provisional in this
+ * knob's standing way: the next same-ground capture re-measures the dip box by box, and only this
+ * fit moves if it misses.
  */
 internal fun folioBoxTrim(localLuma: Float): FolioBoxTrim {
     val luma = (localLuma.coerceIn(0f, 1f) * 255f).coerceAtLeast(24f)
     val coverage = (.30f + .0035f * luma).coerceAtMost(1f)
     val fraction = (78f / luma).coerceAtMost(.92f)
-    val single = fraction / coverage
-    return if (single <= 1f) {
-        FolioBoxTrim(single.coerceAtLeast(.30f), 1)
+    val corrected = fraction / coverage * folioBoxTrimCorrection(luma)
+    return if (corrected <= 1f) {
+        FolioBoxTrim(corrected.coerceAtLeast(.30f), 1)
     } else {
-        FolioBoxTrim(((1f - sqrt(1f - fraction)) / coverage).coerceIn(.30f, 1f), 2)
+        FolioBoxTrim(((1f - sqrt(1f - corrected * coverage)) / coverage).coerceIn(.30f, 1f), 2)
     }
+}
+
+/**
+ * The still-scale correction on the box trim's solved alpha (rim spec §16.6, 27.b.8.7.25), as a
+ * curve over the ground's luma on the 0–255 scale, anchored where §16's fit was struck: .80 over
+ * the sand's 97, .64 over the ridge's 107, .77 over the sky's 164, eased between the anchors and
+ * held flat past them. The dip's width never moves — only the alpha this scales, and with it the
+ * pass count [folioBoxTrim] decides.
+ */
+private fun folioBoxTrimCorrection(luma: Float): Float = when {
+    luma <= 97f -> .80f
+    luma < 107f -> .80f - .16f * (luma - 97f) / 10f
+    luma < 164f -> .64f + .13f * (luma - 107f) / 57f
+    else -> .77f
 }
 
 /**
