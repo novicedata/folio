@@ -467,9 +467,11 @@ internal fun AppLibrary(
                     // hit testing accumulates in-bounds down the layout path — and holds
                     // there stopped reaching the root's drag arbiter at all.
                     .then(if (bodyBackdrop != null) Modifier.layerBackdrop(bodyBackdrop) else Modifier), state = listState,
-                    // A library tile's hold locks the column for its arbitration (27.b.8.7.33):
-                    // the drag state carries the flag, and the column — this one and the sheet's
-                    // below — stands still while a wait is struck over one of its tiles.
+                    // A picked-up library tile stops its column for the carry (27.b.8.7.35):
+                    // the drag state carries the flag — struck at the pick-up, cleared as the
+                    // session ends — and the column, this one and the sheet's below, stands
+                    // still for the carry's length. A hold's wait never locks it, so a scroll
+                    // begun on the column answers the finger at once.
                     userScrollEnabled = drag == null || !drag.libraryScrollLock,
                     contentPadding = PaddingValues(top = headerHeight + headerGap + listTopExtra, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()

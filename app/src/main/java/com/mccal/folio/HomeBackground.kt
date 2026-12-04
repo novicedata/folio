@@ -53,8 +53,10 @@ internal fun HomeBackground(
     // included, and would). Only when Android's wallpaper itself shows through is there nothing of Folio's
     // to record, and the pager's layer carries the backdrop on its own; a kept copy of that wallpaper is
     // Folio's to draw, so it is recorded like any background of Folio's, which is what lets the glass bend it.
-    val wallpaperBackdrop = rememberLayerBackdrop()
-    val pagerBackdrop = rememberLayerBackdrop()
+    // TEMPORARY (27.b.8.7.35): each layer's onDraw counts its recordings for the FolioRec
+    // lines (see FolioRec.kt) — the hooks are the library's default onDraw plus the count.
+    val wallpaperBackdrop = rememberLayerBackdrop(onDraw = FolioRecWallpaperOnDraw)
+    val pagerBackdrop = rememberLayerBackdrop(onDraw = FolioRecPagerOnDraw)
     val homeBackdrop = rememberCombinedBackdrop(wallpaperBackdrop, pagerBackdrop)
     // Keeps the copy of Android's wallpaper (SystemWallpaperCopy.kt) current, so the layer above can hold the
     // wallpaper itself and not only the pages over it. Draws nothing.

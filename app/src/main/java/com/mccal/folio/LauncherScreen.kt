@@ -1163,17 +1163,6 @@ fun LauncherScreen(
             val dockAwayForToday by remember(dockStepsAsideForToday, nativePager) {
                 derivedStateOf { dockStepsAsideForToday && nativePager.currentPage + nativePager.currentPageOffsetFraction <= .02f }
             }
-            DockSection(geometry = geometry, preset = preset, state = state, shownDock = shownDock,
-                previewDock = previewLayout.dock, appsById = appsById, drag = drag, insertionTarget = insertionTarget,
-                onLaunchFrom = onLaunchFrom, onChooseDockSlot = { dockSlot = it; sheet = "dock" },
-                onFolder = { overlays.folder = it }, homeBackdrop = homeBackdrop, caseFitInset = caseFitInset,
-                hinge = hinge, contentWidth = contentWidth, pagerWidth = pagerWidth, controlsSpace = controlsSpace,
-                dockUnderControls = dockUnderControls, screenCenterShift = screenCenterShift,
-                nativePager = nativePager, entryProgressNow = entryProgressNow, dockScroll = dockScroll,
-                dockShake = dockShake, dockReduceMotion = dockReduceMotion, wide = wide,
-                dockAwayForToday = dockAwayForToday, dockStepsAsideForToday = dockStepsAsideForToday,
-                dockTopShown = dockTopShown, dockHeightShown = dockHeightShown,
-                liveBlurRadius = libraryLiveBlur)
             HomePageStrip(geometry = geometry, preset = preset, state = state, pager = pager,
                 nativePager = nativePager, homePages = homePages, visibleHomePages = visibleHomePages,
                 firstHome = firstHome, discoverMode = discoverMode, inLibrary = inLibrary,
@@ -1292,11 +1281,35 @@ fun LauncherScreen(
                 bottomSpace = bottomSpace, screenCenterShift = screenCenterShift,
                 homeBackdrop = homeBackdrop, entryProgressNow = entryProgressNow, density = density,
                 launcherActivity = launcherActivity)
+            // The dock stands above the library's ground (27.b.8.7.35): composed after the
+            // overlay, in the stratum the status capsule below has always stood in, so the
+            // ground — which ramps over the whole window as the library comes in — no
+            // longer swallows the rail dock and the bar as the entry's progress rises: on
+            // the Duo both stay standing over the library, blurred, for as long as it
+            // stands (device observation 2026-12-05, against the layer order the frames of
+            // 2026-12-02 were first read as). The dock's own layer carries that blur now —
+            // DockSection strikes it from the entry's progress itself — and its glass
+            // still samples Home's recorded backdrop, so what it refracts is unchanged.
+            // What the move crosses: the page strip, the undo pill, the edit bar, the
+            // sheets' host and the widget overlays — none of which share the dock's
+            // ground; in the library the strip and the edit bar stand under the ground,
+            // as they did.
+            DockSection(geometry = geometry, preset = preset, state = state, shownDock = shownDock,
+                previewDock = previewLayout.dock, appsById = appsById, drag = drag, insertionTarget = insertionTarget,
+                onLaunchFrom = onLaunchFrom, onChooseDockSlot = { dockSlot = it; sheet = "dock" },
+                onFolder = { overlays.folder = it }, homeBackdrop = homeBackdrop, caseFitInset = caseFitInset,
+                hinge = hinge, contentWidth = contentWidth, pagerWidth = pagerWidth, controlsSpace = controlsSpace,
+                dockUnderControls = dockUnderControls, screenCenterShift = screenCenterShift,
+                nativePager = nativePager, entryProgressNow = entryProgressNow, dockScroll = dockScroll,
+                dockShake = dockShake, dockReduceMotion = dockReduceMotion, wide = wide,
+                dockAwayForToday = dockAwayForToday, dockStepsAsideForToday = dockStepsAsideForToday,
+                dockTopShown = dockTopShown, dockHeightShown = dockHeightShown)
             // The status rail is composed after the library on purpose (the Duo's layer order,
-            // device frames 2026-12-02): wallpaper and Home — dock included — sit under the
-            // library's blur, while the status elements float above it, sharp and unmoved, in the
+            // device frames 2026-12-02): wallpaper and Home's pages sit under the library's
+            // blur, while the status elements float above it, sharp and unmoved, in the
             // library as on Home. Its backdrop still samples the recorded Home, so its glass reads
-            // as it does on Home.
+            // as it does on Home. The dock stands in this same stratum since 27.b.8.7.35
+            // (composed just above, over the ground, blurred by its own layer).
             if (state.verticalStatus) StatusRail(deviceStatus,
                 Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = statusTopShown.dp)
                     .width(preset.dockWidth.dp).onSizeChanged {

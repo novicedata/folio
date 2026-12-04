@@ -75,15 +75,7 @@ internal fun BoxScope.DockSection(
     dockAwayForToday: Boolean,
     dockStepsAsideForToday: Boolean,
     dockTopShown: Float,
-    dockHeightShown: Float,
-    /** The library's live blur (27.b.8.6.6): the blur radius in pixels the dock's own layer
-     *  draws itself at while the library's entry travels, read in the draw phase, or null
-     *  where the recorded ground still covers the whole window. The dock is recorded into
-     *  no backdrop, so blurring its own layer feeds back into nothing. The bottom bar
-     *  steps down out of the library's way as it travels; the rail form beside the cover's
-     *  library does not, and this is what keeps it under the library's blur there now that
-     *  the ground keeps to the body's span in every posture. */
-    liveBlurRadius: (() -> Float)? = null
+    dockHeightShown: Float
 ) {
     // Background and border without clipping, so Harbor-style magnified icons can grow past the rail.
     // Portrait unfolded (iPhone Duo): a horizontal dock bar centered along the bottom, above the page controls.
@@ -142,11 +134,22 @@ internal fun BoxScope.DockSection(
             // Composite the stationary dock independently of the shared pager layer (not while magnifying: it would clip).
             compositingStrategy = if (state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
                 else androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-            // The library's live blur (27.b.8.6.6), on this same layer: the dock's drawn
-            // glass and apps blur as one field, the way the library ground's blur used to
-            // take them, while the backdrop the glass samples stays sharp in its records.
-            if (liveBlurRadius != null) {
-                val radius = liveBlurRadius()
+            // The library's blur, on this same layer (27.b.8.6.6, struck anew
+            // 27.b.8.7.35): the dock stands above the library's ground now — composed
+            // after the overlay, the status capsule's stratum — so no ground covers it,
+            // and the dock blurs its own layer instead: its drawn glass and apps as one
+            // field, at the ground's own strength (the panel blur over 13.5 dp), riding
+            // the entry's progress for as long as the library stands, not only while the
+            // entry travels — the gated radius the layers under the ground share stands
+            // down once the library seats, which would leave the dock sharp over the
+            // seated library. The backdrop the glass samples stays sharp in its
+            // records: the dock is recorded into no backdrop, so blurring its own layer
+            // feeds back into nothing. The bottom bar steps down out of the library's
+            // way as it travels (above); the rail form does not, and this is what it
+            // wears over the library there.
+            if (isRenderEffectSupported()) {
+                val entry = entryProgressNow(0f)
+                val radius = if (entry > 0f) (state.panelBlur * 13.5f * entry).dp.toPx() else 0f
                 renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Decal) else null
             }
         }.then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },

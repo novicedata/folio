@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -118,9 +119,12 @@ internal fun LibraryOverlay(
     density: Density,
     launcherActivity: MainActivity
 ) {
-    // The App Library over Home (overlay stage 2, every posture): the last child of Home's box, so
-    // it covers the rail, the dock and the page controls — nothing of Home stays sharp above the blur,
-    // and the status capsule can no longer collide with the library the way the centred page did.
+    // The App Library over Home (overlay stage 2, every posture): it covers Home's pages and
+    // the page controls — nothing of the pages stays sharp above the blur, and the status
+    // capsule can no longer collide with the library the way the centred page did. The dock
+    // is composed after it since 27.b.8.7.35 and stands over its ground, blurred by its own
+    // layer, the way the Duo's dock stands over its library; the status capsule floats
+    // above both.
     // Home itself blurs, live: every layer under the library blurs its own rendering at the
     // panel blur (LauncherScreen's live blur), and the ground over it is a frost tint only
     // (27.b.8.6.7). The library's own elements — its search pill and category cards —
@@ -186,6 +190,29 @@ internal fun LibraryOverlay(
             drag.activeSourceScope = LIBRARY_OVERLAY_SCOPE
             onDispose { if (drag.activeSourceScope == LIBRARY_OVERLAY_SCOPE) drag.activeSourceScope = null }
         }
+        // TEMPORARY (27.b.8.7.35): the backdrop recording counters' probe and their
+        // once-a-second line (see FolioRec.kt) — the probe reads the inputs a recording's
+        // re-arm could hang on, struck through updated states so it never reads a stale
+        // standing. Both go when the re-arm's trigger is struck.
+        val recGeometry by rememberUpdatedState(geometry)
+        val recOpen by rememberUpdatedState(libraryOpen)
+        val recEntry by rememberUpdatedState(entryProgressNow)
+        DisposableEffect(Unit) {
+            FolioRecCounters.inputProbe = {
+                "page=${pager.currentPage} pos=${"%.2f".format(java.util.Locale.US, pager.position)} " +
+                    "scrolling=${pager.state.isScrollInProgress} expanded=${recGeometry.expanded} " +
+                    "split=${recGeometry.splitColumns} wallRev=${SystemWallpaperCache.revision.intValue} " +
+                    "entry=${"%.2f".format(java.util.Locale.US, recEntry(0f))} open=$recOpen"
+            }
+            onDispose { FolioRecCounters.inputProbe = null }
+        }
+        LaunchedEffect(Unit) {
+            FolioRecCounters.stands(libraryOpen, libraryPulling)
+            while (true) {
+                kotlinx.coroutines.delay(1_000)
+                FolioRecCounters.flush()
+            }
+        }
         // The body's own recorded layer, and the field the header's glass samples
         // (27.b.8.7.1): the library's list records itself into the layer as it draws —
         // its rows and category boxes, never the header, which stands outside the
@@ -194,7 +221,8 @@ internal fun LibraryOverlay(
         // scrolls under the pill bends in its lens as it passes. The category boxes
         // stay on Home's backdrop alone: they stand inside the recording, and a box
         // sampling the layer would be sampling itself.
-        val libraryBodyBackdrop = rememberLayerBackdrop()
+        // TEMPORARY (27.b.8.7.35): the onDraw counts this layer's recordings (FolioRec.kt).
+        val libraryBodyBackdrop = rememberLayerBackdrop(onDraw = FolioRecBodyOnDraw)
         val libraryHeaderBackdrop = rememberCombinedBackdrop(homeBackdrop, libraryBodyBackdrop)
         // The frost plate (27.b.8.7.28, optimisation pass two): the field the category boxes
         // refract, with the field blur already struck into it once for the whole window. While
@@ -621,6 +649,9 @@ private class FrostPlateNode(
         val key = recordKey()
         val sizeNow = size.toIntSize()
         if (key != lastKey || sizeNow != lastSize) {
+            // TEMPORARY (27.b.8.7.35): the plate's own count for the FolioRec lines, with
+            // the key fields that moved (see FolioRec.kt).
+            FolioRecCounters.notePlate(plateKeyChanges(lastKey, key, sizeNow != lastSize))
             val layer = backdrop.graphicsLayer
             val nodeDensity = backdrop.density
             layer.record(sizeNow) {
@@ -644,4 +675,17 @@ private class FrostPlateNode(
     override fun onDetach() {
         backdrop.layerCoordinates = null
     }
+}
+
+/** TEMPORARY (27.b.8.7.35): the names of a plate key's fields that moved between two
+ *  recordings — the FolioRec ARM line's evidence for what re-struck the plate. */
+private fun plateKeyChanges(previous: PlateRecordKey?, key: PlateRecordKey, sizeMoved: Boolean): String {
+    if (previous == null) return if (sizeMoved) "first+size" else "first"
+    val parts = mutableListOf<String>()
+    if (previous.entry != key.entry) parts += "entry"
+    if (previous.panelBlur != key.panelBlur) parts += "panelBlur"
+    if (previous.recipeBlurDp != key.recipeBlurDp) parts += "recipeBlur"
+    if (previous.wallpaperRevision != key.wallpaperRevision) parts += "wallpaperRevision"
+    if (sizeMoved) parts += "size"
+    return parts.joinToString("+")
 }

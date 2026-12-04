@@ -420,9 +420,13 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                 windowPoint - latestHomeOrigin()
         }
         var draggingAppId by remember { mutableStateOf<String?>(null) }
-        // The grid's scroll lock for a tile's hold arbitration (27.b.8.7.33): while a tile's
-        // geometric wait stands, the grid does not scroll — the same lock the library's
-        // columns take from the drag state, kept here because this grid's arbiter is its own.
+        // The grid's scroll lock for a picked-up tile (27.b.8.7.35): struck at the pick-up
+        // and held for the carry, so the grid cannot run out from under the carried tile —
+        // the same bargain the library's columns take from the drag state, kept here
+        // because this grid's arbiter is its own. It does NOT stand while a hold's wait
+        // stands: the wait is a pure timer in window coordinates now, and a scroll begun
+        // on the grid answers the finger at once (the lock-for-the-wait of 27.b.8.7.33 is
+        // gone with the wait it served).
         var gridScrollLock by remember { mutableStateOf(false) }
         var dragOffset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         // Where the dragged app's cell was centered when it was picked up: the finger is that plus how
@@ -465,15 +469,12 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                     // holding and moving picks the app up, and past the card's edge
                                     // Home's drag takes it over — FolderPanel's gesture, minus the
                                     // reordering a category's sorted grid has no use for. The wait
-                                    // is the arbiter's geometric one, under the grid's own lock
-                                    // (27.b.8.7.33): the stock detector this replaces read the
-                                    // grid's Main-pass claim on a drifting finger as a
-                                    // cancellation — the library columns' first disease, standing
-                                    // here in its second host.
+                                    // is the library's window-coordinate timer (27.b.8.7.35, see
+                                    // the detector below): the grid is not locked while it
+                                    // stands, and locks only at the pick-up, for the carry.
                                     detectFolderDragAfterLongPress(
-                                        onWaitStart = { gridScrollLock = true },
-                                        onWaitEnd = { gridScrollLock = false },
-                                        onDragStart = { draggingAppId = app.id; dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                                        windowOffset = { childBounds[app.id]?.topLeft ?: androidx.compose.ui.geometry.Offset.Zero },
+                                        onDragStart = { gridScrollLock = true; draggingAppId = app.id; dragOffset = androidx.compose.ui.geometry.Offset.Zero
                                             dragStart = childBounds[app.id]?.center ?: androidx.compose.ui.geometry.Offset.Zero
                                             // The menu's one chance: a further still hold after the pickup.
                                             // Any movement cancels the timer before it can fire.
@@ -501,12 +502,14 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                                 }
                                             } },
                                         onDragEnd = {
+                                            gridScrollLock = false
                                             menuJob?.cancel()
                                             val wasCarrying = carrying
                                             if (wasCarrying) { carryHandled[0] = true; latestCarryFinish(false) }
                                             draggingAppId = null; dragOffset = androidx.compose.ui.geometry.Offset.Zero
                                         },
                                         onDragCancel = {
+                                            gridScrollLock = false
                                             menuJob?.cancel()
                                             if (carrying) { if (!carryHandled[0]) { carryHandled[0] = true; latestCarryFinish(true) } }
                                             else if (draggingAppId == app.id) {
@@ -577,22 +580,23 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
 }
 
 /**
- * The open category's own drag-after-hold detector (27.b.8.7.33): the stock
- * detectDragGesturesAfterLongPress it replaces waited on the stock long-press helper, which
- * reads the grid scroller's Main-pass claim on a drifting finger as a cancellation — the
- * library columns' first disease, standing in its second host (the audit's H2 family). The
- * wait here is the root arbiter's geometric one ([awaitGeometricLongPressOrCancellation]),
- * read on the Initial pass upstream of the grid's claim, at the doubled radius, with the
- * grid's scroll locked while it stands ([onWaitStart] / [onWaitEnd], struck by the caller so
- * the lock and the wait can never part). Past the wait the contract is the stock detector's
- * own: the pick-up fires [onDragStart], each move hands its delta to [onDrag] (which
- * consumes the change, as it always did), an unconsumed release ends the drag, a consumed
- * one — or a second pointer, or the change gone — cancels it, and a wait that cancels fires
- * nothing at all.
+ * The open category's own drag-after-hold detector: the stock detectDragGesturesAfterLongPress
+ * it first replaced read the grid scroller's Main-pass claim on a drifting finger as a
+ * cancellation, and the geometric wait that replaced it (27.b.8.7.33) read the drift against
+ * the tile, so the grid's own motion under the finger cancelled holds the finger never moved
+ * in — the library columns' disease in its second host (the audit's H2 family), twice over.
+ * The wait is the library's window-coordinate timer now (27.b.8.7.35,
+ * [awaitWindowHoldOrCancellation]): the tile's place in the window comes from [windowOffset]
+ * — the caller's own bounds record — the radius is the fixed 30 dp, and nothing is locked
+ * while the wait stands; the caller locks its grid at the pick-up, inside [onDragStart],
+ * and clears it in [onDragEnd] / [onDragCancel]. Past the wait the contract is the stock
+ * detector's own: the pick-up fires [onDragStart], each move hands its delta to [onDrag]
+ * (which consumes the change, as it always did), an unconsumed release ends the drag, a
+ * consumed one — or a second pointer, or the change gone — cancels it, and a wait that
+ * cancels fires nothing at all.
  */
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectFolderDragAfterLongPress(
-    onWaitStart: () -> Unit,
-    onWaitEnd: () -> Unit,
+    windowOffset: () -> androidx.compose.ui.geometry.Offset,
     onDragStart: () -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
@@ -602,13 +606,13 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectFo
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false,
             pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-        onWaitStart()
-        val held = try {
-            awaitGeometricLongPressOrCancellation(down, slopMultiplier = 2f, logTag = "folder")
-        } finally {
-            onWaitEnd()
+        val wait = awaitWindowHoldOrCancellation(down) { it + windowOffset() }
+        val held = wait.held
+        if (held == null) {
+            logFolioDragWaitEnd("folder", "CANCEL", wait.reason, wait.maxDriftDp, wait.atMs)
+            return@awaitEachGesture
         }
-        held ?: return@awaitEachGesture
+        logFolioDragWaitEnd("folder", "PICKUP", wait.reason, wait.maxDriftDp, wait.atMs)
         onDragStart()
         var previous = held.position
         var ended = false
