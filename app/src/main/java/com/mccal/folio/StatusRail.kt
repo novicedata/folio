@@ -326,7 +326,15 @@ internal class FolioBoxTrim(val alpha: Float, val passes: Int)
  * shallow, so the alphas it solved ran deep on a still. The solved alpha is scaled back by
  * [folioBoxTrimCorrection], the still's own ratios per ground — about .77 over the sky, .64 over
  * the ridge, .80 over the sand — and the pass count is decided on the corrected alpha, so a ground
- * the correction pulls back under an alpha of 1 takes the single pass again. Provisional in this
+ * the correction pulls back under an alpha of 1 takes the single pass again.
+ *
+ * The still verification of that scale (§16.7, 27.b.8.7.26) read close but not in the band
+ * everywhere: 76 over the sky, 70 and 69.5 just under it, 63.5 well under over the upper sand,
+ * 92 still over it over the ridge — and the misses key on the ground behind the box, not the
+ * interior over it, two boxes sharing an interior of 140 reading at opposite ends of the band
+ * over a dark ground and a bright one. So the solved alpha takes one last scale,
+ * [folioBoxTrimFinalScale], a curve over the ground struck off those five readings, and the pass
+ * count is decided on the twice-scaled alpha as it was on the once-scaled. Provisional in this
  * knob's standing way: the next same-ground capture re-measures the dip box by box, and only this
  * fit moves if it misses.
  */
@@ -334,7 +342,7 @@ internal fun folioBoxTrim(localLuma: Float): FolioBoxTrim {
     val luma = (localLuma.coerceIn(0f, 1f) * 255f).coerceAtLeast(24f)
     val coverage = (.30f + .0035f * luma).coerceAtMost(1f)
     val fraction = (78f / luma).coerceAtMost(.92f)
-    val corrected = fraction / coverage * folioBoxTrimCorrection(luma)
+    val corrected = fraction / coverage * folioBoxTrimCorrection(luma) * folioBoxTrimFinalScale(luma)
     return if (corrected <= 1f) {
         FolioBoxTrim(corrected.coerceAtLeast(.30f), 1)
     } else {
@@ -354,6 +362,28 @@ private fun folioBoxTrimCorrection(luma: Float): Float = when {
     luma < 107f -> .80f - .16f * (luma - 97f) / 10f
     luma < 164f -> .64f + .13f * (luma - 107f) / 57f
     else -> .77f
+}
+
+/**
+ * The last scale on the box trim's solved alpha (rim spec §16.7, 27.b.8.7.26), a curve over the
+ * ground's luma on the 0–255 scale, struck off the five boxes the still verification read once
+ * the §16.6 correction was in. The ridge box still stood over the band — a drop of 92 against
+ * the Duo's 73–83 — so the ridge's grounds take .85, held flat up to a ground of 110. The sand
+ * boxes stood under it (69.5 and 63.5), so the scale rises over the sand's grounds: to 1.12 at
+ * the lower sand's 131 and 1.20 at the upper sand's 150. From that peak it eases back to 1 at a
+ * ground of 174 — the productivity box, over a sky ground of about 160 and reading 70, lands on
+ * the ease at about 1.13, and the bright sky's own box, over a ground past 174 and reading 76,
+ * already in the band, keeps 1. The scale keys on the ground behind the box alone: the ridge
+ * and upper-sand boxes share an interior of 140 yet read at opposite ends of the band, and only
+ * their grounds tell them apart. Eased between the anchors and held flat past them, as the
+ * correction it multiplies is.
+ */
+private fun folioBoxTrimFinalScale(luma: Float): Float = when {
+    luma <= 110f -> .85f
+    luma < 135f -> .85f + .27f * (luma - 110f) / 25f
+    luma < 152f -> 1.12f + .08f * (luma - 135f) / 17f
+    luma < 174f -> 1.20f - .20f * (luma - 152f) / 22f
+    else -> 1f
 }
 
 /**

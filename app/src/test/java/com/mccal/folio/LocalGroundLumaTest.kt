@@ -8,9 +8,10 @@ import org.junit.Test
 /**
  * The library box's local ground (27.b.8.7.9): the bottom-glow knob struck off the Duo's measured
  * anchors (rim spec §11), the dark line's inverse knob struck off the dip re-measure (rim spec §16,
- * 27.b.8.7.24) and scaled back to the still's scale by the device verification (§16.6, 27.b.8.7.25),
- * and the reading of a window rect's ground off the kept copy's luma grid, which must carry the
- * rect into the picture by the same cover placement that draws the picture.
+ * 27.b.8.7.24), scaled back to the still's scale by the device verification (§16.6, 27.b.8.7.25)
+ * and given its final scale off the five boxes the next still read (§16.7, 27.b.8.7.26), and the
+ * reading of a window rect's ground off the kept copy's luma grid, which must carry the rect into
+ * the picture by the same cover placement that draws the picture.
  */
 class LocalGroundLumaTest {
 
@@ -35,20 +36,30 @@ class LocalGroundLumaTest {
     }
 
     @Test fun `the box trim follows the measured dip anchors`() {
-        // Rim spec §16 as corrected by the still verification (§16.6), on the 0–255 scale: an
-        // interior of 164 lands the Duo's drop of 78 in one pass at about .42 (the fit's .54 scaled
-        // by the sky's .77); an interior of 107 the correction (.64) pulls back under an alpha of
-        // 1, so it takes one pass at about .69; an interior of 97 still saturates, so the line is
-        // laid twice at the corrected per-pass alpha, about .63.
+        // Rim spec §16 as corrected by the still verifications (§16.6, then §16.7's final scale),
+        // on the 0–255 scale: an interior of 164 lands the Duo's drop of 78 in one pass at about
+        // .46 (the fit's .54, scaled by the sky's .77 and by the final scale's 1.09 over that
+        // ground); an interior of 107 takes one pass at about .59 (the ridge's .64 with the final
+        // .85 over it); an interior of 97, which the first correction left saturating, the final
+        // scale pulls back under an alpha of 1, so it takes one pass at about .86. The two sand
+        // grounds the §16.7 still read — 131 under a box that read 69.5, 150 under one that read
+        // 63.5, both boxes sharing the ridge's interior of 140 — take about .59 and .55 on the
+        // final scale's rise over the sand.
         val sky = folioBoxTrim(164f / 255f)
         assertEquals(1, sky.passes)
-        assertEquals(.42f, sky.alpha, .01f)
+        assertEquals(.46f, sky.alpha, .01f)
         val ridge = folioBoxTrim(107f / 255f)
         assertEquals(1, ridge.passes)
-        assertEquals(.69f, ridge.alpha, .01f)
+        assertEquals(.59f, ridge.alpha, .01f)
         val sand = folioBoxTrim(97f / 255f)
-        assertEquals(2, sand.passes)
-        assertEquals(.63f, sand.alpha, .01f)
+        assertEquals(1, sand.passes)
+        assertEquals(.86f, sand.alpha, .01f)
+        val lowerSand = folioBoxTrim(131f / 255f)
+        assertEquals(1, lowerSand.passes)
+        assertEquals(.59f, lowerSand.alpha, .01f)
+        val upperSand = folioBoxTrim(150f / 255f)
+        assertEquals(1, upperSand.passes)
+        assertEquals(.55f, upperSand.alpha, .01f)
     }
 
     @Test fun `the box trim never stands weaker than the line it replaces`() {
@@ -64,11 +75,13 @@ class LocalGroundLumaTest {
     }
 
     @Test fun `the box trim lays its second pass only on dark grounds`() {
-        // The corrected single pass solves the drop down to an interior of about 98 on the 0–255
-        // scale; below that the corrected alpha passes 1 and the line is laid twice instead.
+        // The twice-scaled single pass solves the drop down to an interior of about 88 on the
+        // 0–255 scale (§16.7's final scale pulled the old 97 anchor back under an alpha of 1);
+        // below that the scaled alpha passes 1 and the line is laid twice instead.
         assertEquals(1, folioBoxTrim(.6f).passes)
         assertEquals(1, folioBoxTrim(.5f).passes)
-        assertEquals(2, folioBoxTrim(.35f).passes)
+        assertEquals(1, folioBoxTrim(.35f).passes)
+        assertEquals(2, folioBoxTrim(.3f).passes)
         assertEquals(2, folioBoxTrim(.2f).passes)
     }
 
