@@ -259,8 +259,8 @@ internal fun rememberFolioRimHighlight(): Highlight {
 /**
  * The edge the Duo's glass wears, drawn on the glass itself (27.b.8.7.3; light retuned in 27.b.8.7.5),
  * clipped to the element's own silhouette so nothing of it can ever stand outside the shape: a dark line
- * seated on the boundary — about three fifths of a point of it inside, at .24 of black (.28 on the rail)
- * since 8.7.5, the measured dip core standing at about three fifths of the ground's brightness — and, over
+ * seated on the boundary — about three fifths of a point of it inside, at .30 of black (.28 on the rail)
+ * since 8.7.8, aimed at the measured dip core of −40 to −45% on a bright ground — and, over
  * it on the top and bottom edges, the bright band's light spreading inward on the measured stop curves of
  * [folioEdgeGlow]: asymmetric, the top weaker and shorter than the bottom.
  *
@@ -287,8 +287,11 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
         }
         clipPath(path) {
             // The dark line, centred on the boundary so the clip keeps its inside half: three quarters of
-            // a point of it, the stroke a point and a quarter wide.
-            drawPath(path, Color.Black, alpha = if (rail) .28f else .24f, style = Stroke(width = 1.25.dp.toPx()))
+            // a point of it, the stroke a point and a quarter wide. The .30 alpha is provisional in
+            // 27.b.8.7.8: 8.7.3's .38 rendered a −70% dip against the −40 to −45% target, so the alpha
+            // does not interpolate linearly to the dip, and this step from .24 is to be confirmed by
+            // re-measuring the dip core on the next same-ground capture before it is treated as final.
+            drawPath(path, Color.Black, alpha = if (rail) .28f else .30f, style = Stroke(width = 1.25.dp.toPx()))
             if (rail) {
                 // 27.b.8.7.5 (rim spec 9.1, main plan): the elliptical apex pools are gone. Each short end
                 // takes the box's edge glow instead, seated on the boundary itself (no 2.5 dp inset), so
@@ -301,14 +304,16 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
             } else {
                 // 27.b.8.7.5 (rim spec 9.2): asymmetric stop curves, not the old symmetric linear fade.
                 // Top alpha .14 over 7 dp. The bottom's knob splits by surface since 27.b.8.7.7 (rim
-                // spec 10.3): the box keeps .28 over 9.5 dp — that knob starts high because the box's
-                // bottom glow renders at about .55x through its lens darkening, and the same-ground
-                // pair capture confirmed the total curve it lands on — while every other surface (the
-                // pill, the clear button, the bar dock, the capsule) renders its bottom glow
-                // unattenuated, so the shared .28 stood three to four times the Duo's there; those
-                // take .09, about a third of the box's knob, on the same 9.5 dp curve.
+                // spec 10.3): every surface but the box (the pill, the clear button, the bar dock, the
+                // capsule) renders its bottom glow unattenuated, so the shared .28 stood three to four
+                // times the Duo's there; those take .09 on the same 9.5 dp curve. The box's own knob
+                // drops from .28 to .14 in 27.b.8.7.8: the .28 start allowed for the box's lens
+                // darkening (rendered at about .55x), but the 8.7.7 verification capture still read the
+                // box's total bottom curve over the spec 9.2 target, so .14 now aims at +41±8 at
+                // 1.7 dp and +25±6 at 3.2 dp — provisional until the next same-ground capture confirms
+                // the total curve, per the spec's own rule for this knob.
                 folioEdgeGlow(alpha0 = .14f, lengthDp = 7f, stops = FOLIO_GLOW_TOP_STOPS)
-                folioEdgeGlowBottom(alpha0 = if (box) .28f else .09f, lengthDp = 9.5f, fractions = FOLIO_GLOW_BOTTOM_FRACTIONS)
+                folioEdgeGlowBottom(alpha0 = if (box) .14f else .09f, lengthDp = 9.5f, fractions = FOLIO_GLOW_BOTTOM_FRACTIONS)
             }
         }
     }
