@@ -7,8 +7,9 @@ import org.junit.Test
 
 /**
  * The library box's local ground (27.b.8.7.9): the bottom-glow knob struck off the Duo's measured
- * anchors (rim spec §11), and the reading of a window rect's ground off the kept copy's luma grid,
- * which must carry the rect into the picture by the same cover placement that draws the picture.
+ * anchors (rim spec §11), the dark line's inverse knob struck off the dip re-measure (rim spec §16,
+ * 27.b.8.7.24), and the reading of a window rect's ground off the kept copy's luma grid, which must
+ * carry the rect into the picture by the same cover placement that draws the picture.
  */
 class LocalGroundLumaTest {
 
@@ -30,6 +31,42 @@ class LocalGroundLumaTest {
             assertTrue(next >= previous)
             previous = next
         }
+    }
+
+    @Test fun `the box trim follows the measured dip anchors`() {
+        // Rim spec §16, on the 0–255 scale: an interior of 164 lands the Duo's drop of 78 in one
+        // pass at about .54; interiors of 107 and 97 saturate past an alpha of 1, so the line is
+        // laid twice at the solved per-pass alpha instead.
+        val sky = folioBoxTrim(164f / 255f)
+        assertEquals(1, sky.passes)
+        assertEquals(.54f, sky.alpha, .01f)
+        val ridge = folioBoxTrim(107f / 255f)
+        assertEquals(2, ridge.passes)
+        assertEquals(.71f, ridge.alpha, .01f)
+        val sand = folioBoxTrim(97f / 255f)
+        assertEquals(2, sand.passes)
+        assertEquals(.87f, sand.alpha, .01f)
+    }
+
+    @Test fun `the box trim never stands weaker than the line it replaces`() {
+        for (step in 0..20) {
+            val trim = folioBoxTrim(step / 20f)
+            assertTrue(trim.alpha in .30f..1f)
+            assertTrue(trim.passes in 1..2)
+        }
+        // The brightest ground stands where the fixed .30 stood, near enough.
+        val brightest = folioBoxTrim(1f)
+        assertEquals(1, brightest.passes)
+        assertEquals(.30f, brightest.alpha, .01f)
+    }
+
+    @Test fun `the box trim lays its second pass only on dark grounds`() {
+        // The single pass solves the drop down to an interior of about 113 on the 0–255 scale;
+        // below that the solved alpha passes 1 and the line is laid twice instead.
+        assertEquals(1, folioBoxTrim(.6f).passes)
+        assertEquals(1, folioBoxTrim(.5f).passes)
+        assertEquals(2, folioBoxTrim(.4f).passes)
+        assertEquals(2, folioBoxTrim(.2f).passes)
     }
 
     @Test fun `a rect over a uniform grid reads that luma`() {

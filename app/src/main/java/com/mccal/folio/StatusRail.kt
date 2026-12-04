@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /** How the side-rail status capsule looks. Saved with the launcher state. */
 data class StatusStyle(
@@ -298,6 +299,40 @@ internal fun folioBoxBottomGlowAlpha(localLuma: Float): Float {
     return (.00228f * luma - .213f).coerceIn(.01f, .20f)
 }
 
+/** How the library box's dark line is struck: a black [alpha] laid [passes] times at the standing
+ *  1.25 dp width. Two passes deepen the line without widening it, so the band's width distribution
+ *  (rim spec §9.3) never moves — only its depth does. */
+internal class FolioBoxTrim(val alpha: Float, val passes: Int)
+
+/**
+ * The library box's dark line over a ground of this luma (0 to 1), struck off rim spec §16
+ * (27.b.8.7.24). The Duo's dip is an absolute drop — 73 to 83 of luma off the box's interior,
+ * whatever the interior stands at — where a fixed black alpha takes a fraction of the interior and
+ * so falls short exactly where the interior is dark: at the standing .30 the re-measure read drops
+ * of 43 over an interior of 164, 22 over 107 and 19 over 97, and no single alpha reaches the dark
+ * boxes (the bright one alone lands, at about .54). So the line follows each box's own ground
+ * reading — the same reading the box's bottom glow and spike already take — as the inverse of the
+ * interior it stands over. The dip the .30 line renders is the interior times a coverage the three
+ * measured boxes put at about .87, .69 and .65 of the alpha, fitted as .30 + .0035 × luma on the
+ * 0–255 scale; the alpha that lands a drop of 78 is that fraction turned back through the fit. Past
+ * an alpha of 1 the stroke is laid twice instead, the second pass deepening the same 1.25 dp line
+ * — compositing's own arithmetic, 1 − (1 − cα)² — so the darkest boxes approach the drop without
+ * the band growing wider. A box with no ground in hand never reaches this function: it keeps the
+ * standing .30, as every other surface does. Provisional in this knob's standing way: the next
+ * same-ground capture re-measures the dip box by box, and only this fit moves if it misses.
+ */
+internal fun folioBoxTrim(localLuma: Float): FolioBoxTrim {
+    val luma = (localLuma.coerceIn(0f, 1f) * 255f).coerceAtLeast(24f)
+    val coverage = (.30f + .0035f * luma).coerceAtMost(1f)
+    val fraction = (78f / luma).coerceAtMost(.92f)
+    val single = fraction / coverage
+    return if (single <= 1f) {
+        FolioBoxTrim(single.coerceAtLeast(.30f), 1)
+    } else {
+        FolioBoxTrim(((1f - sqrt(1f - fraction)) / coverage).coerceIn(.30f, 1f), 2)
+    }
+}
+
 /**
  * The rail's dark line strength over a ground of this luma (0 to 1), struck off rim spec §14.1 and
  * §14.3 (27.b.8.7.22). The line every glass surface wears read two ways off the rail's captures: on
@@ -323,7 +358,8 @@ internal fun folioRailTrimAlpha(backdropLuma: Float): Float {
  * seated on the boundary — about three fifths of a point of it inside, at .30 of black
  * since 8.7.8, aimed at the measured dip core of −40 to −45% on a bright ground (the rail's surfaces
  * leave that cut in 27.b.8.7.22 for an unclipped line whose strength follows the ground, the one
- * deliberate exception to the clip — see [folioRailTrimAlpha]) — and, over
+ * deliberate exception to the clip — see [folioRailTrimAlpha]; the library box keeps the clip but
+ * follows its own ground since 27.b.8.7.24 — see [folioBoxTrim]) — and, over
  * it on the top and bottom edges, the bright band's light spreading inward on the measured stop curves of
  * [folioEdgeGlowFan]: asymmetric, the top weaker and shorter than the bottom.
  *
@@ -342,8 +378,9 @@ internal fun folioRailTrimAlpha(backdropLuma: Float): Float {
 @Composable
 internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: Boolean = false,
     /** The luma of the ground this box itself stands on, when its caller has measured it (the library
-     *  box, 27.b.8.7.9): the box's bottom glow follows it through [folioBoxBottomGlowAlpha]. Null —
-     *  every other caller, and a box with no ground in hand — keeps 27.b.8.7.8's fixed .14. */
+     *  box, 27.b.8.7.9): the box's bottom glow follows it through [folioBoxBottomGlowAlpha], and its
+     *  dark line through [folioBoxTrim] since 27.b.8.7.24. Null — every other caller, and a box with
+     *  no ground in hand — keeps 27.b.8.7.8's fixed .14 glow and the standing .30 line. */
     boxGlowLuma: Float? = null,
     /** Whose lab knobs tune this surface's glow (27.b.8.7.16): the rail group's — the rail dock and
      *  the status capsule — or the library group's, which is every other caller and the default.
@@ -384,7 +421,20 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
             // does not interpolate linearly to the dip, and this step from .24 is to be confirmed by
             // re-measuring the dip core on the next same-ground capture before it is treated as final.
             // The rail's surfaces (railKnobs) draw their line unclipped above and skip this one.
-            if (!railKnobs) drawPath(path, Color.Black, alpha = if (rail) .28f else .30f, style = Stroke(width = 1.25.dp.toPx()))
+            // The library box alone leaves the fixed alpha in 27.b.8.7.24 (rim spec §16): a box that
+            // hands its ground's luma over takes folioBoxTrim of it — the inverse function that lands
+            // the Duo's absolute dip drop on bright and dark boxes alike — while a box with no ground
+            // measured keeps the standing .30, as the pill, the clear button and the bar dock do.
+            if (!railKnobs) {
+                val boxTrim = if (box) boxGlowLuma?.let { folioBoxTrim(it) } else null
+                if (boxTrim != null) {
+                    repeat(boxTrim.passes) {
+                        drawPath(path, Color.Black, alpha = boxTrim.alpha, style = Stroke(width = 1.25.dp.toPx()))
+                    }
+                } else {
+                    drawPath(path, Color.Black, alpha = if (rail) .28f else .30f, style = Stroke(width = 1.25.dp.toPx()))
+                }
+            }
             if (rail) {
                 // 27.b.8.7.5 (rim spec 9.1, main plan): the elliptical apex pools are gone. Each short end
                 // takes the box's edge glow instead, seated on the boundary itself (no 2.5 dp inset), so

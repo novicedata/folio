@@ -454,8 +454,10 @@ private fun ClockIcon(modifier: Modifier, palette: LivePalette) {
             // halved digits: the ring pulls in by .06 of the tile — half the .12 the halving took off the
             // ask — so the smaller digits sit closer to the centre instead of standing at the places
             // struck for the larger ones, and the weight steps from Medium to SemiBold so the digits keep
-            // their presence at the smaller size. The rest of the face does not move.
-            val numeral = with(density) { (maxWidth * .12f).toSp() }
+            // their presence at the smaller size. The rest of the face does not move. 27.b.8.7.24
+            // settles the ask itself midway, at .18 — the owner's call between the Duo's .24 and the
+            // halved .12 — with the pulled-in ring and the SemiBold weight standing as they were.
+            val numeral = with(density) { (maxWidth * .18f).toSp() }
             val ring = maxWidth * .224f
             Canvas(Modifier.fillMaxSize()) {
                 tick.value // subscribes this draw to the second tick
