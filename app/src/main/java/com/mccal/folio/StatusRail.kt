@@ -48,7 +48,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.draw.drawWithContent
@@ -206,6 +211,45 @@ internal fun BackdropEffectScope.folioGlassEffects(blurDp: Float = GlassLab.BAKE
     blur(blurDp.dp.toPx())
     // The refraction runs in a runtime shader (API 33+); without one the frosted glass above is the fallback.
     if (isRuntimeShaderSupported()) lens(bandDp.dp.toPx(), strengthDp.dp.toPx(), depthEffect = false, chromaticAberration = false)
+}
+
+/**
+ * The shared recipe's lens alone, for a surface whose vibrancy and recipe blur already stand
+ * struck into the field it samples — the library boxes over the frost plate since 27.b.8.7.29,
+ * whose recording carries the recipe's first two strikes (see [folioPlateBakeEffect]). The lens
+ * is the one strike that is the surface's own, seated on its own shape, so it stays in the
+ * surface's chain; and nothing of the chain's measures moves with the split — the blur's padding
+ * was already the lens's to take back to nothing, so the surface's layer stands the size it stood.
+ */
+internal fun BackdropEffectScope.folioGlassLens(bandDp: Float = GlassLab.BAKED_BAND_DP,
+    strengthDp: Float = GlassLab.BAKED_STRENGTH_DP) {
+    if (isRuntimeShaderSupported()) lens(bandDp.dp.toPx(), strengthDp.dp.toPx(), depthEffect = false, chromaticAberration = false)
+}
+
+/**
+ * The shared recipe's vibrancy as a plain colour filter: the library's own saturation lift —
+ * a saturation of 1.5 through the 0.213 / 0.715 / 0.072 luma weights, with no brightness and
+ * no contrast laid on — which is exactly the matrix [ColorMatrix.setToSaturation] builds, the
+ * same strike the backdrop library's vibrancy() lays through its own colour-controls matrix.
+ * The frost plate strikes it into its recording through [folioPlateBakeEffect], so the boxes
+ * that sample the plate wear the lift without striking it again inside their own chains.
+ */
+internal val FolioVibrantColorFilter: ColorFilter =
+    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.5f) })
+
+/**
+ * The strikes the frost plate bakes into its recording for the boxes (27.b.8.7.29): the recipe's
+ * vibrancy, then its blur at [blurPx]. Both strikes are linear — the lift per pixel, the blur
+ * per channel — so they commute with the field blur the plate's own drawing already wears: a
+ * field struck at R and then at r is the field struck at √(R² + r²), and the lift lands on the
+ * same pixels either way, so the recording is the very field the boxes' old chain read (vibrancy,
+ * then the recipe blur, then the lens), with its first two strikes already in it and only the
+ * lens left to the box. Built fresh at each recording, off the recipe in force, so the Glass
+ * Lab's blur still settles the boxes live while the lab runs.
+ */
+internal fun folioPlateBakeEffect(blurPx: Float): RenderEffect {
+    val vibrant = RenderEffect.createColorFilterEffect(FolioVibrantColorFilter)
+    return if (blurPx > .5f) BlurEffect(vibrant, blurPx, blurPx, TileMode.Clamp) else vibrant
 }
 
 /**

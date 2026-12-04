@@ -24,11 +24,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -46,6 +49,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
+import kotlin.math.roundToInt
 
 // The App Library overlay, cut out of LauncherScreen's one large composition (section split S3): the frost
 // ground over Home and the library body standing in it, in every posture. Its coming and going are the
@@ -185,7 +189,39 @@ internal fun LibraryOverlay(
         // drawing into this layer; the boxes sample the layer and strike no field blur of
         // their own. The plate re-records only when Home's backdrop or the radius moves —
         // through the entry's ramp — and stands frozen for the whole scroll after.
-        val libraryFrostPlate = rememberLayerBackdrop()
+        // The recipe in force, kept standing for the recording below: a recording runs in
+        // the draw phase, off composition, so it reads the recipe through this updated
+        // state, the way the drag arbiter reads its own standing values.
+        val plateRecipe = rememberGlassRecipe()
+        val plateRecipeNow by rememberUpdatedState(plateRecipe)
+        // The plate's baking layer (27.b.8.7.29, optimisation pass three): the recording
+        // carries two strikes more than the plate's drawing — the recipe's vibrancy and its
+        // blur, which the boxes used to strike inside their own chains on every frame (the
+        // trace's leading cost: not the strikes' arithmetic but the offscreen target each
+        // pass struck fresh, sixty to eighty allocations a frame with none handed back).
+        // Both strikes are linear, so they commute with the field blur the drawing wears,
+        // and struck here, once per recording, they leave a box's own chain with its lens
+        // alone. The split is clean because the layer node's draw is two passes, not one:
+        // the content goes to the screen as it always did, and the recording is struck
+        // afterwards, through the backdrop's own draw — so the bake stands in the recording
+        // alone, through this scratch layer, and the plate's drawing on the screen, the
+        // ground the eye meets under the frost, is 27.b.8.7.28's strike for strike. On a
+        // runtime without render effects there is nothing to bake with, and the recording
+        // is the plain drawing, as it was.
+        val plateBakeLayer = rememberGraphicsLayer()
+        val libraryFrostPlate = rememberLayerBackdrop(onDraw = plateBake@{
+            if (!isRenderEffectSupported()) { drawContent(); return@plateBake }
+            val layerWidth = size.width.roundToInt()
+            val layerHeight = size.height.roundToInt()
+            if (layerWidth <= 0 || layerHeight <= 0) { drawContent(); return@plateBake }
+            val nodeDensity = drawContext.density
+            plateBakeLayer.renderEffect = folioPlateBakeEffect(plateRecipeNow.blurDp.dp.toPx())
+            plateBakeLayer.record(IntSize(layerWidth, layerHeight)) {
+                drawContext.density = nodeDensity
+                this@plateBake.drawContent()
+            }
+            drawLayer(plateBakeLayer)
+        })
         // The field blur's radius, in pixels, read in the draw phase: the ground's own old
         // strength, the radius the entry gives the live blur everywhere else — the plate
         // strikes it into the field, and the header's glass (which keeps its own prepend,
@@ -275,7 +311,9 @@ internal fun LibraryOverlay(
             // The frost plate, drawn where the ground stands (27.b.8.7.28): Home's backdrop
             // through the field blur, recorded into the plate layer on its way to the screen —
             // the recording rides outside the sampling draw, so the layer holds the struck
-            // field itself. The plate is drawn, never hidden behind an alpha: it stands in
+            // field itself. The recording carries the recipe's vibrancy and blur with it
+            // since 27.b.8.7.29 (the backdrop's own draw, above); this drawing does not —
+            // what stands on the screen here is the field, blurred once, as it was. The plate is drawn, never hidden behind an alpha: it stands in
             // the ground's own place, on the ground's own alpha ramp, and the ground's frost
             // (the box below) lays over it, so the stack the eye meets is the field, blurred
             // once, under the frost — where before it was the same field blurred inside

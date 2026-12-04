@@ -149,9 +149,12 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     /** The frost plate (27.b.8.7.28): Home's field with the field blur already struck into
      *  it once for the whole window, recorded by the overlay's plate node. Handed over, the
      *  box samples the plate and lays no field blur of its own — the blur it used to strike
-     *  inside its own chain, every frame, is the plate's one strike now. [backdrop] still
-     *  stands as the box's ground reading (its local luma is struck off it) and as the
-     *  sampling source wherever no plate is handed over. */
+     *  inside its own chain, every frame, is the plate's one strike now. Since 27.b.8.7.29
+     *  the plate's recording carries the recipe's vibrancy and blur struck into it as well
+     *  (the plate node's own draw bakes them into the recording alone), so over the plate
+     *  the box's chain keeps only its lens. [backdrop] still stands as the box's ground
+     *  reading (its local luma is struck off it) and as the sampling source wherever no
+     *  plate is handed over. */
     boxBackdrop: Backdrop? = null,
     /** The box's measures for the window's screen (see [LibraryBoxSpec]); the cover's by default. */
     spec: LibraryBoxSpec = libraryBoxSpec(LayoutScreen.COVER),
@@ -201,9 +204,27 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
         val boxShape = RoundedCornerShape(percent = 17)
         BoxWithConstraints(Modifier.onGloballyPositioned { boxBounds = it.boundsInWindow() }
             .widthIn(max = spec.boxMax ?: Dp.Unspecified).fillMaxWidth().aspectRatio(1f)
+            // The box stands in a layer of its own (27.b.8.7.29, optimisation pass three):
+            // the library's body records itself for the header's glass on every draw, and
+            // the recording used to strike every box a second time — the trace counted
+            // thirteen box drawings a frame where six to eight stand on screen. In a layer,
+            // the recording meets the raster the screen's draw just struck and composites
+            // it, chain and all, at a layer draw's cost; the layer is struck again whenever
+            // the box's own draw is invalidated — its place moving under the scroll (the
+            // glass node's coordinates are standing state its draw reads), its light
+            // changing — so nothing in the recording can stand stale. The layer clips
+            // nothing: the trim's light rides where it rode.
+            .graphicsLayer { }
             .then(if ((boxBackdrop ?: backdrop) != null && isRenderEffectSupported()) Modifier.drawBackdrop(boxBackdrop ?: backdrop!!, shape = { boxShape },
-                effects = { if (boxBackdrop == null) backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
-                    folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                effects = { if (boxBackdrop == null) {
+                        backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
+                        folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp)
+                    } else {
+                        // Over the plate, the recipe's vibrancy and blur already stand in
+                        // the recording the box samples: the lens is the only strike left
+                        // in the box's own chain (27.b.8.7.29).
+                        folioGlassLens(glassRecipe.bandDp, glassRecipe.strengthDp)
+                    } },
                 highlight = { rimHighlight },
                 shadow = null,
                 onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })

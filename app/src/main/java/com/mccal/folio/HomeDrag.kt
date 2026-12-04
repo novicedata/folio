@@ -5,6 +5,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -13,6 +15,8 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal data class DragRegion(val target: DropTarget, val bounds: Rect, val appId: String?, val page: Int?,
     val widgetId: Int? = null, val folderId: String? = null, val scope: String? = null) {
@@ -236,12 +240,42 @@ internal fun Modifier.homeDragInput(
     val currentEligiblePages by rememberUpdatedState(eligiblePages)
     val start by rememberUpdatedState(onStart)
     val finish by rememberUpdatedState(onFinish)
+    // TEMPORARY pick-up probe (27.b.8.7.29 — struck to be removed by the next build): a hold
+    // on a library tile dies somewhere in this arbiter, and two passes of reading the code
+    // have not settled where — the pick-up path here is word-for-word what the last build
+    // where a library hold is known to have worked ran — so the arbiter answers out loud
+    // for one build, in counted ticks, while the library's overlay owns the drag scope:
+    // one tick when a press reaches it, one long buzz when its hit finds no movable region,
+    // two ticks when the long-press arbitration lets the hold through, three when the
+    // pick-up actually starts. The judgement itself is untouched — the probe only listens,
+    // on its own coroutine, after the fact — and a press anywhere else (Home's tiles above
+    // all, which never stand in the library's scope) hears nothing.
+    val probeHaptic = LocalHapticFeedback.current
+    val probeScope = rememberCoroutineScope()
+    val probeTicks = remember(probeHaptic, probeScope) {
+        { ticks: Int ->
+            probeScope.launch {
+                repeat(ticks) { tick ->
+                    probeHaptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    if (tick < ticks - 1) delay(170)
+                }
+            }
+        }
+    }
+    val probeMiss = remember(probeHaptic, probeScope) {
+        { probeScope.launch { probeHaptic.performHapticFeedback(HapticFeedbackType.LongPress) } }
+    }
     return onGloballyPositioned { drag.rootBounds = it.boundsInRoot() }.pointerInput(drag) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             if (!currentEnabled) return@awaitEachGesture
+            val probing = drag.activeSourceScope == LIBRARY_OVERLAY_SCOPE
+            if (probing) probeTicks(1)
             val point = down.position + drag.rootOrigin
-            val region = drag.hit(point, currentEligiblePages)?.takeIf { it.movable } ?: return@awaitEachGesture
+            val region = drag.hit(point, currentEligiblePages)?.takeIf { it.movable } ?: run {
+                if (probing) probeMiss()
+                return@awaitEachGesture
+            }
             var movedAlready = false
             if (currentImmediate) {
                 val result = awaitSlopOrLongPress(down) ?: return@awaitEachGesture
@@ -251,6 +285,7 @@ internal fun Modifier.homeDragInput(
             } else {
                 awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
             }
+            if (probing) probeTicks(2)
             drag.source = region
             drag.pointer = point
             drag.origin = point
@@ -258,6 +293,7 @@ internal fun Modifier.homeDragInput(
             drag.moved = movedAlready
             drag.track(down.uptimeMillis, point)
             start()
+            if (probing) probeTicks(3)
             try {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
