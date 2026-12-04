@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -57,7 +60,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * The Glass Lab's comparison bench (27.b.8.7.16, standing upright in 27.b.8.7.17, laid out in
- * bands in 27.b.8.7.18, its live half set at its real size in 27.b.8.7.19): a room of its own
+ * bands in 27.b.8.7.18, its live half set at its real size in 27.b.8.7.19 and projected whole
+ * in 27.b.8.7.20): a room of its own
  * that fills the screen in two bands — the comparison
  * on the upper seventy percent, split in half, the Duo's own capture on the left, a whole frame
  * as it was taken, never cropped, only fitted to its half, and Folio's live glass on the right,
@@ -72,41 +76,70 @@ import kotlinx.coroutines.withContext
  * glance and the sheet's own translucency let the home behind it wash over the stills; the split
  * and the bands are the answer to both.
  *
- * What stands on the live half is the real thing wherever the real thing can stand in a dialog.
- * The library half is the library itself: the real search pill and the real [CategoryCard]s, over
- * the library's own ground — the palette glass at the recipe's tint, the frost [LibraryOverlay]
- * lays — sampling a recording of the wallpaper copy and laying the settled entry's field blur
- * under the recipe exactly as the settled library does (panelBlur × 13.5 at the entry's rest).
- * Four boxes stand there, not two, because a box's light rides on the ground under its own
- * bounds (27.b.8.7.9) and one box on one ground could not settle it. They stand as the library
- * itself stands them — two across at the body's own spacing, under the pill at the header's own
- * gap — on a stage of the real body's own width for the screen, centred in the half and clipped
- * at its edges: the scene is never stretched or spread to fit its room (27.b.8.7.18 filled the
- * half with a column that spread the boxes down the whole frame on even spacing, so the boxes
- * grew past their real size and, their rows together taller than the band, overlapped and ate
- * each other's icons). Only the stage's ground moves: the recorded wallpaper is laid a quarter
- * taller than the stage and centred on it, so the two rows stand on different bands of the
- * picture — the upper on the bright ground, the lower on the dark — as they do in the library
- * itself. The cards are fed the device's own apps, grouped the way [AppLibrary] groups them;
- * only their taps are inert.
+ * What stands on the live half is the real thing wherever the real thing can stand in a dialog,
+ * and since 27.b.8.7.20 it stands there the way Folio's own Home preview stands Home: drawn
+ * whole, at the real size, on a stage of the cover screen's own measures (475 × 751), and the
+ * finished stage projected into its half of the bench by one even scale — never clipped, never
+ * stretched unevenly. The fitting it replaces (27.b.8.7.19) stood the scene at its real size in
+ * the half and clipped what overflowed, which cut away the very thing under judgment: the boxes
+ * stood against the half's edges, their outer light — the bright shoulder outside a box's
+ * boundary — falling outside the room, and the rail lost its lower cap the same way. On the
+ * stage the whole screen lands in the room, smaller: the boxes' light stands on the ground
+ * around them as it does in the library, and the rail stands whole from cap to cap. The glass
+ * inside the stage samples backdrops recorded inside the same stage, so the projection takes
+ * the sampling with it, exactly as it does in the Home preview.
  *
- * The rail half is the one stand-in, and the reason is structural: the dock is not a widget but a
- * section of Home's frame (DockSection), driven by the pager's state, the drag state and the
- * library entry's springs — machinery a dialog does not have, whose gestures would have no host
- * here. What stands instead is the dock's own glass surface struck through the very code the
- * dock itself runs: the rail form's shape from the screen's own preset (its width, and the Duo's
- * third-of-the-short-side corner), the rail's own blur beside the shared recipe's band and
- * strength, the dock's tint at the status style's strength, the shared rim highlight, and the
- * trim with the rail branch and the rail group's knobs — over the same recorded wallpaper, with
- * the dock's own apps standing in it at the dock's own icon size, at the rail's own height: its
- * places on their pitch, the floor term of the measure LayoutModel strikes the dock's height
- * from, never stretched to the room it stands in (27.b.8.7.19: the surface used to fill the
- * half's whole height, a long empty capsule trailing under its apps). The glass the knobs tune
- * is identical; only the tiles' drag and launch are absent, and neither moves the light.
+ * The library scene is the cover's library itself: the real search pill and the real
+ * [CategoryCard]s over the library's own ground — the wallpaper copy over the whole stage,
+ * recorded, and the palette glass at the recipe's tint over it, the frost [LibraryOverlay]
+ * lays — the elements laying the settled entry's field blur under the recipe exactly as the
+ * settled library does (panelBlur × 13.5 at the entry's rest). The body stands where the
+ * cover's body stands: the Duo's 337 pt column at its own start (the 16 dp edge margin and
+ * the column's 4 dp on top of it), the pill resting where the cover's rests, the boxes under
+ * it at the header's own gap, two across at the body's own spacing. Four boxes stand there,
+ * not two, because a box's light rides on the ground under its own bounds (27.b.8.7.9) and
+ * one box on one ground could not settle it; on the stage's whole picture the rows stand on
+ * the grounds the cover's own rows stand on. The cards are fed the device's own apps, grouped
+ * the way [AppLibrary] groups them; only their taps are inert.
+ *
+ * The rail scene is the one stand-in, and the reason is structural: the dock is not a widget
+ * but a section of Home's frame (DockSection), driven by the pager's state, the drag state
+ * and the library entry's springs — machinery a dialog does not have, whose gestures would
+ * have no host here. What stands instead is the dock's own glass surface struck through the
+ * very code the dock itself runs — the rail form's shape from the cover preset (its width,
+ * and the Duo's third-of-the-short-side corner), the rail's own blur beside the shared
+ * recipe's band and strength, the dock's tint at the status style's strength, the shared rim
+ * highlight, and the trim with the rail branch and the rail group's knobs — over the same
+ * recorded wallpaper, standing where the cover's Home stands it: in the edge lane DockSection
+ * seats it in, at the top and the whole height the cover's own geometry strikes, its places
+ * on their own row height and its apps at the geometry's own dock icon size. The glass the
+ * knobs tune is identical; only the tiles' drag and launch are absent, and neither moves
+ * the light.
  */
 
 /** Which family of glass the bench is settling: the library's boxes and pill, or the rail's. */
 private enum class LabTarget { LIBRARY, RAIL }
+
+/** The cover screen's own measures: the stage both live scenes are drawn on, whole, at the
+ *  size the cover itself wears them, before the projection shrinks the stage into its half. */
+private const val LAB_STAGE_WIDTH_DP = 475f
+private const val LAB_STAGE_HEIGHT_DP = 751f
+
+/** The projection (27.b.8.7.20): the stage drawn whole at the cover screen's real size, then
+ *  shrunk by one even scale until it fits the room it stands in, centred — the fitting Folio's
+ *  own Home preview uses (a requiredSize stage under a graphicsLayer scale). Nothing is
+ *  clipped and nothing is stretched unevenly: the whole screen the stage carries lands in the
+ *  room, smaller, the way the Duo's still beside it is the whole of its frame, smaller. The
+ *  glass inside samples backdrops recorded inside the same stage, so the scale takes the
+ *  sampling with it, as it does in the Home preview. */
+@Composable
+private fun LabProjectedStage(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    BoxWithConstraints(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+        val scale = minOf(maxWidth.value / LAB_STAGE_WIDTH_DP, maxHeight.value / LAB_STAGE_HEIGHT_DP)
+        Box(Modifier.requiredSize(LAB_STAGE_WIDTH_DP.dp, LAB_STAGE_HEIGHT_DP.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }) { content() }
+    }
+}
 
 @Composable
 internal fun GlassLabCompare(state: LauncherState, onDone: () -> Unit) {
@@ -219,18 +252,16 @@ private fun DuoStill(asset: String, labelRes: Int, modifier: Modifier = Modifier
     }
 }
 
-/** The library half of the bench, live: the real search pill and four real [CategoryCard]s at
- *  their real sizes on a stage of the real library body's width, centred in the half and
- *  clipped at its edges, all of it answering the library group's sliders as they move. */
+/** The library half of the bench, live: the cover's library drawn whole on the stage — the
+ *  real search pill and four real [CategoryCard]s where the cover's own stand, over the
+ *  library's own ground — and the stage projected into the half, all of it answering the
+ *  library group's sliders as they move. */
 @Composable
 private fun GlassLabLibraryScene(state: LauncherState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val recipe = rememberGlassRecipe()
-    val screen = layoutScreenFor(configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat(),
-        configuration.classScale)
-    val spec = libraryBoxSpec(screen)
+    val spec = libraryBoxSpec(LayoutScreen.COVER)
     val sceneBackdrop = rememberLayerBackdrop()
     // The device's own categories, grouped and ordered the way AppLibrary groups and orders them.
     val categories by produceState(emptyList<Pair<LibraryCategory, List<AppEntry>>>(), state.apps) {
@@ -244,47 +275,24 @@ private fun GlassLabLibraryScene(state: LauncherState, modifier: Modifier = Modi
     var query by remember { mutableStateOf("") }
     // The settled library's field blur, as LibraryOverlay hands it to the elements at the entry's rest.
     val fieldBlur: () -> Float = { with(density) { (state.panelBlur * 13.5f).dp.toPx() } }
-    // The stage's width: the real library body's own width on this screen, the measure
-    // LibraryOverlay hands AppLibrary — the Duo's fixed 337 pt column on the cover, Home's four
-    // upright columns (their boxes capped by the spec, as there), and unfolded the right-hand
-    // column's fraction of the window less its edge margins and the rail's lane. Inside the
-    // stage the layout is AppLibrary's own — the pill across the body, the boxes two across on
-    // a 20 dp spacing with the label zone under each row — so a box's size is struck from the
-    // stage exactly as the library strikes it from the body, and nothing is scaled or spread
-    // to fit the half the stage stands in.
-    val preset = duoRuntimePreset(state.presetFor(screen), configuration.screenWidthDp.toFloat(),
-        configuration.screenHeightDp.toFloat(), configuration.classScale)
-    val stageWidth = when (screen) {
-        LayoutScreen.COVER -> 337.dp
-        LayoutScreen.INNER_UPRIGHT -> (4f * DUO_PORTRAIT_COLUMN_PITCH_DP).dp
-        LayoutScreen.INNER -> (configuration.screenWidthDp * EXPANDED_LIBRARY_COLUMN_FRACTION).dp - 32.dp -
-            if (state.verticalStatus && !state.leftHanded) (preset.dockWidth + 12f).dp else 0.dp
-    }
-    // The rest between the pill and the first row of boxes, LibraryOverlay's own header gap.
-    val headerGap = if (screen == LayoutScreen.COVER) 23.dp else 17.dp
-    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
-        // The stage itself: fixed width, its own height, centred in the half, its overflow
-        // clipped evenly on both sides — the Duo's half beside it is shown whole and small;
-        // this one is shown at its real size, as his library wears it.
-        Box(Modifier.width(stageWidth).clipToBounds()) {
-            // The stage's ground, recorded for its glass: the kept wallpaper copy, laid a
-            // quarter taller than the stage and centred on it — the only thing about the
-            // scene that moves, so the grid's two rows stand on different bands of the
-            // picture (the upper on the bright ground, the lower on the dark), the way the
-            // library's own first rows do.
-            BoxWithConstraints(Modifier.matchParentSize().layerBackdrop(sceneBackdrop)) {
-                Box(Modifier.align(Alignment.Center).fillMaxWidth()
-                    .height(maxHeight * LAB_STAGE_WALLPAPER_SPAN)) {
-                    DuneWallpaper(Modifier.fillMaxSize())
-                }
-            }
+    LabProjectedStage(modifier) {
+        Box(Modifier.fillMaxSize()) {
+            // The stage's ground, recorded for its glass: the kept wallpaper copy over the
+            // whole stage, as it stands on the cover screen itself.
+            Box(Modifier.matchParentSize().layerBackdrop(sceneBackdrop)) { DuneWallpaper(Modifier.fillMaxSize()) }
             // The library's ground (27.b.8.6.7): the palette glass at the recipe's tint, and nothing else.
             Box(Modifier.matchParentSize().background(Glass.copy(alpha = recipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA)))
-            Column {
+            // The body where the cover's body stands: the Duo's 337 pt column at its own
+            // start, the pill at its own rest, the boxes under it at the header's own gap,
+            // two across on a 20 dp spacing with the label zone under each row — so a box's
+            // size is struck from the stage exactly as the library strikes it from the body,
+            // and the ground the cover itself leaves around the column stands around it here,
+            // the boxes' outer light whole upon it.
+            Column(Modifier.padding(start = LAB_COVER_BODY_START, top = LAB_COVER_PILL_REST).width(337.dp)) {
                 IosSearchField(query, { query = it }, stringResource(R.string.app_library),
                     Modifier.padding(vertical = FolioSpace.MEDIUM.dp),
                     backdrop = sceneBackdrop, backdropBlurRadius = fieldBlur)
-                Spacer(Modifier.height(headerGap))
+                Spacer(Modifier.height(23.dp))
                 categories.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth().padding(bottom = spec.labelZoneBottom),
                         horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -301,52 +309,62 @@ private fun GlassLabLibraryScene(state: LauncherState, modifier: Modifier = Modi
     }
 }
 
-/** How much taller than its stage the library scene's recorded wallpaper is laid, so the
- *  stage's window onto the picture rides higher and lower than the stage itself and the two
- *  rows of boxes stand on different bands of it. The stage's own measures never read it. */
-private const val LAB_STAGE_WALLPAPER_SPAN = 1.25f
+/** Where the cover library's body starts on the stage: its left edge — the 16 dp edge margin
+ *  LibraryOverlay lays, and the column's own 4 dp on top of it — and the rest above its pill,
+ *  whose glass rests 59 dp from the cover's top, the field's own vertical padding carrying
+ *  12 of them. */
+private val LAB_COVER_BODY_START = 20.dp
+private val LAB_COVER_PILL_REST = 47.dp
 
-/** The rail half of the bench, live: the rail dock's glass surface over the recorded wallpaper,
+/** The rail half of the bench, live: the cover's Home drawn whole on the stage — the recorded
+ *  wallpaper over the whole stage and the rail dock's glass surface standing where Home
+ *  stands it, at its whole height — and the stage projected into the half, all of it
  *  answering the rail group's sliders as they move. */
 @Composable
 private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val screen = layoutScreenFor(configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat(),
+    val preset = duoRuntimePreset(state.presetFor(LayoutScreen.COVER), LAB_STAGE_WIDTH_DP, LAB_STAGE_HEIGHT_DP,
         configuration.classScale)
-    val preset = duoRuntimePreset(state.presetFor(screen), configuration.screenWidthDp.toFloat(),
-        configuration.screenHeightDp.toFloat(), configuration.classScale)
+    // The cover Home's own geometry at the stage's measures, struck the way the Home preview
+    // strikes it, so the rail takes the top, the height, the row height and the icon size
+    // Home itself gives it — its lower cap included, whole.
+    val geometry = homeGeometry(LAB_STAGE_WIDTH_DP, LAB_STAGE_HEIGHT_DP, preset, state.labels,
+        statusHeight = if (state.verticalStatus) 180f else 0f, labelHeight = 20f,
+        appRows = state.homeAppRows, dockSlots = state.dock.size, fillSpace = state.homeRows == 0,
+        railControls = 0,
+        widgetsFillRows = FeatureGate.WIDGETS_FILL_ROWS.isOpen(context),
+        shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
+        duoSpacing = FeatureGate.DUO_SPACING.isOpen(context))
     val sceneBackdrop = rememberLayerBackdrop()
     val appsById = remember(state.apps) { state.apps.associateBy { it.id } }
-    val dockApps = remember(state.dock, appsById) { state.dock.filterNotNull().mapNotNull(appsById::get).take(5) }
-    Box(modifier.clipToBounds()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(sceneBackdrop)) { DuneWallpaper(Modifier.fillMaxSize()) }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            GlassLabRail(state, preset, sceneBackdrop, dockApps)
+    val dockApps = remember(state.dock, appsById) { state.dock.filterNotNull().mapNotNull(appsById::get) }
+    LabProjectedStage(modifier) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.matchParentSize().layerBackdrop(sceneBackdrop)) { DuneWallpaper(Modifier.fillMaxSize()) }
+            // The rail in its own lane, at its own top: the seat DockSection gives it on Home.
+            Box(Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp)
+                .offset(y = geometry.dockTop.dp)) {
+                GlassLabRail(state, preset, geometry, sceneBackdrop, dockApps)
+            }
         }
     }
 }
 
 /** The rail dock's glass surface, through the dock's own code path (see [GlassLabCompare]): the
  *  rail form's shape and blur, the dock tint, the rail branch of the trim on the rail group's
- *  knobs, and the dock's own apps at the dock's own icon size standing in it. */
+ *  knobs, and the dock's own apps standing in it — at the cover geometry's own measures: its
+ *  whole height, its places on their own row height, its apps at its own dock icon size. */
 @Composable
-private fun GlassLabRail(state: LauncherState, preset: LayoutPreset, backdrop: Backdrop, dockApps: List<AppEntry>) {
+private fun GlassLabRail(state: LauncherState, preset: LayoutPreset, geometry: HomeGeometry, backdrop: Backdrop, dockApps: List<AppEntry>) {
     val recipe = rememberGlassRecipe()
     val rimHighlight = rememberFolioRimHighlight()
     val dockGlassTint = DockGlassTint
     val dockGlassAlpha = recipe.tintAlpha ?: state.statusStyle.railGlass
     val railShape = RoundedCornerShape((preset.dockWidth * DUO_RAIL_RADIUS_FRACTION).dp)
-    val iconSize = dockIconSize(preset.iconSize).dp
-    // The rail's own height, never the room's: LayoutModel strikes the dock's height from its
-    // places — so many places at their pitch, plus the ends' rest — and the surface here takes
-    // that measure for the places it stands, its rows dividing what the ends leave, exactly as
-    // DockSection's column divides it. (27.b.8.7.19: the surface filled the half's whole height
-    // before, a long empty capsule trailing under its apps.)
-    val pitch = if (preset.dockCompact) COMPACT_DOCK_PITCH else STANDARD_DOCK_PITCH
-    val railHeight = (dockApps.size * pitch + 16f).dp
-    val rowHeight = if (dockApps.isEmpty()) pitch.dp
-        else ((railHeight - (FolioSpace.SNUG * 2).dp) / dockApps.size).coerceAtLeast(pitch.dp)
-    Box(Modifier.width(preset.dockWidth.dp).height(railHeight)
+    // The places the Side Bar shows whole, as DockSection shows them.
+    val shownApps = dockApps.take(geometry.dockShownSlots)
+    Box(Modifier.width(preset.dockWidth.dp).height(geometry.dockHeight.dp)
         .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { railShape },
             effects = { folioGlassEffects(FOLIO_RAIL_BLUR_DP, recipe.bandDp, recipe.strengthDp) },
             highlight = { rimHighlight },
@@ -357,9 +375,9 @@ private fun GlassLabRail(state: LauncherState, preset: LayoutPreset, backdrop: B
         contentAlignment = Alignment.TopCenter) {
         Column(Modifier.padding(vertical = FolioSpace.SNUG.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            dockApps.forEach { app ->
-                Box(Modifier.height(rowHeight), contentAlignment = Alignment.Center) {
-                    AppIcon(app, null, Modifier.size(iconSize), shape = TileIconShape)
+            shownApps.forEach { app ->
+                Box(Modifier.height(geometry.dockRowHeight.dp), contentAlignment = Alignment.Center) {
+                    AppIcon(app, null, Modifier.size(geometry.dockIcon.dp), shape = TileIconShape)
                 }
             }
         }
