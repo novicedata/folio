@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -310,7 +311,8 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
     boxGlowLuma: Float? = null): Modifier {
     return drawWithContent {
         drawContent()
-        val path = when (val outline = shape.createOutline(size, layoutDirection, this)) {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val path = when (outline) {
             is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
             is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
             is Outline.Generic -> outline.path
@@ -341,8 +343,25 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // 27.b.8.7.9 (rim spec §11): the sweep found the Duo's glow riding on the ground
                 // under each box, so a box that hands its ground's luma over takes
                 // folioBoxBottomGlowAlpha of it, and only a box with no ground measured keeps .14.
-                folioEdgeGlow(alpha0 = .14f, lengthDp = 7f, stops = FOLIO_GLOW_TOP_STOPS)
-                folioEdgeGlowBottom(alpha0 = if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f else .09f, lengthDp = 9.5f, fractions = FOLIO_GLOW_BOTTOM_FRACTIONS)
+                // 27.b.8.7.10 (rim spec §12): the glow is laid along the edge's own path now, not as a
+                // straight band clipped to the silhouette. The band's alpha was a function of the
+                // distance from the element's top or bottom alone, so where a corner's arc drops the
+                // boundary below the straight run, the glow there started partway down its own curve
+                // and was gone by a third of the way around the corner — the trim's dark line follows
+                // the path, so the corners kept an outline with no light in it, where the Duo's light
+                // rides the arc to its end. [folioEdgeGlowPath] strokes the edge path itself at the
+                // measured curve's own distances, so the light follows the corner at the same reach
+                // and the same falloff as on the straight run: nothing about the band's thickness or
+                // reach changes, only the length of edge it covers. A generic outline has no edge
+                // path to follow and keeps the straight band it has always worn.
+                val bottomGlowAlpha = if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f else .09f
+                if (outline is Outline.Generic) {
+                    folioEdgeGlow(alpha0 = .14f, lengthDp = 7f, stops = FOLIO_GLOW_TOP_STOPS)
+                    folioEdgeGlowBottom(alpha0 = bottomGlowAlpha, lengthDp = 9.5f, fractions = FOLIO_GLOW_BOTTOM_FRACTIONS)
+                } else {
+                    folioEdgeGlowPath(top = true, outline = outline, alpha0 = .14f, stops = FOLIO_GLOW_TOP_STOPS)
+                    folioEdgeGlowPath(top = false, outline = outline, alpha0 = bottomGlowAlpha, stops = FOLIO_GLOW_BOTTOM_STOPS)
+                }
             }
         }
     }
@@ -371,6 +390,11 @@ private val FOLIO_GLOW_BOTTOM_FRACTIONS = listOf(
     0f to 0f, .1684f to .05f, .2632f to .09f, .3474f to .14f, .4316f to .21f,
     .5158f to .32f, .5895f to .40f, .6632f to .48f, .7368f to .60f, .8211f to .80f, 1f to 1f,
 )
+
+/** [FOLIO_GLOW_BOTTOM_FRACTIONS] read the other way, as (dp from the edge, ratio) over its 9.5 dp
+ *  length — the form the path-following glow ([folioEdgeGlowPath]) takes its curve in. */
+private val FOLIO_GLOW_BOTTOM_STOPS: List<Pair<Float, Float>> =
+    FOLIO_GLOW_BOTTOM_FRACTIONS.map { (f, r) -> (1f - f) * 9.5f to r }
 
 /** The rail's bottom end (rim spec 9.1) in gradient fractions: the alpha ratio is the fraction ^1.9. */
 private val FOLIO_GLOW_RAIL_BOTTOM_FRACTIONS: List<Pair<Float, Float>> =
@@ -402,6 +426,108 @@ private fun DrawScope.folioEdgeGlowBottom(alpha0: Float, lengthDp: Float, fracti
     val length = lengthDp.dp.toPx()
     val stops = fractions.map { (f, r) -> f to Color.White.copy(alpha = alpha0 * r) }
     drawGlowBand(top = false, length, normalizeGlowStops(stops))
+}
+
+/**
+ * The stroke steps that lay a measured glow curve along an edge's path (27.b.8.7.10, rim spec §12):
+ * [stops] are (dp from the edge, fraction of [alpha0] standing there), the measured curve as
+ * [FOLIO_GLOW_TOP_STOPS] and [FOLIO_GLOW_BOTTOM_STOPS] hold it, and what comes back is (reach in dp,
+ * alpha to lay) per stroke — a stroke centred on the edge's path at twice its reach wide, clipped by
+ * the caller's silhouette to its inside half, so a point at distance d from the boundary is covered by
+ * exactly the strokes whose reach passes d, and their alphas sum to the curve's own value at the inner
+ * edge of the step d stands in. The steps are the table's own distances, nine or ten of them: thinning
+ * them toward fewer, wider steps moved the measured curve's tail and reach, and more strokes only
+ * smooth the stair the steps approximate. Pure, so the unit tests can hold it.
+ */
+internal fun glowStrokeSteps(alpha0: Float, stops: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
+    if (alpha0 <= 0f) return emptyList()
+    val cleaned = stops.filter { it.first.isFinite() && it.second.isFinite() }
+        .map { maxOf(0f, it.first) to it.second.coerceIn(0f, 1f) }
+        .sortedBy { it.first }
+    if (cleaned.isEmpty()) return emptyList()
+    val table = ArrayList<Pair<Float, Float>>(cleaned.size + 1)
+    for (stop in cleaned) {
+        if (table.isNotEmpty() && table[table.lastIndex].first == stop.first) table[table.lastIndex] = stop
+        else table.add(stop)
+    }
+    if (table.first().first > 0f) table.add(0, 0f to table.first().second)
+    val steps = ArrayList<Pair<Float, Float>>(table.size)
+    for (k in 1 until table.size) {
+        val increment = alpha0 * (table[k - 1].second - table[k].second)
+        if (increment > 0f && table[k].first > 0f) steps.add(table[k].first to increment)
+    }
+    return steps
+}
+
+/**
+ * One edge's inward glow laid along the edge's own path (27.b.8.7.10, rim spec §12), inside the
+ * caller's silhouette clip: strokes of the path itself, each twice its reach wide and centred on the
+ * boundary, so the clip keeps the inside half and the band's reach off the boundary is the measured
+ * curve's own — on the corner arcs as on the straight run, where the straight band this replaces let
+ * the boundary's drop under the arc eat the glow from the middle of its curve outward. The rail's
+ * ends keep the straight band: their light was struck against it (rim spec 9.1).
+ */
+private fun DrawScope.folioEdgeGlowPath(top: Boolean, outline: Outline, alpha0: Float, stops: List<Pair<Float, Float>>) {
+    if (alpha0 <= 0f) return
+    val path = edgeGlowPath(outline, top) ?: return
+    for ((reachDp, alpha) in glowStrokeSteps(alpha0, stops)) {
+        drawPath(path, Color.White, alpha = alpha,
+            style = Stroke(width = (2f * reachDp).dp.toPx()), blendMode = BlendMode.Plus)
+    }
+}
+
+/**
+ * The path of one horizontal edge of [outline] — the straight run and the corner arc at each end of
+ * it, which is the run the edge's glow has to follow. A generic outline has no such path to read off
+ * and answers null; its surface keeps the straight band.
+ */
+private fun edgeGlowPath(outline: Outline, top: Boolean): Path? = when (outline) {
+    is Outline.Rounded -> edgeGlowRoundRectPath(outline.roundRect, top)
+    is Outline.Rectangle -> Path().apply {
+        val rect = outline.rect
+        if (top) {
+            moveTo(rect.left, rect.top)
+            lineTo(rect.right, rect.top)
+        } else {
+            moveTo(rect.left, rect.bottom)
+            lineTo(rect.right, rect.bottom)
+        }
+    }
+    is Outline.Generic -> null
+}
+
+/** [edgeGlowPath] for a rounded rect: the top edge runs from the foot of one top corner's arc,
+ *  over that arc and along the straight run, and down the far arc to its foot; the bottom mirrors it. */
+private fun edgeGlowRoundRectPath(rect: RoundRect, top: Boolean): Path {
+    val path = Path()
+    if (top) {
+        val left = rect.topLeftCornerRadius
+        val right = rect.topRightCornerRadius
+        path.moveTo(rect.left, rect.top + left.y)
+        if (left.x > 0f && left.y > 0f) {
+            path.arcTo(Rect(rect.left, rect.top, rect.left + 2f * left.x, rect.top + 2f * left.y),
+                180f, 90f, false)
+        }
+        path.lineTo(rect.right - right.x, rect.top)
+        if (right.x > 0f && right.y > 0f) {
+            path.arcTo(Rect(rect.right - 2f * right.x, rect.top, rect.right, rect.top + 2f * right.y),
+                270f, 90f, false)
+        }
+    } else {
+        val right = rect.bottomRightCornerRadius
+        val left = rect.bottomLeftCornerRadius
+        path.moveTo(rect.right, rect.bottom - right.y)
+        if (right.x > 0f && right.y > 0f) {
+            path.arcTo(Rect(rect.right - 2f * right.x, rect.bottom - 2f * right.y, rect.right, rect.bottom),
+                0f, 90f, false)
+        }
+        path.lineTo(rect.left + left.x, rect.bottom)
+        if (left.x > 0f && left.y > 0f) {
+            path.arcTo(Rect(rect.left, rect.bottom - 2f * left.y, rect.left + 2f * left.x, rect.bottom),
+                90f, 90f, false)
+        }
+    }
+    return path
 }
 
 /** The glow band itself, shared by both edges: a Plus rect of [length] seated on the chosen edge. */
