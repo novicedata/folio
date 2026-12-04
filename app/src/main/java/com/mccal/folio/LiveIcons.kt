@@ -450,9 +450,13 @@ private fun ClockIcon(modifier: Modifier, palette: LivePalette) {
             // library's Utilities box, 27.b.8.7.3); at the device font's digit height of about .74 of the em,
             // a .24 em asks for about that — the .26 before it drew them some 7% large. 27.b.8.7.22 halves
             // the ask to .12 on the owner's word — a deliberate step off the Duo's measured size; the
-            // numerals' places and weight and the rest of the face do not move.
+            // numerals' places and weight and the rest of the face do not move. 27.b.8.7.23 settles the
+            // halved digits: the ring pulls in by .06 of the tile — half the .12 the halving took off the
+            // ask — so the smaller digits sit closer to the centre instead of standing at the places
+            // struck for the larger ones, and the weight steps from Medium to SemiBold so the digits keep
+            // their presence at the smaller size. The rest of the face does not move.
             val numeral = with(density) { (maxWidth * .12f).toSp() }
-            val ring = maxWidth * .284f
+            val ring = maxWidth * .224f
             Canvas(Modifier.fillMaxSize()) {
                 tick.value // subscribes this draw to the second tick
                 val now = ScreenshotMode.now(screenshot).toLocalTime()
@@ -494,13 +498,13 @@ private fun ClockIcon(modifier: Modifier, palette: LivePalette) {
                 drawCircle(palette.secondHand, r * .058f, c)
                 drawCircle(palette.clockFace, r * .022f, c)
             }
-            Text("12", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.Medium,
+            Text("12", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.SemiBold,
                 lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(y = -ring))
-            Text("3", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.Medium,
+            Text("3", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.SemiBold,
                 lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(x = ring))
-            Text("6", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.Medium,
+            Text("6", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.SemiBold,
                 lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(y = ring))
-            Text("9", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.Medium,
+            Text("9", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.SemiBold,
                 lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(x = -ring))
         }
         return
