@@ -146,6 +146,13 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
      *  backdrop handed over is Home's sharp field rather than a pre-blurred ground — the
      *  library's boxes since the ground became a tint (27.b.8.6.7). Null lays none. */
     backdropBlurRadius: (() -> Float)? = null,
+    /** The frost plate (27.b.8.7.28): Home's field with the field blur already struck into
+     *  it once for the whole window, recorded by the overlay's plate node. Handed over, the
+     *  box samples the plate and lays no field blur of its own — the blur it used to strike
+     *  inside its own chain, every frame, is the plate's one strike now. [backdrop] still
+     *  stands as the box's ground reading (its local luma is struck off it) and as the
+     *  sampling source wherever no plate is handed over. */
+    boxBackdrop: Backdrop? = null,
     /** The box's measures for the window's screen (see [LibraryBoxSpec]); the cover's by default. */
     spec: LibraryBoxSpec = libraryBoxSpec(LayoutScreen.COVER),
     onLaunch: (AppEntry) -> Unit, onOpen: () -> Unit) {
@@ -194,8 +201,8 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
         val boxShape = RoundedCornerShape(percent = 17)
         BoxWithConstraints(Modifier.onGloballyPositioned { boxBounds = it.boundsInWindow() }
             .widthIn(max = spec.boxMax ?: Dp.Unspecified).fillMaxWidth().aspectRatio(1f)
-            .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { boxShape },
-                effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
+            .then(if ((boxBackdrop ?: backdrop) != null && isRenderEffectSupported()) Modifier.drawBackdrop(boxBackdrop ?: backdrop!!, shape = { boxShape },
+                effects = { if (boxBackdrop == null) backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                     folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                 highlight = { rimHighlight },
                 shadow = null,

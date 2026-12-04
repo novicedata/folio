@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -41,8 +40,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
 
 // The App Library overlay, cut out of LauncherScreen's one large composition (section split S3): the frost
@@ -136,25 +138,6 @@ internal fun LibraryOverlay(
     // so the library rides in as the pager's next page instead of springing in over a Home
     // left frozen mid-stretch.
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    // Whether the library stands: open, or riding in on the pager's travel.
-    val standing = libraryOpen || libraryPulling
-    // The library is struck a page early (27.b.8.7.27): seated on the last Home page — the
-    // page the library's own slot follows — the overlay composes, lays out and makes its
-    // first recording, placed a full window past the edge where nothing of it can be seen
-    // or touched, so the pull that opens it meets a library already built instead of paying
-    // the whole first composition, the first layout and the first recording on its first
-    // frame. Nothing of the standing library's conduct runs while it only stands by — no
-    // gesture claim, no drag scope, no semantics, no folder window — and the two pieces
-    // that outlive a composition are put down when the library closes, exactly as its
-    // leaving used to put them down: the search's focus (and the keyboard it holds up) and
-    // the rail's search signal.
-    val standingBy = !standing && homePages >= 1 && pager.currentPage >= homePages - 1
-    LaunchedEffect(standing) {
-        if (!standing) {
-            focus.clearFocus()
-            LibrarySearchSignal.active = false
-        }
-    }
     // The browsing categories, struck at Home's idle and handed to the library as its seed
     // (27.b.8.7.27): the classification used to run only once the library stood, so its
     // boxes arrived a beat after the entry and landed as a second wave of composition over
@@ -172,14 +155,12 @@ internal fun LibraryOverlay(
         seedVisibleApps, seedBrowsing, seedCleared) {
         value = if (seedBrowsing) categorizeLibraryApps(libraryContext, seedVisibleApps) else null
     }
-    if (standing || standingBy) {
+    if (libraryOpen || libraryPulling) {
         // While the overlay stands, its tiles are the only sources a hold can pick up: Home's
         // cells lie exactly under them and outrank a library tile in the root's hit test, so a
         // hold on a library icon picked the Home app beneath it — or nothing, over an empty
         // cell. FolderPanel's scope discipline, applied to the overlay and restored after it.
-        // It runs only while the library stands: a library standing by on the last Home page
-        // leaves Home's own holds exactly as they were.
-        if (standing) DisposableEffect(drag) {
+        DisposableEffect(drag) {
             drag.activeSourceScope = LIBRARY_OVERLAY_SCOPE
             onDispose { if (drag.activeSourceScope == LIBRARY_OVERLAY_SCOPE) drag.activeSourceScope = null }
         }
@@ -193,6 +174,24 @@ internal fun LibraryOverlay(
         // sampling the layer would be sampling itself.
         val libraryBodyBackdrop = rememberLayerBackdrop()
         val libraryHeaderBackdrop = rememberCombinedBackdrop(homeBackdrop, libraryBodyBackdrop)
+        // The frost plate (27.b.8.7.28, optimisation pass two): the field the category boxes
+        // refract, with the field blur already struck into it once for the whole window. While
+        // the library rides, the field under a box is Home's own backdrop — the wallpaper copy
+        // and the pager, nothing that moves as the list scrolls — and the blur's radius is
+        // fixed once the entry lands, so the blurred field is one still picture for the whole
+        // scroll; the boxes used to strike that same blur again inside every box, every
+        // frame (six to eight times over, the first optimisation survey's leading cost). The
+        // plate node below draws Home's backdrop through the field blur once and records the
+        // drawing into this layer; the boxes sample the layer and strike no field blur of
+        // their own. The plate re-records only when Home's backdrop or the radius moves —
+        // through the entry's ramp — and stands frozen for the whole scroll after.
+        val libraryFrostPlate = rememberLayerBackdrop()
+        // The field blur's radius, in pixels, read in the draw phase: the ground's own old
+        // strength, the radius the entry gives the live blur everywhere else — the plate
+        // strikes it into the field, and the header's glass (which keeps its own prepend,
+        // sampling the combined field instead) reads the same strike.
+        val libraryFieldBlurRadius: () -> Float =
+            { with(density) { (state.panelBlur * 13.5f * entryProgressNow(0f)).dp.toPx() } }
         Box(Modifier.fillMaxSize()
             .layout { measurable, constraints ->
                 val left = libraryInsets.getLeft(libraryDensity, libraryLayoutDirection)
@@ -204,18 +203,14 @@ internal fun LibraryOverlay(
                 val placeable = measurable.measure(constraints.copy(
                     minWidth = width, maxWidth = width, minHeight = height, maxHeight = height))
                 // Report Home's size, so nothing around the overlay moves; the content itself is
-                // the full window, placed back over the window's own top-left corner. Standing
-                // by, it is placed a full window past the edge instead (27.b.8.7.27): composed,
-                // laid out and recorded, and neither seen nor touched.
-                layout(constraints.maxWidth, constraints.maxHeight) {
-                    placeable.place(if (standing) -left else width, -top)
-                }
+                // the full window, placed back over the window's own top-left corner.
+                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-left, -top) }
             }
             .graphicsLayer { alpha = libraryCarryAlpha }
-            .then(if (standing) Modifier.semantics { stateDescription = launcherActivity.getString(R.string.all_apps)
+            .semantics { stateDescription = launcherActivity.getString(R.string.all_apps)
                 // Polite: TalkBack says the library is showing, without cutting off what it was reading.
                 liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
-                .testTag("library-page") else Modifier)
+            .testTag("library-page")
             // The pager's own gesture claim, run over the overlay's root (see pageGestures
             // above): a horizontal swipe anywhere on the library — ground, boxes, list —
             // turns the pager back to the last Home page on the pager's own spring, the way
@@ -226,7 +221,7 @@ internal fun LibraryOverlay(
             // pager section's own in-library arbitration has it, and lower down it is the
             // list's. A release that lands on the library's own page is an entry completed,
             // however the finger arrived there.
-            .then(if (standing) Modifier.onePageGestures(pager.state, pageGestures, motion = workspaceMotion,
+            .onePageGestures(pager.state, pageGestures, motion = workspaceMotion,
                 enabled = pagerInputEnabled,
                 canStartDownwardSwipe = { point -> point.y < with(density) { 40.dp.toPx() } },
                 canStartGesture = canStartGesture,
@@ -237,7 +232,7 @@ internal fun LibraryOverlay(
                 // the whole window — and the single-sample arbitration gave those swipes to
                 // the list or dropped them as taken, so only a swipe begun on the empty
                 // ground (the cover's wide margin) ever turned the page back.
-                patientAxis = true) else Modifier)) {
+                patientAxis = true)) {
             // The postures the Duo's library was swept in (2026-12-01): the cover's column
             // keeps to the left with the status ring's strip left empty on the right, the
             // wide layouts gather right, and the upright inner screen centres its column.
@@ -277,6 +272,28 @@ internal fun LibraryOverlay(
             // button); they sample Home's own backdrop now and lay this ground's old
             // blur under the recipe themselves (AppLibrary's backdropBlurRadius), so
             // what they refract is the field they always showed.
+            // The frost plate, drawn where the ground stands (27.b.8.7.28): Home's backdrop
+            // through the field blur, recorded into the plate layer on its way to the screen —
+            // the recording rides outside the sampling draw, so the layer holds the struck
+            // field itself. The plate is drawn, never hidden behind an alpha: it stands in
+            // the ground's own place, on the ground's own alpha ramp, and the ground's frost
+            // (the box below) lays over it, so the stack the eye meets is the field, blurred
+            // once, under the frost — where before it was the same field blurred inside
+            // every element that sampled it. It takes no rim and no shadow: it is a field,
+            // not a surface. On a runtime without render effects there is no struck field
+            // to record, and the plate draws nothing — the elements fall back to their flat
+            // fills there, as they always have, and never sample it.
+            Box(Modifier.fillMaxSize()
+                .graphicsLayer { alpha = entryProgressNow(110.dp.toPx()) }
+                .layerBackdrop(libraryFrostPlate)
+                .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop,
+                    shape = { androidx.compose.ui.graphics.RectangleShape },
+                    effects = { val radius = libraryFieldBlurRadius(); if (radius > .5f) blur(radius) },
+                    highlight = { com.kyant.backdrop.highlight.Highlight(width = .5.dp, blurRadius = .5.dp, alpha = 0f,
+                        style = com.kyant.backdrop.highlight.HighlightStyle.Default(color = Color.White,
+                            blendMode = androidx.compose.ui.graphics.BlendMode.Plus, angle = 90f, falloff = 3f)) },
+                    shadow = null)
+                else Modifier))
             Box(Modifier.fillMaxSize()
                 .graphicsLayer { alpha = entryProgressNow(110.dp.toPx()) }
                 .then(if (isRenderEffectSupported()) Modifier.background(
@@ -368,13 +385,14 @@ internal fun LibraryOverlay(
                 // under their recipe themselves now (27.b.8.6.7), at the ground's own
                 // strength, read in their draw phase as the ground read it in its own.
                 backdrop = homeBackdrop,
-                backdropBlurRadius = { with(density) { (state.panelBlur * 13.5f * entryProgressNow(0f)).dp.toPx() } },
+                backdropBlurRadius = libraryFieldBlurRadius,
                 bodyBackdrop = libraryBodyBackdrop,
                 headerBackdrop = libraryHeaderBackdrop,
-                // The categories struck at Home's idle (above), and whether the library
-                // stands: while it only stands by, its folder window stays down.
+                // The frost plate (above): the field with its blur already struck, which
+                // the category boxes sample in place of Home's sharp backdrop.
+                boxBackdrop = libraryFrostPlate,
+                // The categories struck at Home's idle (above).
                 categoriesSeed = seedCategories,
-                presented = standing,
                 // Two categories across in every posture, however wide the window measures
                 // (the Duo's upright library runs two across too, not the width's own count).
                 columnCount = 2,

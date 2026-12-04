@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onLongClick
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onSizeChanged
@@ -117,12 +116,12 @@ internal fun AppLibrary(
      *  still runs on the same keys and settles the same map, so a stale or missing seed costs
      *  exactly what it cost before — a frame or two of the old behaviour — and never more. */
     categoriesSeed: Map<LibraryCategory, List<AppEntry>>? = null,
-    /** Whether the library stands presented — open, or riding in on the pager's travel. The
-     *  overlay keeps this composed a page early, seated on the last Home page, so the entry's
-     *  first frame is already struck (27.b.8.7.27); while it only stands by, the one piece
-     *  that lives in a window of its own — an open category's folder — stays down, and rises
-     *  with the library itself. True for every other host, and whenever the library stands. */
-    presented: Boolean = true,
+    /** The overlay only: the frost plate — Home's field with the field blur already struck
+     *  into it once for the whole window (27.b.8.7.28). The category boxes sample this
+     *  instead of [backdrop] and lay no field blur of their own; the header's glass keeps
+     *  [backdrop] with its blur, sampling the combined field as it always has. Null outside
+     *  the overlay, where the boxes keep [backdrop] and their own blur. */
+    boxBackdrop: com.kyant.backdrop.Backdrop? = null,
 ) {
     val ownPlace = remember { LibraryPlace() }
     val kept = place ?: ownPlace
@@ -232,10 +231,7 @@ internal fun AppLibrary(
             .collect { (index, offset) -> kept.index = index; kept.offset = offset }
     }
     // Like iOS, a category opens as an expanded folder over the library instead of replacing it.
-    // The folder lives in a window of its own, so it also waits for the library to stand
-    // presented: a library composed a page early, standing by on the last Home page, never
-    // raises one over Home (27.b.8.7.27).
-    openCategory?.takeIf { browsing && presented }?.let { category ->
+    openCategory?.takeIf { browsing }?.let { category ->
         CategoryFolder(stringResource(category.title), categorized[category].orEmpty(), onDismiss = { openCategory = null },
             onLaunch = { openCategory = null; onLaunchFrom(it, null) },
             // The menu opens over the still-open folder: clearing the category here would tear the
@@ -329,7 +325,7 @@ internal fun AppLibrary(
                         // at 40 on the cover and upright and 50 in the wide layout.
                         Row(Modifier.fillMaxWidth().padding(bottom = boxSpec.labelZoneBottom), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             row.forEach { (cat, apps) ->
-                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = if (overlay) Color.White else ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, backdropBlurRadius = if (overlay) backdropBlurRadius else null, spec = boxSpec, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
+                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = if (overlay) Color.White else ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, backdropBlurRadius = if (overlay) backdropBlurRadius else null, boxBackdrop = if (overlay) boxBackdrop else null, spec = boxSpec, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
                             }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
@@ -460,34 +456,18 @@ internal fun AppLibrary(
             // from the span actually visible — the portrait strip thins too, now.
             val imeBottomDp = with(density) { androidx.compose.foundation.layout.WindowInsets.ime.getBottom(this).toDp() }
             val stripBottom = maxOf(frameBottom + 12.dp, imeBottomDp + 12.dp)
-            // The band the body's recording is struck on (27.b.8.7.27): the header's whole
-            // reach — the measured header's foot, floored so the first frame's unmeasured
-            // header already stands inside it — and a margin past it, for the sampling's
-            // own overshoot. Nothing below this band is ever sampled: the pill and the
-            // clear button stand inside the header's reach in every posture and state.
-            val bodyBandHeight = maxOf(headerHeight, 200.dp) + 24.dp
             Box(root.onGloballyPositioned { bodyRect = androidx.compose.ui.geometry.Rect(it.positionInWindow(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }) {
-                // The recording wrapper: it reports the band's height alone, while the
-                // column inside is measured at the body's full size and placed at its
-                // head — so the column draws, scrolls and answers touches over the whole
-                // body exactly as it did standing alone, and only the recording shrinks.
-                // The layer is keyed to the recording node's own size and seated on its
-                // window position, and the wrapper's head is the body's head, so the
-                // layer's coordinates — and every sampling offset struck from them —
-                // stand exactly as they stood when the column itself recorded. What
-                // scrolls below the band is never recorded at all (27.b.8.7.27, for
-                // 27.b.8.7.1's recording).
-                Box(Modifier.fillMaxWidth()
-                    .then(if (bodyBackdrop != null) Modifier.layerBackdrop(bodyBackdrop) else Modifier)
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                        layout(constraints.maxWidth, bodyBandHeight.roundToPx().coerceIn(0, constraints.maxHeight)) {
-                            placeable.placeRelative(0, 0)
-                        }
-                    }) {
-                    LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
-                        contentPadding = PaddingValues(top = headerHeight + headerGap + listTopExtra, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
-                }
+                LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list")
+                    // The body records itself for the header's glass (27.b.8.7.1): the layer
+                    // stands last in the chain, past the crossfade's own layer, the way the
+                    // pager's backdrop records the pager — so the recording is the body as
+                    // it is seen, shift and fade included. The recording stands on the column
+                    // itself, at its full height: a wrapper that reported a shorter height
+                    // (27.b.8.7.27's band) cut the hit path of every tile below the band —
+                    // hit testing accumulates in-bounds down the layout path — and holds
+                    // there stopped reaching the root's drag arbiter at all.
+                    .then(if (bodyBackdrop != null) Modifier.layerBackdrop(bodyBackdrop) else Modifier), state = listState,
+                    contentPadding = PaddingValues(top = headerHeight + headerGap + listTopExtra, bottom = frameBottom + 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
                     Column(Modifier.padding(top = frameTop + 18.dp + pillShift)) { header() }
