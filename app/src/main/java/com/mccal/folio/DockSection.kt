@@ -150,7 +150,7 @@ internal fun BoxScope.DockSection(
                 renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Decal) else null
             }
         }.then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
-            effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+            effects = { folioGlassEffects(if (geometry.horizontalDock) glassRecipe.blurDp else FOLIO_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { rimHighlight },
             shadow = null,
             // The flat frost stays as the surface colour, at the user's own strength, blended by

@@ -205,6 +205,20 @@ internal fun BackdropEffectScope.folioGlassEffects(blurDp: Float = GlassLab.BAKE
 }
 
 /**
+ * The rail's own frost weight (27.b.8.7.14, rim spec §14): the shared recipe's 1.2 dp leaves the
+ * ground's texture standing inside the rail almost unblurred — the texture's gradient energy read
+ * 1.15 of the outside's against the Duo rail's .36, and a wallpaper ridge crossing the rail
+ * stepped over 1.9 pt where the Duo's takes 3.0. The ridge's width scales with this radius, so
+ * the rail's surfaces — the status capsule and the dock in its rail form, and no other surface —
+ * take 1.9 dp: 1.2 struck up by the measured widths' own ratio, 3.0 over 1.9. The lens band, the
+ * rim, the trim and the glow stand as they were, and the library's ground blur and the boxes' and
+ * pill's lens blur keep the shared recipe. Provisional in the standing way of these knobs: the
+ * next rail captures re-measure the ridge width and the texture ratio, and only this number moves
+ * if it misses.
+ */
+internal const val FOLIO_RAIL_BLUR_DP = 1.9f
+
+/**
  * How strong the rim light stands over a ground of this luma (0 to 1, in the weights the Duo's captures were
  * read in). The Duo's bright edge is not a fixed line laid over the glass: its peak follows the ground it
  * stands on, fitted off the Duo's and the SE3's libraries as peak ≈ min(253, .62 × luma + 122) on the 0–255
@@ -616,7 +630,7 @@ fun StatusRail(
             val rimHighlight = rememberFolioRimHighlight()
             if (hasContent) Column(Modifier.fillMaxWidth()
                 .then(if (style.background) (if (backdrop != null) Modifier.drawBackdrop(backdrop, shape = { capsule },
-                        effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                        effects = { folioGlassEffects(FOLIO_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
                         highlight = { rimHighlight },
                         shadow = null,
                         // The flat frost stays as the surface colour, at the user's own strength, blended by
