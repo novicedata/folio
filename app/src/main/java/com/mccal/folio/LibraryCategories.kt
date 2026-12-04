@@ -204,17 +204,18 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
         val boxShape = RoundedCornerShape(percent = 17)
         BoxWithConstraints(Modifier.onGloballyPositioned { boxBounds = it.boundsInWindow() }
             .widthIn(max = spec.boxMax ?: Dp.Unspecified).fillMaxWidth().aspectRatio(1f)
-            // The box stands in a layer of its own (27.b.8.7.29, optimisation pass three):
-            // the library's body records itself for the header's glass on every draw, and
-            // the recording used to strike every box a second time — the trace counted
-            // thirteen box drawings a frame where six to eight stand on screen. In a layer,
-            // the recording meets the raster the screen's draw just struck and composites
-            // it, chain and all, at a layer draw's cost; the layer is struck again whenever
-            // the box's own draw is invalidated — its place moving under the scroll (the
-            // glass node's coordinates are standing state its draw reads), its light
-            // changing — so nothing in the recording can stand stale. The layer clips
-            // nothing: the trim's light rides where it rode.
-            .graphicsLayer { }
+            // The box stands in no layer of its own (27.b.8.7.32, optimisation pass five):
+            // 27.b.8.7.29 stood it in one so the body's recording would composite the
+            // struck raster instead of striking the box again, but the glass node's draw
+            // reads its standing window coordinates, so under the scroll the layer was
+            // invalidated and re-recorded every frame — and each recording ran the whole
+            // chain again inside the recording canvas and struck its own targets. The
+            // pass-four trace decomposition (hidden_files/optimization-pass4-design.md)
+            // laid a fixed floor of ~+52 allocations a frame at that door, in frames
+            // where no box drew at all, and pass five takes the layer back out: a moving
+            // glass surface's output changes every frame, so a raster of it can never
+            // stand to be composited twice. The plate bake (A) stays: over the plate the
+            // box's chain still keeps only its lens.
             .then(if ((boxBackdrop ?: backdrop) != null && isRenderEffectSupported()) Modifier.drawBackdrop(boxBackdrop ?: backdrop!!, shape = { boxShape },
                 effects = { if (boxBackdrop == null) {
                         backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
