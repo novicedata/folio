@@ -76,9 +76,9 @@ object GlassLab {
     fun setBand(value: Float) { bandDp = value; save("band", value) }
     fun setStrength(value: Float) { strengthDp = value; save("strength", value) }
     fun setTint(value: Float) { tintAlpha = value; save("tint", value) }
-    fun setFan(value: Float) { fanStrength = value; save("fan", value) }
-    fun setGlowStrength(value: Float) { glowStrength = value; save("glow_strength", value) }
-    fun setGlowSize(value: Float) { glowSize = value; save("glow_size", value) }
+    fun applyFan(value: Float) { fanStrength = value; save("fan", value) }
+    fun applyGlowStrength(value: Float) { glowStrength = value; save("glow_strength", value) }
+    fun applyGlowSize(value: Float) { glowSize = value; save("glow_size", value) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -86,9 +86,9 @@ object GlassLab {
         setBand(BAKED_BAND_DP)
         setStrength(BAKED_STRENGTH_DP)
         setTint(BAKED_TINT_ALPHA)
-        setFan(1f)
-        setGlowStrength(1f)
-        setGlowSize(1f)
+        applyFan(1f)
+        applyGlowStrength(1f)
+        applyGlowSize(1f)
     }
 }
 
