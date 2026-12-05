@@ -8,7 +8,7 @@ import androidx.annotation.StringRes
  * category (a test holds that), so a new action can't be left out of the picker by accident.
  */
 internal enum class ActionCategory(@StringRes val title: Int, val ids: List<String>) {
-    FOLIO(R.string.action_category_folio, listOf("SPOTLIGHT", "NOTIFICATIONS", "CONTROL_CENTER", "FOCUS_SLEEP", "FOCUS_WORK", "FOCUS_PERSONAL", "FOCUS_OFF")),
+    FOLIO(R.string.action_category_folio, listOf("SPOTLIGHT", "CONTROL_CENTER", "FOCUS_SLEEP", "FOCUS_WORK", "FOCUS_PERSONAL", "FOCUS_OFF")),
     APPS(R.string.action_category_apps, listOf("app.open", "shortcut.open")),
     PHONE(R.string.action_category_phone, listOf("TORCH", "DND_ON", "DND_OFF", "volume.up", "volume.down", "volume.mute",
         "media.playpause", "media.next", "media.prev")),
@@ -36,12 +36,9 @@ internal object ActionCatalog {
     /** Actions people reach for first, none needing a permission, so the first pick always works. */
     val suggested = listOf("TORCH", "CONTROL_CENTER", "shortcut.open", "media.playpause", "SPOTLIGHT")
 
-    /** Names that say whose panel it is, since Folio's Notification Center and Android's shade are both offered. */
-    private val pickerLabels = mapOf("NOTIFICATIONS" to R.string.action_folio_notification_center)
-
     fun row(spec: ActionSpec, verdict: ActionVerdict) = ActionRow(
         spec = spec,
-        label = pickerLabels[spec.id] ?: spec.label,
+        label = spec.label,
         verdict = verdict,
         disruptive = spec.risk == OperationRisk.DISRUPTIVE,
         needsChoice = spec.id == "app.open" || spec.id == "shortcut.open",

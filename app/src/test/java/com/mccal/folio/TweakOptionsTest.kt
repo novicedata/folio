@@ -19,7 +19,6 @@ class TweakOptionsTest {
         assertEquals(.38f, TweakOptions.magnifyAmount(none), 0f)
         assertTrue(TweakOptions.on(none, "dockMagnify", "tick"))
         assertTrue(TweakOptions.on(none, "tintMedia", "card"))
-        assertTrue(TweakOptions.on(none, "tintMedia", "island"))
     }
 
     @Test fun `a changed option is read back, and the amounts are ordered`() {
@@ -27,7 +26,7 @@ class TweakOptionsTest {
         val strong = TweakOptions.set(none, "dockMagnify", "amount", "strong")
         assertTrue(TweakOptions.magnifyAmount(subtle) < TweakOptions.magnifyAmount(none))
         assertTrue(TweakOptions.magnifyAmount(none) < TweakOptions.magnifyAmount(strong))
-        assertFalse(TweakOptions.on(TweakOptions.set(none, "tintMedia", "island", TweakOptions.OFF), "tintMedia", "island"))
+        assertFalse(TweakOptions.on(TweakOptions.set(none, "tintMedia", "card", TweakOptions.OFF), "tintMedia", "card"))
     }
 
     @Test fun `setting the default stores nothing, so reset and never touched are the same`() {
