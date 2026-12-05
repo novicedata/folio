@@ -299,6 +299,32 @@ class ScreenCoverageTest {
                 org.junit.Assert.assertEquals("$tag slot $k", firstDy + k * pitch, dy, 0.1f)
             }
         }
+        // The device never hands over the bare window: the box arrives padded by its bars and the bars
+        // come back as insets, at the person's label height. That smaller box's own fit holds only the
+        // four rows on the cover and the unfolded screen, so the coordinates must not ask the fit's
+        // capped / upright flags for leave to stand (27.b.8.7.50): judged on the whole window they
+        // fire, and every slot lands on its struck displacement from the window's centre.
+        // (window w, window h, top inset, bottom inset, left inset, pitch, first row dy)
+        val boxed = listOf(
+            floatArrayOf(475f, 751f, 38f, 24f, 0f, 98.9f, -255.4f),
+            floatArrayOf(704f, 932f, 37f, 20f, 0f, 117.6f, -361.4f),
+            floatArrayOf(932f, 704f, 24f, 0f, 37f, 98f, -249.3f))
+        for (row in boxed) {
+            val w = row[0]; val h = row[1]; val top = row[2]; val bottom = row[3]; val left = row[4]
+            val pitch = row[5]; val firstDy = row[6]
+            val g = homeGeometry(w - left, h - top - bottom, LayoutPreset(), true,
+                statusHeight = if (fitsRegularHomeLayout(w, h)) 180f else 160f, labelHeight = 26f,
+                widgetsFillRows = true, fillSpace = true, duoSpacing = true,
+                controlsSpace = homeControlsSpace(true, 0f),
+                topInset = top, bottomInset = bottom, leftInset = left)
+            val tag = "boxed ${w}x$h"
+            org.junit.Assert.assertTrue("$tag coordinate mode", g.coordinateMode)
+            org.junit.Assert.assertEquals("$tag pitch", pitch, g.rowHeight, 0.01f)
+            for (k in 0..5) {
+                val dy = top + g.contentTop + (k + 0.5f) * g.rowHeight - h / 2f
+                org.junit.Assert.assertEquals("$tag slot $k", firstDy + k * pitch, dy, 0.1f)
+            }
+        }
         // Off the measured windows the same switches keep the fit: no coordinates, no movement.
         val other = homeGeometry(411f, 891f, LayoutPreset(), true, statusHeight = 160f,
             widgetsFillRows = true, fillSpace = true, duoSpacing = true)

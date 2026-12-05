@@ -768,7 +768,15 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // The coordinates hold only while the row's own contents — the icon and its label at the person's
     // text size — still fit inside the struck pitch; past that the fit takes the page back, so a larger
     // label tightens the rows instead of running them together.
-    val coordinates = (if (duoSpacing && widgetsFillRows && (duoCapped || duoUpright))
+    // The capped and upright flags are no part of the asking (27.b.8.7.50): they are struck from the fit
+    // on the box the window's bars leave, and on the real cover and unfolded windows that box's fit holds
+    // only the four rows — the cover's bars take some 62 dp of its height, the unfolded's status bar some
+    // 24 of its own, and either loss drops fitRows to four and stands the flags down on exactly the
+    // windows the coordinates were struck for. The upright window's fit still cleared five rows, so it
+    // alone fired, and the other two kept the fitted page the coordinates were meant to replace. What
+    // qualifies a page is the measured window itself, judged whole, with the Duo spacing and the filling
+    // rows the struck slots presuppose — never a flag the fit derives from the shrunken box.
+    val coordinates = (if (duoSpacing && widgetsFillRows && fillSpace)
         duoGridCoordinates(width + leftInset + rightInset, height + topInset + bottomInset) else null)
         ?.takeIf { rowBeforeFill <= it.rowPitch + 0.01f }
     val duoPitchMax = if (tallRegular) DUO_PORTRAIT_ROW_PITCH_MAX_DP else DUO_ROW_PITCH_MAX_DP
