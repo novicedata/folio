@@ -37,6 +37,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.isRenderEffectSupported
 
@@ -59,6 +61,13 @@ internal fun BoxScope.DockSection(
     onChooseDockSlot: (Int) -> Unit,
     onFolder: (String) -> Unit,
     homeBackdrop: Backdrop,
+    liveBlurRadius: (() -> Float)? = null,
+    /** The dock's own recorded layer (27.b.8.7.37): struck by this section's recording
+     *  modifier below and sampled only by the library ground's backdrop, so the dock
+     *  standing under the ground shows through its frost. Nothing else samples it — the
+     *  dock's own glass still reads Home's backdrop, and the ground's plate is the one
+     *  surface that must never feed the dock's own sampling. */
+    dockBackdrop: LayerBackdrop,
     caseFitInset: Dp,
     hinge: Hinge?,
     contentWidth: Dp,
@@ -134,25 +143,23 @@ internal fun BoxScope.DockSection(
             // Composite the stationary dock independently of the shared pager layer (not while magnifying: it would clip).
             compositingStrategy = if (state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
                 else androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-            // The library's blur, on this same layer (27.b.8.6.6, struck anew
-            // 27.b.8.7.35): the dock stands above the library's ground now — composed
-            // after the overlay, the status capsule's stratum — so no ground covers it,
-            // and the dock blurs its own layer instead: its drawn glass and apps as one
-            // field, at the ground's own strength (the panel blur over 13.5 dp), riding
-            // the entry's progress for as long as the library stands, not only while the
-            // entry travels — the gated radius the layers under the ground share stands
-            // down once the library seats, which would leave the dock sharp over the
-            // seated library. The backdrop the glass samples stays sharp in its
-            // records: the dock is recorded into no backdrop, so blurring its own layer
-            // feeds back into nothing. The bottom bar steps down out of the library's
-            // way as it travels (above); the rail form does not, and this is what it
-            // wears over the library there.
-            if (isRenderEffectSupported()) {
-                val entry = entryProgressNow(0f)
-                val radius = if (entry > 0f) (state.panelBlur * 13.5f * entry).dp.toPx() else 0f
+            // The library's blur, on this same layer (27.b.8.6.6): the dock stands under
+            // the library's ground, and the ground's frost covers it, so the dock blurs
+            // its own layer while the entry travels — its drawn glass and apps as one
+            // field — exactly as the layers beside it do (the caller's gated radius: the
+            // travel's companion, standing down once the library seats, where the
+            // ground's own cover stands at its full alpha over everything). The dock
+            // wears no blur of its own past that: the seated library's blur of the dock
+            // is the ground's, struck into the plate from the dock's own recorded layer
+            // (below), so a second blur here would double it. 27.b.8.7.35 struck the
+            // dock over the ground with a blur of its own for as long as the library
+            // stood; 27.b.8.7.37 strikes that crossing back — the Duo keeps the dock
+            // under its library, seen through the frost.
+            if (liveBlurRadius != null) {
+                val radius = liveBlurRadius()
                 renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Decal) else null
             }
-        }.then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
+        }.layerBackdrop(dockBackdrop).then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
             effects = { folioGlassEffects(if (geometry.horizontalDock) glassRecipe.blurDp else FOLIO_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { rimHighlight },
             shadow = null,

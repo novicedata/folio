@@ -403,6 +403,9 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
         val latestCarryFinish by rememberUpdatedState(onCarryFinish)
         val latestHomeOrigin by rememberUpdatedState(homeRootOnScreen)
         val latestActions by rememberUpdatedState(onActions)
+        // The grid-level hold below outlives any one composition of this folder, so it
+        // reads the standing's apps through this, never a captured list (27.b.8.7.37).
+        val latestApps by rememberUpdatedState(apps)
         // One owner for a hold on a tile (iOS's arbitration): the drag detector below picks the app
         // up, movement makes it a carry, and only a further still hold brings the menu — fired by
         // this timer, never by a second long-press detector racing the first. Once the menu has
@@ -436,6 +439,21 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
         val childBounds = remember { mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         val carryDrag = if (onCarryStart != null) drag else null
+        // The grid's state and its place in the window, kept at the folder's level since
+        // 27.b.8.7.37: the folder's hold is struck by one detector on the grid itself (see
+        // the grid below), which hits a press against the grid's visible items and reads
+        // a tile's window bounds from the grid's own layout — the grid's place plus the
+        // item's offset in it — instead of any tile's own record, so no tile's life or
+        // death stands in the gesture's path. The tiles' own bounds record (childBounds
+        // above) stands as the fallback for an item the layout has not placed.
+        val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+        var gridPosition by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        fun folderItemBounds(app: AppEntry): androidx.compose.ui.geometry.Rect? =
+            gridState.layoutInfo.visibleItemsInfo.firstOrNull { (it.key as? String) == app.id }?.let { info ->
+                androidx.compose.ui.geometry.Rect(
+                    gridPosition + androidx.compose.ui.geometry.Offset(info.offset.x.toFloat(), info.offset.y.toFloat()),
+                    androidx.compose.ui.geometry.Size(info.size.width.toFloat(), info.size.height.toFloat()))
+            } ?: childBounds[app.id]
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value * fade.value * carryFade }.background(FolderBackdrop.scrim(solidGlass)).clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onDismiss)
             .testTag("category-folder-scrim"))
         FoldAvoidingBox(Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing).padding(FolioSpace.XXL.dp)) {
@@ -450,13 +468,99 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                     Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = FolioSpace.SMALL.dp, bottom = FolioSpace.MEDIUM.dp))
                     // Lazy, so a category with dozens of apps only builds the rows on screen as it opens.
-                    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                         androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
                         Modifier.fillMaxWidth().heightIn(max = availableHeight - 64.dp).clip(RoundedCornerShape(36.dp))
                             .background(FolioColors.SheetSurface.copy(alpha = .96f)).border(FolioGlass.edge, RoundedCornerShape(36.dp))
-                            .onGloballyPositioned { cardBounds = it.boundsInWindow() }
+                            .onGloballyPositioned { cardBounds = it.boundsInWindow(); gridPosition = it.positionInWindow() }
                             .pointerInput(Unit) { detectTapGestures() }
+                            .then(if (carryDrag != null) Modifier.pointerInput(Unit) {
+                                // The folder's hold, struck at the grid's level (27.b.8.7.37):
+                                // one detector for the whole grid, hitting each press against
+                                // the grid's visible items — where until this build every tile
+                                // carried its own detector, and a tile struck again or struck
+                                // off mid-wait (the grid re-laying a row, say) tore the wait's
+                                // coroutine down with it, silently: the press greyed, nothing
+                                // picked up, and the FolioDrag log stood empty, because the
+                                // wait's end was struck only where the wait returned. The
+                                // wait itself is the library's window-coordinate timer, word
+                                // for word; the grid is not locked while it stands, and locks
+                                // at the pick-up, inside onDragStart below.
+                                detectFolderDragAfterLongPress(
+                                    gridState = gridState,
+                                    gridWindowPosition = { gridPosition },
+                                    appAt = { index -> latestApps.getOrNull(index) },
+                                    onDragStart = { app ->
+                                        gridScrollLock = true; draggingAppId = app.id; dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                                        dragStart = folderItemBounds(app)?.center ?: androidx.compose.ui.geometry.Offset.Zero
+                                        // The menu's one chance: a further still hold after the pickup.
+                                        // Any movement cancels the timer before it can fire.
+                                        menuFired[0] = false; menuJob?.cancel()
+                                        menuJob = gestureScope.launch {
+                                            kotlinx.coroutines.delay(LIBRARY_MENU_HOLD_MS)
+                                            if (draggingAppId == app.id && !carrying && !menuFired[0] &&
+                                                dragOffset == androidx.compose.ui.geometry.Offset.Zero) {
+                                                menuFired[0] = true
+                                                // The menu lifts the app's icon where it stands, from
+                                                // IconBounds — a map only Home's tiles record in, so a
+                                                // folder app was lifted at its Home tile's place, or at
+                                                // the map's fallback near the top of the screen. Record
+                                                // this tile's bounds: toHome puts them in Home's root
+                                                // coordinates, and the root's own place in its window
+                                                // is the last shift into the map's coordinates.
+                                                folderItemBounds(app)?.let { cell ->
+                                                    val dragState = carryDrag
+                                                    val shift = if (dragState == null) androidx.compose.ui.geometry.Offset.Zero
+                                                        else dragState.landing.rootInWindow
+                                                    IconBounds.update(app.id, androidx.compose.ui.geometry.Rect(
+                                                        toHome(cell.topLeft) + shift, cell.size).toAndroidBounds())
+                                                }
+                                                latestActions(app)
+                                            }
+                                        } },
+                                    onDragEnd = {
+                                        gridScrollLock = false
+                                        menuJob?.cancel()
+                                        val wasCarrying = carrying
+                                        if (wasCarrying) { carryHandled[0] = true; latestCarryFinish(false) }
+                                        draggingAppId = null; dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                                    },
+                                    onDragCancel = { app ->
+                                        gridScrollLock = false
+                                        menuJob?.cancel()
+                                        if (carrying) { if (!carryHandled[0]) { carryHandled[0] = true; latestCarryFinish(true) } }
+                                        else if (draggingAppId == app.id) {
+                                            draggingAppId = null; dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                                        }
+                                    },
+                                ) { app, change, amount ->
+                                    change.consume()
+                                    // The menu fired and owns this hold now: swallow the movement.
+                                    if (menuFired[0]) return@detectFolderDragAfterLongPress
+                                    menuJob?.cancel()
+                                    dragOffset += amount
+                                    val anchor = folderItemBounds(app) ?: return@detectFolderDragAfterLongPress
+                                    val point = dragStart + dragOffset
+                                    if (carrying) { carryDrag.pointer = toHome(point); return@detectFolderDragAfterLongPress }
+                                    val carry = latestCarryStart
+                                    if (carry != null && cardBounds != androidx.compose.ui.geometry.Rect.Zero && !cardBounds.contains(point)) {
+                                        // Over the edge: hand the drag to Home, which draws the icon
+                                        // under the finger. The scope tells Home this one came from
+                                        // the folder, so the library overlay fades instead of closing.
+                                        val root = toHome(point)
+                                        val chip = toHome(anchor.topLeft)
+                                        carryDrag.source = DragRegion(DropTarget.Library(app.id),
+                                            androidx.compose.ui.geometry.Rect(chip, anchor.size),
+                                            app.id, page, scope = LIBRARY_CATEGORY_SCOPE)
+                                        carryDrag.origin = root; carryDrag.pointer = root
+                                        carryDrag.originPage = page; carryDrag.moved = true
+                                        carrying = true
+                                        haptic.perform(FolioHaptic.Step)
+                                        carry(app)
+                                        return@detectFolderDragAfterLongPress
+                                    }
+                                }
+                            } else Modifier)
                             .edgeFade(gridState).testTag("category-folder"),
                         state = gridState, userScrollEnabled = !gridScrollLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
                         verticalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
@@ -464,86 +568,6 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                             val app = apps[index]
                             Column(Modifier
                                 .onGloballyPositioned { childBounds[app.id] = it.boundsInWindow() }
-                                .then(if (carryDrag != null) Modifier.pointerInput(app.id) {
-                                    // Holding still is the menu (combinedClickable below, as always);
-                                    // holding and moving picks the app up, and past the card's edge
-                                    // Home's drag takes it over — FolderPanel's gesture, minus the
-                                    // reordering a category's sorted grid has no use for. The wait
-                                    // is the library's window-coordinate timer (27.b.8.7.35, see
-                                    // the detector below): the grid is not locked while it
-                                    // stands, and locks only at the pick-up, for the carry.
-                                    detectFolderDragAfterLongPress(
-                                        windowOffset = { childBounds[app.id]?.topLeft ?: androidx.compose.ui.geometry.Offset.Zero },
-                                        onDragStart = { gridScrollLock = true; draggingAppId = app.id; dragOffset = androidx.compose.ui.geometry.Offset.Zero
-                                            dragStart = childBounds[app.id]?.center ?: androidx.compose.ui.geometry.Offset.Zero
-                                            // The menu's one chance: a further still hold after the pickup.
-                                            // Any movement cancels the timer before it can fire.
-                                            menuFired[0] = false; menuJob?.cancel()
-                                            menuJob = gestureScope.launch {
-                                                kotlinx.coroutines.delay(LIBRARY_MENU_HOLD_MS)
-                                                if (draggingAppId == app.id && !carrying && !menuFired[0] &&
-                                                    dragOffset == androidx.compose.ui.geometry.Offset.Zero) {
-                                                    menuFired[0] = true
-                                                    // The menu lifts the app's icon where it stands, from
-                                                    // IconBounds — a map only Home's tiles record in, so a
-                                                    // folder app was lifted at its Home tile's place, or at
-                                                    // the map's fallback near the top of the screen. Record
-                                                    // this tile's bounds: toHome puts them in Home's root
-                                                    // coordinates, and the root's own place in its window
-                                                    // is the last shift into the map's coordinates.
-                                                    childBounds[app.id]?.let { cell ->
-                                                        val dragState = carryDrag
-                                                        val shift = if (dragState == null) androidx.compose.ui.geometry.Offset.Zero
-                                                            else dragState.landing.rootInWindow
-                                                        IconBounds.update(app.id, androidx.compose.ui.geometry.Rect(
-                                                            toHome(cell.topLeft) + shift, cell.size).toAndroidBounds())
-                                                    }
-                                                    latestActions(app)
-                                                }
-                                            } },
-                                        onDragEnd = {
-                                            gridScrollLock = false
-                                            menuJob?.cancel()
-                                            val wasCarrying = carrying
-                                            if (wasCarrying) { carryHandled[0] = true; latestCarryFinish(false) }
-                                            draggingAppId = null; dragOffset = androidx.compose.ui.geometry.Offset.Zero
-                                        },
-                                        onDragCancel = {
-                                            gridScrollLock = false
-                                            menuJob?.cancel()
-                                            if (carrying) { if (!carryHandled[0]) { carryHandled[0] = true; latestCarryFinish(true) } }
-                                            else if (draggingAppId == app.id) {
-                                                draggingAppId = null; dragOffset = androidx.compose.ui.geometry.Offset.Zero
-                                            }
-                                        },
-                                    ) { change, amount ->
-                                        change.consume()
-                                        // The menu fired and owns this hold now: swallow the movement.
-                                        if (menuFired[0]) return@detectFolderDragAfterLongPress
-                                        menuJob?.cancel()
-                                        dragOffset += amount
-                                        val anchor = childBounds[app.id] ?: return@detectFolderDragAfterLongPress
-                                        val point = dragStart + dragOffset
-                                        if (carrying) { carryDrag.pointer = toHome(point); return@detectFolderDragAfterLongPress }
-                                        val carry = latestCarryStart
-                                        if (carry != null && cardBounds != androidx.compose.ui.geometry.Rect.Zero && !cardBounds.contains(point)) {
-                                            // Over the edge: hand the drag to Home, which draws the icon
-                                            // under the finger. The scope tells Home this one came from
-                                            // the folder, so the library overlay fades instead of closing.
-                                            val root = toHome(point)
-                                            val chip = toHome(anchor.topLeft)
-                                            carryDrag.source = DragRegion(DropTarget.Library(app.id),
-                                                androidx.compose.ui.geometry.Rect(chip, anchor.size),
-                                                app.id, page, scope = LIBRARY_CATEGORY_SCOPE)
-                                            carryDrag.origin = root; carryDrag.pointer = root
-                                            carryDrag.originPage = page; carryDrag.moved = true
-                                            carrying = true
-                                            haptic.perform(FolioHaptic.Step)
-                                            carry(app)
-                                            return@detectFolderDragAfterLongPress
-                                        }
-                                    }
-                                } else Modifier)
                                 .graphicsLayer {
                                     if (draggingAppId == app.id && !carrying) {
                                         val cell = childBounds[app.id]?.center ?: dragStart
@@ -580,40 +604,78 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
 }
 
 /**
- * The open category's own drag-after-hold detector: the stock detectDragGesturesAfterLongPress
- * it first replaced read the grid scroller's Main-pass claim on a drifting finger as a
- * cancellation, and the geometric wait that replaced it (27.b.8.7.33) read the drift against
- * the tile, so the grid's own motion under the finger cancelled holds the finger never moved
- * in — the library columns' disease in its second host (the audit's H2 family), twice over.
- * The wait is the library's window-coordinate timer now (27.b.8.7.35,
- * [awaitWindowHoldOrCancellation]): the tile's place in the window comes from [windowOffset]
- * — the caller's own bounds record — the radius is the fixed 30 dp, and nothing is locked
- * while the wait stands; the caller locks its grid at the pick-up, inside [onDragStart],
- * and clears it in [onDragEnd] / [onDragCancel]. Past the wait the contract is the stock
- * detector's own: the pick-up fires [onDragStart], each move hands its delta to [onDrag]
- * (which consumes the change, as it always did), an unconsumed release ends the drag, a
- * consumed one — or a second pointer, or the change gone — cancels it, and a wait that
- * cancels fires nothing at all.
+ * The open category's own drag-after-hold detector, struck at the folder grid's level since
+ * 27.b.8.7.37: one detector on the grid itself, hitting each press against the grid's
+ * visible items. It stood on every tile before, and a tile struck again or struck off
+ * mid-wait — the grid re-laying a row under the resting finger, an item leaving the
+ * composition — tore the wait's coroutine down with the tile's node, silently: the wait's
+ * end was struck only where the wait returned, so a cancelled wait left no line at all,
+ * which is what the last build's empty FolioDrag log was made of (drag-diagnosis-4). At
+ * the grid's level no tile's life stands in the gesture's path: the press is hit against
+ * [gridState]'s layout, the wait runs, and the pick-up is struck again where the finger
+ * rests, exactly as the library root's arbiter strikes it.
+ *
+ * The wait is the library's window-coordinate timer (27.b.8.7.35,
+ * [awaitWindowHoldOrCancellation]): a change's place in the window is its grid place plus
+ * [gridWindowPosition], the radius is the fixed 30 dp, and nothing is locked while the
+ * wait stands; the caller locks its grid at the pick-up, inside [onDragStart], and clears
+ * it in [onDragEnd] / [onDragCancel]. Past the wait the contract is the stock detector's
+ * own: the pick-up fires [onDragStart] with the app struck at the rest, each move hands
+ * its delta to [onDrag] (which consumes the change, as it always did), an unconsumed
+ * release ends the drag, a consumed one — or a second pointer, or the change gone —
+ * cancels it, and a wait that cancels fires nothing at all.
+ *
+ * TEMPORARY (27.b.8.7.37): every path through here leaves a FolioDrag line — the press's
+ * entry and what it struck, the wait's beginning, and its end struck in a finally when
+ * cancellation tears it — so no press can die in silence again (see FolioRec.kt).
  */
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectFolderDragAfterLongPress(
-    windowOffset: () -> androidx.compose.ui.geometry.Offset,
-    onDragStart: () -> Unit,
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    gridWindowPosition: () -> androidx.compose.ui.geometry.Offset,
+    appAt: (Int) -> AppEntry?,
+    onDragStart: (AppEntry) -> Unit,
     onDragEnd: () -> Unit,
-    onDragCancel: () -> Unit,
-    onDrag: (change: androidx.compose.ui.input.pointer.PointerInputChange,
+    onDragCancel: (AppEntry) -> Unit,
+    onDrag: (app: AppEntry, change: androidx.compose.ui.input.pointer.PointerInputChange,
         dragAmount: androidx.compose.ui.geometry.Offset) -> Unit,
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false,
             pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-        val wait = awaitWindowHoldOrCancellation(down) { it + windowOffset() }
+        fun itemAt(point: androidx.compose.ui.geometry.Offset) =
+            gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                point.x >= info.offset.x && point.x < info.offset.x + info.size.width &&
+                    point.y >= info.offset.y && point.y < info.offset.y + info.size.height
+            }
+        val downInfo = itemAt(down.position)
+        val downApp = downInfo?.let { appAt(it.index) }
+        logFolioDragFolderDown(downApp?.id, downInfo != null)
+        if (downApp == null) return@awaitEachGesture
+        logFolioDragWaitBegin("folder")
+        var waitEnded = false
+        val wait = try {
+            val struck = awaitWindowHoldOrCancellation(down) { it + gridWindowPosition() }
+            waitEnded = true
+            struck
+        } finally {
+            if (!waitEnded) logFolioDragWaitCancelled("folder")
+        }
         val held = wait.held
         if (held == null) {
             logFolioDragWaitEnd("folder", "CANCEL", wait.reason, wait.maxDriftDp, wait.atMs)
             return@awaitEachGesture
         }
+        // The pick-up is struck where the finger rests at the timeout, as the library
+        // root strikes it: a hold that drifted onto a neighbour — or onto a gap — picks
+        // nothing up, never the tile the finger left.
+        val restApp = itemAt(held.position)?.let { appAt(it.index) }
+        if (restApp == null || restApp.id != downApp.id) {
+            logFolioDragWaitEnd("folder", "CANCEL", "REHIT_MISS", wait.maxDriftDp, wait.atMs)
+            return@awaitEachGesture
+        }
+        val app = restApp
         logFolioDragWaitEnd("folder", "PICKUP", wait.reason, wait.maxDriftDp, wait.atMs)
-        onDragStart()
+        onDragStart(app)
         var previous = held.position
         var ended = false
         try {
@@ -622,21 +684,21 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectFo
                 val change = event.changes.firstOrNull { it.id == down.id }
                 when {
                     change == null || event.changes.any { it.id != down.id && it.pressed } -> {
-                        onDragCancel(); ended = true
+                        onDragCancel(app); ended = true
                     }
                     !change.pressed -> {
-                        if (change.isConsumed) onDragCancel() else onDragEnd()
+                        if (change.isConsumed) onDragCancel(app) else onDragEnd()
                         ended = true
                     }
                     else -> {
                         val amount = change.position - previous
                         previous = change.position
-                        if (amount != androidx.compose.ui.geometry.Offset.Zero) onDrag(change, amount)
+                        if (amount != androidx.compose.ui.geometry.Offset.Zero) onDrag(app, change, amount)
                     }
                 }
             }
         } catch (cancel: kotlinx.coroutines.CancellationException) {
-            onDragCancel()
+            onDragCancel(app)
             throw cancel
         }
     }

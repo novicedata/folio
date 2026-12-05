@@ -273,6 +273,27 @@ internal fun logFolioDragWaitEnd(tag: String, result: String, reason: String, ma
         "maxDriftDp=${"%.1f".format(java.util.Locale.US, maxDriftDp)} atMs=$atMs")
 }
 
+/** TEMPORARY (27.b.8.7.37): a hold wait's entry — the down it began on, so a wait that never
+ *  ends still has a beginning in the log (see FolioRec.kt for the counters' story). The line
+ *  is developer log text, struck where the wait is struck and shown to no one: english-only. */
+internal fun logFolioDragWaitBegin(tag: String) { // english-only
+    android.util.Log.i("FolioDrag", "WAIT_BEGIN tag=$tag")
+}
+
+/** TEMPORARY (27.b.8.7.37): a hold wait torn by its coroutine's cancellation — the end the
+ *  wait itself could never strike, struck by the waiter's finally instead, so no press can
+ *  die in silence (see FolioRec.kt for the counters' story). Developer log text: english-only. */
+internal fun logFolioDragWaitCancelled(tag: String) { // english-only
+    android.util.Log.i("FolioDrag", "WAIT_CANCELLED tag=$tag")
+}
+
+/** TEMPORARY (27.b.8.7.37): a folder press's entry — the down the grid-level detector
+ *  received and the tile it struck there, or the miss that ended the press before any wait
+ *  stood (see FolioRec.kt for the counters' story). Developer log text: english-only. */
+internal fun logFolioDragFolderDown(appId: String?, hit: Boolean) { // english-only
+    android.util.Log.i("FolioDrag", "DOWN tag=folder hit=$hit app=$appId")
+}
+
 /** A library hold's cancelling radius (27.b.8.7.35): a fixed 30 dp of the finger's travel in
  *  window coordinates. Deliberately generous and deliberately a constant, not a knob: the
  *  radius is no longer what a hold's success turns on — the window measure is — and the
@@ -390,7 +411,21 @@ internal fun Modifier.homeDragInput(
                 // drifted onto a neighbour picks the neighbour up, or nothing — never
                 // the tile the finger left — and a rest that finds nothing movable, or
                 // a different target, ends the hold and says so (REHIT_MISS).
-                val wait = awaitWindowHoldOrCancellation(down) { it + drag.rootOrigin }
+                // TEMPORARY (27.b.8.7.37): the wait's entry is struck, and its end is
+                // struck in a finally, so a wait torn by cancellation — the arbiter's
+                // coroutine dying with its node, say — leaves a line too instead of the
+                // silence the last build's empty FolioDrag log was made of. The verdict
+                // lines below stand as they were; the finally only adds the cancelled
+                // end the wait itself could never reach.
+                logFolioDragWaitBegin("library")
+                var waitEnded = false
+                val wait = try {
+                    val struck = awaitWindowHoldOrCancellation(down) { it + drag.rootOrigin }
+                    waitEnded = true
+                    struck
+                } finally {
+                    if (!waitEnded) logFolioDragWaitCancelled("library")
+                }
                 val held = wait.held
                 if (held == null) {
                     logFolioDragWaitEnd("library", "CANCEL", wait.reason, wait.maxDriftDp, wait.atMs)

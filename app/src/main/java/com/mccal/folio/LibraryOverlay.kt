@@ -115,6 +115,12 @@ internal fun LibraryOverlay(
     bottomSpace: Dp,
     screenCenterShift: Dp,
     homeBackdrop: Backdrop,
+    /** Home's backdrop with the dock's own layer laid over it (27.b.8.7.37): what the
+     *  library's ground — the frost plate — samples, so the dock, which stands under the
+     *  ground again, shows through its frost blurred by the ground's own field, the way
+     *  the Duo keeps it. Home's backdrop itself is untouched, so the elements that sample
+     *  it directly never refract the dock and the dock can never feed back on itself. */
+    groundBackdrop: Backdrop,
     entryProgressNow: (Float) -> Float,
     density: Density,
     launcherActivity: MainActivity
@@ -122,9 +128,11 @@ internal fun LibraryOverlay(
     // The App Library over Home (overlay stage 2, every posture): it covers Home's pages and
     // the page controls — nothing of the pages stays sharp above the blur, and the status
     // capsule can no longer collide with the library the way the centred page did. The dock
-    // is composed after it since 27.b.8.7.35 and stands over its ground, blurred by its own
-    // layer, the way the Duo's dock stands over its library; the status capsule floats
-    // above both.
+    // stands under this ground, as it did before 27.b.8.7.35's crossing was struck back in
+    // 27.b.8.7.37: on the Duo the dock is under the library, seen through its frost — so
+    // the ground's plate samples the dock's own layer too (the groundBackdrop above), and
+    // the dock shows through the blur instead of standing over it; the status capsule
+    // floats above both.
     // Home itself blurs, live: every layer under the library blurs its own rendering at the
     // panel blur (LauncherScreen's live blur), and the ground over it is a frost tint only
     // (27.b.8.6.7). The library's own elements — its search pill and category cards —
@@ -282,6 +290,11 @@ internal fun LibraryOverlay(
         // runtime without render effects there is nothing to bake with, and the recording
         // is the plain drawing, as it was.
         val plateBakeLayer = rememberGraphicsLayer()
+        // The plate's screen layer (27.b.8.7.37): the plate's node strikes the field into
+        // it under the same gate as the sampling recording, and composites it on every
+        // other frame — the screen's own draw of the field blur no longer runs per frame
+        // (see FrostPlateNode).
+        val plateScreenLayer = rememberGraphicsLayer()
         val libraryFrostPlate = rememberFrostPlateBackdrop(onDraw = plateBake@{
             if (!isRenderEffectSupported()) { drawContent(); return@plateBake }
             val layerWidth = size.width.roundToInt()
@@ -398,10 +411,19 @@ internal fun LibraryOverlay(
             // not a surface. On a runtime without render effects there is no struck field
             // to record, and the plate draws nothing — the elements fall back to their flat
             // fills there, as they always have, and never sample it.
+            // What the plate samples is the ground's backdrop (27.b.8.7.37): Home's field
+            // with the dock's own layer over it, so the dock standing under the ground
+            // shows through this frost — and since this build the plate's node strikes
+            // that drawing into its own screen layer under the recording's gate and only
+            // composites it afterwards: the FolioRec counters cleared every layer's
+            // recording through a settled scroll, yet the trace's per-frame full-window
+            // work stood — it was this backdrop draw itself, running the field blur live
+            // on every frame the scrolling body redrew, outside the gate. The drawing
+            // below is now the node's recorded content, not its per-frame work.
             Box(Modifier.fillMaxSize()
                 .graphicsLayer { alpha = entryProgressNow(110.dp.toPx()) }
-                .frostPlate(libraryFrostPlate, plateRecordKey)
-                .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop,
+                .frostPlate(libraryFrostPlate, plateRecordKey, plateScreenLayer)
+                .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(groundBackdrop,
                     shape = { androidx.compose.ui.graphics.RectangleShape },
                     effects = { val radius = libraryFieldBlurRadius(); if (radius > .5f) blur(radius) },
                     highlight = { com.kyant.backdrop.highlight.Highlight(width = .5.dp, blurRadius = .5.dp, alpha = 0f,
@@ -589,14 +611,16 @@ private fun rememberFrostPlateBackdrop(onDraw: ContentDrawScope.() -> Unit): Fro
 }
 
 /** Stands the plate's recording node on a box (see [FrostPlateNode]). */
-private fun Modifier.frostPlate(backdrop: FrostPlateBackdrop, recordKey: () -> PlateRecordKey): Modifier =
-    this then FrostPlateElement(backdrop, recordKey)
+private fun Modifier.frostPlate(backdrop: FrostPlateBackdrop, recordKey: () -> PlateRecordKey,
+    screenLayer: GraphicsLayer): Modifier =
+    this then FrostPlateElement(backdrop, recordKey, screenLayer)
 
 private class FrostPlateElement(
     val backdrop: FrostPlateBackdrop,
     val recordKey: () -> PlateRecordKey,
+    val screenLayer: GraphicsLayer,
 ) : ModifierNodeElement<FrostPlateNode>() {
-    override fun create(): FrostPlateNode = FrostPlateNode(backdrop, recordKey)
+    override fun create(): FrostPlateNode = FrostPlateNode(backdrop, recordKey, screenLayer)
 
     override fun update(node: FrostPlateNode) {
         if (node.backdrop != backdrop) {
@@ -604,6 +628,7 @@ private class FrostPlateElement(
             node.backdrop = backdrop
         }
         node.recordKey = recordKey
+        node.screenLayer = screenLayer
         node.invalidateDraw()
     }
 
@@ -617,55 +642,86 @@ private class FrostPlateElement(
         if (other !is FrostPlateElement) return false
         if (backdrop != other.backdrop) return false
         if (recordKey != other.recordKey) return false
+        if (screenLayer != other.screenLayer) return false
         return true
     }
 
     override fun hashCode(): Int {
         var result = backdrop.hashCode()
         result = 31 * result + recordKey.hashCode()
+        result = 31 * result + screenLayer.hashCode()
         return result
     }
 }
 
 /**
- * The plate's recording node: the content goes to the screen on every draw, exactly as the
- * library's layer node draws it, and the recording is struck afterwards — but only when the
- * recording's key or the plate's size has moved since the last strike. The library's node
- * records unconditionally, and through a settled scroll its draws kept coming (the pass-five
- * trace's recording frames), each re-striking the whole window's field and its bake and
- * uploading the texture anew beside the screen's own frame: the recording, not the drawing,
- * was the scroll's fixed floor. Gated, the entry's ramp still re-strikes every frame — the
- * key rides the entry's progress — and the settled scroll strikes none.
+ * The plate's recording node: the recording is struck only when the recording's key or the
+ * plate's size has moved since the last strike. The library's node records unconditionally,
+ * and through a settled scroll its draws kept coming (the pass-five trace's recording
+ * frames), each re-striking the whole window's field and its bake and uploading the texture
+ * anew beside the screen's own frame. Gated, the entry's ramp still re-strikes every
+ * frame — the key rides the entry's progress — and the settled scroll strikes none.
+ *
+ * Since 27.b.8.7.37 the screen's own drawing stands under the same gate. The FolioRec
+ * counters cleared every layer's recording through a settled scroll, yet the traces kept a
+ * per-frame full-window cost: it was the plate box's backdrop draw itself — the field blur
+ * struck live on every frame the scrolling body redrew, outside any gate, because a
+ * backdrop draw runs whenever its node draws. So on a strike the content is recorded into
+ * the plate's own screen layer first, and every other draw only composites that layer:
+ * the scrolling body's redraws reach this node and cost a layer composite, nothing more.
+ * The layer is the plate's own, struck at the plate's size, so the body's redraws can
+ * never invalidate it — only the key or the size can. On a runtime without render effects
+ * there is no struck field to freeze, and the node draws its (empty) content as it always
+ * did, the recording behind the same gate.
  */
 private class FrostPlateNode(
     var backdrop: FrostPlateBackdrop,
     var recordKey: () -> PlateRecordKey,
+    var screenLayer: GraphicsLayer,
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
     private var lastKey: PlateRecordKey? = null
     private var lastSize: IntSize = IntSize.Zero
 
     override fun ContentDrawScope.draw() {
-        drawContent()
+        // TEMPORARY (27.b.8.7.37): every draw of this node, struck or composited, for the
+        // FolioRec lines — plateDraw against plate is the freeze's own evidence.
+        FolioRecCounters.notePlateDraw()
         val key = recordKey()
         val sizeNow = size.toIntSize()
-        if (key != lastKey || sizeNow != lastSize) {
-            // TEMPORARY (27.b.8.7.35): the plate's own count for the FolioRec lines, with
-            // the key fields that moved (see FolioRec.kt).
-            FolioRecCounters.notePlate(plateKeyChanges(lastKey, key, sizeNow != lastSize))
-            val layer = backdrop.graphicsLayer
-            val nodeDensity = backdrop.density
-            layer.record(sizeNow) {
-                val previousDensity = drawContext.density
-                drawContext.density = nodeDensity
-                try {
-                    backdrop.onDraw(this@draw)
-                } finally {
-                    drawContext.density = previousDensity
-                }
-            }
-            lastKey = key
-            lastSize = sizeNow
+        val moved = key != lastKey || sizeNow != lastSize
+        if (!isRenderEffectSupported()) {
+            drawContent()
+            if (moved) strikeRecording(key, sizeNow)
+            return
         }
+        if (moved) {
+            // The screen's strike: the content — the ground backdrop's draw behind this
+            // node — recorded into the plate's screen layer at the plate's size.
+            screenLayer.record(sizeNow) { this@draw.drawContent() }
+            strikeRecording(key, sizeNow)
+        }
+        drawLayer(screenLayer)
+    }
+
+    /** The sampling recording the category boxes read, struck as it always was: the
+     *  backdrop's own draw (the bake) at the standing's density, behind the key's gate. */
+    private fun ContentDrawScope.strikeRecording(key: PlateRecordKey, sizeNow: IntSize) {
+        // TEMPORARY (27.b.8.7.35): the plate's own count for the FolioRec lines, with
+        // the key fields that moved (see FolioRec.kt).
+        FolioRecCounters.notePlate(plateKeyChanges(lastKey, key, sizeNow != lastSize))
+        val layer = backdrop.graphicsLayer
+        val nodeDensity = backdrop.density
+        layer.record(sizeNow) {
+            val previousDensity = drawContext.density
+            drawContext.density = nodeDensity
+            try {
+                backdrop.onDraw(this@strikeRecording)
+            } finally {
+                drawContext.density = previousDensity
+            }
+        }
+        lastKey = key
+        lastSize = sizeNow
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {

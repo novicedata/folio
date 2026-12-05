@@ -29,6 +29,13 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
  * overlay's reading of the inputs at that moment (the pager's page and travel, the
  * posture, the wallpaper copy's revision, the entry's progress), so what re-arms a
  * recording can be read off the device instead of guessed at.
+ *
+ * Two more counters ride along since 27.b.8.7.37: the dock's own layer (which the
+ * library's ground samples since that build, so its recordings are the ground's business
+ * too), counted the same way, and the frost plate's screen draws — every draw of the
+ * plate's node, struck or composited — so the plate's freeze can be read off the same
+ * line: plateDraw against plate separates "the node still draws" from "the node still
+ * re-strikes the whole window's field".
  */
 internal object FolioRecCounters {
     /** The library overlay's reading of the standing inputs, set while the library stands. */
@@ -45,6 +52,10 @@ internal object FolioRecCounters {
     private val pager = Counter()
     private val plate = Counter()
     private val body = Counter()
+    private val dock = Counter()
+    /** The plate node's draws, struck or composited alike (27.b.8.7.37): a plain count,
+     *  never an ARM — a draw is not a recording. */
+    private val plateDraw = Counter()
 
     private val armEvents = ArrayDeque<String>()
 
@@ -65,6 +76,10 @@ internal object FolioRecCounters {
     fun noteWallpaper() = note(wallpaper, "wallpaper", "")
     fun notePager() = note(pager, "pager", "")
     fun noteBody() = note(body, "body", "")
+    fun noteDock() = note(dock, "dock", "")
+
+    /** One draw of the frost plate's node (27.b.8.7.37): counted, never armed on. */
+    fun notePlateDraw() { plateDraw.count++; plateDraw.lastMs = SystemClock.uptimeMillis() }
 
     /** [changed] names the plate key's fields that moved (see plateKeyChanges), or "size". */
     fun notePlate(changed: String) =
@@ -76,6 +91,8 @@ internal object FolioRecCounters {
         pager.flushedCount = pager.count
         plate.flushedCount = plate.count
         body.flushedCount = body.count
+        dock.flushedCount = dock.count
+        plateDraw.flushedCount = plateDraw.count
         Log.i(TAG, "LIBRARY STANDS open=$open pulling=$pulling")
     }
 
@@ -88,7 +105,8 @@ internal object FolioRecCounters {
         }
         val probe = try { inputProbe?.invoke() ?: "no probe" } catch (t: Throwable) { "probe failed" }
         Log.i(TAG, "SUMMARY wallpaper=${delta(wallpaper)} pager=${delta(pager)} " +
-            "plate=${delta(plate)} body=${delta(body)} | $probe")
+            "plate=${delta(plate)} plateDraw=${delta(plateDraw)} body=${delta(body)} " +
+            "dock=${delta(dock)} | $probe")
         val events = synchronized(armEvents) { val copy = armEvents.toList(); armEvents.clear(); copy }
         events.forEach { Log.i(TAG, it) }
     }
@@ -110,3 +128,7 @@ internal val FolioRecPagerOnDraw: ContentDrawScope.() -> Unit =
 /** The library body's record hook (27.b.8.7.35): see [FolioRecWallpaperOnDraw]. */
 internal val FolioRecBodyOnDraw: ContentDrawScope.() -> Unit =
     { FolioRecCounters.noteBody(); drawContent() }
+
+/** The dock layer's record hook (27.b.8.7.37): see [FolioRecWallpaperOnDraw]. */
+internal val FolioRecDockOnDraw: ContentDrawScope.() -> Unit =
+    { FolioRecCounters.noteDock(); drawContent() }
