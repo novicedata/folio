@@ -462,10 +462,11 @@ internal fun LibraryOverlay(
             val libraryWidePosture = geometry.expanded || geometry.splitColumns
             AppLibrary(state, libraryQuery, onLibraryQueryChange, onLaunch, model::setPinned,
                 onActions = onActions, modifier = (if (geometry.expanded)
-                    // Unfolded, the body keeps to a column on the right half of the screen: the
-                    // blur ground still covers the whole window, only the content gathers right.
+                    // Unfolded, the body keeps to a column on the right of the screen: the blur
+                    // ground still covers the whole window, only the content gathers right. Its
+                    // width is the Duo's struck column, set at the end of the chain below like
+                    // the other postures' — no longer a share of the window (27.b.8.7.46).
                     Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-                        .fillMaxWidth(EXPANDED_LIBRARY_COLUMN_FRACTION)
                     else if (geometry.splitColumns) Modifier.fillMaxSize()
                     // Portrait: the body gathers in the middle (its width is set at the end of
                     // the chain, inside the edge margins), centered in the container above —
@@ -509,8 +510,9 @@ internal fun LibraryOverlay(
                     // wide as Home's four app columns (four column pitches). The search field,
                     // the category cards and the A–Z list all live in this one body, so they
                     // narrow together and the blur stands empty on both sides.
-                    .then(if (libraryCoverPosture) Modifier.width(337.dp) // the Duo's cover column: 337 pt, a fixed measure
-                        else if (!geometry.expanded && !geometry.splitColumns)
+                    .then(if (libraryCoverPosture) Modifier.width(333.2.dp) // the Duo's cover column, restruck by the slot sweep (27.b.8.7.46): 333.2 pt, a fixed measure
+                        else if (geometry.expanded) Modifier.width(334.1.dp) // the Duo's unfolded column, the same sweep: 334.1 pt, a fixed measure
+                        else if (!geometry.splitColumns)
                         Modifier.width((4f * geometry.cellWidth).dp) else Modifier),
                 // Its tiles register against the Home page underneath, the page a drag out of the
                 // library lands on when the overlay closes — the last Home page, never the

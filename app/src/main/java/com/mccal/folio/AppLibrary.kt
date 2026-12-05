@@ -269,10 +269,11 @@ internal fun AppLibrary(
             }
             if (editing) IosSearchField(query, onQuery, stringResource(R.string.search_apps), Modifier.padding(vertical = FolioSpace.MEDIUM.dp),
                 fieldModifier = Modifier.testTag("pin-search"), ink = ink)
-            else Row(verticalAlignment = Alignment.CenterVertically) {
+            else Row(Modifier.then(if (overlay) Modifier.width(boxSpec.pillWidth) else Modifier), verticalAlignment = Alignment.CenterVertically) {
                 IosSearchField(query, onQuery, stringResource(R.string.app_library), Modifier.weight(1f).padding(vertical = FolioSpace.MEDIUM.dp),
                     backdrop = pillBackdrop,
                     backdropBlurRadius = if (overlay) backdropBlurRadius else null,
+                    capsuleMinHeight = LIBRARY_PILL_HEIGHT_DP.dp,
                     fieldModifier = Modifier.focusRequester(searchFocus).onFocusChanged { if (it.isFocused) searchMode = true }.testTag("library-search"),
                     ink = if (overlay) Color.White else ink, onSearch = {
                         if (query.isNotBlank()) openEnterSearch(context, state, query)
@@ -283,7 +284,11 @@ internal fun AppLibrary(
                     exit = fadeOut(tween(180)) + shrinkHorizontally(tween(180))) {
                     // The pill's own liquid glass (27.b.8.3.3), drawn on the same backdrop with
                     // the same recipe; the flat wash stays for the sheet, which has no backdrop.
-                    Box(Modifier.padding(start = FolioSpace.SMALL.dp).size(50.dp)
+                    // The ✕ capsule's own measures, struck by the slot sweep (27.b.8.7.46): 49.5 dp
+                    // across (the three postures' mean) on a 10.7 dp rest from the pill — its own
+                    // literals, not the shared space scale, so the pill's struck width less this
+                    // rest and the capsule lands on the Duo's searching pill in every posture.
+                    Box(Modifier.padding(start = 10.7.dp).size(49.5.dp)
                         .then(if (overlay && pillBackdrop != null && com.kyant.backdrop.isRenderEffectSupported())
                             Modifier.drawBackdrop(pillBackdrop, shape = { androidx.compose.foundation.shape.CircleShape },
                                 effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
@@ -323,7 +328,7 @@ internal fun AppLibrary(
                         // spec's, per posture — keeps the whole zone at the Duo's
                         // about 40 dp, where the flat 8/18 dp split used to leave it
                         // at 40 on the cover and upright and 50 in the wide layout.
-                        Row(Modifier.fillMaxWidth().padding(bottom = boxSpec.labelZoneBottom), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(bottom = boxSpec.labelZoneBottom), horizontalArrangement = Arrangement.spacedBy(boxSpec.rowGap)) {
                             row.forEach { (cat, apps) ->
                                 CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = if (overlay) Color.White else ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, backdropBlurRadius = if (overlay) backdropBlurRadius else null, boxBackdrop = if (overlay) boxBackdrop else null, spec = boxSpec, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
                             }
@@ -353,10 +358,13 @@ internal fun AppLibrary(
                             .then(if (drag == null) Modifier.combinedClickable(onClick = click, onLongClick = { onActions(app) })
                                 else Modifier.clickable(onClick = click).semantics { onLongClick(appOptionsLabel) { onActions(app); true } })
                             .padding(vertical = FolioSpace.SNUG.dp), verticalAlignment = Alignment.CenterVertically) {
-                            AppIcon(app, null, Modifier.size(50.dp)
+                            AppIcon(app, null, Modifier.size(48.5.dp)
                                 .onGloballyPositioned { iconPlace[0] = it }.clip(TileIconShape))
-                            Row(Modifier.weight(1f).padding(start = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (app.iconFrom == null) NewAppDot(app.packageName, 7.dp)
+                            // The label's start is the icon and its rest, struck by the slot sweep
+                            // (27.b.8.7.46): 48.5 + 16.5. The new-app dot that used to stand in
+                            // this row and push the label over is gone from the list (27.b.8.7.46);
+                            // Home's tiles keep theirs.
+                            Row(Modifier.weight(1f).padding(start = 16.5.dp), verticalAlignment = Alignment.CenterVertically) {
                                 // A clone sits right beside its original with the same name; the line under it tells them apart.
                                 // Not while Screenshot Mode swaps it: the profile's name would give the swap away.
                                 Column {
@@ -375,7 +383,7 @@ internal fun AppLibrary(
                         }
                         // The Duo's hairline between rows (27.b.8.4.3), struck from the
                         // label's start — the icon and its gap — to the row's end.
-                        Box(Modifier.fillMaxWidth().padding(start = 72.dp).height(0.5.dp)
+                        Box(Modifier.fillMaxWidth().padding(start = 65.dp).height(0.5.dp)
                             .background(rowInk.copy(alpha = if (overlay) .25f else .15f)))
                         }
                     }

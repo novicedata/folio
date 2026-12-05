@@ -182,11 +182,14 @@ internal fun FolderPanel(
             .coerceAtLeast(minFolderH.dp)
         val effectiveMaxFolderH = minOf(maxFolderH.dp, availableH).value
         // A folder nobody has sized by hand opens at the Duo's own card measure —
-        // about 293 × 348 pt in every posture (the re-audit, 27.b.8.4.7) — instead
+        // 293 × 348 pt on the inner screens (the re-audit, 27.b.8.4.7) — instead
         // of a share of the window, which made the card a different size on every
-        // screen. A size set by dragging keeps its own values, as before.
-        if (folderW < 0f) folderW = 293f
-        if (folderH < 0f) folderH = 348f.coerceIn(minFolderH, effectiveMaxFolderH)
+        // screen. On the cover the slot sweep (27.b.8.7.46) struck the panel's pixels
+        // at two scales (its edges at 2.63 px/pt, its icons at 2.56), and the card
+        // takes the mean scale, 2.595: about 296.9 × 353.5 pt. A size set by dragging
+        // keeps its own values, as before.
+        if (folderW < 0f) folderW = if (regular) 293f else 296.9f
+        if (folderH < 0f) folderH = (if (regular) 348f else 353.5f).coerceIn(minFolderH, effectiveMaxFolderH)
         // A fold/unfold while open moves the ceiling live, and so does the header's own height (e.g. Reduce
         // Motion toggling text scale); follow both instead of leaving the card sitting where it no longer fits.
         LaunchedEffect(minFolderW, maxFolderW, minFolderH, effectiveMaxFolderH) {
@@ -359,7 +362,7 @@ internal fun FolderPanel(
             // The card's inside is struck from the Duo's own measures (27.b.8.4.7):
             // the first icon's centre stands about 58 dp below the card's top and
             // its left edge about 28 in — 15 dp of card padding and three fixed
-            // columns make the icon pitch the Duo's ~87.7 with the 62 dp icons
+            // columns make the icon pitch the Duo's ~87.7 with the Duo's own icons
             // centred in their cells. A card dragged wider than the Duo's keeps
             // the adaptive grid it always had.
             Column(Modifier.padding(start = 15.dp, end = 15.dp, top = 23.dp, bottom = 15.dp)) {
@@ -380,6 +383,7 @@ internal fun FolderPanel(
                             val isDragging = appId == draggingAppId
                             FolderChild(app, folder.id, drag, page, homeDestinations, dockVacancies,
                                 onLaunch = onLaunch, onMoveOut = onMoveOut,
+                                iconSize = if (regular) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP,
                                 reorderModifier = Modifier
                                     .onGloballyPositioned { childBounds[appId] = it.boundsInWindow() }
                                     // The gesture is measured in the cell's own, untransformed space: if it came after the graphicsLayer below, the icon
@@ -499,18 +503,21 @@ private fun FolderChild(
     app: AppEntry, folderId: String, drag: HomeDragState, page: Int,
     homeDestinations: List<Int>, dockVacancies: List<Int>,
     onLaunch: (AppEntry, android.graphics.Rect?) -> Unit, onMoveOut: (String, DropTarget) -> Unit,
+    /** The folder's icons are Home's icons (27.b.8.7.46): the screen's Duo measure, passed in
+     *  from the panel — the folder keeps no icon size of its own. */
+    iconSize: Float,
     reorderModifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
     Surface(reorderModifier.fillMaxWidth().testTag("folder-child-${app.id}"), color = Color.Transparent, contentColor = Color.White,
         shape = RoundedCornerShape(18.dp)) {
         androidx.compose.foundation.layout.BoxWithConstraints {
-            val badgePlacement = FolderBadge.placement(maxWidth.value)
+            val badgePlacement = FolderBadge.placement(maxWidth.value, iconSize)
             Column(Modifier.fillMaxWidth().dropRegion(drag, DropTarget.Library(app.id), app.id, page,
                 folderId = folderId, scope = folderId).clickable { onLaunch(app, null) }
                 .padding(horizontal = FolioSpace.SNUG.dp, vertical = FolioSpace.TINY.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // The badge goes where FolderBadge.CORNER says, kept clear of the "..." button below (#362).
-                AppIcon(app, null, Modifier.size(FolderBadge.ICON.dp), shape = TileIconShape,
+                AppIcon(app, null, Modifier.size(iconSize.dp), shape = TileIconShape,
                     badgePlacement = badgePlacement)
                 Text(app.label, Modifier.padding(top = FolioSpace.SNUG.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelMedium)
@@ -561,18 +568,18 @@ internal object FolderBadge {
      * (Alignment and offset both follow the layout direction). TOP_END would pull the badge in clear of the button instead.
      */
     val CORNER = BadgeCorner.TOP_START
-    /** The Duo's folder icons are its Home icons, about 62 pt (27.b.8.4.7). */
-    const val ICON = 62f
     const val BUTTON = 36f
 
-    /** How far right, in dp from the icon's left edge, a badge may reach in a cell [cellWidth] dp wide (icon centered). */
-    fun endLimit(cellWidth: Float, icon: Float = ICON, button: Float = BUTTON) = (cellWidth - button) - (cellWidth - icon) / 2f
+    /** How far right, in dp from the icon's left edge, a badge may reach in a cell [cellWidth] dp wide (icon centered).
+     *  The icon measure is the caller's — the folder's icons are Home's icons (the Duo constants), so the
+     *  badge's limits are struck from the same measure the icon is drawn at, never a size of the badge's own. */
+    fun endLimit(cellWidth: Float, icon: Float, button: Float = BUTTON) = (cellWidth - button) - (cellWidth - icon) / 2f
 
     /** How far left, in dp past the icon's left edge, a badge may hang in a cell [cellWidth] dp wide: the room before the cell's edge. */
-    fun startLimit(cellWidth: Float, icon: Float = ICON) = (cellWidth - icon) / 2f
+    fun startLimit(cellWidth: Float, icon: Float) = (cellWidth - icon) / 2f
 
-    /** The badge's placement for a cell [cellWidth] dp wide. */
-    fun placement(cellWidth: Float, corner: BadgeCorner = CORNER) = BadgePlacement(corner, endLimit(cellWidth), startLimit(cellWidth))
+    /** The badge's placement for a cell [cellWidth] dp wide, its icon [icon] dp wide. */
+    fun placement(cellWidth: Float, icon: Float, corner: BadgeCorner = CORNER) = BadgePlacement(corner, endLimit(cellWidth, icon), startLimit(cellWidth, icon))
 }
 
 private val FolderSwatches = listOf(0xFFFF6B63, 0xFFFFA94D, 0xFFFFD84D, 0xFF63D98B, 0xFF4DB8FF, 0xFF8E7CFF, 0xFFFF7EB9)

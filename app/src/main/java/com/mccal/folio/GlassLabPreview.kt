@@ -94,7 +94,7 @@ import kotlinx.coroutines.withContext
  * recorded, and the palette glass at the ground's own fixed tint over it, the frost
  * [LibraryOverlay] lays — the elements laying the settled entry's field blur under the
  * recipe exactly as the settled library does (panelBlur × 13.5 at the entry's rest). The body stands where the
- * cover's body stands: the Duo's 337 pt column at its own start (the 16 dp edge margin and
+ * cover's body stands: the Duo's 333.2 pt column at its own start (the 16 dp edge margin and
  * the column's 4 dp on top of it), the pill resting where the cover's rests, the boxes under
  * it at the header's own gap, two across at the body's own spacing. Four boxes stand there,
  * not two, because a box's light rides on the ground under its own bounds (27.b.8.7.9) and
@@ -284,20 +284,21 @@ private fun GlassLabLibraryScene(state: LauncherState, modifier: Modifier = Modi
             // bench's ground stands as the real one stands, or the bench would settle the
             // boxes against a ground the library never wears.
             Box(Modifier.matchParentSize().background(Glass.copy(alpha = GlassLab.BAKED_TINT_ALPHA)))
-            // The body where the cover's body stands: the Duo's 337 pt column at its own
+            // The body where the cover's body stands: the Duo's 333.2 pt column at its own
             // start, the pill at its own rest, the boxes under it at the header's own gap,
-            // two across on a 20 dp spacing with the label zone under each row — so a box's
+            // two across on the spec's own row spacing with the label zone under each row — so a box's
             // size is struck from the stage exactly as the library strikes it from the body,
             // and the ground the cover itself leaves around the column stands around it here,
             // the boxes' outer light whole upon it.
-            Column(Modifier.padding(start = LAB_COVER_BODY_START, top = LAB_COVER_PILL_REST).width(337.dp)) {
+            Column(Modifier.padding(start = LAB_COVER_BODY_START, top = LAB_COVER_PILL_REST).width(333.2.dp)) {
                 IosSearchField(query, { query = it }, stringResource(R.string.app_library),
                     Modifier.padding(vertical = FolioSpace.MEDIUM.dp),
-                    backdrop = sceneBackdrop, backdropBlurRadius = fieldBlur)
+                    backdrop = sceneBackdrop, backdropBlurRadius = fieldBlur,
+                    capsuleMinHeight = LIBRARY_PILL_HEIGHT_DP.dp)
                 Spacer(Modifier.height(23.dp))
                 categories.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth().padding(bottom = spec.labelZoneBottom),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        horizontalArrangement = Arrangement.spacedBy(spec.rowGap)) {
                         row.forEach { (category, apps) ->
                             CategoryCard(stringResource(category.title), apps, Modifier.weight(1f),
                                 backdrop = sceneBackdrop, backdropBlurRadius = fieldBlur, spec = spec,

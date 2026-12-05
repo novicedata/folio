@@ -125,15 +125,29 @@ private fun spokenName(app: AppEntry): String = if (app.kind == ProfileKind.CLON
  */
 internal data class LibraryBoxSpec(
     val gapH: Dp, val gapV: Dp, val boxMax: Dp?, val labelTop: Dp, val labelZoneBottom: Dp,
+    /** The rest between two boxes in a row, struck by the slot sweep (27.b.8.7.46): a fixed
+     *  measure per screen, where the row used to take a flat 20 everywhere. With the body's own
+     *  struck width it is what makes a box land on the Duo's measure — (333.2 − 16.7) / 2 = 158.25
+     *  on the cover. */
+    val rowGap: Dp,
+    /** The search pill's width at rest on this screen — the box grid's own width, struck by the
+     *  same sweep: the pill spans the grid, not the body it happens to sit in. */
+    val pillWidth: Dp,
 )
+
+/** The library search capsule's height, the mean of the three postures' slot strikes
+ *  (48.3 / 48.5 / 49.0 → 48.6 pt, 27.b.8.7.46). The library's own measure: the shared flat
+ *  search field keeps its 40, and its glass capsule default keeps its 50 — only the App
+ *  Library's field takes this, through the field's capsule-height parameter. */
+internal const val LIBRARY_PILL_HEIGHT_DP = 48.6f
 
 internal fun libraryBoxSpec(screen: LayoutScreen): LibraryBoxSpec = when (screen) {
     LayoutScreen.COVER -> LibraryBoxSpec(gapH = 14.2.dp, gapV = 14.6.dp, boxMax = null,
-        labelTop = 2.dp, labelZoneBottom = 18.dp)
+        labelTop = 2.dp, labelZoneBottom = 18.dp, rowGap = 16.7.dp, pillWidth = 333.2.dp)
     LayoutScreen.INNER -> LibraryBoxSpec(gapH = 13.2.dp, gapV = 13.8.dp, boxMax = null,
-        labelTop = 2.dp, labelZoneBottom = 17.dp)
-    LayoutScreen.INNER_UPRIGHT -> LibraryBoxSpec(gapH = 23.3.dp, gapV = 22.5.dp, boxMax = 190.8.dp,
-        labelTop = 1.dp, labelZoneBottom = 17.dp)
+        labelTop = 2.dp, labelZoneBottom = 17.dp, rowGap = 17.dp, pillWidth = 334.dp)
+    LayoutScreen.INNER_UPRIGHT -> LibraryBoxSpec(gapH = 21.5.dp, gapV = 21.3.dp, boxMax = 190.8.dp,
+        labelTop = 1.dp, labelZoneBottom = 17.dp, rowGap = 21.1.dp, pillWidth = 401.9.dp)
 }
 
 /**
@@ -422,6 +436,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
         var menuJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
         val menuFired = remember { booleanArrayOf(false) }
         val appOptionsLabel = stringResource(R.string.app_options)
+        val configuration = androidx.compose.ui.platform.LocalConfiguration.current
         // A point in this window, in Home's coordinates (both windows are full screen, but not
         // necessarily at the same origin) — FolderPanel's conversion, unchanged.
         fun toHome(windowPoint: androidx.compose.ui.geometry.Offset): androidx.compose.ui.geometry.Offset {
@@ -466,19 +481,32 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
             .testTag("category-folder-scrim"))
         FoldAvoidingBox(Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing).padding(FolioSpace.XXL.dp)) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                val width = minOf(maxWidth, 560.dp)
                 val availableHeight = maxHeight
-                // ~84dp per app: three or four columns on the cover, up to six unfolded.
-                val columns = evenColumnsOnHinge(((width - 40.dp) / 84.dp).toInt().coerceIn(3, 6), 3)
+                // The Duo's folder panel is a fixed measure per screen, not a share of the
+                // window (27.b.8.7.46, slot sweep): 293 × 348 pt on the inner screens. On the
+                // cover the panel's slot pixels were struck at two scales — its own edges at
+                // 2.63 px/pt, its icons at 2.56 — and the panel takes the mean scale, 2.595:
+                // 770.6 px / 2.595 ≈ 296.9 wide, 917.5 px / 2.595 ≈ 353.5 tall. Three columns
+                // on every screen, and the folder's icons are Home's icons — the same Duo
+                // measures from the same constants, never a size of the folder's own.
+                val folderScreen = layoutScreenFor(configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat())
+                val panelWidth = if (folderScreen == LayoutScreen.COVER) 296.9.dp else 293.dp
+                val panelHeight = if (folderScreen == LayoutScreen.COVER) 353.5.dp else 348.dp
+                val width = minOf(maxWidth, panelWidth)
+                val columns = 3
+                val folderIcon = (if (folderScreen == LayoutScreen.COVER) DUO_PHONE_ICON_DP else DUO_INNER_ICON_DP).dp
+                // The grid's side padding, struck so the first icon stands 28 pt in from the
+                // panel's edge, as the Duo's does: padding + (cell − icon) / 2 = 28.
+                val gridPadH = if (folderScreen == LayoutScreen.COVER) 12.8.dp else 14.1.dp
                 Column(Modifier.width(width).graphicsLayer {
                     alpha = appear.value * fade.value * carryFade; scaleX = .9f + .1f * appear.value; scaleY = scaleX
                 }) {
                     Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = FolioSpace.SMALL.dp, bottom = FolioSpace.MEDIUM.dp))
+                        modifier = Modifier.padding(start = 25.3.dp, bottom = 32.5.dp))
                     // Lazy, so a category with dozens of apps only builds the rows on screen as it opens.
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                         androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
-                        Modifier.fillMaxWidth().heightIn(max = availableHeight - 64.dp).clip(RoundedCornerShape(36.dp))
+                        Modifier.fillMaxWidth().height(minOf(panelHeight, (availableHeight - 64.dp).coerceAtLeast(0.dp))).clip(RoundedCornerShape(36.dp))
                             .background(FolioColors.SheetSurface.copy(alpha = .96f)).border(FolioGlass.edge, RoundedCornerShape(36.dp))
                             .onGloballyPositioned { cardBounds = it.boundsInWindow(); gridPosition = it.positionInWindow() }
                             .pointerInput(Unit) { detectTapGestures() }
@@ -570,7 +598,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                 }
                             } else Modifier)
                             .edgeFade(gridState).testTag("category-folder"),
-                        state = gridState, userScrollEnabled = !gridScrollLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
+                        state = gridState, userScrollEnabled = !gridScrollLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(start = gridPadH, end = gridPadH, top = 20.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
                         items(apps.size, key = { apps[it].id }) { index ->
                             val app = apps[index]
@@ -596,7 +624,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                     else Modifier.combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app) })
                                 .padding(vertical = FolioSpace.TINY.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                AppIcon(app, null, Modifier.size(54.dp), shape = TileIconShape)
+                                AppIcon(app, null, Modifier.size(folderIcon), shape = TileIconShape)
                                 Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
                                 // A clone sits beside its original with the same name, as in the A to Z list.

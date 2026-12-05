@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -121,7 +122,11 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
     /** The field blur under the shared recipe, in pixels, read in the draw phase, where the
      *  backdrop handed over is Home's sharp field rather than a pre-blurred ground — the App
      *  Library's elements since the ground became a tint (27.b.8.6.7). Null lays none. */
-    backdropBlurRadius: (() -> Float)? = null) {
+    backdropBlurRadius: (() -> Float)? = null,
+    /** The glass capsule's minimum height where a surface strikes its own: the App Library's
+     *  pill takes its struck 48.6 there (27.b.8.7.46). The default keeps the capsule's standing
+     *  50, and the flat field never reads this — it keeps its 40 either way. */
+    capsuleMinHeight: Dp = 50.dp) {
     // 40 dp at the normal text size, taller only when larger text needs it (A11Y-12). The row is as tall as its
     // content (IntrinsicSize.Min), so the clear button's fillMaxHeight fills the field, not the space around it.
     // Over the library's field (a backdrop is passed) the field is the Duo's taller capsule: its
@@ -143,7 +148,7 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
             .folioGlassTrim(fieldShape)
         else Modifier.background(ink.copy(alpha = .12f)))
         .clip(fieldShape)
-        .heightIn(min = if (backdrop != null) 50.dp else 40.dp).height(IntrinsicSize.Min).padding(start = FolioSpace.COMPACT.dp, end = FolioSpace.HAIR.dp), verticalAlignment = Alignment.CenterVertically) {
+        .heightIn(min = if (backdrop != null) capsuleMinHeight else 40.dp).height(IntrinsicSize.Min).padding(start = FolioSpace.COMPACT.dp, end = FolioSpace.HAIR.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!centered) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, null, tint = ink.copy(alpha = .55f), modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
