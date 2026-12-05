@@ -654,24 +654,28 @@ fun LauncherScreen(
     // radius is nothing; the walk back reopens it the moment the pager stirs, so the layers
     // take the blur up again exactly as the plate's own cover lifts, and the boundary
     // cannot show.
-    // The seat is read off the library's own standing since 27.b.8.7.39 (the record-owner
-    // survey): 27.b.8.7.33 read it off the pager's scroll ledger — its in-progress flag, its
-    // current page against the slot — and on the upright and cover screens that ledger never
-    // read settled while the library stood (the flag breathing with the settle's tail, the
-    // page sitting a hair off its boundary), so the gate stood open through the whole
-    // browsing scroll and the two window-sized layers struck their blur again on every frame
-    // the window redrew — the per-frame full-window work the pass-8 trace measured, which
-    // no recording counter could see, a live blur's re-strike reading its source's struck
-    // texture and recording nothing. The seat is the overlay standing (open, or held up by
-    // the pull), the entry's share spent and the pager's settled page the slot — the settled
-    // page the library's own housekeeping above already trusts — and none of the three is a
-    // scroll-ledger reading. The walk back reopens the gate the moment the share drops
-    // below spent, as before.
+    // The seat's reading is struck again in 27.b.8.7.40 (optimisation pass nine): of
+    // 27.b.8.7.39's three terms, two still read the pager's bookkeeping — the share spent
+    // at .99, and the settled page standing at the slot — and a browsing scroll broke
+    // both. A flick's drift holds the share a breath under spent for seconds at a time,
+    // so the first term alone kept the gate open; and the settled page is a landing
+    // record, struck only when a turn lands, so a scroll that moves only the list never
+    // strikes it again and whatever the last landing left stands for the whole scroll.
+    // On the upright and cover screens the gate stood open through the scroll as before,
+    // and flickered at its edge besides — each opening striking the two window-sized
+    // layers' blur at its full price, and the price itself rising the longer the strikes
+    // ran together. The gate reads the travel itself now, off the one state the entry's
+    // own driver publishes: the pager's scroll in progress, struck by the pager's scroll
+    // machinery — the machinery whose turns the entry's share is read from — when a turn
+    // begins, and struck once when the turn ends, holding through a catch, a reversal
+    // and a pull held still alike, since none of those ends the turn. No position is
+    // recomputed at the read and no landing is consulted: the share still sets the
+    // radius's size, never its gate, and the moment a turn ends the radius is nothing,
+    // however the library came to stand.
     val libraryLiveBlurRadius: () -> Float = {
         if (isRenderEffectSupported()) {
             val entry = entryProgressNow(0f)
-            val seated = (libraryOpen || libraryPulling) && entry >= .99f && pager.settledPage == homePages
-            if (entry > 0f && !seated) with(liveBlurDensity) { (state.panelBlur * 13.5f * entry).dp.toPx() } else 0f
+            if (entry > 0f && pager.state.isScrollInProgress) with(liveBlurDensity) { (state.panelBlur * 13.5f * entry).dp.toPx() } else 0f
         } else 0f
     }
     val libraryLiveBlur: (() -> Float)? =
