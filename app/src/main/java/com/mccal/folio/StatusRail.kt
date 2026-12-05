@@ -220,7 +220,8 @@ internal val STATUS_GLYPH_MAX_COMPACT = 36.dp
  * exactly as it was — the fold changes nothing there.
  */
 internal fun BackdropEffectScope.folioGlassEffects(blurDp: Float = GlassLab.BAKED_BLUR_DP,
-    bandDp: Float = GlassLab.BAKED_BAND_DP, strengthDp: Float = GlassLab.BAKED_STRENGTH_DP) {
+    bandDp: Float = GlassLab.BAKED_BAND_DP, strengthDp: Float = GlassLab.BAKED_STRENGTH_DP,
+    exponent: Float = 2f) {
     if (isRuntimeShaderSupported()) {
         val blurPx = blurDp.dp.toPx()
         blur(blurPx)
@@ -230,7 +231,7 @@ internal fun BackdropEffectScope.folioGlassEffects(blurDp: Float = GlassLab.BAKE
         // and the fused lens takes its band back out of it exactly as the stock lens did —
         // the surface's layer stands the size it always stood.
         if (blurPx > padding) padding = blurPx
-        folioFusedLens(bandDp.dp.toPx(), strengthDp.dp.toPx())
+        folioFusedLens(bandDp.dp.toPx(), strengthDp.dp.toPx(), exponent)
     } else {
         vibrancy()
         blur(blurDp.dp.toPx())
@@ -250,8 +251,8 @@ internal fun BackdropEffectScope.folioGlassEffects(blurDp: Float = GlassLab.BAKE
  * reads the same support test), so the box wears it either way.
  */
 internal fun BackdropEffectScope.folioGlassLens(bandDp: Float = GlassLab.BAKED_BAND_DP,
-    strengthDp: Float = GlassLab.BAKED_STRENGTH_DP) {
-    if (isRuntimeShaderSupported()) folioFusedLens(bandDp.dp.toPx(), strengthDp.dp.toPx())
+    strengthDp: Float = GlassLab.BAKED_STRENGTH_DP, exponent: Float = 2f) {
+    if (isRuntimeShaderSupported()) folioFusedLens(bandDp.dp.toPx(), strengthDp.dp.toPx(), exponent)
 }
 
 /**
@@ -266,8 +267,17 @@ internal fun BackdropEffectScope.folioGlassLens(bandDp: Float = GlassLab.BAKED_B
  * of [FolioVibrantColorFilter] written in the shader (the luma weights 0.213 / 0.715 / 0.072,
  * mixed at 1.5) — before it stands. Folding the lift into the lens's tail takes one effect
  * node (and its intermediate target) out of every glass chain in the app, every frame.
+ *
+ * Since 27.b.8.7.45 the corner distance is struck on the caller's own curve: the shader
+ * carries a superellipse exponent uniform, and the distance and gradient helpers measure
+ * the corner as that superellipse (the p-norm first-order form, exact at the boundary and
+ * within a twentieth of a point across the refraction band) instead of the stock circular
+ * arc. At an exponent of 2 the form is the arc itself, figure for figure, so every surface
+ * but the library boxes — the one caller that passes its measured 2.5 — refracts exactly
+ * as it did; the stock arc helpers stand beside the new ones, unused by main, for the
+ * comparison and for a gradient-only fallback should the fuller form ever cost too much.
  */
-private const val FOLIO_FUSED_LENS_SHADER = """
+internal const val FOLIO_FUSED_LENS_SHADER = """
 uniform shader content;
 
 uniform float2 size;
@@ -276,6 +286,7 @@ uniform float4 cornerRadii;
 uniform float refractionHeight;
 uniform float refractionAmount;
 uniform float depthEffect;
+uniform float superellipseExponent;
 
 
 float radiusAt(float2 coord, float4 radii) {
@@ -305,6 +316,38 @@ float2 gradSdRoundedRect(float2 coord, float2 halfSize, float radius) {
     }
 }
 
+float sdSuperellipseCorner(float2 q, float radius, float n) {
+    // q: the corner-local point, first quadrant (the caller clamps it to 0 and up).
+    float2 a = q / radius;
+    float u = pow(a.x, n) + pow(a.y, n);
+    if (u <= 0.0) return -radius;
+    float f = pow(u, 1.0 / n) - 1.0;
+    float2 g = float2(pow(a.x, n - 1.0), pow(a.y, n - 1.0))
+               * pow(u, (1.0 - n) / n) / radius;
+    return f / length(g);
+}
+
+float sdSuperellipseRect(float2 coord, float2 halfSize, float radius, float n) {
+    float2 cornerCoord = abs(coord) - (halfSize - float2(radius));
+    float outside = sdSuperellipseCorner(max(cornerCoord, 0.0), radius, n);
+    float inside = min(max(cornerCoord.x, cornerCoord.y), 0.0);
+    return outside + inside;
+}
+
+float2 gradSdSuperellipseRect(float2 coord, float2 halfSize, float radius, float n) {
+    float2 cornerCoord = abs(coord) - (halfSize - float2(radius));
+    if (cornerCoord.x >= 0.0 || cornerCoord.y >= 0.0) {
+        float2 q = max(cornerCoord, 0.0);
+        float2 a = q / radius;
+        float u = max(pow(a.x, n) + pow(a.y, n), 1e-6);
+        float2 g = float2(pow(a.x, n - 1.0), pow(a.y, n - 1.0)) * pow(u, (1.0 - n) / n);
+        return sign(coord) * normalize(g);
+    } else {
+        float gradX = step(cornerCoord.y, cornerCoord.x);
+        return sign(coord) * float2(gradX, 1.0 - gradX);
+    }
+}
+
 float circleMap(float x) {
     return 1.0 - sqrt(1.0 - x * x);
 }
@@ -320,7 +363,7 @@ half4 main(float2 coord) {
     float2 centeredCoord = (coord + offset) - halfSize;
     float radius = radiusAt(coord, cornerRadii);
 
-    float sd = sdRoundedRect(centeredCoord, halfSize, radius);
+    float sd = sdSuperellipseRect(centeredCoord, halfSize, radius, superellipseExponent);
     if (-sd >= refractionHeight) {
         return folioVibrant(content.eval(coord));
     }
@@ -328,7 +371,7 @@ half4 main(float2 coord) {
 
     float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
     float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
-    float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius) + depthEffect * normalize(centeredCoord));
+    float2 grad = normalize(gradSdSuperellipseRect(centeredCoord, halfSize, gradRadius, superellipseExponent) + depthEffect * normalize(centeredCoord));
 
     float2 refractedCoord = coord + d * grad;
     return folioVibrant(content.eval(refractedCoord));
@@ -344,18 +387,23 @@ half4 main(float2 coord) {
  * not widen what the glass accepts. (In the shader the lift is the folioVibrant helper at its
  * two exits.)
  */
-private fun BackdropEffectScope.folioFusedLens(refractionHeightPx: Float, refractionAmountPx: Float) {
+private fun BackdropEffectScope.folioFusedLens(refractionHeightPx: Float, refractionAmountPx: Float,
+    exponent: Float = 2f) {
     if (refractionHeightPx <= 0f || refractionAmountPx <= 0f) return
     if (padding > 0f) padding = (padding - refractionHeightPx).coerceAtLeast(0f)
     val radii = folioCornerRadii()
         ?: throw UnsupportedOperationException("Only RoundedRectangularShape or CornerBasedShape is supported in lens effects.")
-    runtimeShaderEffect("FolioRefractionVibrant", FOLIO_FUSED_LENS_SHADER, "content") {
+    // The library's shader cache is keyed on the key alone — the text is not part of the
+    // key (its bytecode reads the map by key and only builds on a miss) — so the key
+    // carries the shader's own version: FolioRefractionVibrant2 is the superellipse text.
+    runtimeShaderEffect("FolioRefractionVibrant2", FOLIO_FUSED_LENS_SHADER, "content") {
         setFloatUniform("size", size.width, size.height)
         setFloatUniform("offset", -padding, -padding)
         setFloatUniform("cornerRadii", radii)
         setFloatUniform("refractionHeight", refractionHeightPx)
         setFloatUniform("refractionAmount", -refractionAmountPx)
         setFloatUniform("depthEffect", 0f)
+        setFloatUniform("superellipseExponent", exponent)
     }
 }
 

@@ -265,12 +265,14 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
             .then(if ((boxBackdrop ?: backdrop) != null && isRenderEffectSupported()) Modifier.drawBackdrop(boxBackdrop ?: backdrop!!, shape = { boxShape },
                 effects = { if (boxBackdrop == null) {
                         backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
-                        folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp)
+                        folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp,
+                            exponent = LIBRARY_BOX_EXPONENT)
                     } else {
                         // Over the plate, the recipe's vibrancy and blur already stand in
                         // the recording the box samples: the lens is the only strike left
                         // in the box's own chain (27.b.8.7.29).
-                        folioGlassLens(glassRecipe.bandDp, glassRecipe.strengthDp)
+                        folioGlassLens(glassRecipe.bandDp, glassRecipe.strengthDp,
+                            exponent = LIBRARY_BOX_EXPONENT)
                     } },
                 highlight = { rimHighlight },
                 shadow = null,

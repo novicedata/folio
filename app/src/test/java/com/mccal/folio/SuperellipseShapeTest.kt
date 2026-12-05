@@ -101,4 +101,17 @@ class SuperellipseShapeTest {
         val circleY = a - sqrt(a * a - (a / 2) * (a / 2))
         assertTrue("superellipse y ${halfway.second} inside circle y $circleY", halfway.second < circleY - 1f)
     }
+
+    @Test fun `the fused lens measures its corner on the caller's curve`() {
+        // The lens's distance is struck in AGSL, which this suite cannot run; what the JVM
+        // can hold is the wiring — that the fused shader declares the exponent uniform and
+        // that its main measures distance and gradient through the superellipse helpers,
+        // so the box's exponent (pinned above to the fitted 2.5) reaches a corner measured
+        // on the box's own curve rather than the stock arc.
+        assertTrue(FOLIO_FUSED_LENS_SHADER.contains("uniform float superellipseExponent"))
+        assertTrue(FOLIO_FUSED_LENS_SHADER.contains(
+            "sdSuperellipseRect(centeredCoord, halfSize, radius, superellipseExponent)"))
+        assertTrue(FOLIO_FUSED_LENS_SHADER.contains(
+            "gradSdSuperellipseRect(centeredCoord, halfSize, gradRadius, superellipseExponent)"))
+    }
 }
