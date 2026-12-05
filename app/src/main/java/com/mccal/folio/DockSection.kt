@@ -114,6 +114,13 @@ internal fun BoxScope.DockSection(
     val glassRecipe = rememberGlassRecipe()
     val dockGlassAlpha = glassRecipe.tintAlpha ?: state.statusStyle.railGlass
     val rimHighlight = rememberFolioRimHighlight()
+    // 27.b.8.7.61: in coordinate mode the plain bottom bar stands at the geometry's placed top,
+    // the rail form's own way below — the struck centre the table carries — instead of the
+    // controls padding's chain, which never read it, so the bar stood high by the difference
+    // on the upright screen. The half-fold and beside-the-rail forms keep their own placements,
+    // and every other window keeps the padding chain exactly as it was.
+    val dockBarPlacedByCoordinates = geometry.horizontalDock && geometry.coordinateMode &&
+        !(hinge?.active == true && hinge.vertical) && !geometry.dockBesideRail
     if (!dockAwayForToday) { Box((if (geometry.horizontalDock) (if (hinge?.active == true && hinge.vertical)
             // Half folded like a book: the bar sits centered on the trailing half, off the hinge.
             Modifier.align(Alignment.BottomEnd).padding(end = ((contentWidth / 2 - dockBarWidthShown) / 2).coerceAtLeast(0.dp))
@@ -122,8 +129,10 @@ internal fun BoxScope.DockSection(
             Modifier.align(if (state.leftHanded) Alignment.BottomEnd else Alignment.BottomStart)
                 .padding(start = if (state.leftHanded) 0.dp else ((pagerWidth + FolioSpace.LARGE.dp - dockBarWidthShown) / 2).coerceAtLeast(0.dp),
                     end = if (state.leftHanded) ((pagerWidth + FolioSpace.LARGE.dp - dockBarWidthShown) / 2).coerceAtLeast(0.dp) else 0.dp)
+            else if (dockBarPlacedByCoordinates)
+            Modifier.align(Alignment.TopCenter).offset(y = dockTopShown.dp)
             else Modifier.align(Alignment.BottomCenter))
-            .padding(bottom = if (dockUnderControls) FolioSpace.SNUG.dp + caseFitInset else controlsSpace + FolioSpace.SMALL.dp + caseFitInset)
+            .padding(bottom = if (dockBarPlacedByCoordinates) 0.dp else if (dockUnderControls) FolioSpace.SNUG.dp + caseFitInset else controlsSpace + FolioSpace.SMALL.dp + caseFitInset)
             .offset(x = screenCenterShift)
             .width(dockBarWidthShown).height(geometry.dockBarHeight.dp)
         else Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = dockTopShown.dp)
