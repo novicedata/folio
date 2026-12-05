@@ -651,14 +651,27 @@ fun LauncherScreen(
     // through the whole scroll the window's field was struck again on every frame the layers
     // redrew — though once the pager seats on the library's page the frost plate covers the
     // whole window at its full alpha and nothing under it can be seen at all. Seated, the
-    // radius is nothing; the walk back reopens it the moment the pager stirs — its scroll in
-    // progress, or its seat no longer the library's page — so the layers take the blur up
-    // again exactly as the plate's own cover lifts, and the boundary cannot show.
+    // radius is nothing; the walk back reopens it the moment the pager stirs, so the layers
+    // take the blur up again exactly as the plate's own cover lifts, and the boundary
+    // cannot show.
+    // The seat is read off the library's own standing since 27.b.8.7.39 (the record-owner
+    // survey): 27.b.8.7.33 read it off the pager's scroll ledger — its in-progress flag, its
+    // current page against the slot — and on the upright and cover screens that ledger never
+    // read settled while the library stood (the flag breathing with the settle's tail, the
+    // page sitting a hair off its boundary), so the gate stood open through the whole
+    // browsing scroll and the two window-sized layers struck their blur again on every frame
+    // the window redrew — the per-frame full-window work the pass-8 trace measured, which
+    // no recording counter could see, a live blur's re-strike reading its source's struck
+    // texture and recording nothing. The seat is the overlay standing (open, or held up by
+    // the pull), the entry's share spent and the pager's settled page the slot — the settled
+    // page the library's own housekeeping above already trusts — and none of the three is a
+    // scroll-ledger reading. The walk back reopens the gate the moment the share drops
+    // below spent, as before.
     val libraryLiveBlurRadius: () -> Float = {
         if (isRenderEffectSupported()) {
             val entry = entryProgressNow(0f)
-            val travelling = pager.state.isScrollInProgress || pager.currentPage != homePages
-            if (entry > 0f && travelling) with(liveBlurDensity) { (state.panelBlur * 13.5f * entry).dp.toPx() } else 0f
+            val seated = (libraryOpen || libraryPulling) && entry >= .99f && pager.settledPage == homePages
+            if (entry > 0f && !seated) with(liveBlurDensity) { (state.panelBlur * 13.5f * entry).dp.toPx() } else 0f
         } else 0f
     }
     val libraryLiveBlur: (() -> Float)? =
@@ -998,7 +1011,13 @@ fun LauncherScreen(
         // page is admitted for the pick-up, or a hold there presses and picks nothing up
         // (27.b.8.6.2). The set is only read at the pick-up, before the carry closes the library
         // and walks the pager back; the drop reads its own set at the end of the drag.
-        eligiblePages = if (libraryShown) eligibleDragPages + (homePages - 1).coerceAtLeast(0) else eligibleDragPages, onStart = {
+        // The standing the page is admitted on is the overlay's own (27.b.8.7.39, drag
+        // diagnosis six): the same open-or-pulling the overlay's scope discipline stands on,
+        // not the open flag alone. The flag is struck only by an explicit open — a search, a
+        // carry's return — and never by the pager's own arrival on the slot, so a session
+        // entered by the swipe admitted nothing: every tile fell to the hit test's page
+        // filter and the press died before the wait, with no line to say so.
+        eligiblePages = if (libraryOpen || libraryPulling) eligibleDragPages + (homePages - 1).coerceAtLeast(0) else eligibleDragPages, onStart = {
             focus.clearFocus(); keyboard?.hide(); haptic.perform(FolioHaptic.PickedUp)
             // The 0.6.9 motion pass: an app carried from Home or the dock lifts where it is and later lands (DragLanding).
             val carried = drag.source?.takeIf { (it.target is DropTarget.Home || it.target is DropTarget.Dock) && it.folderId == null }
@@ -1312,7 +1331,7 @@ fun LauncherScreen(
                 homeView = homeView, geometry = geometry, preset = preset, windowWidth = windowWidth,
                 bottomSpace = bottomSpace, screenCenterShift = screenCenterShift,
                 homeBackdrop = homeBackdrop, groundBackdrop = groundBackdrop,
-                entryProgressNow = entryProgressNow, density = density,
+                entryProgressNow = entryProgressNow, liveBlurRadius = libraryLiveBlur, density = density,
                 launcherActivity = launcherActivity)
             // The status rail is composed after the library on purpose (the Duo's layer order,
             // device frames 2026-12-02): wallpaper and Home's pages sit under the library's

@@ -641,66 +641,87 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectFo
         dragAmount: androidx.compose.ui.geometry.Offset) -> Unit,
 ) {
     awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false,
-            pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-        fun itemAt(point: androidx.compose.ui.geometry.Offset) =
-            gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
-                point.x >= info.offset.x && point.x < info.offset.x + info.size.width &&
-                    point.y >= info.offset.y && point.y < info.offset.y + info.size.height
-            }
-        val downInfo = itemAt(down.position)
-        val downApp = downInfo?.let { appAt(it.index) }
-        logFolioDragFolderDown(downApp?.id, downInfo != null)
-        if (downApp == null) return@awaitEachGesture
-        logFolioDragWaitBegin("folder")
-        var waitEnded = false
-        val wait = try {
-            val struck = awaitWindowHoldOrCancellation(down) { it + gridWindowPosition() }
-            waitEnded = true
-            struck
-        } finally {
-            if (!waitEnded) logFolioDragWaitCancelled("folder")
-        }
-        val held = wait.held
-        if (held == null) {
-            logFolioDragWaitEnd("folder", "CANCEL", wait.reason, wait.maxDriftDp, wait.atMs)
-            return@awaitEachGesture
-        }
-        // The pick-up is struck where the finger rests at the timeout, as the library
-        // root strikes it: a hold that drifted onto a neighbour — or onto a gap — picks
-        // nothing up, never the tile the finger left.
-        val restApp = itemAt(held.position)?.let { appAt(it.index) }
-        if (restApp == null || restApp.id != downApp.id) {
-            logFolioDragWaitEnd("folder", "CANCEL", "REHIT_MISS", wait.maxDriftDp, wait.atMs)
-            return@awaitEachGesture
-        }
-        val app = restApp
-        logFolioDragWaitEnd("folder", "PICKUP", wait.reason, wait.maxDriftDp, wait.atMs)
-        onDragStart(app)
-        var previous = held.position
-        var ended = false
+        // TEMPORARY (27.b.8.7.39): the block is armed and guarded whole. The ARM line is
+        // struck as the block opens, before the first down is awaited, and the guard
+        // strikes the cancelled end for a tear anywhere the block's own lines cannot
+        // reach — the first down's await above all, which through 27.b.8.7.38 stood
+        // outside the wait's finally, and the gesture runner swallows a block's
+        // cancellation whole, so a torn press left no line at all (drag diagnosis six).
+        // The wait's own finally keeps its line for a tear inside the wait; the guard's
+        // flag keeps the two from striking the same tear twice. The first down is awaited
+        // on the Main pass since this build: the Initial pass's await is this app's one
+        // unproven delivery — a separate window, an ancestor node — where every detector
+        // proven in this window (the tiles' press, the grid's taps and scroll) rides Main,
+        // and the wait past the down reads the Initial pass by id, untouched by the
+        // change.
+        logFolioDragFolderArm()
+        var waitStood = false
         try {
-            while (!ended) {
-                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                val change = event.changes.firstOrNull { it.id == down.id }
-                when {
-                    change == null || event.changes.any { it.id != down.id && it.pressed } -> {
-                        onDragCancel(app); ended = true
-                    }
-                    !change.pressed -> {
-                        if (change.isConsumed) onDragCancel(app) else onDragEnd()
-                        ended = true
-                    }
-                    else -> {
-                        val amount = change.position - previous
-                        previous = change.position
-                        if (amount != androidx.compose.ui.geometry.Offset.Zero) onDrag(app, change, amount)
+            val down = awaitFirstDown(requireUnconsumed = false,
+                pass = androidx.compose.ui.input.pointer.PointerEventPass.Main)
+            fun itemAt(point: androidx.compose.ui.geometry.Offset) =
+                gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                    point.x >= info.offset.x && point.x < info.offset.x + info.size.width &&
+                        point.y >= info.offset.y && point.y < info.offset.y + info.size.height
+                }
+            val downInfo = itemAt(down.position)
+            val downApp = downInfo?.let { appAt(it.index) }
+            logFolioDragFolderDown(downApp?.id, downInfo != null)
+            if (downApp == null) return@awaitEachGesture
+            logFolioDragWaitBegin("folder")
+            waitStood = true
+            var waitEnded = false
+            val wait = try {
+                val struck = awaitWindowHoldOrCancellation(down) { it + gridWindowPosition() }
+                waitEnded = true
+                struck
+            } finally {
+                if (!waitEnded) logFolioDragWaitCancelled("folder")
+            }
+            val held = wait.held
+            if (held == null) {
+                logFolioDragWaitEnd("folder", "CANCEL", wait.reason, wait.maxDriftDp, wait.atMs)
+                return@awaitEachGesture
+            }
+            // The pick-up is struck where the finger rests at the timeout, as the library
+            // root strikes it: a hold that drifted onto a neighbour — or onto a gap — picks
+            // nothing up, never the tile the finger left.
+            val restApp = itemAt(held.position)?.let { appAt(it.index) }
+            if (restApp == null || restApp.id != downApp.id) {
+                logFolioDragWaitEnd("folder", "CANCEL", "REHIT_MISS", wait.maxDriftDp, wait.atMs)
+                return@awaitEachGesture
+            }
+            val app = restApp
+            logFolioDragWaitEnd("folder", "PICKUP", wait.reason, wait.maxDriftDp, wait.atMs)
+            onDragStart(app)
+            var previous = held.position
+            var ended = false
+            try {
+                while (!ended) {
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id }
+                    when {
+                        change == null || event.changes.any { it.id != down.id && it.pressed } -> {
+                            onDragCancel(app); ended = true
+                        }
+                        !change.pressed -> {
+                            if (change.isConsumed) onDragCancel(app) else onDragEnd()
+                            ended = true
+                        }
+                        else -> {
+                            val amount = change.position - previous
+                            previous = change.position
+                            if (amount != androidx.compose.ui.geometry.Offset.Zero) onDrag(app, change, amount)
+                        }
                     }
                 }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                onDragCancel(app)
+                throw cancel
             }
-        } catch (cancel: kotlinx.coroutines.CancellationException) {
-            onDragCancel(app)
-            throw cancel
+        } catch (torn: kotlinx.coroutines.CancellationException) {
+            if (!waitStood) logFolioDragWaitCancelled("folder")
+            throw torn
         }
     }
 }

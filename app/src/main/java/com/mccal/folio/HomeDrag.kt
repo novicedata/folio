@@ -60,6 +60,15 @@ internal class HomeDragState {
         .filter { (it.page == null || it.page in pages) && it.bounds.contains(point) &&
             (source != null || it.target !is DropTarget.Folder) && it.scope == activeSourceScope }
         .maxByOrNull(::dragRegionPriority)
+    /** TEMPORARY (27.b.8.7.39): how many standing regions each of [hit]'s own filters lets
+     *  through alone — the front gate's account of a miss, struck for the FolioDrag log, so
+     *  the filter that killed a press names itself instead of the press dying in silence
+     *  (drag diagnosis six: a hit miss in a swipe-entered library read pageOk=0 throughout). */
+    fun hitFilterCounts(point: Offset, pages: Set<Int>): Triple<Int, Int, Int> {
+        val all = regions.values + parkedRegions.values.flatMap { parked -> parked.map { it.second } }
+        return Triple(all.count { it.bounds.contains(point) }, all.count { it.scope == activeSourceScope },
+            all.count { it.page == null || it.page in pages })
+    }
     fun destination(point: Offset, pages: Set<Int>): DragRegion? {
         regions[DropTarget.Remove]?.takeIf { source?.target !is DropTarget.Library && it.bounds.contains(point) }?.let { return it }
         return regions.values.filter {
@@ -294,6 +303,35 @@ internal fun logFolioDragFolderDown(appId: String?, hit: Boolean) { // english-o
     android.util.Log.i("FolioDrag", "DOWN tag=folder hit=$hit app=$appId")
 }
 
+/** TEMPORARY (27.b.8.7.39): a folder press's arming — struck as the grid detector's block
+ *  opens, before its first down is awaited, so a press torn out of that very await still
+ *  has a beginning in the log (see FolioRec.kt for the counters' story). Developer log
+ *  text: english-only. */
+internal fun logFolioDragFolderArm() { // english-only
+    android.util.Log.i("FolioDrag", "ARM tag=folder")
+}
+
+/** TEMPORARY (27.b.8.7.39): the root arbiter's entry — every down it receives, struck
+ *  before either front gate can drop the press, so a browsing press that dies at the gate
+ *  still has a beginning in the log (see FolioRec.kt for the counters' story). Developer
+ *  log text: english-only. */
+internal fun logFolioDragRootDown(point: Offset) { // english-only
+    android.util.Log.i("FolioDrag", "DOWN tag=root point=${"%.0f".format(java.util.Locale.US, point.x)},${"%.0f".format(java.util.Locale.US, point.y)}")
+}
+
+/** TEMPORARY (27.b.8.7.39): a root press dropped at the arbiter's enabled gate, before
+ *  any hit was read. Developer log text: english-only. */
+internal fun logFolioDragRootDropEnabled() { // english-only
+    android.util.Log.i("FolioDrag", "DROP tag=root gate=enabled")
+}
+
+/** TEMPORARY (27.b.8.7.39): a root press the hit test let fall — what each of its filters
+ *  let through alone, the scope it read and the pages it admitted, so the filter that
+ *  killed the press names itself. Developer log text: english-only. */
+internal fun logFolioDragRootDropHit(counts: Triple<Int, Int, Int>, scope: String?, pages: Set<Int>, point: Offset) { // english-only
+    android.util.Log.i("FolioDrag", "DROP tag=root gate=hit boundsHit=${counts.first} scopeOk=${counts.second} pageOk=${counts.third} scope=$scope pages=$pages point=${"%.0f".format(java.util.Locale.US, point.x)},${"%.0f".format(java.util.Locale.US, point.y)}")
+}
+
 /** A library hold's cancelling radius (27.b.8.7.35): a fixed 30 dp of the finger's travel in
  *  window coordinates. Deliberately generous and deliberately a constant, not a knob: the
  *  radius is no longer what a hold's success turns on — the window measure is — and the
@@ -380,10 +418,24 @@ internal fun Modifier.homeDragInput(
     return onGloballyPositioned { drag.rootBounds = it.boundsInRoot() }.pointerInput(drag) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            if (!currentEnabled) return@awaitEachGesture
             val point = down.position + drag.rootOrigin
+            // TEMPORARY (27.b.8.7.39): the press is struck before either front gate can
+            // drop it, and a drop names its gate — through 27.b.8.7.38 a browsing press
+            // that died here (the arbiter disabled, or the hit test's page filter reading
+            // the library's tiles out of the admitted set in a swipe-entered session) left
+            // no line at all, and the empty log read as the detector never running (drag
+            // diagnosis six).
+            logFolioDragRootDown(point)
+            if (!currentEnabled) {
+                logFolioDragRootDropEnabled()
+                return@awaitEachGesture
+            }
             var region = drag.hit(point, currentEligiblePages)?.takeIf { it.movable }
-                ?: return@awaitEachGesture
+            if (region == null) {
+                logFolioDragRootDropHit(drag.hitFilterCounts(point, currentEligiblePages),
+                    drag.activeSourceScope, currentEligiblePages, point)
+                return@awaitEachGesture
+            }
             var movedAlready = false
             // A library pick-up stops its column for the carry's length (see
             // HomeDragState.libraryScrollLock): struck in the library branch below, at

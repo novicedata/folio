@@ -122,6 +122,11 @@ internal fun LibraryOverlay(
      *  it directly never refract the dock and the dock can never feed back on itself. */
     groundBackdrop: Backdrop,
     entryProgressNow: (Float) -> Float,
+    /** Home's live blur radius, read by the recording counters' probe (27.b.8.7.39): the
+     *  gate's own return, so a slow second in the FolioRec line names the radius it stood
+     *  at instead of the inputs the radius is read from. Null where the runtime has no
+     *  render effects, as at the layers that take it. */
+    liveBlurRadius: (() -> Float)?,
     density: Density,
     launcherActivity: MainActivity
 ) {
@@ -205,12 +210,14 @@ internal fun LibraryOverlay(
         val recGeometry by rememberUpdatedState(geometry)
         val recOpen by rememberUpdatedState(libraryOpen)
         val recEntry by rememberUpdatedState(entryProgressNow)
+        val recRadius by rememberUpdatedState(liveBlurRadius)
         DisposableEffect(Unit) {
             FolioRecCounters.inputProbe = {
                 "page=${pager.currentPage} pos=${"%.2f".format(java.util.Locale.US, pager.position)} " +
                     "scrolling=${pager.state.isScrollInProgress} expanded=${recGeometry.expanded} " +
                     "split=${recGeometry.splitColumns} wallRev=${SystemWallpaperCache.revision.intValue} " +
-                    "entry=${"%.2f".format(java.util.Locale.US, recEntry(0f))} open=$recOpen"
+                    "entry=${"%.2f".format(java.util.Locale.US, recEntry(0f))} open=$recOpen " +
+                    "radius=${recRadius?.let { "%.1f".format(java.util.Locale.US, it()) } ?: "off"}"
             }
             onDispose { FolioRecCounters.inputProbe = null }
         }
@@ -268,7 +275,7 @@ internal fun LibraryOverlay(
         val panelBlurState = rememberUpdatedState(state.panelBlur)
         val plateRecordKey: () -> PlateRecordKey = remember {
             {
-                PlateRecordKey(entryProgressState.value(0f), panelBlurState.value,
+                PlateRecordKey(plateKeyEntry(entryProgressState.value(0f)), panelBlurState.value,
                     plateRecipeState.value.blurDp, SystemWallpaperCache.revision.intValue)
             }
         }
@@ -563,6 +570,20 @@ internal fun LibraryOverlay(
  */
 private data class PlateRecordKey(val entry: Float, val panelBlur: Float,
     val recipeBlurDp: Float, val wallpaperRevision: Int)
+
+/**
+ * The key's entry, struck in tenths (27.b.8.7.39, the entry-travel survey): of everything
+ * the plate strikes, only the field blur's radius follows the entry, and the entry moves
+ * on every frame of the travel — so an unstepped key re-struck the whole window's field
+ * twice a frame (the screen strike and the bake's) and set every box's lens running after
+ * it, for a radius that moves by less than a tenth of itself between frames. Stepped, a
+ * travel strikes about eleven times instead of once a frame, and each strike still reads
+ * the moment's own radius and backdrop, so the field between strikes is at most a tenth
+ * stale — a lag the field already wears, its pager half re-recording but a few times a
+ * second under its blur. The last step is the seat itself: the share reaches exactly one
+ * on the slot, the step to one strikes, and the settled field is the field it always was.
+ */
+private fun plateKeyEntry(entry: Float): Float = (entry * 10f).roundToInt() / 10f
 
 /**
  * The frost plate's backdrop (27.b.8.7.33): the backdrop library's layer backdrop, kept by
