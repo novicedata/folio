@@ -177,28 +177,18 @@ private const val COLOR_DOTS_MAX = 5
 
 internal data class RegionStats(val mean: Float, val p15: Float, val p85: Float, val r: Float, val g: Float, val b: Float)
 /**
- * What Home draws over the picture before the clock does: the "dark appearance dims wallpaper" black over everything and
- * the legibility scrim at the top and bottom edges. The clock measures its picture as it really looks, not as the file is.
+ * What Home draws over the picture before the clock does: the "dark appearance dims wallpaper" black over
+ * everything. The clock measures its picture as it really looks, not as the file is.
  */
 @Immutable
-internal data class HomeDarkening(val dim: Float = 0f, val scrim: HomeScrim = HomeScrim.None)
+internal data class HomeDarkening(val dim: Float = 0f)
 
 internal val LocalHomeDarkening = compositionLocalOf { HomeDarkening() }
 
 /** How dark Home's own layers make the picture under [box] (fractions of the window, 0..1): the average over the box, 0 to 1. */
 internal fun HomeDarkening.alphaOver(box: Rect): Float {
-    if (box.isEmpty) return dim.coerceIn(0f, 1f)
-    val steps = 5
-    var total = 0f
-    for (n in 0 until steps) {
-        val y = box.top + (box.bottom - box.top) * (n + .5f) / steps
-        val top = if (scrim.top > 0f && y < HomeScrim.BAND) HomeScrim.alphaAt(scrim.top, y / HomeScrim.BAND) else 0f
-        val bottom = if (scrim.bottom > 0f && y > 1f - HomeScrim.BAND) HomeScrim.alphaAt(scrim.bottom, (1f - y) / HomeScrim.BAND) else 0f
-        // Two blacks at a and b compose to a + b - ab.
-        val s = top + bottom - top * bottom
-        total += dim + s - dim * s
-    }
-    return (total / steps).coerceIn(0f, 1f)
+    // The dim is the same black everywhere, so every patch of the picture sits under the same alpha.
+    return dim.coerceIn(0f, 1f)
 }
 
 /** The same sample with [alpha] black over it: luminance falls with the square-ish law of light, color with the black itself. */
@@ -427,9 +417,9 @@ internal fun shouldSampleClockInk(foregroundVisible: Boolean, covered: Boolean, 
  * Samples the picture under [box] (fractions of the whole background, 0..1) whenever the background or the box
  * changes. With Android's own wallpaper behind Home ([WallpaperTone.fromAndroid]), whose pixels no app can read, it is
  * built from the wallpaper's main colors instead ([clockSampleFromTone]), from the same tone Home's ink uses, so it
- * follows the wallpaper and is there on the first frame. Whether that is the case comes from the user's setting, never
- * from whether a Folio picture is saved: switching to Android's wallpaper keeps the picture for later, and reading it
- * then sampled a picture nobody could see (the Fold8 check of #353).
+ * follows the wallpaper and is there on the first frame. A tone that is not Android's (a preview or a test providing
+ * its own) falls back to sampling Folio's kept copy of the wallpaper directly: the copy is the picture actually
+ * behind Home, so its pixels are the right ones to judge the clock against.
  */
 @Composable
 internal fun rememberClockInkSample(box: Rect, enabled: Boolean, windowAspect: Float = 0f): ClockInkSample? {
@@ -454,12 +444,12 @@ internal fun rememberClockInkSample(box: Rect, enabled: Boolean, windowAspect: F
         }
         return if (enabled && smart) measured?.let { withMeasuredUnder(estimate, it) } ?: estimate else estimate
     }
-    val revision = LauncherBackgroundCache.revision.intValue
+    val revision = SystemWallpaperCache.revision.intValue
     var sample by remember { mutableStateOf<ClockInkSample?>(null) }
     LaunchedEffect(box, revision, enabled, windowAspect) {
         if (!enabled || box.isEmpty) { sample = null; return@LaunchedEffect }
         sample = withContext(Dispatchers.Default) {
-            val bitmap = loadLauncherBackground(context) ?: return@withContext null
+            val bitmap = loadSystemWallpaperCopy(context, wallpaperDisplayForAspect(windowAspect)) ?: return@withContext null
             runCatching { sampleClockRegion(bitmap, box, windowAspect) }.getOrNull()
         }
     }
@@ -507,7 +497,7 @@ internal fun ClockEditBar(
         else Rect(bounds.left / window.width, bounds.top / window.height, bounds.right / window.width, bounds.bottom / window.height)
     }
     val tone = LocalWallpaperTone.current
-    val systemWallpaper = tone.fromAndroid
+    val androidWallpaper = tone.fromAndroid
     val sample = rememberClockInkSample(fraction, enabled = true, windowAspect = if (window.height > 0) window.width.toFloat() / window.height else 0f)
     var s by remember(slot) { mutableStateOf(style.orDefault()) }
     var fine by remember(slot) { mutableStateOf(false) }
@@ -561,7 +551,7 @@ internal fun ClockEditBar(
         // Android can share no colors for its wallpaper (some live wallpapers, or just after a restart): then there is
         // nothing to tint with, and the note says so rather than leaving two dots unexplained.
         // The note also says which source the colors came from: the wallpaper's own, or the phone's theme colors.
-        if (systemWallpaper) Text(stringResource(when (tone.colorSource()) {
+        if (androidWallpaper) Text(stringResource(when (tone.colorSource()) {
             WallpaperColorSource.ANDROID_COLORS -> R.string.clock_colors_android_wallpaper
             WallpaperColorSource.SYSTEM_PALETTE -> R.string.clock_colors_system_palette
             WallpaperColorSource.NONE -> R.string.clock_no_android_wallpaper_colors

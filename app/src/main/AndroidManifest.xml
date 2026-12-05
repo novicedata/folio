@@ -28,10 +28,6 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- Private While Recording (Android 15+): whether Folio's own windows are in a screen recording or share. A normal permission: no prompt. -->
     <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
-    <!-- Optional: AirPods battery (asked for only when that switch is on). A few seconds of filtered scan while the card shows;
-         never used for location, so no location permission (minSdk 31). See PERMISSIONS.md and docs/airpods-ble.md. -->
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
-    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <queries>
         <!-- Whether any mail app can take a bug report, so Folio can offer the share sheet instead of an empty one. It names no
              app: Android answers yes or no for this kind of intent. -->
@@ -92,11 +88,6 @@
         <activity android:name=".DiscoverFeedActivity" android:theme="@style/Theme.Duo.Discover" android:exported="false" android:resizeableActivity="true" />
         <activity android:name=".LiveDiscoverActivity" android:theme="@style/Theme.Duo.LiveDiscover"
             android:exported="false" android:resizeableActivity="true" />
-        <service android:name=".DuneWallpaperService" android:label="@string/label_dune_wallpaper"
-            android:permission="android.permission.BIND_WALLPAPER" android:exported="true">
-            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
-            <meta-data android:name="android.service.wallpaper" android:resource="@xml/dune_wallpaper" />
-        </service>
         <activity android:name=".AssistPickerActivity" android:exported="true"
             android:theme="@style/Theme.Folio.FoldBridge" android:excludeFromRecents="true"
             android:taskAffinity="com.mccal.folio.assist" android:launchMode="singleTask"
@@ -107,19 +98,6 @@
             </intent-filter>
         </activity>
         <!-- The shade as an app a phone's own button or gesture action can open: see ShadeShortcutActivity. -->
-        <activity android:name=".ShadeReplyActivity" android:exported="false"
-            android:theme="@style/Theme.Folio.FoldBridge" android:excludeFromRecents="true" android:noHistory="true"
-            android:taskAffinity="com.mccal.folio.reply" android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize|stateVisible" />
-        <activity android:name=".ShadeShortcutNotifications" android:exported="true"
-            android:label="@string/shade_shortcut_notifications" android:icon="@mipmap/ic_launcher"
-            android:theme="@style/Theme.Folio.FoldBridge" android:excludeFromRecents="true" android:noHistory="true"
-            android:taskAffinity="com.mccal.folio.shade" android:launchMode="singleInstance">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
         <activity android:name=".ShadeShortcutQuickSettings" android:exported="true"
             android:label="@string/shade_shortcut_quick_settings" android:icon="@mipmap/ic_launcher"
             android:theme="@style/Theme.Folio.FoldBridge" android:excludeFromRecents="true" android:noHistory="true"
@@ -137,15 +115,6 @@
         <service android:name=".IslandListenerService" android:label="@string/label_island_listener"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
-        </service>
-        <!-- StandBy over the lock screen, as Android's screen saver. Off until StandBy's charger ways open:
-             syncStandByScreenSaver turns it on. -->
-        <service android:name=".StandByScreenSaver" android:label="@string/standby_screen_saver_name"
-            android:permission="android.permission.BIND_DREAM_SERVICE" android:exported="true" android:enabled="false">
-            <intent-filter>
-                <action android:name="android.service.dreams.DreamService" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
         </service>
         <service android:name=".SystemShadeAccessibilityService"
             android:label="@string/shade_service_label"
@@ -245,17 +214,6 @@
                 <data android:mimeType="application/json" />
             </intent-filter>
         </activity>
-        <!-- Share a photo to Folio to try it as Home's background. SEND only, so Folio does not show up under "Open with"
-             for every picture; Home shows the preview and nothing changes until Set. -->
-        <activity android:name=".WallpaperShareActivity" android:exported="true" android:excludeFromRecents="true"
-            android:theme="@style/Theme.Folio.FoldBridge" android:taskAffinity="com.mccal.folio.wallpaper" android:noHistory="true"
-            android:label="@string/label_wallpaper_import">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
-            </intent-filter>
-        </activity>
         <!-- A .foliopkg file opened or shared with Folio. It's unsigned, so the Market says so before anything runs. -->
         <activity android:name=".PackageImportActivity" android:exported="true" android:excludeFromRecents="true"
             android:theme="@style/Theme.Folio.FoldBridge" android:taskAffinity="com.mccal.folio.package"
@@ -306,28 +264,9 @@
             android:icon="@drawable/ic_tile_search" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
-        <service android:name=".NotificationsTileService" android:exported="true" android:label="@string/tile_folio_notifications"
-            android:icon="@drawable/ic_tile_notifications" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-        </service>
         <service android:name=".ControlCenterTileService" android:exported="true" android:label="@string/tile_folio_control_center"
             android:icon="@drawable/ic_tile_control_center" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-        </service>
-        <service android:name=".IslandTileService" android:exported="true" android:label="@string/island"
-            android:icon="@drawable/ic_tile_island" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
-        </service>
-        <service android:name=".DockTileService" android:exported="true" android:label="@string/label_dock_tile"
-            android:icon="@drawable/ic_tile_dock" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
-        </service>
-        <service android:name=".StandByTileService" android:exported="true" android:label="@string/standby"
-            android:icon="@drawable/ic_tile_standby" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
         </service>
 
         <!-- How much room Big Buttons take at the bottom, so a keyboard can stay clear of them. One number, no

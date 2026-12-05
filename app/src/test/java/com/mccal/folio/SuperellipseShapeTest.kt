@@ -1,0 +1,117 @@
+package com.mccal.folio
+
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.pow
+import kotlin.math.sqrt
+
+/**
+ * The measured corner (duo-liquid-rim-spec §8): the outline points the shared shape and the icon
+ * bake both draw from [superellipseRectPoints] must sit on the fitted superellipse, meet the edges
+ * at the fitted tangent length, and hug the edges longer than the circular arc they replace.
+ */
+class SuperellipseShapeTest {
+
+    private fun points(width: Float, height: Float, exponent: Float, fraction: Float): List<Pair<Float, Float>> {
+        val flat = superellipseRectPoints(width, height, exponent, fraction * width)
+        return (0 until flat.size step 2).map { flat[it] to flat[it + 1] }
+    }
+
+    /** Every sampled point inside the top-left corner's square lies on |x-a|^n + |y-a|^n = a^n. */
+    private fun assertCornerOnCurve(width: Float, exponent: Float, fraction: Float) {
+        val a = fraction * width
+        val onCurve = points(width, width, exponent, fraction).filter { (x, y) -> x <= a + .01f && y <= a + .01f }
+        assertTrue("the corner arc has samples", onCurve.size > 10)
+        for ((x, y) in onCurve) {
+            val sum = ((a - x) / a).pow(exponent) + ((a - y) / a).pow(exponent)
+            assertEquals("point ($x, $y) on the superellipse", 1f, sum, .01f)
+        }
+    }
+
+    @Test fun `tile outline lies on the fitted superellipse`() =
+        assertCornerOnCurve(288f, TILE_ICON_EXPONENT, TILE_ICON_TANGENT_FRACTION)
+
+    @Test fun `box outline lies on the fitted superellipse`() =
+        assertCornerOnCurve(145f, LIBRARY_BOX_EXPONENT, LIBRARY_BOX_TANGENT_FRACTION)
+
+    @Test fun `the box shape declares its tangent length to the lens`() {
+        // The backdrop lens reads a shape by type alone and spends its declared corner sizes
+        // as arc radii (27.b.8.7.5 died of the plain shape it used to be): the box's shape
+        // must be corner-based, declare the tangent length itself at all four corners, and
+        // carry the fitted curve's own parameters, the ones its outline is struck from.
+        assertTrue(LibraryBoxShape is CornerBasedShape)
+        val size = Size(200f, 200f)
+        val density = Density(1f)
+        val tangent = LIBRARY_BOX_TANGENT_FRACTION * size.width
+        for (corner in listOf(LibraryBoxShape.topStart, LibraryBoxShape.topEnd,
+            LibraryBoxShape.bottomEnd, LibraryBoxShape.bottomStart)) {
+            assertEquals(tangent, corner.toPx(size, density), .01f)
+        }
+        assertEquals(LIBRARY_BOX_EXPONENT, LibraryBoxShape.exponent, .001f)
+        assertEquals(LIBRARY_BOX_TANGENT_FRACTION, LibraryBoxShape.tangentFraction, .001f)
+        // createOutline itself is not called here: it builds an Android Path, whose host-side
+        // stub throws on the JVM this suite runs on. The points are struck from the shape
+        // instance's own parameters instead and held to the fitted curve's equation.
+        assertCornerOnCurve(145f, LibraryBoxShape.exponent, LibraryBoxShape.tangentFraction)
+    }
+
+    @Test fun `the arc meets the edges at the tangent length`() {
+        val width = 288f
+        val a = TILE_ICON_TANGENT_FRACTION * width
+        val pts = points(width, width, TILE_ICON_EXPONENT, TILE_ICON_TANGENT_FRACTION)
+        assertTrue(pts.any { (x, y) -> kotlin.math.abs(x - a) < .01f && y == 0f })
+        assertTrue(pts.any { (x, y) -> x == 0f && kotlin.math.abs(y - a) < .01f })
+        // The top edge between the two tangent points is straight.
+        assertTrue(pts.filter { it.second == 0f }.all { (x, _) -> x >= a - .01f && x <= width - a + .01f })
+    }
+
+    @Test fun `the diagonal point stands at the fitted inset`() {
+        val width = 288f
+        val a = TILE_ICON_TANGENT_FRACTION * width
+        val pts = points(width, width, TILE_ICON_EXPONENT, TILE_ICON_TANGENT_FRACTION)
+        val nearest = pts.filter { (x, y) -> x <= a && y <= a }.minByOrNull { (x, y) -> kotlin.math.abs(x - y) }!!
+        val expected = a - a * 2f.pow(-1f / TILE_ICON_EXPONENT)
+        assertEquals(expected, nearest.first, .5f)
+        assertEquals(expected, nearest.second, .5f)
+    }
+
+    @Test fun `exponent 2 is the circular arc`() {
+        val width = 200f
+        val a = .25f * width
+        val corner = points(width, width, 2f, .25f).filter { (x, y) -> x <= a + .01f && y <= a + .01f }
+        assertTrue(corner.size > 10)
+        for ((x, y) in corner) {
+            val distance = sqrt((a - x) * (a - x) + (a - y) * (a - y))
+            assertEquals(a, distance, .05f)
+        }
+    }
+
+    @Test fun `the superellipse hugs the edge longer than the arc of the same tangent`() {
+        val width = 288f
+        val a = TILE_ICON_TANGENT_FRACTION * width
+        val corner = points(width, width, TILE_ICON_EXPONENT, TILE_ICON_TANGENT_FRACTION)
+            .filter { (x, y) -> x <= a && y <= a }
+        // Halfway along the tangent run, the curve still stands closer to the top edge than the
+        // circular arc of the same tangent length does — the late turn the fit measured.
+        val halfway = corner.minByOrNull { (x, _) -> kotlin.math.abs(x - a / 2) }!!
+        val circleY = a - sqrt(a * a - (a / 2) * (a / 2))
+        assertTrue("superellipse y ${halfway.second} inside circle y $circleY", halfway.second < circleY - 1f)
+    }
+
+    @Test fun `the fused lens measures its corner on the caller's curve`() {
+        // The lens's distance is struck in AGSL, which this suite cannot run; what the JVM
+        // can hold is the wiring — that the fused shader declares the exponent uniform and
+        // that its main measures distance and gradient through the superellipse helpers,
+        // so the box's exponent (pinned above to the fitted 2.5) reaches a corner measured
+        // on the box's own curve rather than the stock arc.
+        assertTrue(FOLIO_FUSED_LENS_SHADER.contains("uniform float superellipseExponent"))
+        assertTrue(FOLIO_FUSED_LENS_SHADER.contains(
+            "sdSuperellipseRect(centeredCoord, halfSize, radius, superellipseExponent)"))
+        assertTrue(FOLIO_FUSED_LENS_SHADER.contains(
+            "gradSdSuperellipseRect(centeredCoord, halfSize, gradRadius, superellipseExponent)"))
+    }
+}

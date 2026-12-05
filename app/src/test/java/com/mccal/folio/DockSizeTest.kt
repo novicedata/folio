@@ -75,7 +75,7 @@ class DockShownWholeTest {
             val g = homeGeometry(w, h, p, true, statusHeight = 160f, dockSlots = slots)
             val shown = g.dockShownSlots
             assertTrue("$w x $h $slots: shows $shown", shown in MIN_DOCK_SLOTS..maxOf(slots, MIN_DOCK_SLOTS))
-            assertTrue("$w x $h $slots size $size: $shown places need ${shown * g.dockRowHeight + 16f}, dock is ${g.dockHeight}", shown * g.dockRowHeight + 16f <= g.dockHeight + .5f || shown == MIN_DOCK_SLOTS)
+            assertTrue("$w x $h $slots size $size: $shown places need ${shown * g.dockRowHeight + 12f}, dock is ${g.dockHeight}", shown * g.dockRowHeight + 12f <= g.dockHeight + .5f || shown == MIN_DOCK_SLOTS)
             assertTrue("$w x $h: the dock ends inside the window", g.dockTop + g.dockHeight <= h + .5f)
         }
     }
@@ -109,7 +109,7 @@ class DockShownWholeTest {
         val side = LayoutPreset(dockPlacement = DockPlacement.SIDE)
         for (h in listOf(200f, 226f, 250f, 274f, 300f, 320f, 360f, 400f)) {
             val g = homeGeometry(686f, h, side, true, statusHeight = 160f)
-            val places = (g.dockHeight - 16f) / 48f
+            val places = (g.dockHeight - 12f) / 48f
             assertEquals("$h: ${g.dockHeight}", Math.round(places).toFloat(), places, .01f)
         }
     }

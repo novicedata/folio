@@ -29,8 +29,7 @@ internal object SystemBridge {
     fun broker(context: Context): CapabilityBroker {
         val app = context.applicationContext
         return CapabilityBroker(
-            providers = { listOf(HingeSensorProvider(app), NotificationAccessProvider(app), AccessibilityProvider(), RootHingeProvider { RootHingeStore.state(app) }, SecureSettingsGrantProvider { SecureSettingsGrant.isGranted(app) },
-                AirPodsBatteryProvider({ FeatureGate.AIRPODS_ROOT.isOpen(app) }) { RootHingeStore.state(app) }) },
+            providers = { listOf(HingeSensorProvider(app), NotificationAccessProvider(app), AccessibilityProvider(), RootHingeProvider { RootHingeStore.state(app) }, SecureSettingsGrantProvider { SecureSettingsGrant.isGranted(app) }) },
             integrationOff = { isOff(app) },
             safeMode = { SafeMode.active },
             audit = ::record,
@@ -48,9 +47,9 @@ internal object SystemBridge {
         else -> R.string.bridge_state_not_yet
     }
 
-    /** The capability rows the page lists: a capability behind a closed gate is not listed at all, so nobody sees a row for it. */
-    fun visibleStates(states: List<CapabilityState>, airPodsOpen: Boolean) =
-        states.filter { airPodsOpen || it.capability != FolioCapability.HEADPHONES_BATTERY_SYSTEM }
+    /** The capability rows the page lists: the AirPods battery way went with the AirPods reading itself, so its row is never listed. */
+    fun visibleStates(states: List<CapabilityState>) =
+        states.filter { it.capability != FolioCapability.HEADPHONES_BATTERY_SYSTEM }
 
     /** What a way above Standard reads: no provider exists, so the only things to say are off, Safe Mode or not yet. */
     /** Rows that read "Not available yet" are folded into one row, so the page lists only what is real or can be set up. Order is kept. */

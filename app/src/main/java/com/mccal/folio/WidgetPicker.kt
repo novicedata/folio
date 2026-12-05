@@ -63,6 +63,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.LinkedHashMap
+import android.os.UserManager
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
 
 internal data class WidgetCatalogEntry(
     val provider: AppWidgetProviderInfo,
@@ -246,8 +249,6 @@ internal fun VisualWidgetPicker(
     val widgetPanelLabel = stringResource(R.string.widget_panel_title)
     val suggestionsLabel = stringResource(R.string.suggestions)
     val bigClockLabel = stringResource(R.string.big_clock)
-    val musicWidgetLabel = stringResource(R.string.music)
-    val musicWidgetOpen = rememberGateOpen(FeatureGate.MUSIC_WIDGET)
     val photosLabel = stringResource(R.string.photos_widget)
     val photoWidgetOpen = rememberGateOpen(FeatureGate.PHOTO_WIDGET)
     val searchLabel = stringResource(R.string.search)
@@ -282,9 +283,8 @@ internal fun VisualWidgetPicker(
     } }
     val allBuiltins = listOf(Triple(CLOCK_WIDGET, clockLabel, Icons.Rounded.Schedule), Triple(DATE_WIDGET, dateLabel, Icons.Rounded.CalendarToday),
         Triple(UP_NEXT_WIDGET, upNextLabel, androidx.compose.material.icons.Icons.AutoMirrored.Rounded.EventNote), Triple(BIG_CLOCK_WIDGET, bigClockLabel, Icons.Rounded.LockClock), Triple(SUGGESTIONS_WIDGET, suggestionsLabel, androidx.compose.material.icons.Icons.Rounded.AutoAwesome),
-        Triple(MUSIC_WIDGET, musicWidgetLabel, Icons.Rounded.MusicNote), Triple(PHOTO_WIDGET, photosLabel, Icons.Rounded.PhotoLibrary), Triple(SEARCH_WIDGET, searchLabel, Icons.Rounded.Search),
+        Triple(PHOTO_WIDGET, photosLabel, Icons.Rounded.PhotoLibrary), Triple(SEARCH_WIDGET, searchLabel, Icons.Rounded.Search),
         Triple(INFO_WIDGET, widgetPanelLabel, Icons.Rounded.Widgets))
-        .filter { it.first != MUSIC_WIDGET || musicWidgetOpen }
         .filter { it.first != PHOTO_WIDGET || photoWidgetOpen }
         .filter { it.first != SEARCH_WIDGET || searchWidgetOpen }
     // Folio's own widgets are searchable like any app's, and shown with the Folio chip or while browsing.
@@ -578,3 +578,248 @@ internal fun matchesWidgetSearch(words: String, vararg texts: String): Boolean =
 /** The "No Widgets Found" message belongs only to a loaded gallery with nothing to show, Folio's own widgets included. */
 internal fun galleryIsEmpty(loaded: Boolean, systemWidgets: Int, folioWidgets: Int): Boolean =
     loaded && systemWidgets == 0 && folioWidgets == 0
+
+
+// Section split S9: the widget picker's state and its VisualWidgetPicker call, out of
+// LauncherScreen's giant lambda. The three caller-owned states arrive as slots so the moved
+// body keeps reading and writing them exactly as it did inline (several picker callbacks read
+// the session at event time, long after the composition that installed them). The caller's
+// current draft and its leave-the-temporary-page step arrive as plain parameters, as they do
+// for the placement overlay (S10), which binds the step to the same local name.
+
+/** A get/set handle to a state the caller owns, so an extracted section can keep a delegated
+ *  local for it and every read/write lands on the caller's state. */
+internal class StateSlot<T>(private val read: () -> T, private val write: (T) -> Unit) {
+    operator fun getValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>): T = read()
+    operator fun setValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>, value: T) = write(value)
+}
+
+/** What the placement overlay (S10) needs from the picker: the loaded catalog and the grid
+ *  sizing the picker worked out. */
+internal class WidgetPickerContext(
+    val catalog: List<WidgetCatalogEntry>?,
+    val sizing: WidgetGridSizing,
+    val topPitch: Float
+)
+
+@Composable
+internal fun WidgetPicker(
+    state: LauncherState,
+    picker: WidgetRequest,
+    widgets: WidgetController,
+    model: LauncherModel,
+    geometry: HomeGeometry,
+    visibleRows: Int,
+    pageRows: (Int) -> Int,
+    draftAt: (Int, WidgetSpan, Int) -> WidgetPlacement?,
+    widgetDraft: WidgetPlacement?,
+    expandedWorkspace: Boolean,
+    homePages: Int,
+    launcherActivity: MainActivity,
+    sheetSlot: StateSlot<String>,
+    widgetSessionSlot: StateSlot<WidgetPickerSession?>,
+    widgetPlacementMessageSlot: StateSlot<String?>,
+    scope: CoroutineScope,
+    pager: LauncherPager,
+    lastHomePage: () -> Int,
+    onLeaveTemporaryWidgetPage: () -> Unit,
+    onBack: () -> Unit
+): WidgetPickerContext {
+    var sheet by sheetSlot
+    var widgetSession by widgetSessionSlot
+    var widgetPlacementMessage by widgetPlacementMessageSlot
+    val widgetPickerBack = onBack
+    val leaveTemporaryWidgetPage = onLeaveTemporaryWidgetPage
+    val catalogProfiles = remember(state.profiles) { state.profiles.filter { it.isPersonal || it.isWork } }
+    val selectedProfile = catalogProfiles.firstOrNull { it.userSerial == picker.profileSerial }
+        ?: catalogProfiles.firstOrNull { it.isPersonal } ?: AppProfile(0, stringResource(R.string.personal), true, false, false, true, true)
+    val userManager = remember(launcherActivity) { launcherActivity.getSystemService(UserManager::class.java) }
+    val providers = remember(picker.packageName, selectedProfile, sheet, state.apps) {
+        val user = userManager.getUserForSerialNumber(selectedProfile.userSerial)
+        if (user == null || !selectedProfile.available || !selectedProfile.unlocked || selectedProfile.quiet) emptyList()
+        else runCatching { picker.packageName?.let { widgets.providersForPackage(it, user) }
+            ?: widgets.providers(user) }.getOrDefault(emptyList()).filter { provider ->
+            provider.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 &&
+                provider.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER == 0
+        }
+    }
+    val catalog by produceState<List<WidgetCatalogEntry>?>(null, providers, selectedProfile.userSerial, sheet) {
+        value = withContext(Dispatchers.IO) { widgetCatalog(launcherActivity, providers, selectedProfile) }
+    }
+    val topPitch = (geometry.widgetHeight + 18f) / 2f
+    val pickerSizing = remember(geometry, visibleRows) { WidgetGridSizing(GRID_COLUMNS, visibleRows,
+        geometry.cellWidth, minOf(topPitch, geometry.rowHeight),
+        maxOf(topPitch, geometry.rowHeight), 10f, 18f,
+        topRowHeightDp = topPitch, appRowHeightDp = geometry.rowHeight) }
+    val footprint: (AppWidgetProviderInfo) -> WidgetSpan? = { provider ->
+        widgets.sizing(provider, pickerSizing)?.takeIf { it.minimumFitsGrid }?.preferred
+    }
+    // The second step draws the page the widget is going to; the Today View and stacks have no page to draw, and a replacement
+    // below the six-row grid is locked to where it already is, so those keep the placement mode.
+    var placeSpan by remember { mutableStateOf<WidgetSpan?>(null) }
+    val existingPlacement = model.placement(picker.slot)
+    val pickerPlacement = if (picker.toToday || picker.stackSlot != null || (existingPlacement != null && existingPlacement.row + existingPlacement.spanY > GRID_ROWS)) null else {
+        val first = if (expandedWorkspace) -1 else 0
+        fun free(page: Int, span: WidgetSpan, exact: Boolean) = (0 until HOME_CELLS).map { homeCellIndex(page, it) }
+            .firstOrNull { widgetCandidate(state.layout, picker.slot, it, span.width, span.height, if (exact) pageRows(page) else visibleRows) != null }
+        val start = existingPlacement?.let { homeCellIndex(it.page, it.row * GRID_COLUMNS + it.column) }
+            ?: picker.targetIndex.takeUnless { it == Int.MIN_VALUE } ?: 0
+        PickerPlacement(first, homePages, start,
+            rows = { page -> pageRows(page) },
+            taken = { page -> buildSet {
+                state.layout.slotsForPage(page).forEachIndexed { local, id -> if (id != null) add(local) }
+                state.widgetPlacements.filter { it.page == page && it.slot != picker.slot }.forEach { w -> w.coveredIndices().forEach { add(homeCellLocal(it)) } }
+            } },
+            fits = { index, span -> draftAt(index, span, picker.slot) != null },
+            contentSize = { span, row -> pickerSizing.contentSize(0, row.coerceIn(0, GRID_ROWS - 1), span.width, span.height) },
+            freeOnPage = { page, span -> free(page, span, exact = true) },
+            firstFree = { span, page -> (listOf(page) + (first..homePages).filter { it != page }).firstNotNullOfOrNull { free(it, span, exact = false) } })
+    }
+    VisualWidgetPicker(catalog, catalogProfiles.ifEmpty { listOf(selectedProfile) }, selectedProfile,
+        onSelectProfile = { picker.profileSerial = it.userSerial; widgetPlacementMessage = null },
+        onTurnOnWork = { model.turnOnWork(it) }, hiddenForDrag = widgetSession != null,
+        footprint = footprint,
+        constraintsOf = { provider -> widgets.sizing(provider, pickerSizing) },
+        placement = pickerPlacement,
+        onPlaceSize = { placeSpan = it },
+        onAddAt = { provider, builtinId, index, span ->
+            val draft = draftAt(index, span, picker.slot)
+            if (draft == null) widgetPlacementMessage = launcherActivity.getString(R.string.there_isn_t_room_there_try_another_space)
+            else {
+                if (provider != null) widgets.add(draft, provider, pickerSizing)
+                else if (builtinId != null) widgets.setBuiltin(draft.copy(id = builtinId))
+                widgetPlacementMessage = null; sheet = ""; picker.packageName = null
+            }
+        },
+        onBack = widgetPickerBack,
+        onTap = tap@{ provider ->
+            if (picker.toToday) {
+                val span = widgets.sizing(provider, pickerSizing)?.preferred
+                widgets.addToToday(provider, span?.let { TodaySize.forSpan(it.width, it.height) } ?: TodaySize.MEDIUM, pickerSizing)
+                picker.toToday = false; sheet = ""; picker.packageName = null
+                return@tap
+            }
+            picker.stackSlot?.let { stackSlot ->
+                val placement = model.placement(stackSlot)
+                val min = widgets.sizing(provider, pickerSizing)?.minimum
+                if (placement == null || (min != null && (min.width > placement.spanX || min.height > placement.spanY))) {
+                    widgetPlacementMessage = launcherActivity.getString(R.string.this_widget_needs_a_bigger_space_than_th)
+                } else {
+                    widgets.addToStack(stackSlot, provider, pickerSizing)
+                    picker.stackSlot = null; sheet = ""; picker.packageName = null; widgetPlacementMessage = null
+                }
+                return@tap
+            }
+            footprint(provider)?.let { defaultSpan ->
+                val existing = model.placement(picker.slot)
+                val constraints = widgets.sizing(provider, pickerSizing)
+                // A size chosen in the picker's second step wins over the old footprint and the widget's own.
+                val chosenSpan = placeSpan?.takeIf { constraints == null || constraints.accepts(it) }
+                placeSpan = null
+                val span = chosenSpan ?: existing?.let { placement ->
+                    WidgetSpan(placement.spanX, placement.spanY).takeIf {
+                        constraints != null && it.width in constraints.minimum.width..constraints.maximum.width &&
+                            it.height in constraints.minimum.height..constraints.maximum.height
+                    }
+                } ?: defaultSpan
+                val special = existing?.takeIf { it.row + it.spanY > GRID_ROWS }
+                if (special != null) {
+                    widgetSession = WidgetPickerSession(provider, picker.slot,
+                        WidgetSpan(special.spanX, special.spanY), Offset.Zero,
+                        dragging = false, candidate = special)
+                    widgetPlacementMessage = null
+                    scope.launch { pager.scrollToPage(special.page.coerceAtLeast(0).coerceAtMost(homePages - 1)) }
+                    return@let
+                }
+                val requestedIndex = existing?.let { homeCellIndex(it.page, it.row * GRID_COLUMNS + it.column) }
+                    ?: picker.targetIndex.takeUnless { it == Int.MIN_VALUE } ?: 0
+                val requestedPage = homeCellPage(requestedIndex).coerceIn(if (expandedWorkspace) -1 else 0, homePages)
+                val availablePages = (if (expandedWorkspace) -1 else 0)..homePages
+                val autoPages = (listOf(requestedPage) + availablePages.filter { it != requestedPage })
+                val freeIndex = if (existing != null || picker.exactTarget) requestedIndex.takeIf {
+                    draftAt(it, span, picker.slot) != null
+                } else autoPages.asSequence().flatMap { page ->
+                    (0 until HOME_CELLS).asSequence().map { homeCellIndex(page, it) }
+                }.firstOrNull { widgetCandidate(state.layout, picker.slot, it, span.width, span.height, visibleRows) != null }
+                val targetIndex = freeIndex ?: requestedIndex
+                widgetSession = WidgetPickerSession(provider, picker.slot, span, Offset.Zero,
+                    dragging = false, targetIndex = targetIndex)
+                widgetPlacementMessage = if (freeIndex == null)
+                    launcherActivity.getString(R.string.there_isn_t_room_for_this_size_choose_an) else null
+                scope.launch { pager.scrollToPage(homeCellPage(targetIndex).coerceIn(0, homePages)) }
+            }
+        },
+        onBuiltin = builtin@{ builtinId ->
+            if (picker.toToday) { model.addTodayWidget(builtinId, TodaySize.SMALL); picker.toToday = false; sheet = ""; return@builtin }
+            picker.stackSlot?.let { stackSlot ->
+                model.addToStack(stackSlot, builtinId); picker.stackSlot = null; sheet = ""; picker.packageName = null
+                return@builtin
+            }
+            val existing = model.placement(picker.slot)
+            val special = existing?.takeIf { it.row + it.spanY > GRID_ROWS }
+            // Big Clock starts as wide as the page, like the Lock Screen clock; the others are small.
+            val limits = builtinWidgetConstraints(builtinId)
+            // Replacing keeps the old footprint only when the new widget accepts it: a narrow Suggestions slot is
+            // too small for the Music widget, which then starts at its own preferred size.
+            val chosenSpan = placeSpan?.takeIf { limits == null || limits.accepts(it) }
+            placeSpan = null
+            val span = chosenSpan ?: existing?.let { WidgetSpan(it.spanX, it.spanY) }?.takeIf { limits == null || limits.accepts(it) }
+                ?: builtinDefaultSpan(builtinId)
+            if (special != null) {
+                widgetSession = WidgetPickerSession(null, picker.slot, span, Offset.Zero,
+                    dragging = false, candidate = special, builtinId = builtinId)
+                widgetPlacementMessage = null
+                scope.launch { pager.scrollToPage(special.page.coerceAtLeast(0).coerceAtMost(homePages - 1)) }
+                return@builtin
+            }
+            val requested = existing?.let {
+                homeCellIndex(it.page, it.row * GRID_COLUMNS + it.column)
+            } ?: picker.targetIndex.takeUnless { it == Int.MIN_VALUE } ?: 0
+            val requestedPage = homeCellPage(requested).coerceIn(if (expandedWorkspace) -1 else 0, homePages)
+            val availablePages = (if (expandedWorkspace) -1 else 0)..homePages
+            val exact = model.placement(picker.slot) != null || picker.exactTarget
+            val candidates = if (exact) sequenceOf(requested)
+                else (listOf(requestedPage) + availablePages.filter { it != requestedPage }).asSequence()
+                    .flatMap { page -> (0 until HOME_CELLS).asSequence().map { homeCellIndex(page, it) } }
+            val free = candidates.firstOrNull {
+                widgetCandidate(state.layout, picker.slot, it, span.width, span.height, if (exact) pageRows(homeCellPage(it)) else visibleRows) != null
+            }
+            widgetSession = WidgetPickerSession(null, picker.slot, span, Offset.Zero,
+                dragging = false, targetIndex = free ?: requested, builtinId = builtinId)
+            widgetPlacementMessage = if (free == null)
+                launcherActivity.getString(R.string.there_isn_t_room_for_this_card_choose_an) else null
+            scope.launch { pager.scrollToPage(homeCellPage(free ?: requested).coerceIn(0, homePages)) }
+        },
+        onDragStart = { provider, point ->
+            if (picker.stackSlot == null && !picker.toToday) footprint(provider)?.let { span ->
+                widgetSession = WidgetPickerSession(provider, picker.slot, span, point, dragging = true)
+                widgetPlacementMessage = null
+                scope.launch { pager.scrollToPage(lastHomePage().coerceIn(0, homePages - 1)) }
+            }
+        },
+        onDrag = { point -> widgetSession = widgetSession?.copy(pointer = point) },
+        onDrop = {
+            val session = widgetSession
+            if (session != null && widgetDraft != null) {
+                session.provider?.let { widgets.add(widgetDraft, it, pickerSizing) }
+                    ?: session.builtinId?.let { widgets.setBuiltin(widgetDraft.copy(id = it)) }
+                widgetSession = null; sheet = ""; picker.packageName = null
+            } else {
+                leaveTemporaryWidgetPage(); widgetSession = null
+                widgetPlacementMessage = launcherActivity.getString(R.string.there_isn_t_room_there_try_another_space)
+            }
+        },
+        onCancelDrag = {
+            if (widgetSession != null) {
+                leaveTemporaryWidgetPage(); widgetSession = null
+            }
+        },
+        destination = when {
+            picker.toToday -> stringResource(R.string.adding_to_today_view)
+            picker.stackSlot != null -> stringResource(R.string.adding_to_a_stack)
+            picker.targetIndex != Int.MIN_VALUE && homeCellPage(picker.targetIndex) >= 0 ->
+                stringResource(R.string.adding_to_page, homeCellPage(picker.targetIndex) + 1)
+            else -> null
+        })
+    return WidgetPickerContext(catalog = catalog, sizing = pickerSizing, topPitch = topPitch)
+}

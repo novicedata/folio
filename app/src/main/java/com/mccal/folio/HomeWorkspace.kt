@@ -106,11 +106,13 @@ internal fun ExpandedWorkspace(
     nativePager: androidx.compose.foundation.pager.PagerState,
     motion: WorkspacePageMotion,
     firstHome: Int,
-    leftPageContent: @Composable (Modifier) -> Unit,
+    leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
     /** iPad-style Today View kept beside Home in place of the unfolded-only page. */
     besideContent: (@Composable (Modifier) -> Unit)? = null,
     visibleHomePages: Int,
     panelWidth: Dp,
+    /** Width of the floating Side Bar's lane at the end edge; zero when the bar is at the start edge or absent. */
+    railLaneWidth: Dp = 0.dp,
     contentHeight: Dp,
     bottomSpace: Dp,
     geometry: HomeGeometry,
@@ -123,21 +125,12 @@ internal fun ExpandedWorkspace(
     drag: HomeDragState,
     target: DropTarget?,
     insertionTarget: DropTarget?,
-    libraryQuery: String,
-    onLibraryQuery: (String) -> Unit,
-    onLaunch: (AppEntry) -> Unit,
     onLaunchFrom: (AppEntry, android.graphics.Rect?) -> Unit,
-    onPinned: (String, Boolean) -> Unit,
-    onTurnOnWork: (Long) -> Unit,
     onActions: (AppEntry) -> Unit,
     onWidget: (Int) -> Unit,
     onFolder: (String) -> Unit,
     onEmptyWidget: (Int) -> Unit,
     onMove: (String, Int) -> Unit = { _, _ -> },
-    /** Back swipe progress over the App Library (predictive back), 0–1. */
-    libraryBack: () -> Float = { 0f },
-    /** Where the App Library was left, kept by Home across a fold or an unfold. */
-    libraryPlace: LibraryPlace? = null,
     /** A tap on the message Home shows when apps or the layout couldn't be loaded. */
     onProblem: () -> Unit,
 ) {
@@ -175,13 +168,22 @@ internal fun ExpandedWorkspace(
     // as it reaches the margin and, once only the margin holds it, is moved out of reach so a touch there cannot land on it.
     val marginPx = (initialHomeOrigin - stride).coerceAtLeast(0f)
     val marginFadePx = with(density) { 96.dp.toPx() }
+    // The Side Bar's lane at the end edge gets the same treatment as the start margin. A pane the pager keeps
+    // composed beside the visible pair parks its first column in that lane, where it shows through the floating
+    // bar's glass even at rest: it fades as it reaches the lane and, once the lane holds it, is moved out of reach.
+    val lanePx = with(density) { railLaneWidth.toPx() }
+    val laneStartPx = viewportWidth - lanePx
     val clearOfMargin: Modifier.(Float) -> Modifier = { x ->
         graphicsLayer {
             val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
-            val right = x - motion.offset(physicalPosition) + homePaneWidth
+            val scroll = motion.offset(physicalPosition)
+            val right = x - scroll + homePaneWidth
+            val left = x - scroll
             val hidden = right <= marginPx
-            translationX = if (hidden) -2f * homePaneWidth else 0f
-            alpha = ((right - marginPx) / marginFadePx).coerceIn(0f, 1f)
+            val inLane = lanePx > 0f && left >= laneStartPx
+            translationX = if (hidden) -2f * homePaneWidth else if (inLane) 2f * homePaneWidth else 0f
+            val laneAlpha = if (lanePx > 0f) ((laneStartPx - left) / marginFadePx).coerceIn(0f, 1f) else 1f
+            alpha = minOf(((right - marginPx) / marginFadePx).coerceIn(0f, 1f), laneAlpha)
         }
     }
     val showDiscover by remember(nativePager, firstHome) {
@@ -198,17 +200,13 @@ internal fun ExpandedWorkspace(
                 leadingX - scroll + homePaneWidth > -24f
         }
     }
-    val libraryPhysicalPage = firstHome + visibleHomePages
-    val showLibrary by remember(nativePager, libraryPhysicalPage) {
-        derivedStateOf(structuralEqualityPolicy()) {
-            nativePager.currentPage + nativePager.currentPageOffsetFraction >= libraryPhysicalPage - 1.25f
-        }
-    }
-
     Box(Modifier.fillMaxSize().clipToBounds().testTag("expanded-workspace")) {
         if (showDiscover) {
             key("discover-pane") {
-                Box(Modifier.place(-viewportWidth).fillMaxSize()) { leftPageContent(Modifier.fillMaxSize()) }
+                Box(Modifier.place(-viewportWidth).fillMaxSize()) { leftPageContent(
+                    // No lane for the floating bar: the widget page's column centres on the whole screen,
+                    // the same as the pager postures (step 13d), and starts where Home's apps start (13f).
+                    0.dp, geometry.contentTop.dp, Modifier.fillMaxSize()) }
             }
         }
 
@@ -244,20 +242,6 @@ internal fun ExpandedWorkspace(
                             onProblem = onProblem,
                         )
                     }
-                }
-            }
-        }
-
-        if (showLibrary) {
-            key("library-pane") {
-                Box(Modifier.place((visibleHomePages - 1) * stride + viewportWidth).fillMaxSize()) {
-                    AppLibrary(state, libraryQuery, onLibraryQuery, onLaunch, onPinned,
-                        onActions = onActions,
-                        modifier = Modifier.fillMaxSize()
-                            .graphicsLayer { val b = libraryBack(); scaleX = 1f - .14f * b; scaleY = scaleX; alpha = 1f - .35f * b; translationX = size.width * .08f * b }
-                            .padding(start = FolioSpace.LARGE.dp, top = FolioSpace.LARGE.dp, bottom = bottomSpace)
-                            .testTag("library-page"),
-                        drag = drag, page = visibleHomePages, onLaunchFrom = onLaunchFrom, onTurnOnWork = onTurnOnWork, place = libraryPlace)
                 }
             }
         }
@@ -353,6 +337,13 @@ internal fun HomePagePane(
         // The upright unfolded window keeps its grid clear of the bar's corners, so there the bar needs no room at all.
         val besideGrid = jiggleBarBesideGrid(geometry.horizontalDock, geometry.dockBesideRail, geometry.homeWidth, geometry.gridWidth, LocalDensity.current.fontScale)
         val editRoom by animateDpAsState(if (roomWanted) jiggleBarRoom(((if (geometry.expanded) JIGGLE_BAR_BOTTOM_UNFOLDED + (JIGGLE_BAR_LIFT - edit.barLift) else JIGGLE_BAR_BOTTOM) + edit.barExtra).value, geometry.contentTop, besideGrid).dp else 0.dp, label = "jiggle room")
+        // The page scrolls only when its visible rows really run past the pane. A page that merely ends in its own
+        // trailing gap — a capped Duo page, whose last row's label space may sit over the controls' padding — would
+        // otherwise drift a few dp under a swipe and fade at both edges for nothing.
+        val pageVisibleEnd = geometry.contentTop + editRoom.value +
+            (if (geometry.splitColumns) maxOf(geometry.widgetHeight + 18f + 2f * geometry.rowHeight, 3f * geometry.rowHeight)
+            else geometry.widgetHeight + 18f + geometry.appRows * geometry.rowHeight) - geometry.rowGap
+        val pageScrolls = pageVisibleEnd > (contentHeight - bottomSpace).value + 0.5f
         // The page was pushed down by the edit room, so its last row would sit under the page controls at rest. The page gets that much
         // more height (the controls below are small in edit mode), instead of a bottom row cut off until you scroll.
         Column(Modifier.layout { measurable, constraints ->
@@ -363,7 +354,7 @@ internal fun HomePagePane(
                 layout(placeable.width, placeable.height.coerceIn(constraints.minHeight, constraints.maxHeight)) { placeable.placeRelative(0, 0) }
             }.offset(x = 16.dp).width(geometry.gridWidth.dp).fillMaxHeight()
             // A page taller than its window (a flip's cover) fades at the edge it scrolls toward, instead of ending in a hard cut.
-            .edgeFade(homeScroll).verticalScroll(homeScroll).padding(top = geometry.contentTop.dp + editRoom, bottom = FolioSpace.SMALL.dp)) {
+            .then(if (pageScrolls) Modifier.edgeFade(homeScroll) else Modifier).verticalScroll(homeScroll, enabled = pageScrolls).padding(top = geometry.contentTop.dp + editRoom, bottom = FolioSpace.SMALL.dp)) {
             val (pageIcon, pageLabels) = (state.pageStyles[page] ?: PageStyle()).apply(geometry, state.labels)
             SharedHomeGrid(page, state.homeSlots, state.leadingSlots, previewSlots, previewLeadingSlots, previewWidgetPlacements,
                 appsById, geometry.copy(iconSize = pageIcon), pageLabels, widgets, drag, target,
@@ -551,7 +542,8 @@ internal fun SharedHomeGrid(
                     if (visible) AppTile(app, iconSize, labels,
                         onClick = { if (!edit.active) onLaunch(app, it) }, onLongClick = { onActions(app) },
                         onRemove = if (edit.active && savedIndex != null) {{ edit.onRemove(DropTarget.Home(savedIndex)) }} else null,
-                        plate = if (plateOn || plateGrowth > .001f) ({ plateGrowth }) else null)
+                        plate = if (plateOn || plateGrowth > .001f) ({ plateGrowth }) else null,
+                        labelGap = geometry.labelGap.dp)
                 }
             }
         }
@@ -574,7 +566,8 @@ internal fun SharedHomeGrid(
                         .moveActions(folder.id, page, onMove).testTag("home-folder-${folder.id}"),
                     onLaunchApp = { onLaunch(it, null) },
                     onRemove = if (edit.active && savedIndex != null) {{ edit.onRemove(DropTarget.Home(savedIndex)) }} else null,
-                    onClick = { onFolder(folder.id) })
+                    onClick = { onFolder(folder.id) },
+                    labelGap = geometry.labelGap.dp)
             }
         }
         pageWidgets.forEach { placement ->

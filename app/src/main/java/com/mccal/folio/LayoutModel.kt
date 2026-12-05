@@ -16,6 +16,8 @@ fun dockIconSize(homeIconSize: Float, legible: Boolean = false): Float {
  * The dock ratio is a ceiling that never drops below [dockIconSize]; the row gain is capped and only spends free height.
  */
 const val DUO_DOCK_RATIO = 0.80f
+/** The cover's own share, re-measured off the Duo's own captures (27.b.8.4.14): dock apps of 144 px against 180 px Home apps. Inner rails keep [DUO_DOCK_RATIO]. */
+const val DUO_PHONE_DOCK_RATIO = 0.80f
 const val DUO_ROW_GAIN_CAP = 0.20f
 /**
  * The most a row's pitch grows to, in dp: the Duo's measured 16.4 mm row pitch (tape photos, plus or minus 5 percent, so 17.2 mm
@@ -25,20 +27,109 @@ const val DUO_ROW_GAIN_CAP = 0.20f
  */
 const val DUO_ROW_PITCH_MAX_DP = 108.5f
 /**
+ * Where a capped page's pitch gain stops, in dp: the Duo's own row pitch on the cover and the unfolded
+ * landscape screen (296 px and 295 px of tape measurements, about 98.7 pt and 98.3 pt). A capped page's
+ * rows were fitted to the window, so its free height is shared into the pitch up to here and no further;
+ * the rest still goes to the margins. The measurement slots (27.b.8.7.46) struck the cover's filled
+ * pitch at 97.8 pt, and the cap takes that measure.
+ */
+const val DUO_CAPPED_PITCH_MAX_DP = 97.8f
+/**
+ * How far a capped page sits below the balance the centering alone strikes, in dp: measured on the cover
+ * (27.b.8.4.13), where the capped grid's first row centre, extrapolated at the page's own pitch, stood at
+ * −256.0 from the screen's centre against the Duo's −254.9. The whole page moves — rows, dock and status
+ * with it — so the origin the Duo's grid keeps is the one every capped page here keeps too. The drop is
+ * struck on the centering term only: the line the page was fitted against (the bottom space) still caps
+ * it, so on a window whose balance is already spent against that line the drop gives way instead of
+ * pushing the page under its controls.
+ */
+const val DUO_CAPPED_ORIGIN_DROP_DP = 1f
+
+/**
+ * The Duo's Home grid on one measured window, struck as centre-based coordinates (27.b.8.7.49): every
+ * value is a displacement from the window's own centre, in dp, from the owner's own measured
+ * coordinates (the measurement slots, restored in the centre-anchor survey §2 — those are the canon).
+ * [firstRowDy] is the centre of the first app row's icon — the tool strikes icon centres, not slot
+ * centres (the slot reading stood every icon half the pitch-minus-icon difference above its struck
+ * place, 27.b.8.7.51); the app rows follow at [rowPitch] a row from it. [centreDx] is where the
+ * grid's centre sits: the stacked
+ * grid's own centre on the cover and the upright screen, the whole two-page spread's centre unfolded.
+ * The rail furniture keeps struck places of its own, independent of the grid's origin (27.b.8.7.52):
+ * [dockCentreDy] is the centre of the dock the home slots struck — the side rail's bar on the cover
+ * and unfolded, the bottom bar upright — and [statusTopDy] is the top edge of the Duo's status stack,
+ * read off the Duo reference frames (the Duo draws that stack straight on its wallpaper, with no
+ * capsule of its own for the slots to strike); Folio's capsule column takes the stack's place.
+ */
+internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Float, val columnPitch: Float, val centreDx: Float,
+    val statusTopDy: Float, val dockCentreDy: Float)
+
+/**
+ * The measured windows whose Home grid is placed by [DuoGridCoordinates] instead of by the fit: the
+ * Fold8's three postures, judged on the whole window (the box plus its bars), with 2 dp of slack for
+ * the bars' reporting. Any other window keeps the fit untouched.
+ */
+internal fun duoGridCoordinates(windowWidth: Float, windowHeight: Float): DuoGridCoordinates? = when {
+    kotlin.math.abs(windowWidth - 475f) <= 2f && kotlin.math.abs(windowHeight - 751f) <= 2f ->
+        DuoGridCoordinates(98.9f, -255.4f, 87.7f, -44.1f, -313f, 44.4f) // the cover (the Duo at 466 x 678)
+    kotlin.math.abs(windowWidth - 704f) <= 2f && kotlin.math.abs(windowHeight - 932f) <= 2f ->
+        DuoGridCoordinates(117.6f, -361.4f, 106.11f, 0.5f, -452f, 417.8f) // the inner screen upright (the Duo at 669 x 951)
+    kotlin.math.abs(windowWidth - 932f) <= 2f && kotlin.math.abs(windowHeight - 704f) <= 2f ->
+        DuoGridCoordinates(98f, -249.3f, 87.7f, -41.9f, -312.3f, 45.8f) // the inner screen unfolded (the Duo at 951 x 669)
+    else -> null
+}
+
+/** The last home geometry's balance inputs, kept so the settings banner can show them while the Duo balance is tuned. */
+internal object DuoBalanceDebug {
+    @Volatile var line: String = ""
+}
+/**
  * The same for the unfolded screen held upright (the bottom dock bar): one Duo owner's inner screen measured 19.6 mm rows (plus
  * or minus 0.3 mm) there, with the icon still 9.9 mm, so the room goes to spacing. PROVISIONAL (one owner's setup): 19.9 mm over
- * 0.15875 mm per dp, and a gain of up to 30 percent over Folio's own pitch. A design choice between the two measurements.
+ * 0.15875 mm per dp, and a gain of up to 30 percent over Folio's own pitch, which lands the rows on the iOS 27 UI Kit's
+ * upright pitch (118 pt on a 951 pt screen) at the re-measured icon size. A design choice between the two measurements.
  */
 const val DUO_PORTRAIT_ROW_PITCH_MAX_DP = 125.4f
 const val DUO_PORTRAIT_ROW_GAIN_CAP = 0.30f
 
 /**
+ * The upright screen's column pitch, from the iOS 27 UI Kit's upright Duo screen: 106.11 pt, kept as the
+ * fixed measure it is on the Duo, the way its columns keep their rhythm whatever the screen. The upright
+ * grid takes its width from the pitch, instead of from the dock's width, which the upright screen's
+ * bottom bar does not use.
+ */
+const val DUO_PORTRAIT_COLUMN_PITCH_DP = 106.11f
+
+/**
+ * The phone-sized screen's column pitch, struck from the measurement slots (27.b.8.7.46): 87.7 pt.
+ * The cover's grid width is four of these, pinned — it no longer falls out of the window's width
+ * and the rail's width, so the rail can take its own struck measure (72 pt) without the columns
+ * breathing with it; whatever window width is left over goes to the side margins.
+ */
+const val DUO_PHONE_COLUMN_PITCH_DP = 87.7f
+
+/**
+ * The unfolded screen's column pitch inside one group, the same slot sweep: 87.7 pt. An unfolded
+ * page's grid is four of these, pinned the same way; with [DUO_FLAT_PANE_GAP_DP] between the two
+ * groups, the pitch across the group boundary lands on the struck 132.6 pt.
+ */
+const val DUO_EXPANDED_COLUMN_PITCH_DP = 87.7f
+
+/**
  * DUO_PANE_GAP (see FeatureGate): on the unfolded screen, how close the left page's grid sits to the right one's when the phone is
- * flat (32 dp between the two grids, matching iPhone Duo's ~1.5x of an icon column gap), and the closest either grid may come to the
+ * flat (44.9 dp between the two grids, so the column pitch across the group boundary lands on the Duo's struck 132.6 against its 87.7 inside a group), and the closest either grid may come to the
  * window's left edge. Partly folded ([bookFolded] true), the left page returns to the middle of the left half, so the two halves
  * separate across the crease. Returns the left pane box's origin in dp (the grid inside it starts 16 dp further in).
  */
-const val DUO_FLAT_PANE_GAP_DP = 32f
+const val DUO_FLAT_PANE_GAP_DP = 44.9f
+
+/** The bottom dock bar packs its apps closer than the Side Bar does: the Duo's upright bar sits its apps 15 dp apart, so the bar lands on the Duo's measured length instead of stretching past it. */
+const val DUO_BOTTOM_DOCK_GAP_DP = 15f
+
+/** Corner of the upright bottom bar, as a share of the bar's height (the Duo's is about a third of it). */
+const val DUO_BOTTOM_DOCK_RADIUS_FRACTION = 0.34f
+
+/** Corner of the Side Bar dock, as a share of its width (the Duo's is about a third of it, like every Duo bar). */
+const val DUO_RAIL_RADIUS_FRACTION = 0.33f
 
 fun expandedLeftPaneOrigin(windowWidthDp: Float, homeWidthDp: Float, gridWidthDp: Float, duoPaneGap: Boolean = false, bookFolded: Boolean = false): Float {
     val centeredInLeftHalf = (windowWidthDp / 2f - gridWidthDp) / 2f - 16f
@@ -237,6 +328,24 @@ data class HomeGeometry(
     val controlGlyph: Float = PAGE_CONTROL_GLYPH,
     /** The page scrolls under the controls at its foot (Tier B), so they sit on a glass shelf instead of floating over its content. */
     val controlShelf: Boolean = false,
+    /**
+     * The rest between an icon and its name on this window, the Duo's own per screen (see [duoLabelGap]).
+     * The default is the 9 dp every screen stood at before the per-screen strike (27.b.8.4.10), so a
+     * geometry built without the strike keeps it.
+     */
+    val labelGap: Float = 9f,
+    /**
+     * Centre-based placement (27.b.8.7.49): on a measured Duo window the grid is placed by the struck
+     * coordinates ([DuoGridCoordinates]) — the row pitch and the page's top are the coordinates
+     * themselves, not what the fit makes of the window's height. Off everywhere else.
+     */
+    val coordinateMode: Boolean = false,
+    /**
+     * Where the grid's centre sits in dp from the window's centre, struck by the coordinates: the
+     * stacked grid's own centre, or the unfolded spread's. Only read when [coordinateMode] is on;
+     * the pager section moves the pages so the centre lands here.
+     */
+    val contentCenterDx: Float = 0f,
 )
 
 /** The quiet glyph size beside the page dots on a window with room, as it has always been. */
@@ -257,7 +366,7 @@ fun pageControlGlyph(legible: Boolean): Float = if (legible) PAGE_CONTROL_GLYPH_
  */
 data class HomeCellLayout(val cellWidth: Float, val topPitch: Float, val rowHeight: Float, val splitRow: Int?, val zoneGap: Float,
     val widgetsOnTop: Boolean = true, val inset: Float = 0f) {
-    /** Rows 0–1 are widget-height halves, except on a two-column page with no widgets up there (then they're app rows). */
+    /** Rows 0–1 are widget-height halves, except on a page with no widgets up there (then they're app rows). */
     fun pitch(row: Int) = if (row < 2 && (splitRow == null || widgetsOnTop)) topPitch else rowHeight
     private fun onRight(row: Int) = splitRow != null && row >= splitRow
     fun x(column: Int, row: Int) = inset + (if (onRight(row)) 4f * cellWidth + zoneGap else 0f) + column * cellWidth
@@ -271,7 +380,13 @@ data class HomeCellLayout(val cellWidth: Float, val topPitch: Float, val rowHeig
          * four app rows split between the halves; extra rows (More rows) continue in the right half after its rows.
          */
         fun forPage(geometry: HomeGeometry, widgets: List<Pair<Int, Int>>): HomeCellLayout {
-            val topPitch = (geometry.widgetHeight + 18f) / 2f
+            // A page with no widgets has no widget rows for its first two rows to halve: they are app
+            // rows like the rest, so the row pitch itself rules them. Left to the widget height, a
+            // capped cover page without widgets split its rows — the first two gaps at the widget
+            // height's frozen, un-gained pitch (92.7) and the rest at the gained pitch (99) — where a
+            // page with widgets, whose first app rows hang under the widget, showed no split
+            // (27.b.8.4.11, the device check of 27.b.8.4.10). Pages with widgets are untouched.
+            val topPitch = if (widgets.isEmpty()) geometry.rowHeight else (geometry.widgetHeight + 18f) / 2f
             val split = if (!geometry.splitColumns) null else
                 // Like iPhone Duo's Home: widgets top-left with two app rows under them, the other app rows on the right.
                 (if (widgets.any { it.first < 2 }) listOf(4, 2, 3) else listOf(3, 4, 2))
@@ -339,6 +454,64 @@ fun layoutScreenFor(widthDp: Float, heightDp: Float, classScale: Float = 1f): La
     if (widthDp * classScale >= EXPANDED_HOME_MIN_WIDTH_DP && heightDp * classScale >= HOME_REGULAR_MIN_HEIGHT_DP)
         (if (heightDp > widthDp) LayoutScreen.INNER_UPRIGHT else LayoutScreen.INNER) else LayoutScreen.COVER
 
+/**
+ * The Duo sizes, measured from the iPhone Duo references (step 11 of the floating-rail plan) and re-measured
+ * against the 2026-11-30 Duo device recordings, kept as the fixed measures they are on the Duo itself:
+ * on an inner screen the app icon is 60.5 pt and the Side Bar dock 72.9 pt wide; on a phone-sized screen
+ * the icon is 60 pt and the dock 72.0 pt. (The dock widths were restruck by the measurement slots in
+ * 27.b.8.7.46 — the earlier 74.6/74.7 had read the rail's glass edge into the measure.) The sizes never follow the window — a larger screen only
+ * leaves more of the wallpaper around the same layout. The icon sizes were restruck in 27.b.8.4.14: the
+ * first report had read the light band and shadow into the tile (194 px wide where the hard edge is 180),
+ * which stood as 64.7 on the cover and 62 inside; the Duo's own captures give 180 px of 1398 on the cover
+ * (60.0, the owner's own measure of his Duo agreeing) and tiles of 179–189 px inside (about 60.5). The
+ * pitches, struck from centres, were never off.
+ */
+const val DUO_INNER_ICON_DP = 60.5f
+const val DUO_INNER_DOCK_WIDTH_DP = 72.9f
+const val DUO_PHONE_ICON_DP = 60f
+const val DUO_PHONE_DOCK_WIDTH_DP = 72.0f
+
+/**
+ * The Duo's rest between a Home icon and its name, per screen, re-measured posture by posture off the
+ * Duo's own captures (27.b.8.4.10): about 5 pt on the cover and the wide inner screen, about 11 upright,
+ * where the Duo leaves its names a longer rest. The 27.b.8.4.7 strike had taken one figure for every
+ * posture (the re-audit's 10.5–11.8, which matched none of them) and padded every tile by the same 9 dp,
+ * which left the cover and the wide screen about 4 dp too wide and the upright screen still short.
+ * The padding is the whole of the lever: a tile's column starts at its cell's top, so the padding lands
+ * in the ink gap one for one, in every posture alike.
+ */
+fun duoLabelGap(screen: LayoutScreen): Float = if (screen == LayoutScreen.INNER_UPRIGHT) 11f else 5f
+
+/**
+ * The seam for the Duo sizing work (steps 10-12 of the floating-rail plan): when the rail floats, a size
+ * field still at Folio's default takes the Duo's fixed measure (see the DUO_ sizes above) — the layout is
+ * laid over the screen at the Duo's own size, and whatever screen is left over stays wallpaper. A size
+ * the user has set keeps their value, and functional settings (rows, labels, slots, placement) keep
+ * coming from the preset either way. With floating off the preset is returned untouched.
+ */
+internal fun duoSizedPreset(p: LayoutPreset, floating: Boolean, width: Float, height: Float, classScale: Float = 1f): LayoutPreset {
+    if (!floating) return p
+    val defaults = LayoutPreset()
+    if (p.iconSize != defaults.iconSize && p.dockWidth != defaults.dockWidth) return p
+    val inner = fitsRegularHomeLayout(width, height, classScale)
+    var out = p
+    if (p.iconSize == defaults.iconSize) out = out.copy(iconSize =
+        (if (inner) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP).coerceIn(40f, 68f))
+    if (p.dockWidth == defaults.dockWidth) out = out.copy(dockWidth =
+        (if (inner) DUO_INNER_DOCK_WIDTH_DP else DUO_PHONE_DOCK_WIDTH_DP).coerceIn(56f, MAX_DOCK_WIDTH))
+    return out
+}
+
+/**
+ * The preset Home and Discover actually run with: the icon size and the dock width always come from the Duo
+ * fractions for the window, never from a stored value. A settings slider writes those fields into the saved
+ * preset the moment it is touched, and [duoSizedPreset] then keeps them as "the user's own size" forever —
+ * on the Duo path the sizes are fixed values, so the stored ones are first reset to the defaults the seam
+ * derives from. Every other field keeps its saved value.
+ */
+internal fun duoRuntimePreset(p: LayoutPreset, width: Float, height: Float, classScale: Float = 1f): LayoutPreset =
+    duoSizedPreset(p.copy(iconSize = LayoutPreset().iconSize, dockWidth = LayoutPreset().dockWidth), true, width, height, classScale)
+
 fun fitsRegularHomeLayout(widthDp: Float, heightDp: Float, classScale: Float = 1f) =
     widthDp * classScale >= ANDROID_MEDIUM_WIDTH_DP && heightDp * classScale >= HOME_REGULAR_MIN_HEIGHT_DP
 
@@ -384,7 +557,7 @@ fun dockCapacity(heightDp: Float, homeIconSize: Float, dockSize: Float = 1f): In
     ((heightDp - 266f) / (dockIconSize(homeIconSize) * dockSize + 8f).coerceAtLeast(STANDARD_DOCK_PITCH)).toInt().coerceIn(STANDARD_DOCK_SLOTS, MAX_DOCK_SLOTS)
 
 fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Boolean, statusHeight: Float = 0f, labelHeight: Float = 20f, inLibrary: Boolean = false, homeBottomSpace: Float = 44f,
-    /** How many round controls (search, back to Home) sit at the bottom of the rail on the page shown now: 0, 1 or 2. */
+    /** How many round controls (back to Home) sit at the bottom of the rail on the page shown now: 0 or 1. */
     railControls: Int = 1,
     /** The same on the Home pages. They anchor the dock, so swiping to a page with one more control moves it only to fit. */
     homeRailControls: Int = railControls,
@@ -398,11 +571,6 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     fillSpace: Boolean = false,
     /** Dock apps (see [MIN_DOCK_SLOTS]); the dock gets as many touch targets as it has slots. */
     dockSlots: Int = MIN_DOCK_SLOTS,
-    /**
-     * Whether the status Side Bar is shown. Without it, a bottom dock bar has nothing to sit beside, so the page and the
-     * bar use the whole width (Full-width Home); with it, they leave its strip as they always did.
-     */
-    statusRail: Boolean = true,
     /**
      * A widget fills exactly two app rows (`2 * row - 18`), so the top rows have the same pitch as every other row on a
      * page with a widget or without one, and the dock, which starts where row 2 does, lines up on every page. Widget
@@ -425,10 +593,23 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
      * is measured for. When the usual four app rows would end under the controls at the base, the window is laid out again for
      * this space, so a short window never clips its last row. Windows that already clear the controls are laid out as before.
      */
-    controlsSpace: Float = 0f): HomeGeometry {
+    controlsSpace: Float = 0f,
+    /**
+     * The window's own bars above and below the box this geometry fills (the box is padded by them, so they are
+     * outside [height]): a Duo-balanced page is centered on the screen the person sees, bars included. Zero when
+     * the caller has no screen to speak of (previews, tests).
+     */
+    topInset: Float = 0f,
+    /** See [topInset]: the bar below the box. */
+    bottomInset: Float = 0f,
+    /** See [topInset]: the bars beside the box. The whole window is the box plus all four bars, which
+     *  is the measure the struck coordinates are judged on. */
+    leftInset: Float = 0f,
+    /** See [leftInset]. */
+    rightInset: Float = 0f): HomeGeometry {
     val bottomSpaceIn = homeBottomSpace
     val baseBottomSpace = bottomSpaceIn
-    val p = preset.sanitized()
+    val p = duoSizedPreset(preset.sanitized(), true, width, height, classScale)
     val slots = dockSlots.coerceIn(MIN_DOCK_SLOTS, MAX_DOCK_SLOTS).toFloat()
     // Unfolded Duo layout only with regular size both ways; the cover in landscape is still compact.
     // Two Duo panels side by side need a window wider than tall. Taller than wide (portrait), iPhone Duo keeps one
@@ -442,23 +623,43 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
         // Short windows (split screen, pop-up windows) keep the Side Bar too, so the page still fits above the bar.
         DockPlacement.BOTTOM -> regular || (height > width && height >= HOME_REGULAR_MIN_HEIGHT_DP)
     }
-    // Everywhere but the upright unfolded screen, the status Side Bar stays and the bottom dock sits beside it.
-    val dockBesideRail = horizontalDock && !tallRegular && statusRail
-    // A bottom bar with no status Side Bar: nothing to leave room for, so the grid takes the width (less its margins).
-    val fullWidth = horizontalDock && !tallRegular && !statusRail
+    // The status Side Bar floats over the page and never reserves its strip: a bottom dock has nothing to sit
+    // beside, so the page and the bar use the whole width (less its margins) — the geometry Full-width Home
+    // always had, now the only geometry. The app grid still keeps its own lane clear of the bar (below).
+    val dockBesideRail = false
+    val fullWidth = horizontalDock && !tallRegular
     val expanded = width * classScale >= 650f && height * classScale >= HOME_REGULAR_MIN_HEIGHT_DP && !tallRegular
     val homeWidth = if (expanded) minOf(460f, width * 0.56f, if (foldAtCenter) width / 2f else Float.MAX_VALUE) else width
-    val dockBarHeight = if (horizontalDock) dockIconSize(p.iconSize) * p.dockSize + 28f else 0f
+    // The upright screen's bar holds the Home apps at their own size (the Duo's upright bar does; its rail
+    // and the cover's bar hold them at the usual share), so the bar is as tall as that takes.
+    // The upright bar's own height past its apps: the slot sweep (27.b.8.7.46) struck the Duo's
+    // upright bar at 89.8 pt overall, 29.3 of it past the 60.5 pt icon; the other bottom bars
+    // keep their 28.
+    val dockBarHeight = if (horizontalDock) (if (tallRegular) p.iconSize else dockIconSize(p.iconSize)) * p.dockSize + (if (tallRegular) 29.3f else 28f) else 0f
     val homeBottomSpace = bottomSpaceIn + if (horizontalDock) dockBarHeight + 16f else 0f
     // Columns about as wide as an icon and its breathing room, centered, instead of stretching across a big screen.
     // Status sits in the top-right corner, so the same margin is kept on both sides and the grid stays centered.
-    // Portrait (horizontal dock): the four columns spread across the screen between equal margins, like iPad mini's
-    // Home, rather than sitting in a narrow block when Display size / Screen zoom gives the screen more room (issue #10).
+    // Portrait (horizontal dock): the four columns sit at the Duo's fixed upright pitch between equal
+    // margins — a wider window (Display size / Screen zoom, issue #10) widens the margins, never the rhythm.
     // Upright with a Side Bar dock: the same centered spread, beside the dock.
-    var gridWidth = if (tallRegular && horizontalDock) minOf(width - 2f * (p.dockWidth + 56f), 4f * p.iconSize * 2.6f).coerceAtLeast(4f * (p.iconSize + 16f))
+    // The grid keeps its lane even when the rail floats: icons never sit under the bar, where they could not be
+    // tapped — the same split the iPhone dock makes, where pages and wallpaper flow under the glass but the app
+    // grid keeps its own territory. Only the pager went full width (LauncherScreen), so these reservations stand
+    // exactly as they do with the bar shown; a Side Bar dock keeps its column with or without the bar, too.
+    var gridWidth = if (tallRegular && horizontalDock) minOf(4f * DUO_PORTRAIT_COLUMN_PITCH_DP, width - 112f, 4f * p.iconSize * 2.6f).coerceAtLeast(4f * (p.iconSize + 16f))
         else if (tallRegular) minOf(width - p.dockWidth - 44f, 4f * p.iconSize * 2.6f).coerceAtLeast(192f)
         else if (fullWidth) (homeWidth - 32f).coerceAtLeast(192f)
-        else (homeWidth - p.dockWidth - 44f).coerceAtLeast(192f)
+        // Unfolded and phone-sized: the grid is four struck column pitches wide (27.b.8.7.46),
+        // pinned, so the rail's own struck width no longer breathes into the columns — the
+        // window's leftover goes to the margins. The page width itself keeps its cap; only
+        // the pitch is the binding term, and a pane narrower than four pitches still caps it.
+        // An unfolded window narrower than the struck one gives the page less than the pinned
+        // grid plus the Side Bar's room beside it — the bar's width and the 28 dp rest, less
+        // the 16 dp the page itself keeps — and there the grid is capped at that room
+        // (27.b.8.7.48). Wider unfolded windows, the Fold8's own among them (its page is
+        // 460 dp, so the cap sits at 375.1 dp), never reach it: the struck pitch stands.
+        else if (expanded) minOf(4f * DUO_EXPANDED_COLUMN_PITCH_DP, homeWidth, homeWidth - p.dockWidth - 12f).coerceAtLeast(192f)
+        else minOf(4f * DUO_PHONE_COLUMN_PITCH_DP, homeWidth - p.dockWidth - 48f).coerceAtLeast(192f)
     // Keep the same icon rhythm when labels are hidden; allow larger system text to fit.
     val labelSpace = if (labels) maxOf(20f, labelHeight) else 20f
     fun rowFor(iconSize: Float, gap: Float) = maxOf(48f, iconSize + labelSpace) + gap
@@ -491,7 +692,15 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // Short, wide windows (the cover in landscape): two 4-column halves side by side instead of one tall,
     // squashed grid, so icons stay full size (iPad likewise keeps widgets in a column beside its apps).
     val zoneGap = 28f
-    var splitCell = (gridWidth - zoneGap) / 8f
+    // Whether the page splits is judged on the grid the window itself would give, not on the
+    // pinned grid: the pin (27.b.8.7.46) struck the columns at a phone's pitch in every window,
+    // and a split judged off that width (40.35 dp a cell) never opens in the short, wide windows
+    // the two halves exist for. This derivation feeds the judgement only — it is not an exception
+    // to the struck measures: a page that splits is laid out from it exactly as it was before the
+    // pin, and a page that does not split never sees it. (Full-width pages were never pinned, so
+    // their own grid already is the window's.)
+    val splitGridWidth = if (fullWidth) gridWidth else (homeWidth - p.dockWidth - 48f).coerceAtLeast(192f)
+    var splitCell = (splitGridWidth - zoneGap) / 8f
     // A short window whose four rows cannot stack even at the smallest sizes also splits with narrower columns (down to
     // [MIN_SPLIT_CELL]): one tall grid would run under the controls, with no way to reach its last rows.
     val stackedFloor = MIN_WIDGET_HEIGHT + 18f + BASE_APP_ROWS * maxOf(48f, MIN_ROW_ICON + labelSpace)
@@ -547,12 +756,41 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
             }
         }
     }
+    // Duo rows (step 12b): Automatic is held to the Duo's four app rows (see duoRowCap in LauncherModel), and on a
+    // window that could fit more than the four it shows, the freed height is spent the Duo's way: first the row
+    // pitch gain below (never Automatic's fill, which would stretch the rows to the window), then equal margins
+    // above and below the page. fillSpace is Automatic's flag: a hand-picked four keeps today's spacing, and the
+    // upright inner screen (tallRegular) keeps its tape-measured portrait pitch. A capped page follows the Duo
+    // balance over a pinned page top: the cover's own default preset pins its page to the top, and leaving the
+    // pin in charge would leave every Duo rule below unapplied on exactly the screen it was measured on.
+    val duoCapped = fillSpace && !splitColumns && !tallRegular && layoutRows == BASE_APP_ROWS && fitRows > BASE_APP_ROWS
+    // The upright inner screen's counterpart: its Automatic page is not capped (the tall window spends its free
+    // height on the portrait pitch below, not on margins alone), but a pinned page top would leave the fill and
+    // the pitch gain unapplied and the page stuck to the top with the free height empty below it, so an upright
+    // Automatic page follows the Duo portrait spacing over the pin, the way a capped page follows the Duo
+    // balance over its own.
+    val duoUpright = fillSpace && !splitColumns && tallRegular && layoutRows == BASE_APP_ROWS && fitRows > BASE_APP_ROWS
     val rowBeforeFill = rowFor(icon, gap)
+    // Centre-based placement (27.b.8.7.49): on a measured Duo window an Automatic Duo page is placed by
+    // the struck coordinates instead of by the fit. The window is judged whole (the box plus its bars).
+    // The coordinates hold only while the row's own contents — the icon and its label at the person's
+    // text size — still fit inside the struck pitch; past that the fit takes the page back, so a larger
+    // label tightens the rows instead of running them together.
+    // The asking was widened in 27.b.8.7.50 (the flags struck out of it, the window and the filling
+    // rows left to qualify a page) and is struck back in 27.b.8.7.51: the widening stood on a 26 dp
+    // label the device never hands over — at the 20 the caller builds, the box's own fit still clears
+    // five rows on all three windows and the flags stand, so the coordinates fired all along — and
+    // without the flags' row count the coordinates also fired on pages whose rows were not the struck
+    // four, leaving those pages' top and bottom bands in disarray. The flags also carry the split
+    // defence: a page in two columns is never capped or upright, so the struck table never reaches it.
+    val coordinates = (if (duoSpacing && widgetsFillRows && (duoCapped || duoUpright))
+        duoGridCoordinates(width + leftInset + rightInset, height + topInset + bottomInset) else null)
+        ?.takeIf { rowBeforeFill <= it.rowPitch + 0.01f }
     val duoPitchMax = if (tallRegular) DUO_PORTRAIT_ROW_PITCH_MAX_DP else DUO_ROW_PITCH_MAX_DP
     // Automatic rows fill the height: leftover space (less than a row) is shared out as even space between rows
     // instead of a wide empty margin, capped so pages never look stretched; the rest stays as the centering margin.
     // (Not in windows so short the spacing was already squeezed to fit.)
-    if (fillSpace && !splitColumns && !p.pageTop && gap >= tightGap) {
+    if (fillSpace && !duoCapped && !splitColumns && (!p.pageTop || duoUpright) && gap >= tightGap) {
         // Filled widgets grow with the gap too (two rows each), so the share is over the rows the page really has.
         val taken = if (widgetsFillRows) (layoutRows + 2) * rowFor(icon, gap) else widget + 18f + layoutRows * rowFor(icon, gap)
         val leftover = fitHeight - realExtra - taken
@@ -560,25 +798,68 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
         val room = if (duoSpacing) (maxOf(rowBeforeFill, duoPitchMax) - rowFor(icon, gap)).coerceAtLeast(0f) else Float.MAX_VALUE
         if (leftover > 0f) gap += minOf(leftover / (layoutRows + if (widgetsFillRows) 3 else 1), 12f, room)
     }
+    // The fitted page, measured before the gain below: the gain's own arithmetic (its taken height) is struck
+    // against the page as fitted, not the grown one. The widget itself no longer keeps this height — it takes
+    // the gained spacing's two rows where it is set below (27.b.8.4.13).
+    val cappedWidget = if (widgetsFillRows) filledWidget(icon, gap) else widget
     // DUO_SPACING: the Duo's rows are about 17% further apart than Folio's on the cover (an iPhone's, about 16 mm). Any window
     // and any row count, whose spacing was not squeezed to fit, and only out of height that is really free, never past
     // [DUO_ROW_GAIN_CAP]: a bigger window gets more rows (Automatic) rather than stretched ones.
-    if (duoSpacing && !splitColumns && !p.pageTop && gap >= p.rowGap) {
-        val taken = if (widgetsFillRows) (layoutRows + 2) * rowFor(icon, gap) else widget + 18f + layoutRows * rowFor(icon, gap)
+    if (duoSpacing && !splitColumns && (!p.pageTop || duoCapped || duoUpright) && gap >= p.rowGap) {
+        val taken = if (duoCapped) cappedWidget + 18f + layoutRows * rowFor(icon, gap)
+            else if (widgetsFillRows) (layoutRows + 2) * rowFor(icon, gap) else widget + 18f + layoutRows * rowFor(icon, gap)
         val leftover = fitHeight - realExtra - taken
         val gainCap = if (tallRegular) DUO_PORTRAIT_ROW_GAIN_CAP else DUO_ROW_GAIN_CAP
         val allowed = minOf(rowBeforeFill * (1f + gainCap), maxOf(rowBeforeFill, duoPitchMax)) - rowFor(icon, gap)
-        val units = layoutRows + if (widgetsFillRows) 2 else 0
-        if (leftover > 0f && allowed > 0f) gap += minOf(leftover / units, allowed)
+        val units = layoutRows + if (widgetsFillRows && !duoCapped) 2 else 0
+        // A capped page gains toward the Duo's measured pitch and no further: its rows were fitted to the
+        // window, so the freed height is shared between them up to that pitch instead of going to the
+        // margins alone — the arrangement is enlarged into the room, but only as far as the Duo's own rows go.
+        val effectiveAllowed = if (duoCapped) minOf(allowed, (DUO_CAPPED_PITCH_MAX_DP - rowFor(icon, gap)).coerceAtLeast(0f)) else allowed
+        if (leftover > 0f && effectiveAllowed > 0f) gap += minOf(leftover / units, effectiveAllowed)
     }
+    // A filled widget is two rows tall at the spacing the page ends with, on a capped page too (27.b.8.4.13):
+    // its zone is exactly two row pitches (197.7 dp on the cover, the card 180 of it), so the top pitch is the
+    // row pitch and a page with a widget and a page without one lay their rows on the same grid. A capped page
+    // used to keep the un-gained height (167.1 dp, a 185.1 zone) — the square the widget is at the fitted
+    // spacing — and its pages without widgets, whose first rows take the row pitch itself (27.b.8.4.11), sat
+    // the whole 12.6 dp difference lower than its pages with them.
     if (widgetsFillRows) widget = filledWidget(icon, gap)
+    if (coordinates != null) {
+        // The struck pitch is the row: the space under the label is whatever the pitch leaves the icon
+        // and its label, and the widget keeps the page's own rule — two rows at that pitch (its zone is
+        // not struck separately; it follows the grid). The columns take the struck pitch the same way,
+        // so the grid is exactly as wide as the coordinates say.
+        gap = coordinates.rowPitch - maxOf(48f, icon + labelSpace)
+        if (widgetsFillRows) widget = filledWidget(icon, gap)
+        gridWidth = 4f * coordinates.columnPitch
+        cell = coordinates.columnPitch
+    }
     val row = rowFor(icon, gap)
     // Center the page vertically. Two columns: the left half (widget row plus two app rows) is the taller one; extra
     // rows continue in the right half and scroll, so they don't move the page either.
     val pageHeight = if (splitColumns) maxOf(widget + 18f + 2f * row, 3f * row) else widget + 18f + layoutRows * row
     // Centered in the free space; tall phones may sit lower (up to 18% of the height) instead of leaving the bottom empty.
     // DUO_SPACING: what is left after the rows are spaced is shared evenly above and below, so neither band looks large.
-    val contentTop = if (p.pageTop) 16f else if (duoSpacing && !splitColumns) ((height - (pageHeight - gap) - homeBottomSpace - realExtra) / 2f).coerceAtLeast(16f)
+    // Duo rows (step 12b): a capped page centers in the whole window, so the band above it and the band below it
+    // come out equal — the Duo's own balance, with the page controls floating in the lower band like its search
+    // pill. The centering is struck on the screen the person sees: the window's own bars sit outside this box
+    // (above it on the cover, below it inside), so half their difference shifts the page, or the bands the eye
+    // measures come out unequal by exactly that difference. The line it must not cross is the bottom space it was
+    // fitted against, not the controls' full measured height: the last row's own space under its label may sit
+    // over the controls' padding, as everywhere else in this geometry, and on a tight window (the cover) the
+    // controls' whole stack is tall enough to eat the entire balance and pin the page where it already sat.
+    val duoContentTop = if (duoCapped) minOf((height - (pageHeight - gap) + bottomInset - topInset) / 2f + DUO_CAPPED_ORIGIN_DROP_DP, height - homeBottomSpace - (pageHeight - gap))
+        else (height - (pageHeight - gap) - homeBottomSpace - realExtra) / 2f
+    // Centre-based placement: the page's top is struck from the screen's centre so the first row's icon
+    // centre sits on firstRowDy — the tile lays its icon at the slot's top edge, so that edge stands
+    // the icon's own half above the struck centre (27.b.8.7.51; the pitch's half stood here before,
+    // reading the struck figure as the slot's centre, and every row stood that half-difference high).
+    // The one translation the coordinates need, since they are read off the whole screen and
+    // contentTop is measured from the box's top (the bars sit outside the box, half their difference
+    // moves the centre, the same translation the Duo balance above already makes).
+    val contentTop = if (coordinates != null) (height - topInset + bottomInset) / 2f + coordinates.firstRowDy - icon / 2f
+        else if (p.pageTop && !((duoCapped || duoUpright) && duoSpacing)) 16f else if (duoSpacing && !splitColumns) duoContentTop.coerceAtLeast(16f)
         else ((height - pageHeight - homeBottomSpace) / 2f).coerceIn(16f, maxOf(72f, height * .18f))
     // Search reclaims the redundant bottom controls' space for all four dock apps.
     // Extremely short windows still scroll rather than reduce touch targets below 48dp.
@@ -614,8 +895,10 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // A Side Bar too short for even the four places it always holds ends on a whole place and scrolls to the rest,
     // instead of cutting the last icon in half at its edge (a landscape phone or a small window).
     val wholePlaces = kotlin.math.floor((dockRoom - 16f) / pitchFloor + .001f).coerceAtLeast(1f)
-    val dockHeight = if (!horizontalDock && wholePlaces < shownSlots) wholePlaces * pitchFloor + 16f else minOf(desiredHeight, dockRoom)
-    val dockRowHeight = ((dockHeight - 16f) / shownSlots).coerceAtLeast(pitchFloor)
+    val dockHeight = if (!horizontalDock && wholePlaces < shownSlots) wholePlaces * pitchFloor + 12f else minOf(desiredHeight, dockRoom)
+    // The Side Bar keeps 6 dp at each end (12 in all, the padding its column draws): the Duo's ends sit
+    // tighter than the gaps between its apps, so the reserve is smaller than the room the rows divide.
+    val dockRowHeight = ((dockHeight - 12f) / shownSlots).coerceAtLeast(pitchFloor)
     // Use the home position as the anchor, so removing library buttons does not
     // move a low-positioned dock on ordinary page swipes. Move up only to fit.
     val homeDockHeight = minOf(desiredHeight, (height - topLimit - homeReserve).coerceAtLeast(76f))
@@ -628,13 +911,27 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
         else if (p.dockAlignToGrid) contentTop + widget + 18f - 2f * dockSpace else height * p.dockPosition - homeDockHeight / 2f)
         .coerceIn(topLimit, maxOf(topLimit, height - homeDockHeight - homeReserve))
     val dockTop = homeDockTop.coerceIn(topLimit, maxOf(topLimit, height - dockHeight - bottomReserve))
+    // 27.b.8.7.52: in coordinate mode the placed status and dock answer to their own struck centre
+    // offsets, not to the grid's origin — .51's origin repair dragged both along by the
+    // pitch-minus-icon difference because they hung off the page's top. The chains above keep their
+    // chained values (they size the dock and bound the page); only the placed fields move. The status
+    // pin needs a measured status (statusHeight > 0); the dock is centred on the height of the form
+    // its offset was struck on — the rail's own height, or the bottom bar's on the bottom-bar form.
+    val placedStatusTop = if (coordinates != null && statusHeight > 0f)
+        (height - topInset + bottomInset) / 2f + coordinates.statusTopDy else statusTop
+    val placedDockTop = if (coordinates != null)
+        (height - topInset + bottomInset) / 2f + coordinates.dockCentreDy -
+            (if (horizontalDock) dockBarHeight else dockHeight) / 2f else dockTop
     // Bottom bar: the spacing widens each app's slot, but the bar still fits its window (beside the Side Bar, or the whole width).
     val barRoom = (if (dockBesideRail) width - p.dockWidth - 12f else width) - 32f
     // DUO_SPACING dock apps: never smaller than today's, larger only while the pill, the row (or the bar, and its room)
     // still holds them with margin, so every fit rule keeps working.
     val oldDockIcon = dockIconSize(icon, legible = scrolls)
     val dockIconRoom = if (horizontalDock) minOf(dockBarHeight - 22f, (barRoom - 16f) / slots - 22f) else minOf(p.dockWidth - 12f, dockRowHeight - 4f)
-    val roomyDockIcon = if (!duoSpacing) oldDockIcon else maxOf(oldDockIcon, minOf(icon * DUO_DOCK_RATIO, dockIconRoom))
+    // The upright bar's apps are the Home apps at full size (see dockBarHeight); a phone-sized screen's dock
+    // keeps the cover's measured 76% share, and every other dock the 80% share.
+    val duoDockRatio = if (tallRegular && horizontalDock) 1f else if (!regular) DUO_PHONE_DOCK_RATIO else DUO_DOCK_RATIO
+    val roomyDockIcon = if (!duoSpacing) oldDockIcon else maxOf(oldDockIcon, minOf(icon * duoDockRatio, dockIconRoom))
     // Dock › Size: smaller is smaller; larger grows only as far as the dock has room (never below what it had), so it always fits.
     val sizedDockIcon = if (p.dockSize <= 1f) roomyDockIcon * p.dockSize
         else minOf(roomyDockIcon * p.dockSize, maxOf(roomyDockIcon, dockIconRoom))
@@ -643,18 +940,20 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // A Side Bar holding more than the standard six packs its places at the 48 dp a touch target needs, so its icons give way to leave
     // 8 dp between them (never under 28 dp) instead of touching. Six or fewer keep the icon they always had.
     val dockIcon = if (!horizontalDock && shownSlots > STANDARD_DOCK_SLOTS) minOf(fittedDockIcon, maxOf(dockRowHeight - 8f, 28f)) else fittedDockIcon
-    val basePitch = dockIcon + 22f
+    val basePitch = dockIcon + if (horizontalDock && duoSpacing) DUO_BOTTOM_DOCK_GAP_DP else 22f
     val dockPitch = if (dockSpace <= 0f) basePitch else minOf(basePitch + dockSpace, maxOf(basePitch, (barRoom - 16f) / slots))
     // With the dock at the bottom and no Side Bar beside the page (upright unfolded, or Full-width Home), the page is
     // centered in the window, so narrower columns stay centered too instead of hugging the left edge.
     val columnsInset = if (!splitColumns && horizontalDock && !dockBesideRail) (gridWidth - 4f * cell) / 2f else 0f
-    val laidOut = HomeGeometry(expanded, homeWidth, gridWidth, icon, row, widget, contentTop, dockTop, dockHeight, dockRowHeight,
+    val laidOut = HomeGeometry(expanded, homeWidth, gridWidth, icon, row, widget, contentTop, placedDockTop, dockHeight, dockRowHeight,
         splitColumns = splitColumns, cellWidth = if (splitColumns) splitCell else cell, zoneGap = if (splitColumns) zoneGap else 0f,
-        horizontalDock = horizontalDock, dockBarHeight = dockBarHeight, dockBesideRail = dockBesideRail, statusTop = statusTop,
+        horizontalDock = horizontalDock, dockBarHeight = dockBarHeight, dockBesideRail = dockBesideRail, statusTop = placedStatusTop,
         appRows = rows, fitAppRows = if (splitColumns) BASE_APP_ROWS else fitRows, rowGap = gap, columnsInset = columnsInset, dockPitch = dockPitch,
         // barRoom keeps a 32 dp margin for spacing the apps out; the bar itself may use the whole room beside the Side Bar.
         dockBarRoom = (barRoom + 32f).coerceAtLeast(0f), dockIcon = dockIcon, dockShownSlots = shownSlots.toInt(),
-        controlGlyph = pageControlGlyph(legible = scrolls), controlShelf = scrolls)
+        controlGlyph = pageControlGlyph(legible = scrolls), controlShelf = scrolls,
+        labelGap = duoLabelGap(layoutScreenFor(width, height, classScale)),
+        coordinateMode = coordinates != null, contentCenterDx = coordinates?.centreDx ?: 0f)
     // The page controls take more than the space this was measured for, and the usual four rows would end under them:
     // lay the window out again for the real space (once), so no row of a short window is clipped.
     // The visible page ends before the last row's own space under its label.
@@ -662,7 +961,8 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     val dockExtra = homeBottomSpace - baseBottomSpace
     if (controlsSpace > baseBottomSpace && shownEnd > height - controlsSpace - dockExtra + 0.5f) {
         return homeGeometry(width, height, preset, labels, statusHeight, labelHeight, inLibrary, controlsSpace, railControls, homeRailControls,
-            classScale, appRows, foldAtCenter, fillSpace, dockSlots, statusRail, widgetsFillRows, shrinkIconsForRows, duoSpacing, controlsSpace = 0f)
+            classScale, appRows, foldAtCenter, fillSpace, dockSlots, widgetsFillRows, shrinkIconsForRows, duoSpacing, controlsSpace = 0f,
+            topInset = topInset, bottomInset = bottomInset, leftInset = leftInset, rightInset = rightInset)
     }
     return laidOut
 }

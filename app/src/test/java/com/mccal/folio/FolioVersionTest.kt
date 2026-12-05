@@ -23,7 +23,7 @@ class FolioVersionTest {
     }
 
     @Test fun `nothing Folio ships needs a newer Folio than this`() {
-        val build = requireNotNull(version).substringBefore('-').split('.').map { it.toInt() }
+        val build = requireNotNull(version).split('.').mapNotNull { it.toIntOrNull() }
         val packages = File(root, "docs/sdk/source/packages").listFiles().orEmpty().sortedBy { it.name }
         assertTrue("no built-in packages found", packages.isNotEmpty())
         for (folder in packages) {

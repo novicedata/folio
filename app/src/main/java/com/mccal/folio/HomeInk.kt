@@ -23,8 +23,8 @@ internal data class HomeInk(val dark: Boolean, /** Chosen from the wallpaper (Au
     val secondary get() = primary.copy(alpha = if (dark) .65f else .75f)
     val faint get() = primary.copy(alpha = if (dark) .3f else .4f)
     /** Soft shadow for labels: dark under white text, light under dark text. */
-    val labelShadow get() = if (dark) Shadow(Color.White.copy(alpha = .45f), Offset(0f, 1f), 3f)
-        else Shadow(Color.Black.copy(alpha = .55f), Offset(0f, 1f), 3f)
+    val labelShadow get() = if (dark) Shadow(Color.White.copy(alpha = .55f), Offset(0f, 2f), 30f)
+        else Shadow(Color.Black.copy(alpha = .65f), Offset(0f, 2f), 30f)
 }
 
 internal val LocalHomeInk = staticCompositionLocalOf { HomeInk(dark = false) }
@@ -40,9 +40,9 @@ internal fun WallpaperColors?.prefersDarkText(): Boolean =
     this != null && colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
 
 /**
- * What Folio knows about the wallpaper behind Home, without reading its pixels. [fromAndroid] is true when Android's own
- * wallpaper is behind Home (the user's setting, not whether a Folio picture happens to be saved): the colors are then
- * the ones Android shares for it, and all null when it shares none.
+ * What Folio knows about the wallpaper behind Home, without reading its pixels. [fromAndroid] is true for the tone
+ * [rememberWallpaperTone] reads, which is always Android's wallpaper now: the colors are then the ones Android
+ * shares for it, and all null when it shares none.
  *
  * [palette] is the phone's theme colors (Android's system palette), kept only with Android's wallpaper and only for the
  * colors a person picks as the wallpaper's (the Big Clock's, and tinted icons' "Wallpaper color" through [choiceColor]),
@@ -80,7 +80,7 @@ internal fun systemPalette(context: android.content.Context): SystemPalette? = r
         context.getColor(android.R.color.system_accent3_500))
 }.getOrNull()
 
-/** Where the Big Clock's colors come from with Android's wallpaper, in the order they are tried (NONE for a Folio picture). */
+/** Where the Big Clock's colors come from, in the order they are tried. */
 internal enum class WallpaperColorSource { ANDROID_COLORS, SYSTEM_PALETTE, NONE }
 
 internal fun WallpaperTone.colorSource(): WallpaperColorSource = when {
@@ -111,42 +111,29 @@ internal fun WallpaperManager.androidWallpaperTone(context: android.content.Cont
 }
 
 /**
- * The wallpaper's tone. Android's wallpaper: the system's own colors and hints (no permission needed, updates
- * when the wallpaper changes). A picture of Folio's, whether your photo or a piece of art: the same, computed
- * from the picture itself. No picture at all: white text, no tint.
+ * The wallpaper's tone: the system's own colors and hints for Android's wallpaper (no permission needed,
+ * updates when the wallpaper changes). That wallpaper is always what is behind Home now — drawn from Folio's
+ * kept copy of it, or showing through the window itself — so it is the only source there is.
  */
 @Composable
-internal fun rememberWallpaperTone(systemWallpaper: Boolean, darkAppearance: Boolean = false): WallpaperTone {
+internal fun rememberWallpaperTone(): WallpaperTone {
     val context = LocalContext.current
-    if (systemWallpaper) {
-        val manager = remember(context) { WallpaperManager.getInstance(context) }
-        // Read once where it is composed, so the first frame already has the colors; later reads go off the main thread.
-        var tone by remember { mutableStateOf(manager.androidWallpaperTone(context)) }
-        val scope = rememberCoroutineScope()
-        val refresh = { scope.launch { tone = withContext(Dispatchers.IO) { manager.androidWallpaperTone(context) } }; Unit }
-        DisposableEffect(manager) {
-            // Any change reads the home screen's colors again rather than trusting the ones handed over: One UI reports
-            // `which` with its own display bits added (5 is home on the main screen), and the colors in a callback can
-            // be the lock screen's or the other screen's.
-            val listener = WallpaperManager.OnColorsChangedListener { _, _ -> refresh() }
-            runCatching { manager.addOnColorsChangedListener(listener, Handler(Looper.getMainLooper())) }
-            onDispose { runCatching { manager.removeOnColorsChangedListener(listener) } }
-        }
-        // The listener only hears changes. Android can have no colors yet right after boot or while a live wallpaper
-        // starts, so Home asks again each time it comes back rather than keeping a first empty answer for good.
-        androidx.lifecycle.compose.LifecycleResumeEffect(manager) { refresh(); onPauseOrDispose { } }
-        return tone
+    val manager = remember(context) { WallpaperManager.getInstance(context) }
+    // Read once where it is composed, so the first frame already has the colors; later reads go off the main thread.
+    var tone by remember { mutableStateOf(manager.androidWallpaperTone(context)) }
+    val scope = rememberCoroutineScope()
+    val refresh = { scope.launch { tone = withContext(Dispatchers.IO) { manager.androidWallpaperTone(context) } }; Unit }
+    DisposableEffect(manager) {
+        // Any change reads the home screen's colors again rather than trusting the ones handed over: One UI reports
+        // `which` with its own display bits added (5 is home on the main screen), and the colors in a callback can
+        // be the lock screen's or the other screen's.
+        val listener = WallpaperManager.OnColorsChangedListener { _, _ -> refresh() }
+        runCatching { manager.addOnColorsChangedListener(listener, Handler(Looper.getMainLooper())) }
+        onDispose { runCatching { manager.removeOnColorsChangedListener(listener) } }
     }
-    val revision = LauncherBackgroundCache.revision.intValue
-    // No picture: Home draws a flat surface, light in light appearance, so the first frame already has the right ink.
-    val flat = flatBackgroundTone(darkAppearance)
-    val none = remember(revision, context) { !launcherBackgroundEnabled(context) }
-    val tone by produceState(if (none) flat else WallpaperTone(), revision, darkAppearance) {
-        value = withContext(Dispatchers.Default) {
-            val photo = loadLauncherBackground(context)?.takeUnless { it.isRecycled } ?: return@withContext flat
-            runCatching { WallpaperColors.fromBitmap(photo).tone() }.getOrDefault(WallpaperTone())
-        }
-    }
+    // The listener only hears changes. Android can have no colors yet right after boot or while a live wallpaper
+    // starts, so Home asks again each time it comes back rather than keeping a first empty answer for good.
+    androidx.lifecycle.compose.LifecycleResumeEffect(manager) { refresh(); onPauseOrDispose { } }
     return tone
 }
 

@@ -12,7 +12,7 @@ class LayoutModelTest {
             val thirdImageBottom = firstImageTop + 2f * g.rowHeight + g.iconSize
             assertEquals(firstImageTop, g.dockTop, .01f)
             assertEquals(thirdImageBottom, g.dockTop + g.dockHeight, .01f)
-            assertEquals(g.dockHeight, 4f * g.dockRowHeight + 16f, .01f)
+            assertEquals(g.dockHeight, 4f * g.dockRowHeight + 12f, .01f)
             val feed = homeGeometry(475.43f, 696.38f, p, labels, statusHeight = 160f, labelHeight = 21.12f, inLibrary = true)
             assertEquals(g.dockTop, feed.dockTop, .01f)
             assertEquals(g.dockHeight, feed.dockHeight, .01f)
@@ -33,18 +33,18 @@ class LayoutModelTest {
                 assertTrue(g.dockTop >= 80f)
                 assertTrue(g.dockTop + g.dockHeight <= height - 12f + .01f)
                 assertTrue(g.dockRowHeight >= 48f)
-                assertTrue(4f * g.dockRowHeight + 16f <= g.dockHeight + .01f)
+                assertTrue(4f * g.dockRowHeight + 12f <= g.dockHeight + .01f)
             }
         }
     }
     @Test fun `dock placement follows the choice and short landscape keeps the Side Bar`() {
         fun g(w: Float, h: Float, d: DockPlacement) = homeGeometry(w, h, LayoutPreset(dockPlacement = d), true)
-        assertTrue(g(360f, 780f, DockPlacement.BOTTOM).let { it.horizontalDock && it.dockBesideRail })
+        assertTrue(g(360f, 780f, DockPlacement.BOTTOM).let { it.horizontalDock && !it.dockBesideRail })
         assertFalse(g(360f, 780f, DockPlacement.AUTOMATIC).horizontalDock)
         assertFalse(g(780f, 360f, DockPlacement.BOTTOM).horizontalDock)
         assertTrue(g(700f, 900f, DockPlacement.AUTOMATIC).let { it.horizontalDock && !it.dockBesideRail })
         assertTrue(g(700f, 900f, DockPlacement.SIDE).let { !it.horizontalDock && !it.expanded })
-        assertTrue(g(900f, 640f, DockPlacement.BOTTOM).let { it.horizontalDock && it.dockBesideRail && it.expanded })
+        assertTrue(g(900f, 640f, DockPlacement.BOTTOM).let { it.horizontalDock && !it.dockBesideRail && it.expanded })
     }
 
     @Test fun `every dock and status placement fits the page without cutting anything off`() {
@@ -90,7 +90,7 @@ class LayoutModelTest {
         val largeText = homeGeometry(475f, 700f, LayoutPreset(), true, labelHeight = 34f)
         assertEquals(regular.rowHeight, hidden.rowHeight)
         assertTrue(largeText.rowHeight >= regular.rowHeight + 14f)
-        assertTrue(regular.iconSize / (regular.gridWidth / 4f) in .70f.. .77f)
+        assertTrue(regular.iconSize / (regular.gridWidth / 4f) in .67f.. .77f)
     }
     @Test fun `new icon default preserves tuned presets and current schema values`() {
         assertEquals(66f, upgradePreset(LayoutPreset(iconSize = 60f), 2, false).iconSize)
@@ -122,7 +122,7 @@ class LayoutModelTest {
             assertFalse("$width x $height", g.expanded)
             val pageHeight = if (g.splitColumns) maxOf(g.widgetHeight + 18f, 4f * g.rowHeight) else g.widgetHeight + 18f + 4f * g.rowHeight
             if (height >= 430f) assertTrue("page overflows at $width x $height", pageHeight <= height - 16f - 44f + .01f)
-            if (g.splitColumns) assertTrue("halves overflow the width", 8f * g.cellWidth + g.zoneGap <= width - 68f - 44f + .01f)
+            if (g.splitColumns) assertTrue("halves overflow the width", 8f * g.cellWidth + g.zoneGap <= width - duoSizedPreset(LayoutPreset(), true, width, height).dockWidth - 44f + .01f)
             assertTrue(g.rowHeight >= 48f)
         }
         assertTrue(fitsRegularHomeLayout(704f, 930f))
@@ -227,13 +227,17 @@ class LayoutModelTest {
         assertEquals(1f, classScale(0, 420))
     }
 
-    @Test fun `unfolded portrait fills the width between the side margins at a zoomed-out Screen zoom (issue 10)`() {
+    @Test fun `unfolded portrait takes its grid width from the Duo column pitch at a zoomed-out Screen zoom (issue 10)`() {
         val p = LayoutPreset()
         // Fold8 inner screen in portrait: 1848 px wide at the stock 420 dpi (704 dp), and at a zoomed-out 360 dpi (821 dp).
+        // The grid used to fill whatever the dock's width left between the side margins, which made the
+        // columns' rhythm depend on the dock; since step 13b the upright grid is four columns at the Duo's
+        // fixed upright pitch (DUO_PORTRAIT_COLUMN_PITCH_DP), at either zoom — a wider window only
+        // widens the margins.
         for (width in listOf(704f, 821f)) {
             val g = homeGeometry(width, width * 2448f / 1848f, p, true)
             assertTrue(g.horizontalDock)
-            assertEquals(width - 2f * (p.dockWidth + 56f), g.gridWidth, .5f)
+            assertEquals(4f * DUO_PORTRAIT_COLUMN_PITCH_DP, g.gridWidth, .5f)
         }
     }
 

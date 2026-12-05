@@ -202,14 +202,15 @@ fun decodeLayoutBackup(raw: String, currentApps: List<AppEntry>, currentProfiles
     }
     require(importedFolders.map(FolderEntry::id).distinct().size == importedFolders.size)
     require(importedFolders.flatMap(FolderEntry::appIds).distinct().size == importedFolders.sumOf { it.appIds.size })
-    importedFolders.forEach { folder ->
-        require(isFolderId(folder.id) && folder.title.isNotBlank() && folder.appIds.size >= 2)
-        require(folder.appIds.none(::isReservedFolderId))
-        require((rawSlots + rawLeadingSlots).count(folder.id::equals) == 1)
-    }
     val dockArray = root.getJSONArray("dock")
     require(dockArray.length() in MIN_DOCK_SLOTS..MAX_DOCK_SLOTS)
     val rawDock = List(dockArray.length()) { index -> if (dockArray.isNull(index)) null else dockArray.getString(index) }
+    importedFolders.forEach { folder ->
+        require(isFolderId(folder.id) && folder.title.isNotBlank() && folder.appIds.size >= 2)
+        require(folder.appIds.none(::isReservedFolderId))
+        // A folder is referenced exactly once, on Home, the unfolded-only page, or in the dock.
+        require((rawSlots + rawLeadingSlots + rawDock).count(folder.id::equals) == 1)
+    }
     // The same rules Folio's own saved layout is held to (LauncherModel): an app on Home may also be in the dock, as a fresh setup puts
     // Phone, Chrome and Messages in both, so a backup Folio wrote can always be restored. Everything else still appears once.
     val dockApps = rawDock.filterNotNull()
@@ -233,7 +234,14 @@ fun decodeLayoutBackup(raw: String, currentApps: List<AppEntry>, currentProfiles
             ?: error("Orphan folder reference")
         else -> importedApp(value)
     } }
-    val dock = rawDock.map { value -> value?.also { require(!isReservedFolderId(it)) }?.let(::importedApp) }
+    // A dock place may hold a folder, resolved like a Home cell's folder: gone with all its apps
+    // missing, its last app alone when only one is left, the folder itself otherwise.
+    val dock = rawDock.map { value -> when {
+        value == null -> null
+        isReservedFolderId(value) -> folderResults[value]?.let { folder -> when (folder.appIds.size) { 0 -> null; 1 -> folder.appIds.single(); else -> folder.id } }
+            ?: error("Orphan folder reference")
+        else -> importedApp(value)
+    } }
     var layout = HomeLayout(slots.dropLastWhile { it == null }, dock, folders = folders, leadingSlots = leadingSlots)
     val profileSerials = currentProfiles.mapTo(mutableSetOf(), AppProfile::userSerial)
     val profileIssues = linkedSetOf<String>()

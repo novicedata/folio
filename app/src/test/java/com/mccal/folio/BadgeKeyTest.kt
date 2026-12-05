@@ -23,7 +23,7 @@ class BadgeKeyTest {
     private val clone: UserHandle = UserHandle.getUserHandleForUid(95 * 100_000 + 10_001)
 
     private fun note(key: String, user: UserHandle?) =
-        NotificationItem(key, kakao, "KakaoTalk", null, "t", "x", 0L, true, null, user = user)
+        NotificationItem(key, kakao, user = user)
 
     @After fun reset() { BadgeClears.cleared.value = emptySet() }
 

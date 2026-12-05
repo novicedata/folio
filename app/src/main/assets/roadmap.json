@@ -977,6 +977,71 @@
           "status": "exploring"
         }
       ]
+    },
+    {
+      "release": "27.b.1",
+      "subtitle": "Duo geometry, matched pass by pass",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Duo geometry match",
+          "detail": "Icon and dock sizes, row pitch, group gaps and dock corners follow the iPhone Duo's measurements, pass by pass.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "release": "27.b.2",
+      "subtitle": "One corner rule, and a finished App Library",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Corners unified, library finished",
+          "detail": "The rail, capsule and tiles share the Duo's corner proportions, and the App Library takes the Duo's shape, entry and search.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "release": "27.b.6",
+      "subtitle": "The background, per screen",
+      "items": [
+        {
+          "icon": "pages",
+          "color": "#64D2FF",
+          "title": "A wallpaper copy per screen",
+          "detail": "The cover and the inner screen each keep their own copy of the system wallpaper, so neither ends up wearing the other's picture.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "release": "27.b.7",
+      "subtitle": "Icons, one shape",
+      "items": [
+        {
+          "icon": "pages",
+          "color": "#64D2FF",
+          "title": "Every icon, the same tile",
+          "detail": "Icons are normalised to one size, one corner and the iOS glass light, whatever shape the app shipped.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "release": "27.b.8",
+      "subtitle": "Motion, measured",
+      "items": [
+        {
+          "icon": "speed",
+          "color": "#30D158",
+          "title": "Pages settle like the Duo",
+          "detail": "Every page landing runs on the one spring measured on the real thing: damping .87, stiffness 185, no visible overshoot.",
+          "status": "planned"
+        }
+      ]
     }
   ]
 }

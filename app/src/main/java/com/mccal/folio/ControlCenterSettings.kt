@@ -137,8 +137,8 @@ internal fun ControlCenterSettingsCards(state: LauncherState, model: LauncherMod
         CcSizeNote()
         CcLookPicker(state.ccLook, model::setCcLook)
         CardNote(stringResource(R.string.cc_look_note))
-        // Side by side puts Control Center on the right itself, and a card sits under its own corner, so only Full screen can centre it.
-        if (state.ncLayout == NcLayout.FULL_SCREEN) CcSideChoice(state, model)
+        // Control Center fills the screen now that Notification Center is gone, so it can always be centred.
+        CcSideChoice(state, model)
         CardNote(stringResource(R.string.to_restyle_samsungs_own_pull_down_colors))
     }
     SettingsCard(stringResource(R.string.cc_pages_title)) {

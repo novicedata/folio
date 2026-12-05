@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,7 +62,7 @@ internal fun ScreenshotSwapPage(apps: List<AppEntry>) {
             val isSystem = system?.let { app.packageName in it } ?: false
             val on = !isSystem && (rules.allThirdParty || app.id in rules.chosen)
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(app, null, Modifier.size(32.dp), shape = RoundedCornerShape(FolioRadius.CONTROL.dp), badge = false)
+                AppIcon(app, null, Modifier.size(32.dp), shape = TileIconShape, badge = false)
                 Column(Modifier.weight(1f).padding(start = FolioSpace.MEDIUM.dp)) {
                     Text(app.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (isSystem) Text(stringResource(R.string.screenshot_swap_system_app), style = MaterialTheme.typography.bodySmall,

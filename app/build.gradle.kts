@@ -36,7 +36,7 @@ val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { c
     }
 }
 
-val folioVersion = "0.7.0-beta.6"
+val folioVersion = "27.b.8.7.57"
 
 // Bundle the changelog so Folio can show What's New after an update.
 val bundleChangelog = tasks.register<Copy>("bundleChangelog") {
@@ -144,24 +144,33 @@ androidComponents {
 android {
     namespace = "com.mccal.folio"
     compileSdk = 37
+    lint {
+        // Liquid-glass branch only: Backdrop 2.0.1 pulls Compose up to 1.12, whose lint jar adds these
+        // Error-severity checks. They flag pre-existing upstream code that predates the configuration-aware
+        // APIs (160 sites); fixing those call sites is upstream's Compose-upgrade work, not part of this patch.
+        disable += setOf(
+            "LocalContextGetResourceValueCall",
+            "LocalContextConfigurationRead",
+            "NonObservableLocale",
+            "StateFlowValueCalledInComposition",
+        )
+    }
     defaultConfig {
         applicationId = "com.mccal.folio"
         minSdk = 31
         targetSdk = 36
-        // Semantic version; see CHANGELOG.md and docs/adr/0007-release-trains.md.
-        //   versionCode = (MAJOR * 10000 + MINOR * 100 + PATCH) * 10 + HOTFIX
-        // The last digit is why a fix on top of a release can exist at all: 0.6.7 is 6070 and 0.6.7.1 is 6071, so a
-        // fix never has to take the number the next feature release wanted, which is what went wrong on 23 Sep 2026.
-        // A pre-release (0.7.0-beta.1) shares its release's code, and the release installs over it because
-        // SoftwareUpdate.isNewer orders by the version name. Codes only ever rise, so the older formula's 607 is
-        // still below this one's 6070.
+        // This fork numbers its builds IOS.b.MAJOR.MINOR.BUILD: 27.b.1.4.3 is the third build of the fourth
+        // pass of the first work item, following iOS 27. The versionCode packs the same numbers:
+        //   versionCode = IOS * 1000000 + MAJOR * 10000 + MINOR * 100 + BUILD
+        // The inherited 0.7.0 betas all shared code 7000, far below anything this formula makes, and codes
+        // only ever rise; SoftwareUpdate.isNewer orders installs by the version name, and its versionCodeOf
+        // mirrors both formulas for the rollback checks (REL-34).
         versionName = folioVersion
-        versionCode = folioVersion.substringBefore('-').split('.').map(String::toInt).let { parts ->
-            require(parts.size in 3..4) { "folioVersion needs MAJOR.MINOR.PATCH, and may add .HOTFIX: was $folioVersion" }
-            val hotfix = parts.getOrElse(3) { 0 }
-            // 9 is reserved for a rollback build (REL-34), so a hotfix runs 1 to 8.
-            require(hotfix in 1..8 || parts.size == 3) { "the hotfix digit runs 1 to 8: was $folioVersion" }
-            (parts[0] * 10000 + parts[1] * 100 + parts[2]) * 10 + hotfix
+        versionCode = folioVersion.split('.').let { parts ->
+            require(parts.size == 5 && parts[1] == "b") { "folioVersion needs IOS.b.MAJOR.MINOR.BUILD in this fork: was $folioVersion" }
+            val nums = listOf(parts[0], parts[2], parts[3], parts[4]).map(String::toInt)
+            require(nums.drop(1).all { it in 0..99 }) { "the work numbers run 0 to 99: was $folioVersion" }
+            nums[0] * 1000000 + nums[1] * 10000 + nums[2] * 100 + nums[3]
         }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -247,6 +256,9 @@ dependencies {
     // Images from sources the user added (Apache-2.0). Only coil3 core and the Compose binding: the bytes come from
     // Folio's own HTTPS client, so there is no second network stack in the APK and no second set of rules.
     implementation("io.coil-kt.coil3:coil-compose:3.2.0")
+    // Liquid glass effects (blur + lens refraction over a recorded backdrop) for the floating rail/dock work.
+    // Pinned: 2.0.x declares minCompileSdk 37, which this project already targets; 2.0.1 is the latest published.
+    implementation("io.github.kyant0:backdrop:2.0.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814") // real org.json for StatusStyle round-trip tests
@@ -284,3 +296,4 @@ if (providers.gradleProperty("composeReports").isPresent) {
         metricsDestination = layout.buildDirectory.dir("compose-reports")
     }
 }
+

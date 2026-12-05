@@ -59,7 +59,7 @@ private data class OnboardingPage(
  */
 @Composable
 internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onShadeSetup: () -> Unit,
-    systemWallpaper: Boolean, onWallpaper: (Boolean) -> Unit, onFinish: () -> Unit,
+    onFinish: () -> Unit,
     state: LauncherState? = null, model: LauncherModel? = null, onOpenBridge: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("setup_experience", Context.MODE_PRIVATE) }
@@ -236,7 +236,7 @@ internal fun Onboarding(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onSha
                     if (p.key == "apps") HomeAppsPage(homeApps, picked) { id -> pickedIds = (if (id in picked) picked - id else picked + id).toList() }
                     if (p.key == "nav") NavigationPage(navChoice, { navChoice = it }, tick)
                     if (p.key == "adv") AdvancedStep(optionalAccess, onOpenBridge = { finish(); onOpenBridge() })
-                    if (p.key == "done") FinishSettingUp(tick, systemWallpaper, onWallpaper, onShadeSetup, ::open)
+                    if (p.key == "done") FinishSettingUp(tick, onShadeSetup, ::open)
                     if (done && p.onAction != null) Row(Modifier.padding(top = FolioSpace.XL.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.CheckCircle, null, tint = FolioColors.Green)
                         Spacer(Modifier.width(6.dp))
@@ -379,11 +379,11 @@ private fun StartingPointPage(state: LauncherState, model: LauncherModel, tick: 
 
 /**
  * What setup used to ask on pages of its own, now offered when it is done and asked again where it is used: notification
- * access for the island and the accessibility service for the pull-down panels, only while they are still off, and the
- * wallpaper. Nothing is blocked on any of it.
+ * access for the island and the accessibility service for the pull-down panels, only while they are still off.
+ * Nothing is blocked on any of it.
  */
 @Composable
-private fun FinishSettingUp(tick: Int, systemWallpaper: Boolean, onWallpaper: (Boolean) -> Unit, onShadeSetup: () -> Unit, open: (Intent?) -> Unit) {
+private fun FinishSettingUp(tick: Int, onShadeSetup: () -> Unit, open: (Intent?) -> Unit) {
     val context = LocalContext.current
     val notifications = remember(tick) { IslandListenerService.hasAccess(context) }
     val panels = remember(tick) { SystemShadeAccessibilityService.isConnected() }
@@ -399,12 +399,6 @@ private fun FinishSettingUp(tick: Int, systemWallpaper: Boolean, onWallpaper: (B
         FinishRow(Icons.Rounded.Notifications, stringResource(R.string.notifications_title), stringResource(R.string.finish_notifications_detail), "finish-notifications", notifications) { open(IslandListenerService.accessSettingsIntent(context)) }
         MenuDivider()
         FinishRow(Icons.Rounded.SwipeDown, stringResource(R.string.pull_down_for_more), stringResource(R.string.finish_panels_detail), "finish-panels", panels) { onShadeSetup() }
-        MenuDivider()
-        Row(Modifier.fillMaxWidth().padding(horizontal = FolioSpace.LARGE.dp, vertical = FolioSpace.SMALL.dp), horizontalArrangement = Arrangement.spacedBy(FolioSpace.COMPACT.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Wallpaper, null, tint = LocalAccent.current.ink, modifier = Modifier.size(22.dp))
-            IosChip(selected = systemWallpaper, onClick = { onWallpaper(true) }, label = { Text(stringResource(R.string.my_wallpaper)) }, modifier = Modifier.weight(1f))
-            IosChip(selected = !systemWallpaper, onClick = { onWallpaper(false) }, label = { Text(stringResource(R.string.folio_dunes)) }, modifier = Modifier.weight(1f))
-        }
     }
 }
 

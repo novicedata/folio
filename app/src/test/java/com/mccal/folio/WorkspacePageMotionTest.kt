@@ -17,13 +17,15 @@ class WorkspacePageMotionTest {
         assertEquals(0f, motion.offset(1f), 0f)
         assertEquals(500f, motion.offset(2f), 0f)
         assertEquals(1000f, motion.offset(3f), 0f)
-        assertEquals(2000f, motion.offset(4f), 0f)
+        // The library's page advances one pane stride past the last Home page, not a
+        // full window width: it is a page of the spread like any other (27.b.8.6.2).
+        assertEquals(1500f, motion.offset(4f), 0f)
 
         assertEquals(0f, motion.position(-1000f), 0f)
         assertEquals(1f, motion.position(0f), 0f)
         assertEquals(2f, motion.position(500f), 0f)
         assertEquals(3f, motion.position(1000f), 0f)
-        assertEquals(4f, motion.position(2000f), 0f)
+        assertEquals(4f, motion.position(1500f), 0f)
     }
 
     @Test fun `mapping and inverse stay continuous through every boundary`() {
@@ -39,10 +41,13 @@ class WorkspacePageMotionTest {
         }
     }
 
-    @Test fun `one home page keeps both outer transitions full width`() {
+    @Test fun `one home page keeps the discover transition full width and the library step a pane stride`() {
         val single = WorkspacePageMotion(1, 1, 1000f, 500f)
         for (position in listOf(-.5f, 0f, .25f, 1f, 1.75f, 2f, 2.5f)) {
-            assertEquals((position - 1f) * 1000f, single.offset(position), 0f)
+            // Before Home the step is the full pager width; from Home to the library's
+            // page it is the one pane stride, as with any number of Home pages.
+            val expected = if (position <= 1f) (position - 1f) * 1000f else (position - 1f) * 500f
+            assertEquals(expected, single.offset(position), 0f)
             assertEquals(position, single.position(single.offset(position)), 0f)
         }
     }
@@ -52,8 +57,8 @@ class WorkspacePageMotionTest {
         assertEquals(0f, noDiscover.offset(0f), 0f)
         assertEquals(500f, noDiscover.offset(1f), 0f)
         assertEquals(1000f, noDiscover.offset(2f), 0f)
-        assertEquals(2000f, noDiscover.offset(3f), 0f)
-        assertEquals(3f, noDiscover.position(2000f), 0f)
+        assertEquals(1500f, noDiscover.offset(3f), 0f)
+        assertEquals(3f, noDiscover.position(1500f), 0f)
     }
 
     @Test fun `half width home panes preserve one to one visual input`() {
@@ -67,6 +72,6 @@ class WorkspacePageMotionTest {
         assertEquals(1000f, motion.stride(0, 1), 0f)
         assertEquals(500f, motion.stride(1, 2), 0f)
         assertEquals(500f, motion.stride(2, 3), 0f)
-        assertEquals(1000f, motion.stride(3, 4), 0f)
+        assertEquals(500f, motion.stride(3, 4), 0f)
     }
 }

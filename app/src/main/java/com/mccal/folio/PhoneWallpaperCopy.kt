@@ -4,6 +4,7 @@ import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Build
@@ -49,6 +50,14 @@ import kotlin.math.roundToInt
 internal object WallpaperPlacement {
     @Volatile var fraction = .5f
 }
+
+/**
+ * How the last [loadPhoneWallpaper] read ended, as one short token: "ok 2048x1152", "ok-raster …", "live", "nodraw",
+ * "nointr <drawable kind>" or "throw <exception kind>". The read's failures are otherwise swallowed whole, and the
+ * wallpaper copy's standing (SystemWallpaperCopy.kt) carries this so a dead read can be told from a live one on
+ * screen, from a screenshot alone. Written off the main thread, read on it.
+ */
+@Volatile internal var lastWallpaperReadStage: String? = null
 
 /** The largest side of the copy, in pixels: the fold blurs it almost at once, so more would only cost memory. */
 private const val COPY_MAX_SIDE = 2048
@@ -96,15 +105,35 @@ internal fun rememberPhoneWallpaper(use: Boolean): ImageBitmap? {
     return image
 }
 
-private fun loadPhoneWallpaper(context: Context): ImageBitmap? = runCatching {
-    val manager = WallpaperManager.getInstance(context)
-    if (manager.wallpaperInfo != null) return@runCatching null
-    val source = (manager.getDrawable() as? BitmapDrawable)?.bitmap ?: return@runCatching null
-    val scale = minOf(1f, COPY_MAX_SIDE / max(source.width, source.height).toFloat())
-    val soft = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
-    val sized = if (scale < 1f) Bitmap.createScaledBitmap(soft, (soft.width * scale).roundToInt(), (soft.height * scale).roundToInt(), true) else soft
-    sized.asImageBitmap()
-}.getOrNull()
+internal fun loadPhoneWallpaper(context: Context): ImageBitmap? {
+    val read = runCatching {
+        val manager = WallpaperManager.getInstance(context)
+        // One UI reports its wallpaper service even for a still picture, so a live report is not taken as the
+        // verdict: the read below is tried anyway, and only a read that finds no picture settles the matter.
+        val reportedLive = manager.wallpaperInfo != null
+        val drawable = manager.getDrawable() ?: run { lastWallpaperReadStage = "nodraw"; return@runCatching null }
+        // One UI hands the wallpaper back as its own drawable kind, not a BitmapDrawable, so anything that is not
+        // already a bitmap is drawn onto one at its own size; the scale below still caps the long side afterwards.
+        var raster = false
+        val source = (drawable as? BitmapDrawable)?.bitmap ?: run {
+            val w = drawable.intrinsicWidth
+            val h = drawable.intrinsicHeight
+            if (w <= 0 || h <= 0) { lastWallpaperReadStage = "nointr ${drawable.javaClass.simpleName}"; return@runCatching null }
+            raster = true
+            val drawn = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            drawable.setBounds(0, 0, w, h)
+            drawable.draw(Canvas(drawn))
+            drawn
+        }
+        val scale = minOf(1f, COPY_MAX_SIDE / max(source.width, source.height).toFloat())
+        val soft = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
+        val sized = if (scale < 1f) Bitmap.createScaledBitmap(soft, (soft.width * scale).roundToInt(), (soft.height * scale).roundToInt(), true) else soft
+        lastWallpaperReadStage = (if (raster) "ok-raster" else "ok") + (if (reportedLive) "-live" else "") + " ${sized.width}x${sized.height}"
+        sized.asImageBitmap()
+    }
+    read.exceptionOrNull()?.let { lastWallpaperReadStage = "throw ${it.javaClass.simpleName}" }
+    return read.getOrNull()
+}
 
 /** Draws [image] where Android has it, only over the half of the screen that moves (the other half is the system's own). */
 internal fun DrawScope.drawPhoneWallpaper(image: ImageBitmap, geometry: FoldGeometry) {

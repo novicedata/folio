@@ -128,8 +128,12 @@ private enum class RoadmapPhase { Idle, Checking, Offline }
 
 /** "Folio 0.6.9 · Foundation": the release, then its theme when the file gives one. */
 @Composable private fun releaseTitle(section: Roadmap.Section): String {
-    val release = stringResource(R.string.folio_version, section.release.orEmpty())
-    return section.subtitle?.let { "$release · $it" } ?: release
+    val version = section.release.orEmpty()
+    val release = stringResource(R.string.folio_version, version)
+    val titled = section.subtitle?.let { "$release · $it" } ?: release
+    // The header is set in capitals, but a version keeps the spelling it is written with: this fork's
+    // numbers carry a small b (27.b.1), and shouting it into 27.B.1 would name a release that does not exist.
+    return titled.uppercase().replaceFirst(version.uppercase(), version)
 }
 
 /** A group's header: its name on the left and, for a release, which one on the right. Both read as one heading. */
@@ -138,7 +142,7 @@ private enum class RoadmapPhase { Idle, Checking, Offline }
         .semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
         // The name keeps the room it needs; a long release title takes what is left and wraps, never the other way round.
         if (!left.isNullOrEmpty()) Text(left.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (right != null) Text(right.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (right != null) Text(right, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = if (left.isNullOrEmpty()) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End)
         else Spacer(Modifier.weight(1f))
     }

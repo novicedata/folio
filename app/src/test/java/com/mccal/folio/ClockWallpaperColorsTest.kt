@@ -96,11 +96,11 @@ class ClockWallpaperColorsTest {
     }
 
     @Test fun `Diagnostics says what Android returned for the wallpaper colors`() {
-        val text = Diagnostics.wallpaperReportText(systemWallpaper = true, folioPictureSaved = true, home = listOf(blue, orange, green), lock = null)
-        assertTrue(text, text.contains("behind Home: Android's wallpaper (a Folio picture is saved)"))
+        val text = Diagnostics.wallpaperReportText(copyKept = true, home = listOf(blue, orange, green), lock = null)
+        assertTrue(text, text.contains("behind Home: Android's wallpaper (Folio draws its kept copy)"))
         assertTrue(text, text.contains("Android's colors, home: #1E5AA8 #E07A1F #2E8B57"))
         assertTrue(text, text.contains("Android's colors, lock: none"))
-        assertTrue(Diagnostics.wallpaperReportText(false, false, null, emptyList()).contains("Folio's background (a Folio picture is not saved)"))
+        assertTrue(Diagnostics.wallpaperReportText(false, null, emptyList()).contains("behind Home: Android's wallpaper (showing through Folio's window)"))
     }
 
     // ---- the Fold8 check of 14 Oct: One UI shares no wallpaper colors, so the phone's theme colors come second ----
@@ -145,12 +145,12 @@ class ClockWallpaperColorsTest {
     }
 
     @Test fun `Diagnostics names the source of the Big Clock's colors`() {
-        assertTrue(Diagnostics.wallpaperReportText(true, false, listOf(blue), null, palette.colors).contains("Big Clock colors: from Android's wallpaper colors"))
-        val fromPalette = Diagnostics.wallpaperReportText(true, false, null, null, palette.colors, "home_wallpaper")
+        assertTrue(Diagnostics.wallpaperReportText(true, listOf(blue), null, palette.colors).contains("Big Clock colors: from Android's wallpaper colors"))
+        val fromPalette = Diagnostics.wallpaperReportText(true, null, null, palette.colors, "home_wallpaper")
         assertTrue(fromPalette, fromPalette.contains("Big Clock colors: from the system palette"))
         assertTrue(fromPalette, fromPalette.contains("system palette (accent 1, 2, 3 at 500): #6750A4 #625B71 #7D5260, theme color source: home_wallpaper"))
-        assertTrue(Diagnostics.wallpaperReportText(true, false, null, null, null).contains("Big Clock colors: none"))
-        assertTrue(Diagnostics.wallpaperReportText(false, true, listOf(blue), null, palette.colors).contains("Big Clock colors: from Folio's background"))
+        assertTrue(Diagnostics.wallpaperReportText(true, null, null, null).contains("Big Clock colors: none"))
+        assertTrue(Diagnostics.wallpaperReportText(false, listOf(blue), null, palette.colors).contains("Big Clock colors: from Android's wallpaper colors"))
     }
 
     @Test fun `the theme color source is read from AOSP's setting`() {

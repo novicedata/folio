@@ -90,7 +90,7 @@ private fun StyleTile(style: IconStyle, selected: Boolean, sample: AppEntry?, on
         Box(Modifier.size(72.dp).clip(frame).background(Color.White.copy(alpha = .08f))
             .then(if (selected) Modifier.border(3.dp, accent, frame) else Modifier), contentAlignment = Alignment.Center) {
             if (sample != null) CompositionLocalProvider(LocalAppIconStyles provides mapOf(sample.id to AppIconOverride(style = style))) {
-                AppIcon(sample, null, Modifier.size(56.dp), shape = RoundedCornerShape(FolioRadius.CARD.dp), badge = false)
+                AppIcon(sample, null, Modifier.size(56.dp), shape = TileIconShape, badge = false)
             }
         }
         Text(stringResource(style.label), color = Color.White.copy(alpha = if (selected) 1f else .6f), fontSize = FolioType.FOOTNOTE.sp,
