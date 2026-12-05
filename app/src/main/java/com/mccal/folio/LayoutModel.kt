@@ -603,7 +603,12 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
         // pinned, so the rail's own struck width no longer breathes into the columns — the
         // window's leftover goes to the margins. The page width itself keeps its cap; only
         // the pitch is the binding term, and a pane narrower than four pitches still caps it.
-        else if (expanded) minOf(4f * DUO_EXPANDED_COLUMN_PITCH_DP, homeWidth).coerceAtLeast(192f)
+        // An unfolded window narrower than the struck one gives the page less than the pinned
+        // grid plus the Side Bar's room beside it — the bar's width and the 28 dp rest, less
+        // the 16 dp the page itself keeps — and there the grid is capped at that room
+        // (27.b.8.7.48). Wider unfolded windows, the Fold8's own among them (its page is
+        // 460 dp, so the cap sits at 375.1 dp), never reach it: the struck pitch stands.
+        else if (expanded) minOf(4f * DUO_EXPANDED_COLUMN_PITCH_DP, homeWidth, homeWidth - p.dockWidth - 12f).coerceAtLeast(192f)
         else minOf(4f * DUO_PHONE_COLUMN_PITCH_DP, homeWidth - p.dockWidth - 48f).coerceAtLeast(192f)
     // Keep the same icon rhythm when labels are hidden; allow larger system text to fit.
     val labelSpace = if (labels) maxOf(20f, labelHeight) else 20f
@@ -637,7 +642,15 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // Short, wide windows (the cover in landscape): two 4-column halves side by side instead of one tall,
     // squashed grid, so icons stay full size (iPad likewise keeps widgets in a column beside its apps).
     val zoneGap = 28f
-    var splitCell = (gridWidth - zoneGap) / 8f
+    // Whether the page splits is judged on the grid the window itself would give, not on the
+    // pinned grid: the pin (27.b.8.7.46) struck the columns at a phone's pitch in every window,
+    // and a split judged off that width (40.35 dp a cell) never opens in the short, wide windows
+    // the two halves exist for. This derivation feeds the judgement only — it is not an exception
+    // to the struck measures: a page that splits is laid out from it exactly as it was before the
+    // pin, and a page that does not split never sees it. (Full-width pages were never pinned, so
+    // their own grid already is the window's.)
+    val splitGridWidth = if (fullWidth) gridWidth else (homeWidth - p.dockWidth - 48f).coerceAtLeast(192f)
+    var splitCell = (splitGridWidth - zoneGap) / 8f
     // A short window whose four rows cannot stack even at the smallest sizes also splits with narrower columns (down to
     // [MIN_SPLIT_CELL]): one tall grid would run under the controls, with no way to reach its last rows.
     val stackedFloor = MIN_WIDGET_HEIGHT + 18f + BASE_APP_ROWS * maxOf(48f, MIN_ROW_ICON + labelSpace)
