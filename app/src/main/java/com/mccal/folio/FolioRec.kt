@@ -56,7 +56,7 @@ internal object FolioRecCounters {
         if (last != 0L && now - last >= ARM_GAP_MS) {
             val probe = try { inputProbe?.invoke() ?: "no probe" } catch (t: Throwable) { "probe failed" }
             synchronized(armEvents) {
-                armEvents.addLast("ARM $name gap=${now - last}ms $extra| $probe")
+                armEvents.addLast("ARM $name gap=${now - last}ms $extra| $probe")  // english-only
                 while (armEvents.size > 16) armEvents.removeFirst()
             }
         }
