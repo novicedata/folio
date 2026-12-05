@@ -86,7 +86,21 @@ internal class SuperellipseBoxShape(val exponent: Float, val tangentFraction: Fl
         CornerSize(tangentFraction * 100f),
         CornerSize(tangentFraction * 100f),
         CornerSize(tangentFraction * 100f)) {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+    /**
+     * The contract's own outline method: the base holds the shape interface's method final,
+     * resolves the four declared sizes to pixels there and hands them here (27.b.8.7.41 put
+     * the outline on the interface's method instead, and the build refused it). The four
+     * resolved sizes are the one tangent length in four places, so the polyline is struck
+     * from the size exactly as [SuperellipseCornerShape] strikes it.
+     */
+    override fun createOutline(
+        size: Size,
+        topStart: Float,
+        topEnd: Float,
+        bottomEnd: Float,
+        bottomStart: Float,
+        layoutDirection: LayoutDirection
+    ): Outline {
         val path = Path()
         val points = superellipseRectPoints(size.width, size.height, exponent, tangentFraction * size.width)
         if (points.size >= 4) {
