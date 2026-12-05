@@ -550,7 +550,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                 }
                 CustomizationPage.STATUS -> {
                     if (page == CustomizationPage.STATUS && !split) MiniHomePreview(state, 210.dp)
-                    val st = state.statusStyle
                     if (page == CustomizationPage.STATUS) AppIconCard(state, model, onChanged = { model.refresh() })
                     if (page == CustomizationPage.STATUS) SettingsCard(stringResource(R.string.app_icons)) {
                         val iconContext = androidx.compose.ui.platform.LocalContext.current
@@ -598,24 +597,8 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                     if (page == CustomizationPage.STATUS) SettingsCard(stringResource(R.string.status)) {
                         SettingsSwitch(stringResource(R.string.show_status_in_the_rail), state.verticalStatus, model::setVerticalStatus, "status-switch")
-                        if (state.verticalStatus) {
-                            IosMenuRow(stringResource(R.string.icon_style), StatusGlyph.entries.map { it to stringResource(it.label) }, st.glyph, { model.setStatusStyle(st.copy(glyph = it)) }, tag = "status-glyph")
-                        if (st.glyph != StatusGlyph.ICONS && st.glyph != StatusGlyph.NONE) {
-                            SettingsSwitch(stringResource(R.string.stronger_rings), st.strongRings, { model.setStatusStyle(st.copy(strongRings = it)) }, "stronger-rings-switch")
-                            CardNote(stringResource(R.string.stronger_rings_note))
-                        }
-                            SettingsSwitch(stringResource(R.string.time), st.showTime, { model.setStatusStyle(st.copy(showTime = it)) }, "status-time")
-                            SettingsSwitch(stringResource(R.string.date), st.showDate, { model.setStatusStyle(st.copy(showDate = it)) }, "status-date")
-                            SettingsSwitch(stringResource(R.string.battery_percentage), st.showBatteryPercent, { model.setStatusStyle(st.copy(showBatteryPercent = it)) }, "status-percent")
-                            CustomizationSlider(stringResource(R.string.status_spacing), when (st.spacing.roundToInt()) {
-                                StatusStyle.COMPACT_SPACING.roundToInt() -> stringResource(R.string.compact); StatusStyle.STANDARD_SPACING.roundToInt() -> stringResource(R.string.standard)
-                                else -> stringResource(R.string.dp_value, st.spacing.roundToInt()) }, st.spacing, 0f..16f, StatusStyle.STANDARD_SPACING, peek = true) { model.setStatusStyle(st.copy(spacing = it)) }
-                            SettingsSwitch(stringResource(R.string.status_bar_background), st.background, { model.setStatusStyle(st.copy(background = it)) }, "status-background")
-                            SettingsSwitch(stringResource(R.string.silent_mode_icon), st.showSilent, { model.setStatusStyle(st.copy(showSilent = it)) }, "status-silent")
-                            SettingsSwitch(stringResource(R.string.color_battery_when_charging_or_low), st.colorfulBattery, { model.setStatusStyle(st.copy(colorfulBattery = it)) }, "status-color")
-                            SettingsSwitch(stringResource(R.string.charging_bolt), st.chargingBolt, { model.setStatusStyle(st.copy(chargingBolt = it)) }, "status-bolt")
-                            CardNote(stringResource(R.string.status_colors_green_while_charging_orang))
-                        }
+                        // The ring's look is fixed now (the Duo's own stack, struck 2026-12-06):
+                        // there is nothing left here to choose.
                     }
                     if (page == CustomizationPage.STATUS) SettingsCard(stringResource(R.string.glass_lab)) {
                         GlassLab.load(androidx.compose.ui.platform.LocalContext.current)
@@ -1347,7 +1330,6 @@ internal val SettingsIndex: List<Triple<Int, Int, CustomizationPage>> = listOf(
     Triple(R.string.space_between_columns, R.string.settings_keywords_space_between_columns, CustomizationPage.HOME),
     Triple(R.string.widget_size, R.string.settings_keywords_widget_size, CustomizationPage.HOME),
     Triple(R.string.space_between_dock_apps, R.string.settings_keywords_space_between_dock_apps, CustomizationPage.HOME),
-    Triple(R.string.status_spacing, R.string.settings_keywords_status_spacing, CustomizationPage.STATUS),
     Triple(R.string.widgets, R.string.settings_keywords_widgets, CustomizationPage.HOME),
     Triple(R.string.settings_today_view_left_of_home, R.string.settings_keywords_today_view_left_of_home, CustomizationPage.TODAY),
     Triple(R.string.settings_icon_pack_shape_style, R.string.settings_keywords_icon_pack_shape_style, CustomizationPage.STATUS),
@@ -1426,15 +1408,11 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.glass_rail_glow_size to CustomizationPage.STATUS,
     R.string.glass_lab_reset to CustomizationPage.STATUS,
     R.string.badge_size to CustomizationPage.STATUS,
-    R.string.battery_percentage to CustomizationPage.STATUS,
     R.string.clear_badges_when_opened to CustomizationPage.STATUS,
     R.string.clock_calendar to CustomizationPage.STATUS,
-    R.string.color_battery_when_charging_or_low to CustomizationPage.STATUS,
-    R.string.charging_bolt to CustomizationPage.STATUS,
     R.string.left_handed_layout_rail_on_the_left to CustomizationPage.STATUS,
     R.string.show_app_names to CustomizationPage.STATUS,
     R.string.show_status_in_the_rail to CustomizationPage.STATUS,
-    R.string.silent_mode_icon to CustomizationPage.STATUS,
     R.string.fade_when_idle to CustomizationPage.ACCESSIBILITY,
     R.string.width to CustomizationPage.ACCESSIBILITY,
     R.string.drag_page_dots_to_flip_pages to CustomizationPage.GESTURES,
@@ -1444,7 +1422,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.group_apps_into_categories to CustomizationPage.SEARCH,
     R.string.message_contacts_with to CustomizationPage.SEARCH,
     R.string.home_strip to CustomizationPage.SEARCH,
-    R.string.stronger_rings to CustomizationPage.STATUS,
     R.string.search_button_opens_the_google_app to CustomizationPage.SEARCH,
     R.string.search_with_enter to CustomizationPage.SEARCH,
     R.string.work_apps to CustomizationPage.SEARCH,
@@ -1478,15 +1455,11 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.labels to CustomizationPage.HOME,
     R.string.status to CustomizationPage.HOME,
     R.string.side_rail to CustomizationPage.STATUS,
-    R.string.status_bar_background to CustomizationPage.STATUS,
     R.string.badge_color to CustomizationPage.STATUS,
     R.string.badge_look to CustomizationPage.STATUS,
-    R.string.date to CustomizationPage.STATUS,
     R.string.icon_pack to CustomizationPage.STATUS,
-    R.string.icon_style to CustomizationPage.STATUS,
     R.string.name_size to CustomizationPage.STATUS,
     R.string.shape to CustomizationPage.STATUS,
-    R.string.time to CustomizationPage.STATUS,
     R.string.big_buttons to CustomizationPage.ACCESSIBILITY,
     R.string.look to CustomizationPage.ACCESSIBILITY,
     R.string.order to CustomizationPage.ACCESSIBILITY,
@@ -2267,7 +2240,7 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
                     }
                     if (sideBar && state.verticalStatus) StatusRail(LocalDeviceStatus.current,
                         Modifier.align(railAlign).then(railEdge).offset(y = geometry.statusTop.dp).width(homePreset.dockWidth.dp),
-                        iconSize = dockIconSize(iconSize).dp, style = state.statusStyle)
+                        iconSize = dockIconSize(iconSize).dp)
                     // A bottom dock bar: beside the status Side Bar, or the whole width when there is none (Full-Width Home).
                     if (sideBar && geometry.horizontalDock) Box(Modifier.align(if (!geometry.dockBesideRail) Alignment.BottomCenter else if (left) Alignment.BottomEnd else Alignment.BottomStart)
                         .width((if (geometry.dockBesideRail) refW - homePreset.dockWidth - 28f else refW).dp).padding(bottom = 58.dp), contentAlignment = Alignment.Center) { Row(Modifier

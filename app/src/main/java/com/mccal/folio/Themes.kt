@@ -65,7 +65,7 @@ data class FolioTheme(
             FolioTheme("Dark", iconStyle = IconStyle.DARK, badgeColor = BadgeColor.SOFT, statusStyle = StatusStyle(railGlass = .38f)),
             FolioTheme("Tinted", iconStyle = IconStyle.TINTED, iconTintFromWallpaper = true, badgeColor = BadgeColor.APP),
             FolioTheme("Clear", iconShape = IconShape.SQUIRCLE, badgeStyle = BadgeStyle.COUNT, tintedGlass = false,
-                statusStyle = StatusStyle(showDate = false, glyph = StatusGlyph.MINIMAL, railGlass = .1f)),
+                statusStyle = StatusStyle(railGlass = .1f)),
         )
     }
 }

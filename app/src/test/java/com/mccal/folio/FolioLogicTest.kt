@@ -90,33 +90,21 @@ class ShadeZonesTest {
 
 class StatusStyleJsonTest {
     @Test fun roundTrip() {
-        val style = StatusStyle(showTime = false, showDate = true, showBatteryPercent = false, glyph = StatusGlyph.ICONS,
-            colorfulBattery = false, chargingBolt = false, railGlass = .5f, showSilent = false, background = false, spacing = 9f)
+        val style = StatusStyle(railGlass = .5f)
         assertEquals(style, StatusStyle.fromJson(style.toJson()))
-        assertEquals(StatusStyle(spacing = StatusStyle.COMPACT_SPACING), StatusStyle.fromJson(StatusStyle(spacing = 0f).toJson()))
-        for (glyph in StatusGlyph.entries) assertEquals(glyph, StatusStyle.fromJson(StatusStyle(glyph = glyph).toJson()).glyph)
     }
 
-    @Test fun savedSpacingChoicesKeepTheirLook() {
-        // Before the Status spacing slider: Standard or Compact.
-        assertEquals(StatusStyle.COMPACT_SPACING, StatusStyle.fromJson(org.json.JSONObject().put("compactSpacing", true)).spacing)
-        assertEquals(StatusStyle.STANDARD_SPACING, StatusStyle.fromJson(org.json.JSONObject().put("compactSpacing", false)).spacing)
-        assertEquals(StatusStyle.STANDARD_SPACING, StatusStyle.fromJson(org.json.JSONObject()).spacing)
-        assertEquals(true, StatusStyle(spacing = StatusStyle.COMPACT_SPACING).tight)
-        assertEquals(false, StatusStyle().tight)
-        assertEquals(16f, StatusStyle.fromJson(org.json.JSONObject().put("spacing", 99.0)).spacing)
-    }
-
-    @Test fun olderSavedStylesShowTheSilentIcon() {
-        assertEquals(true, StatusStyle.fromJson(org.json.JSONObject().put("glyph", "RING")).showSilent)
-    }
-
-    @Test fun unknownGlyphAndOutOfRangeFrostFallBack() {
-        val json = org.json.JSONObject().put("glyph", "SPARKLES").put("railGlass", 3.0)
-        val style = StatusStyle.fromJson(json)
-        assertEquals(StatusGlyph.GAUGE, style.glyph)
-        assertEquals(1f, style.railGlass)
+    @Test fun outOfRangeFrostFallsBack() {
+        assertEquals(1f, StatusStyle.fromJson(org.json.JSONObject().put("railGlass", 3.0)).railGlass)
+        assertEquals(0f, StatusStyle.fromJson(org.json.JSONObject().put("railGlass", -1.0)).railGlass)
         assertEquals(StatusStyle(), StatusStyle.fromJson(null))
+    }
+
+    @Test fun olderSavesCarryNothingTheStackReads() {
+        // Saves from before the fixing hold the whole old look; none of it is read any more,
+        // and the dock's frost alone comes through.
+        val json = org.json.JSONObject().put("glyph", "RING").put("spacing", 99.0).put("railGlass", .5)
+        assertEquals(StatusStyle(railGlass = .5f), StatusStyle.fromJson(json))
     }
 }
 

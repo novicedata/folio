@@ -1306,6 +1306,24 @@ fun LauncherScreen(
                     widgetSessionSlot = StateSlot({ widgetSession }, { widgetSession = it }),
                     widgetPlacementMessageSlot = StateSlot({ widgetPlacementMessage }, { widgetPlacementMessage = it }))
             }
+            // The status rail is composed before the library (the owner's layer order, struck
+            // 2026-12-06): the library's ground covers the ring as it covers Home's pages, so
+            // the ring stands behind the library and is seen through its blur. The rail still
+            // publishes its own window position as it lays out, so the library's index strip
+            // reads where it stands without this composition passing anything down.
+            if (state.verticalStatus) StatusRail(deviceStatus,
+                Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = statusTopShown.dp)
+                    .width(preset.dockWidth.dp).onSizeChanged {
+                        // The whole rail, mode seat included: the dock goes below all of it.
+                        statusHeight = with(density) { it.height.toDp().value }
+                    },
+                compact = contentHeight < COMPACT_DOCK_MAX_HEIGHT_DP.dp, iconSize = dockIconSize(geometry.iconSize).dp,
+                focus = state.focusModes.firstOrNull { it.id == state.activeFocus },
+                // A tap opens the system's Quick Settings, always: Folio's own panels never
+                // stand in for it here, whatever their setting says (and not while Home is
+                // being edited or an icon is dragged).
+                onOpen = if (homeEdit.active || drag.active) null else ({ launcherActivity.openAndroidShade(ShadePanel.QUICK_SETTINGS) }),
+                openLabel = stringResource(R.string.control_center))
             LibraryOverlay(state = state, model = model, libraryOpen = libraryOpen,
                 homePages = homePages,
                 libraryPulling = libraryPulling,
@@ -1333,22 +1351,6 @@ fun LauncherScreen(
                 homeBackdrop = homeBackdrop, groundBackdrop = groundBackdrop,
                 entryProgressNow = entryProgressNow, liveBlurRadius = libraryLiveBlur, density = density,
                 launcherActivity = launcherActivity)
-            // The status rail is composed after the library on purpose (the Duo's layer order,
-            // device frames 2026-12-02): wallpaper and Home's pages sit under the library's
-            // blur, while the status elements float above it, sharp and unmoved, in the
-            // library as on Home. Its backdrop still samples the recorded Home, so its glass reads
-            // as it does on Home.
-            if (state.verticalStatus) StatusRail(deviceStatus,
-                Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = statusTopShown.dp)
-                    .width(preset.dockWidth.dp).onSizeChanged {
-                        // The whole rail, location slot included: the dock goes below all of it.
-                        statusHeight = with(density) { it.height.toDp().value }
-                    },
-                compact = contentHeight < COMPACT_DOCK_MAX_HEIGHT_DP.dp, iconSize = dockIconSize(geometry.iconSize).dp, style = state.statusStyle, backdrop = if (isRenderEffectSupported()) homeBackdrop else null,
-                focus = state.focusModes.firstOrNull { it.id == state.activeFocus },
-                // A tap opens Control Center (not while Home is being edited or an icon is dragged).
-                onOpen = if (homeEdit.active || drag.active) null else ({ launcherActivity.openSystemShade(ShadePanel.QUICK_SETTINGS) }),
-                openLabel = stringResource(R.string.control_center))
         DragGhostOverlay(drag = drag, appsById = appsById, state = state, widgets = widgets, swappedApps = swappedApps,
             launcherActivity = launcherActivity, pager = pager, homePages = homePages, edge = edge, blockedDock = blockedDock,
             target = target, expandedWorkspace = expandedWorkspace, caseFitInset = caseFitInset)

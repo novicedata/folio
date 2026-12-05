@@ -52,10 +52,4 @@ class HomeStripAndRingsTest {
         assertTrue(.36f + .115f * RingLook.GAUGE_SCALE / 2f < .5f)
     }
 
-    @Test fun `stronger rings are saved with the status style, off by default`() {
-        assertFalse(StatusStyle.fromJson(null).strongRings)
-        assertFalse(StatusStyle.fromJson(JSONObject()).strongRings)
-        val saved = StatusStyle(strongRings = true).toJson()
-        assertTrue(StatusStyle.fromJson(saved).strongRings)
-    }
 }

@@ -87,123 +87,58 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-/** How the side-rail status capsule looks. Saved with the launcher state. */
+/**
+ * What is left of the rail's saved look. The status stack is the Duo's own now and is struck in
+ * code — its mark, its spacing and the capsule it no longer wears are not chosen anywhere — so
+ * the one strength that is still a saved value is the dock capsule's frost, which the status
+ * itself no longer reads. Saves from before the fixing carry the old keys; they are not read
+ * any more, and nothing in them can move the stack.
+ */
 data class StatusStyle(
-    val showTime: Boolean = true,
-    val showDate: Boolean = true,
-    val showBatteryPercent: Boolean = true,
-    val glyph: StatusGlyph = StatusGlyph.GAUGE,
-    val colorfulBattery: Boolean = true,
-    /** A small bolt beside the percentage while charging. Off leaves the green colour and the moving light to say it. */
-    val chargingBolt: Boolean = true,
-    /** Frost strength shared by the status, dock and island capsules (0 = clear, 1 = solid). .33 is iOS's Dock glass token strength. */
+    /** Frost strength of the dock capsule (0 = clear, 1 = solid). .33 is iOS's Dock glass token strength. */
     val railGlass: Float = .33f,
-    /** A bell with a slash while the ringer is on silent or vibrate, like iPhone's status bar. */
-    val showSilent: Boolean = true,
-    /** The frosted capsule behind the status (the dock keeps its own). */
-    val background: Boolean = true,
-    /** Space between the status items (time, date, icons) in dp: [STANDARD_SPACING], or [COMPACT_SPACING] packed tight. */
-    val spacing: Float = STANDARD_SPACING,
-    /** Thicker rings with a clearer track (also on while Android's Bold text is on, see [RingLook]). */
-    val strongRings: Boolean = false,
 ) {
-    /** At or near Compact, text lines pack tight too, as the old Compact choice did. */
-    val tight get() = spacing < (COMPACT_SPACING + STANDARD_SPACING) / 2f
-    fun toJson(): org.json.JSONObject = org.json.JSONObject().put("showTime", showTime).put("showDate", showDate)
-        .put("showBatteryPercent", showBatteryPercent).put("glyph", glyph.name).put("colorfulBattery", colorfulBattery).put("chargingBolt", chargingBolt)
-        .put("railGlass", railGlass.toDouble()).put("showSilent", showSilent)
-        .put("background", background).put("spacing", spacing.toDouble()).put("strongRings", strongRings)
+    fun toJson(): org.json.JSONObject = org.json.JSONObject().put("railGlass", railGlass.toDouble())
 
     companion object {
-        const val STANDARD_SPACING = 4f
-        const val COMPACT_SPACING = 0f
         fun fromJson(j: org.json.JSONObject?): StatusStyle = if (j == null) StatusStyle() else StatusStyle(
-            showTime = j.optBoolean("showTime", true), showDate = j.optBoolean("showDate", true),
-            showBatteryPercent = j.optBoolean("showBatteryPercent", true),
-            glyph = runCatching { StatusGlyph.valueOf(j.optString("glyph")) }.getOrDefault(StatusGlyph.GAUGE),
-            colorfulBattery = j.optBoolean("colorfulBattery", true),
-            chargingBolt = j.optBoolean("chargingBolt", true),
-            railGlass = j.optDouble("railGlass", .33).toFloat().coerceIn(0f, 1f),
-            showSilent = j.optBoolean("showSilent", true),
-            background = j.optBoolean("background", true),
-            strongRings = j.optBoolean("strongRings", false),
-            // Before the slider, spacing was Standard or Compact.
-            spacing = if (j.has("spacing")) j.optDouble("spacing", STANDARD_SPACING.toDouble()).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 16f) ?: STANDARD_SPACING
-                else if (j.optBoolean("compactSpacing", false)) COMPACT_SPACING else STANDARD_SPACING)
+            railGlass = j.optDouble("railGlass", .33).toFloat().coerceIn(0f, 1f))
     }
 }
 
-enum class StatusGlyph(@androidx.annotation.StringRes val label: Int) {
-    RING(R.string.ring),
-    /** Apple Watch Activity-style: battery, Wi-Fi and cellular as three nested rings. */
-    RINGS(R.string.rings),
-    /** The battery ring with the percentage inside, like iPhone's Batteries widget. */
-    PERCENT(R.string.ring_with_percentage),
-    /** The Duo's stack: the ring with the percentage inside, then the Wi-Fi and cellular marks under it, with SOS when there is no signal. */
-    STACK(R.string.status_stack),
-    /** One mark: the connection inside a battery arc, with the percentage above the arc's opening. */
-    GAUGE(R.string.gauge),
-    ICONS(R.string.icons), MINIMAL(R.string.battery_only), NONE(R.string.hidden),
-}
-
 /**
- * The Gauge's ring, split in two: gaps at the top for the percentage and at the bottom for the signal's dots.
- * Angles are Compose's: 0 is 3 o'clock and they grow clockwise.
- */
-/**
- * How far each half of the Gauge's ring is filled, in degrees, for a battery level from 0 to 1. The left half fills
+ * How far each half of the Duo ring is filled, in degrees, for a battery level from 0 to 1. The left half fills
  * first, from the top down, so half a charge is the left half dark; the right then fills from the bottom up.
  */
-internal fun gaugeSweeps(level: Float, side: Float = gaugeRing(2, showsReading = true).side): Pair<Float, Float> {
+internal fun gaugeSweeps(level: Float, side: Float = duoRing().side): Pair<Float, Float> {
     val halves = level.coerceIn(0f, 1f) * 2f
     return minOf(halves, 1f) * side to (halves - 1f).coerceIn(0f, 1f) * side
 }
 
+/** The break at the bottom of the Duo's ring, where the signal's dots ride the track. */
+internal const val DUO_RING_BOTTOM_GAP = 120f
+
 /**
- * The Gauge's ring, as angles: the break at the top is opened just wide enough for the reading plus a margin either
- * side, so 100 has the same air around it as 9 does, and closes altogether when the percentage is off. The break at
- * the bottom is fixed, for the dots.
+ * The Duo's ring, as angles: closed over the top — the percentage stands under it now, not in a
+ * break — and open only at the bottom, for the dots. Angles are Compose's: 0 is 3 o'clock and
+ * they grow clockwise.
  */
-internal fun gaugeRing(digits: Int, showsReading: Boolean): GaugeRing {
-    val topGap = if (!showsReading) 0f else {
-        val needed = gaugeReadingWidth(digits) + 2f * GAUGE_READING_PAD
-        val half = Math.toDegrees(kotlin.math.asin((needed / (2f * GAUGE_RADIUS)).coerceIn(0f, 1f).toDouble())).toFloat()
-        (half * 2f).coerceIn(60f, 130f)
-    }
-    val side = (360f - topGap - GAUGE_BOTTOM_GAP) / 2f
-    val leftStart = 90f + GAUGE_BOTTOM_GAP / 2f
-    return GaugeRing(topGap, side, leftStart, leftStart + side + topGap)
+internal fun duoRing(): GaugeRing {
+    val side = (360f - DUO_RING_BOTTOM_GAP) / 2f
+    val leftStart = 90f + DUO_RING_BOTTOM_GAP / 2f
+    return GaugeRing(0f, side, leftStart, leftStart + side)
 }
 
-/** Where the Gauge's two arcs begin and how long they are, in degrees (0 is 3 o'clock, growing clockwise). */
+/** Where the ring's two arcs begin and how long they are, in degrees (0 is 3 o'clock, growing clockwise). */
 internal data class GaugeRing(val topGap: Float, val side: Float, val leftStart: Float, val rightStart: Float)
 
-/**
- * How tall the Gauge's reading is, as a fraction of the glyph's width. A full charge is three digits and takes a
- * smaller size so it still fits across the ring; 1 and 10 keep the larger one, since they have room.
- */
-internal fun gaugeReadingSize(digits: Int): Float = if (digits > 2) .245f else .28f
-
-/** Roughly how wide a reading of this many digits comes out, in the same fractions, for keeping it inside the mark. */
-internal fun gaugeReadingWidth(digits: Int): Float = digits * gaugeReadingSize(digits) * .62f
-
-/** Everything below is a fraction of the glyph's width: the mark is taller than it is wide, like the one it copies. */
-private const val GAUGE_CENTER = .70f
-private const val GAUGE_RADIUS = .36f
-private const val GAUGE_DOT_GAP = .10f
-private const val GAUGE_DOT_RADIUS = .045f
-private const val GAUGE_DOT_PITCH = .15f
-private const val GAUGE_BOTTOM_GAP = 66f
-/** Air either side of the reading inside the break. */
-private const val GAUGE_READING_PAD = .055f
-/** Where drawWifiFan puts its apex and drawCellBars its middle, and where drawSearchingFan puts its apex. */
-private const val GAUGE_FAN_ORIGIN = .56f
-private const val GAUGE_SEARCH_ORIGIN = .60f
-
-/** The status gauge never draws smaller than this (or the rail's own width, if narrower); compact windows are short, so a little less. */
-internal val STATUS_GLYPH_MIN = 40.dp
-internal val STATUS_GLYPH_MIN_COMPACT = 36.dp
-internal val STATUS_GLYPH_MAX_COMPACT = 36.dp
+/** The Duo ring's own measures, struck off its captures: a 41 pt circle, a stroke of about a tenth of it. */
+internal val DUO_RING_DIAMETER = 41.dp
+internal const val DUO_RING_STROKE_DP = 3.7f
+/** The connection mark inside stands at 46% of the circle, the original's own proportion. */
+internal const val DUO_RING_GLYPH_FRACTION = .46f
+/** The four dots' places on the track inside the bottom break, left to right: the outer dots ride higher, as the circle carries them. */
+internal val DUO_RING_DOT_ANGLES = listOf(120.5f, 100.2f, 79.8f, 59.5f)
 
 /**
  * The liquid-glass recipe shared by the rail's capsule and the dock (floating-rail patch, step 6): a
@@ -1162,50 +1097,40 @@ fun StatusRail(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     iconSize: Dp = 40.dp,
-    locationInUse: Boolean = false,
     island: (@Composable () -> Unit)? = null,
-    style: StatusStyle = StatusStyle(),
-    /** The Focus that's on: its icon sits above the time, as iPhone shows it beside the clock. */
+    /** The Focus that's on: its icon sits above the mode icon, as iPhone shows it beside the clock. */
     focus: FocusMode? = null,
-    /** A tap on the rail, as on the iPhone Duo's status control: Home passes the one that opens Control Center. Null leaves the rail plain. */
+    /** A tap on the rail, as on the iPhone Duo's status control: Home passes the one that opens the system shade. Null leaves the rail plain. */
     onOpen: (() -> Unit)? = null,
     openLabel: String? = null,
-    /** The live backdrop of the wallpaper + pager under the rail, for the capsule's glass. Null keeps the flat frost. */
-    backdrop: Backdrop? = null,
 ) {
-    // Text sits on the frosted capsule, not straight on the wallpaper, so pick its color from how light the capsule
-    // looks: the wallpaper's main color seen through the glass. An explicit Light or Dark "Text on Home" still wins.
+    // With the capsule gone the text sits straight on the wallpaper, so its colour follows the
+    // wallpaper's own tone alone. An explicit Light or Dark "Text on Home" still wins.
     val tone = LocalWallpaperTone.current
-    val glassColor = DockGlassTint
     val homeInk = LocalHomeInk.current.let { base ->
         if (!base.automatic) base else {
             val wallpaperLum = tone.primary?.let { Color(it).luminance() } ?: if (tone.prefersDarkText) .75f else .25f
-            // Without the capsule the text sits right on the wallpaper.
-            val capsuleLum = if (!style.background) wallpaperLum
-                else wallpaperLum + (glassColor.luminance() - wallpaperLum) * style.railGlass.coerceIn(0f, 1f) * 1.6f
-            HomeInk(dark = capsuleLum.coerceIn(0f, 1f) > .5f, automatic = true)
+            HomeInk(dark = wallpaperLum.coerceIn(0f, 1f) > .5f, automatic = true)
         }
     }
     val ink = homeInk.primary
-    // Over light wallpapers (dark text) the frosted capsule is light too, so dim parts and colors need more weight to read.
+    // Over light wallpapers (dark text) the dim parts and colours need more weight to read.
     val onLight = homeInk.dark
-    fun faint(alpha: Float) = if (onLight) (alpha * 1.6f).coerceAtMost(.6f) else alpha
-    val look = RingLook.of(style.strongRings, androidx.compose.ui.platform.LocalConfiguration.current.fontWeightAdjustment)
     val charging = if (onLight) BatteryChargingOnLight else BatteryCharging
     val low = if (onLight) BatteryLowOnLight else BatteryLow
     // Ticker, not a loop of its own: one clock for the whole app, stopped while nothing is watching (DYN-14).
     val now = displayNow(rememberMinuteTick().value)
     val format = if (android.text.format.DateFormat.is24HourFormat(LocalContext.current)) "HH:mm" else "h:mm"
     val timeFormatter = remember(format) { DateTimeFormatter.ofPattern(format) }
-    // Each language's own order for the date (strings.xml), for the rail and for what TalkBack reads.
-    val shortDate = stringResource(R.string.mmm_d)
-    val dateFormatter = remember(shortDate) { DateTimeFormatter.ofPattern(shortDate) }
     val longDate = stringResource(R.string.eeee_mmmm_d)
     val longDateFormatter = remember(longDate) { DateTimeFormatter.ofPattern(longDate) }
     val description = listOfNotNull(
-        if (locationInUse) stringResource(R.string.location_in_use) else null,
         focus?.let { stringResource(R.string.text_1_s_is_on, it.name) },
-        if (status.silent && style.showSilent) stringResource(R.string.silent_mode) else null,
+        when (status.ringerMode) {
+            android.media.AudioManager.RINGER_MODE_SILENT -> stringResource(R.string.silent_mode)
+            android.media.AudioManager.RINGER_MODE_VIBRATE -> stringResource(R.string.ringer_vibrate)
+            else -> null
+        },
         "${now.format(longDateFormatter)}, ${now.format(timeFormatter)}",
         status.battery?.let { stringResource(if (status.charging) R.string.battery_1_d_percent_charging else R.string.battery_1_d_percent, it) }
             ?: stringResource(R.string.battery_unavailable),
@@ -1217,16 +1142,14 @@ fun StatusRail(
     val fontScale = LocalDensity.current.fontScale
     val wifiVisual = wifiSignalVisual(status.wifiConnected, status.wifiLevel)
     val cellularVisual = cellularSignalVisual(status.cellularLevel, status.airplane)
-    val activeDots = (cellularVisual as? CellularSignalVisual.Available)?.activeDots ?: 0
     val batteryColor = when {
-        !style.colorfulBattery -> ink
         status.charging -> charging
         (status.battery ?: 100) <= 20 -> low
         else -> ink
     }
-    val capsule = RoundedCornerShape(percent = 33)
-    // The press shows on the visible capsule, not as the default ripple over the whole rail: the rail also holds the empty location slot above the capsule,
-    // and the ripple lit that as a faint second pill behind it.
+    // The press shows as a soft shade over the stack itself, now there is no capsule to take it:
+    // the rail's empty seat above the stack used to light as a faint second pill behind it.
+    val stackShape = RoundedCornerShape(18.dp)
     val press = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     val pressShade by animateFloatAsState(if (pressed && onOpen != null) .14f else 0f, androidx.compose.animation.core.tween(120), label = "rail press") // english-only
@@ -1256,9 +1179,6 @@ fun StatusRail(
         }
     }
     RequestFastFrames(burst)
-    // The charge as the styles draw it: it glides to a new reading instead of jumping, the same spring in every style.
-    val glidingLevel by animateFloatAsState((status.battery ?: 0).coerceIn(0, 100) / 100f,
-        if (still) snap() else FolioMotion.spring<Float>(FolioMotion.Glide), label = "battery glide") // english-only
     LaunchedEffect(isFull) {
         if (isFull) {
             fullCheck = true
@@ -1286,351 +1206,58 @@ fun StatusRail(
         }
     }
     BoxWithConstraints(modifier.onGloballyPositioned { railRect = Rect(it.positionInWindow(), Size(it.size.width.toFloat(), it.size.height.toFloat())) }.testTag("status-rail")
-        .then(if (onOpen != null) Modifier.clip(capsule).clickable(interactionSource = press, indication = null, onClickLabel = openLabel, role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen) else Modifier)
+        .then(if (onOpen != null) Modifier.clip(stackShape).clickable(interactionSource = press, indication = null, onClickLabel = openLabel, role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen) else Modifier)
         .semantics(mergeDescendants = true) { contentDescription = description }) {
         val availableWidth = (maxWidth - 16.dp).coerceAtLeast(28.dp)
-        // The gauge is a glanceable readout (battery number, signal rings, dots inside it), so it follows the rail's width and keeps a floor
-        // of its own instead of shrinking with a small Home icon: a flip's cover had a 26 dp gauge with a reading too small to read.
-        val visualSize = minOf(maxOf(iconSize * .9f, if (compact) STATUS_GLYPH_MIN_COMPACT else STATUS_GLYPH_MIN), availableWidth, if (compact) STATUS_GLYPH_MAX_COMPACT else 44.dp)
         val timeSize = minOf(17f, availableWidth.value / (2.5f * fontScale)).sp
         val detailSize = minOf(11f, availableWidth.value / (3.3f * fontScale)).sp
-        Column(Modifier.fillMaxWidth().graphicsLayer { translationY = risePx }, horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            // Compact windows omit the reserve so status stays clear of the fixed dock.
-            if (!compact) Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
-                // Callers currently leave this false; the slot waits for a truthful activity signal.
-                if (locationInUse) Icon(Icons.Rounded.LocationOn, null, tint = ink,
-                    modifier = Modifier.size(18.dp))
-            }
-            val hasContent = style.showTime || (!compact && style.showDate) || style.glyph != StatusGlyph.NONE ||
-                (!compact && style.showBatteryPercent)
-            // Same frosted capsule as the dock so status and dock read as one side rail.
-            val tight = style.tight
-            val glassRecipe = rememberGlassRecipe()
-            val capsuleGlassAlpha = glassRecipe.tintAlpha ?: style.railGlass
-            val rimHighlight = rememberFolioRimHighlight()
-            if (hasContent) Column(Modifier.fillMaxWidth()
-                .then(if (style.background) (if (backdrop != null) Modifier.drawBackdrop(backdrop, shape = { capsule },
-                        effects = { folioGlassEffects(FOLIO_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
-                        highlight = { rimHighlight },
-                        shadow = null,
-                        // The flat frost stays as the surface colour, at the user's own strength, blended by
-                        // luminosity so the backdrop's colours survive inside the capsule (Dock glass token).
-                        onDrawSurface = { drawRect(glassColor.copy(alpha = capsuleGlassAlpha), blendMode = BlendMode.Luminosity) })
-                    else Modifier.background(glassColor.copy(alpha = capsuleGlassAlpha), capsule))
-                    .folioGlassTrim(capsule, railKnobs = true) else Modifier)
-                .then(if (pressShade > 0f) Modifier.background(ink.copy(alpha = pressShade), capsule) else Modifier)
-                // Standard (4) and Compact (0) keep their old padding; the slider moves between and past them.
-                .padding(vertical = if (compact) FolioSpace.SMALL.dp else (8f + style.spacing).coerceAtMost(12f).dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(style.spacing.dp)) {
-                focus?.let { Icon(it.icon(), stringResource(R.string.focus_on_named, it.name), tint = androidx.compose.ui.graphics.Color(it.color).let { c ->
+        Column(Modifier.fillMaxWidth()
+            .then(if (pressShade > 0f) Modifier.background(ink.copy(alpha = pressShade), stackShape) else Modifier)
+            .graphicsLayer { translationY = risePx }, horizontalAlignment = Alignment.CenterHorizontally) {
+            focus?.let {
+                Icon(it.icon(), stringResource(R.string.focus_on_named, it.name), tint = androidx.compose.ui.graphics.Color(it.color).let { c ->
                     if (LocalHomeInk.current.dark) c else androidx.compose.ui.graphics.lerp(c, androidx.compose.ui.graphics.Color.White, .35f) },
-                    modifier = Modifier.size(if (compact) 14.dp else 16.dp).testTag("status-focus")) }
-                if (status.silent && style.showSilent) Icon(Icons.Rounded.NotificationsOff, null,
-                    tint = if (style.colorfulBattery) (if (onLight) SilentOnLight else Silent) else ink,
-                    modifier = Modifier.size(if (compact) 14.dp else 16.dp).testTag("status-silent"))
-                if (style.showTime) Text(now.format(timeFormatter), color = ink, fontSize = timeSize, fontWeight = FontWeight.SemiBold,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                    lineHeight = if (tight) timeSize * 1.05f else androidx.compose.ui.unit.TextUnit.Unspecified,
-                    maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                if (!compact && style.showDate) Text(now.format(dateFormatter), color = ink.copy(alpha = if (onLight) .85f else .7f), fontSize = detailSize,
-                    lineHeight = if (tight) detailSize * 1.1f else androidx.compose.ui.unit.TextUnit.Unspecified,
-                    fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                when (style.glyph) {
-                    StatusGlyph.RINGS -> Box(Modifier.padding(top = FolioSpace.HAIR.dp).size(visualSize), contentAlignment = Alignment.Center) {
-                        val colorful = style.colorfulBattery
-                        val batteryRing = if (!colorful) ink else if (status.charging || (status.battery ?: 100) > 20) (if (onLight) RingGreenOnLight else RingGreen) else low
-                        val wifiRing = if (colorful) (if (onLight) RingBlueOnLight else RingBlue) else ink
-                        val cellRing = if (colorful) (if (onLight) RingOrangeOnLight else RingOrange) else ink
-                        val wifiFraction = if (status.wifiConnected) ((status.wifiLevel ?: 4) / 4f).coerceIn(.08f, 1f) else 0f
-                        Canvas(Modifier.fillMaxSize()) {
-                            val w = size.width
-                            val stroke = w * .075f * look.strokeScale
-                            listOf(
-                                .44f to (batteryRing to (if (status.battery != null) glidingLevel else 0f)),
-                                .30f to (wifiRing to wifiFraction),
-                                .16f to (cellRing to activeDots / 5f),
-                            ).forEach { (r, ring) ->
-                                val (color, fraction) = ring
-                                val radius = w * r
-                                val topLeft = Offset(w / 2 - radius, w / 2 - radius)
-                                drawCircle(color.copy(alpha = faint(look.trackAlpha)), radius, Offset(w / 2, w / 2), style = Stroke(stroke))
-                                if (fraction > 0f) drawArc(color, -90f, 360f * fraction, false, topLeft, Size(radius * 2, radius * 2),
-                                    style = Stroke(stroke, cap = StrokeCap.Round))
-                            }
-                        }
-                        if (status.airplane) Icon(Icons.Rounded.AirplanemodeActive, stringResource(R.string.airplane_mode_2), tint = ink, modifier = Modifier.size(visualSize * .2f))
+                    modifier = Modifier.size(16.dp).testTag("status-focus"))
+                Spacer(Modifier.height(4.dp))
+            }
+            // The Duo's top seat — where its location arrow stands — holds the ringer's mode
+            // icon instead, in every mode: the speaker and its waves for sound, the handset
+            // with its motion lines for vibrate, the speaker under a slash for silent.
+            Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
+                RingerModeIcon(status.ringerMode, ink, Modifier.size(18.dp))
+            }
+            Spacer(Modifier.height(10.5.dp))
+            Text(now.format(timeFormatter), color = ink, fontSize = timeSize, fontWeight = FontWeight.SemiBold,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+            Spacer(Modifier.height(9.dp))
+            DuoRing(status = status, wifiVisual = wifiVisual, cellularVisual = cellularVisual,
+                ink = ink, onLight = onLight, batteryColor = batteryColor,
+                surgeVal = surgeVal, fullSwellVal = fullSwell.value, still = still)
+            Spacer(Modifier.height(3.dp))
+            // The percentage under the ring, in the seat the owner struck for it. At a full
+            // charge a check stands in its place for a moment, as it did inside the old ring.
+            androidx.compose.animation.AnimatedContent(fullCheck, label = "ring percent", // english-only
+                transitionSpec = {
+                    if (still) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    else (androidx.compose.animation.fadeIn(tween(260, delayMillis = 100)) + androidx.compose.animation.scaleIn(tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = .6f)) togetherWith
+                        androidx.compose.animation.fadeOut(tween(160))
+                }) { showCheck ->
+                if (showCheck) Icon(Icons.Rounded.Check, null, tint = if (status.charging) charging else ink,
+                    modifier = Modifier.size((detailSize.value * 1.2f).dp))
+                else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    if (status.charging) {
+                        Icon(Icons.Rounded.Bolt, null, tint = charging, modifier = Modifier.size(10.dp))
                     }
-                    StatusGlyph.PERCENT, StatusGlyph.STACK -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FolioSpace.SNUG.dp)) {
-                    Box(Modifier.padding(top = FolioSpace.HAIR.dp).size(visualSize), contentAlignment = Alignment.Center) {
-                        // The ring glides to a new level and colour instead of jumping, and plugging in sends one soft swell around it
-                        // (the same one the Gauge has). Both stand still when motion is reduced.
-                        val ringLevel by animateFloatAsState((status.battery ?: 0).coerceIn(0, 100) / 100f,
-                            if (still) snap() else FolioMotion.spring<Float>(FolioMotion.Glide), label = "ring level") // english-only
-                        val ringColor by animateColorAsState(batteryColor, if (still) snap() else tween(FolioMotion.GAUGE_MS), label = "ring color") // english-only
-                        val motion = rememberRingMotion(status.charging, status.battery, still)
-                        Canvas(Modifier.fillMaxSize()) {
-                            val swell = maxOf(surgeVal, fullSwell.value)
-                            val breath = motion.breath?.value ?: 1f
-                            val drift = motion.drift?.value ?: -1f
-                            val w = size.width
-                            val radius = w * .44f
-                            val topLeft = Offset(w / 2 - radius, w / 2 - radius)
-                            val ringStroke = w * .07f * look.strokeScale
-                            drawCircle(ink.copy(alpha = faint(look.trackAlpha)), radius, Offset(w / 2, w / 2), style = Stroke(ringStroke))
-                            if (status.battery != null) {
-                                if (swell > 0f) drawArc(ringColor.copy(alpha = .35f * swell), -90f, 360f * ringLevel, false, topLeft,
-                                    Size(radius * 2, radius * 2), style = Stroke(width = ringStroke * (1f + .45f * swell), cap = StrokeCap.Round))
-                                drawArc(ringColor.copy(alpha = breath), -90f, 360f * ringLevel, false, topLeft,
-                                    Size(radius * 2, radius * 2), style = Stroke(width = ringStroke, cap = StrokeCap.Round))
-                                val filled = 360f * ringLevel
-                                if (drift >= 0f && filled > 40f) {
-                                    // A comet: a bright head and a tail of fainter pieces behind it, fading in and out at the ends of the arc.
-                                    val head = -90f + filled * drift
-                                    val fade = kotlin.math.sin(Math.PI * drift).toFloat()
-                                    for (k in 0 until 6) {
-                                        val start = head - (k + 1) * 6f
-                                        if (start < -90f) break
-                                        drawArc(Color.White.copy(alpha = .85f * fade * (1f - k / 6f)), start, 6.6f, false, topLeft,
-                                            Size(radius * 2, radius * 2), style = Stroke(width = ringStroke * .8f, cap = StrokeCap.Butt))
-                                    }
-                                }
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            if (status.charging && style.chargingBolt && !fullCheck) {
-                                Icon(Icons.Rounded.Bolt, null, tint = if (style.colorfulBattery) charging else ink, modifier = Modifier.size((visualSize.value * .26f / fontScale).dp))
-                            }
-                            androidx.compose.animation.AnimatedContent(fullCheck, label = "ring check", // english-only
-                                transitionSpec = {
-                                    if (still) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                                    else (androidx.compose.animation.fadeIn(tween(260, delayMillis = 100)) + androidx.compose.animation.scaleIn(tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = .6f)) togetherWith
-                                        androidx.compose.animation.fadeOut(tween(160))
-                                }) { showCheck ->
-                                if (showCheck) Icon(Icons.Rounded.Check, null, tint = if (style.colorfulBattery) charging else ink, modifier = Modifier.size((visualSize.value * .42f / fontScale).dp))
-                                else RollingNumber(status.battery, if (status.charging && style.colorfulBattery) charging else ink,
-                                    (visualSize.value * (if (status.charging) .28f else .34f) / fontScale).sp, still)
-                            }
-                        }
-                    }
-                    if (style.glyph == StatusGlyph.STACK) {
-                        // The connection marks: Wi-Fi when joined (an airplane in Airplane Mode), then the cellular bars, or SOS with no signal at all.
-                        if (wifiVisual is WifiSignalVisual.Connected) Canvas(Modifier.size(width = 22.dp, height = 16.dp)) { drawWifiFan(size.width, wifiVisual, centered = true, ink = ink, onLight = onLight) }
-                        else if (status.airplane) Icon(Icons.Rounded.AirplanemodeActive, stringResource(R.string.airplane_mode_2), tint = ink, modifier = Modifier.size(16.dp))
-                        if (!status.airplane && status.cellularLevel == 0) Text(stringResource(R.string.status_sos), color = ink, fontSize = detailSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                        else if (cellularVisual is CellularSignalVisual.Available) Canvas(Modifier.size(width = 22.dp, height = 14.dp)) {
-                            val bar = size.width / 7
-                            for (i in 0 until 5) {
-                                val h = size.height * (.3f + .7f * i / 4)
-                                drawRoundRect(ink.copy(alpha = if (i < activeDots) 1f else faint(.28f)),
-                                    Offset(i * bar * 1.5f, size.height - h), Size(bar, h),
-                                    androidx.compose.ui.geometry.CornerRadius(bar / 2))
-                            }
-                        }
-                    }
-                    }
-                    StatusGlyph.RING, StatusGlyph.MINIMAL -> Box(Modifier.padding(top = FolioSpace.HAIR.dp).size(visualSize), contentAlignment = Alignment.Center) {
-                        // Inside the battery ring, like iPhone's status bar: Wi-Fi when joined; otherwise cellular bars,
-                        // an airplane in Airplane Mode, or a slowly sweeping fan while there's no connection at all.
-                        val offline = !status.wifiConnected && cellularVisual !is CellularSignalVisual.Available && !status.airplane
-                        // With Reduce Motion, a still fan with a slash instead.
-                        val sweep = if (offline && style.glyph == StatusGlyph.RING && !LocalReduceMotion.current) rememberInfiniteTransition(label = "no connection")
-                            .animateFloat(0f, 1f, infiniteRepeatable(tween(2_400, easing = LinearEasing)), label = "sweep") else null
-                        Canvas(Modifier.fillMaxSize()) {
-                            val w = size.width
-                            val center = Offset(w / 2, w / 2)
-                            // Battery: one thin full ring, filled clockwise from the top.
-                            val radius = w * .44f
-                            drawCircle(ink.copy(alpha = faint(look.trackAlpha)), radius, center, style = Stroke(w * .06f * look.strokeScale))
-                            status.battery?.let { level ->
-                                drawArc(batteryColor, -90f, 360f * glidingLevel, false, Offset(center.x - radius, center.y - radius),
-                                    Size(radius * 2, radius * 2), style = Stroke(width = w * .06f * look.strokeScale, cap = StrokeCap.Round))
-                            }
-                            if (style.glyph == StatusGlyph.RING) when {
-                                wifiVisual is WifiSignalVisual.Connected -> {
-                                    drawWifiFan(w, wifiVisual, ink = ink, onLight = onLight)
-                                    // Cellular: a short row of dots under the fan.
-                                    for (i in 0..4) drawCircle(ink.copy(alpha = if (i < activeDots) 1f else faint(.28f)), w * .026f,
-                                        Offset(center.x + (i - 2) * w * .085f, w * .74f))
-                                }
-                                cellularVisual is CellularSignalVisual.Available -> drawCellBars(w, activeDots, ink, onLight)
-                                status.airplane -> Unit // the airplane icon draws on top
-                                else -> drawSearchingFan(w, sweep?.value ?: -1f, ink, onLight)
-                            } else status.battery?.let { level ->
-                                // Minimal: nothing inside the ring but a small charge dot when charging.
-                                if (status.charging) drawCircle(batteryColor, w * .06f, center)
-                            }
-                        }
-                        if (style.glyph == StatusGlyph.RING && status.airplane && !status.wifiConnected)
-                            Icon(Icons.Rounded.AirplanemodeActive, null, tint = ink, modifier = Modifier.size(visualSize * .42f))
-                    }
-                    StatusGlyph.GAUGE -> {
-                        // With the percentage on, the ring breaks at the top to hold it; with it off, the ring closes
-                        // over the top and the mark is shorter. The break at the bottom is always there for the dots.
-                        val showsReading = style.showBatteryPercent
-                        // Dots only when there is cellular strength to show, and the reading only when it's on: the
-                        // mark reserves room for what it draws and nothing else, at any rail size.
-                        val showsDots = !status.airplane && cellularVisual is CellularSignalVisual.Available
-                        val headroom = if (showsReading) GAUGE_CENTER - GAUGE_RADIUS else .06f
-                        val ringCenter = headroom + GAUGE_RADIUS
-                        val reading = status.battery?.toString() ?: "\u2014"
-                        val readingSize = gaugeReadingSize(reading.length)
-                        val ring = gaugeRing(reading.length, showsReading)
-                        val dotsY = ringCenter + GAUGE_RADIUS + GAUGE_DOT_GAP
-                        val markHeight = if (showsDots) dotsY + GAUGE_DOT_RADIUS + .04f else ringCenter + GAUGE_RADIUS + .06f
-                        Box(Modifier.padding(top = FolioSpace.HAIR.dp).width(visualSize).height(visualSize * markHeight),
-                        contentAlignment = Alignment.TopCenter) {
-                        // The mark McCal asked for: a ring broken at top and bottom, the reading overlapping the top
-                        // break, the connection filling the ring, and the cellular dots in a row underneath it.
-                        val rawLevel = ((status.battery ?: 0).coerceIn(0, 100)) / 100f
-                        val effectiveTarget = if (surgeVal > 0f) maxOf(rawLevel, rawLevel + (1f - rawLevel) * .45f * surgeVal) else rawLevel
-                        val level by animateFloatAsState(effectiveTarget,
-                            if (still) snap() else FolioMotion.spring<Float>(FolioMotion.Glide),
-                            label = "gauge level") // english-only
-                        val motion = rememberRingMotion(status.charging, status.battery, still)
-                        val arcColor by animateColorAsState(batteryColor,
-                            if (still) snap() else tween(FolioMotion.GAUGE_MS), label = "gauge color") // english-only
-                        val searching = !status.wifiConnected && cellularVisual !is CellularSignalVisual.Available && !status.airplane
-                        val sweep = if (searching && !still) rememberInfiniteTransition(label = "no connection") // english-only
-                            .animateFloat(0f, 1f, infiniteRepeatable(tween(2_400, easing = LinearEasing)), label = "sweep") else null // english-only
-                        Canvas(Modifier.fillMaxSize()) {
-                            val w = size.width
-                            val center = Offset(w / 2, w * ringCenter)
-                            val radius = w * GAUGE_RADIUS
-                            val corner = Offset(center.x - radius, center.y - radius)
-                            val box = Size(radius * 2, radius * 2)
-                            val stroke = Stroke(width = w * .115f * (if (look === RingLook.STRONG) RingLook.GAUGE_SCALE else 1f), cap = StrokeCap.Round)
-                            val track = ink.copy(alpha = faint(look.trackAlpha))
-                            if (ring.topGap > 0f) {
-                                drawArc(track, ring.leftStart, ring.side, false, corner, box, style = stroke)
-                                drawArc(track, ring.rightStart, ring.side, false, corner, box, style = stroke)
-                            } else drawArc(track, ring.leftStart, ring.side * 2f, false, corner, box, style = stroke)
-                            if (status.battery != null) {
-                                val (left, right) = gaugeSweeps(level, ring.side)
-                                val swell = maxOf(surgeVal, fullSwell.value)
-                                val breath = motion.breath?.value ?: 1f
-                                val drift = motion.drift?.value ?: -1f
-                                if (swell > 0f) {
-                                    val glowStroke = Stroke(width = stroke.width * (1f + .45f * swell), cap = StrokeCap.Round)
-                                    val glowColor = arcColor.copy(alpha = .35f * swell)
-                                    if (left > 0f) drawArc(glowColor, ring.leftStart + ring.side, -left, false, corner, box, style = glowStroke)
-                                    if (right > 0f) drawArc(glowColor, ring.rightStart + ring.side, -right, false, corner, box, style = glowStroke)
-                                }
-                                // Both halves fill towards the top: the left from the top down, the right from the
-                                // bottom up, so the ring closes as the battery fills.
-                                if (left > 0f) drawArc(arcColor.copy(alpha = breath), ring.leftStart + ring.side, -left, false, corner, box, style = stroke)
-                                if (right > 0f) drawArc(arcColor.copy(alpha = breath), ring.rightStart + ring.side, -right, false, corner, box, style = stroke)
-                                if (drift >= 0f) {
-                                    // The comet runs down each half in step: a bright head with a fading tail, fading in and out at the ends.
-                                    val fade = kotlin.math.sin(Math.PI * drift).toFloat()
-                                    val cometStroke = Stroke(width = stroke.width * .8f, cap = StrokeCap.Butt)
-                                    for ((begin, filled) in listOf(ring.leftStart + ring.side to left, ring.rightStart + ring.side to right)) {
-                                        if (filled < 12f) continue
-                                        val travelled = filled * drift
-                                        for (k in 0 until 5) {
-                                            val back = (k + 1) * 5f
-                                            if (back > travelled) break
-                                            drawArc(Color.White.copy(alpha = .85f * fade * (1f - k / 5f)), begin - travelled + back, -5.6f, false, corner, box, style = cometStroke)
-                                        }
-                                    }
-                                }
-                            }
-                            // Each of these draws around its own origin: the Wi-Fi fan's apex and the cell bars' middle
-                            // both sit at 56% of the width, the searching fan's apex at 60%. Shifting them all by the
-                            // same amount left the searching fan low, so each is moved by its own to sit in the ring.
-                            fun centred(origin: Float, draw: DrawScope.() -> Unit) =
-                                translate(0f, (ringCenter + .07f - origin) * w) { scale(.80f, center) { draw() } }
-                            when {
-                                wifiVisual is WifiSignalVisual.Connected -> centred(GAUGE_FAN_ORIGIN) { drawWifiFan(w, wifiVisual, ink = ink, onLight = onLight) }
-                                cellularVisual is CellularSignalVisual.Available -> centred(GAUGE_FAN_ORIGIN) { drawCellBars(w, activeDots, ink, onLight) }
-                                searching -> centred(GAUGE_SEARCH_ORIGIN) { drawSearchingFan(w, sweep?.value ?: -1f, ink, onLight) }
-                                else -> Unit
-                            }
-                            // Cellular strength as a row of dots under the ring, where the lower break opens.
-                            if (showsDots) for (i in 0..4) drawCircle(
-                                ink.copy(alpha = if (i < activeDots) 1f else faint(.28f)), w * GAUGE_DOT_RADIUS,
-                                Offset(center.x + (i - 2) * w * GAUGE_DOT_PITCH, w * dotsY))
-                        }
-                        if (showsReading) Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(top = visualSize *
-                                ((ringCenter - GAUGE_RADIUS) - readingSize * .97f).coerceAtLeast(0f))
-                        ) {
-                            // The number stays exactly on the ring's centre line; the bolt hangs off its left side instead of sharing the row,
-                            // so nothing grows and nothing shifts when it comes and goes.
-                            if (status.charging && style.chargingBolt && !fullCheck) {
-                                val bolt = (visualSize.value * readingSize * .85f / fontScale).dp
-                                Icon(Icons.Rounded.Bolt, null, tint = if (style.colorfulBattery) charging else ink,
-                                    modifier = Modifier.align(Alignment.CenterStart).offset(x = -bolt).size(bolt))
-                            }
-                            androidx.compose.animation.AnimatedContent(fullCheck, label = "gauge check", // english-only
-                                transitionSpec = {
-                                    if (still) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                                    else (androidx.compose.animation.fadeIn(tween(260, delayMillis = 100)) + androidx.compose.animation.scaleIn(tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = .6f)) togetherWith
-                                        androidx.compose.animation.fadeOut(tween(160))
-                                }) { showCheck ->
-                                if (showCheck) Icon(Icons.Rounded.Check, null, tint = if (style.colorfulBattery) charging else ink, modifier = Modifier.size((visualSize.value * readingSize * 1.1f / fontScale).dp))
-                                else RollingNumber(status.battery, if (status.charging && style.colorfulBattery) charging else ink,
-                                    (visualSize.value * readingSize / fontScale).sp, still, FontWeight.Bold)
-                            }
-                        }
-                        if (status.airplane && !status.wifiConnected)
-                            Icon(Icons.Rounded.AirplanemodeActive, null, tint = ink,
-                                modifier = Modifier.padding(top = visualSize * (ringCenter - .15f)).size(visualSize * .3f))
-                        }
-                    }
-                    StatusGlyph.ICONS -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FolioSpace.SNUG.dp),
-                        modifier = Modifier.padding(top = FolioSpace.HAIR.dp)) {
-                        // Wi-Fi when joined (in Home's text color, so it reads on light wallpapers), an airplane in Airplane Mode;
-                        // otherwise nothing, and the cellular bars below say how you're connected.
-                        if (wifiVisual is WifiSignalVisual.Connected) Canvas(Modifier.size(width = 22.dp, height = 16.dp)) { drawWifiFan(size.width, wifiVisual, centered = true, ink = ink, onLight = onLight) }
-                        else if (status.airplane) Icon(Icons.Rounded.AirplanemodeActive, stringResource(R.string.airplane_mode_2), tint = ink, modifier = Modifier.size(16.dp))
-                        Canvas(Modifier.size(width = 22.dp, height = 14.dp)) {
-                            val bar = size.width / 7
-                            for (i in 0 until 5) {
-                                val h = size.height * (.3f + .7f * i / 4)
-                                drawRoundRect(ink.copy(alpha = if (i < activeDots) 1f else faint(.28f)),
-                                    Offset(i * bar * 1.5f, size.height - h), Size(bar, h),
-                                    androidx.compose.ui.geometry.CornerRadius(bar / 2))
-                            }
-                        }
-                        Canvas(Modifier.size(width = 26.dp, height = 12.dp)) {
-                            val body = Size(size.width * .86f, size.height)
-                            drawRoundRect(ink.copy(alpha = if (onLight) .75f else .55f), Offset.Zero, body, androidx.compose.ui.geometry.CornerRadius(size.height * .3f),
-                                style = Stroke(size.height * .1f))
-                            drawRoundRect(ink.copy(alpha = if (onLight) .75f else .55f), Offset(body.width + size.width * .03f, size.height * .3f),
-                                Size(size.width * .08f, size.height * .4f), androidx.compose.ui.geometry.CornerRadius(size.height * .1f))
-                            status.battery?.let { level ->
-                                val inset = size.height * .18f
-                                if (surgeVal > 0f) {
-                                    drawRoundRect(batteryColor.copy(alpha = .35f * surgeVal), Offset(inset - 1.5f, inset - 1.5f),
-                                        Size((body.width - inset * 2) * maxOf(glidingLevel, surgeVal) + 3f, size.height - inset * 2 + 3f),
-                                        androidx.compose.ui.geometry.CornerRadius(size.height * .15f))
-                                }
-                                drawRoundRect(batteryColor, Offset(inset, inset), Size((body.width - inset * 2) * glidingLevel, size.height - inset * 2),
-                                    androidx.compose.ui.geometry.CornerRadius(size.height * .15f))
-                            }
-                        }
-                    }
-                    StatusGlyph.NONE -> Unit
-                }
-                // The percentage is already inside the ring in that style.
-                // Glyphs that carry the number themselves don't need it repeated underneath.
-                if (!compact && style.showBatteryPercent && style.glyph != StatusGlyph.PERCENT && style.glyph != StatusGlyph.STACK && style.glyph != StatusGlyph.GAUGE) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        if (status.charging && style.chargingBolt) {
-                            Icon(Icons.Rounded.Bolt, null, tint = if (style.colorfulBattery) charging else ink, modifier = Modifier.size(10.dp))
-                        }
-                        val captionColor = if (status.charging && style.colorfulBattery) charging else ink
-                        if (!status.airplane && status.battery != null) {
-                            RollingNumber(status.battery, captionColor, detailSize, still, FontWeight.Medium)
-                            Text("%", color = captionColor, fontSize = detailSize, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
-                        } else Text(if (status.airplane) stringResource(R.string.status_airplane) else "—",
-                            color = captionColor,
-                            fontSize = detailSize, fontWeight = FontWeight.Medium,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                            maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                    }
+                    val captionColor = if (status.charging) charging else ink
+                    if (!status.airplane && status.battery != null) {
+                        RollingNumber(status.battery, captionColor, detailSize, still, FontWeight.Medium)
+                        Text("%", color = captionColor, fontSize = detailSize, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                    } else Text(if (status.airplane) stringResource(R.string.status_airplane) else "—",
+                        color = captionColor,
+                        fontSize = detailSize, fontWeight = FontWeight.Medium,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                 }
             }
             if (island != null) { Spacer(Modifier.height(8.dp)); island() }
@@ -1638,20 +1265,172 @@ fun StatusRail(
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWifiFan(w: Float, wifiVisual: WifiSignalVisual, centered: Boolean = false, ink: Color = Color.White, onLight: Boolean = false) {
-    val cx = size.width / 2
-    val fanY = if (centered) size.height * .95f else w * .56f
-    val scale = if (centered) size.height / (w * .325f + w * .04f) * .9f else 1f
-    if (wifiVisual is WifiSignalVisual.Connected) {
-        for (i in 1..3) {
-            val r = w * (.07f + i * .075f) * scale
-            drawArc(ink.copy(alpha = signalAlpha(wifiVisual.elements[i], onLight)), 225f, 90f, false,
-                Offset(cx - r, fanY - r), Size(r * 2, r * 2), style = Stroke(w * .05f * scale, cap = StrokeCap.Round))
+/**
+ * The ringer's mode, drawn in One UI's own family — a speaker with its waves for sound, a
+ * handset with motion lines at its sides for vibrate, the speaker under a slash for silent —
+ * never the bell the platform's stock set reaches for. Drawn on the 24-unit grid the
+ * platform's icons use, so the one drawing serves any seat.
+ */
+@Composable
+private fun RingerModeIcon(mode: Int, tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val u = size.width / 24f
+        val speaker = Path().apply {
+            moveTo(4f * u, 9.5f * u)
+            lineTo(7.5f * u, 9.5f * u)
+            lineTo(12.5f * u, 5f * u)
+            lineTo(12.5f * u, 19f * u)
+            lineTo(7.5f * u, 14.5f * u)
+            lineTo(4f * u, 14.5f * u)
+            close()
         }
-        drawCircle(ink.copy(alpha = signalAlpha(wifiVisual.elements[0], onLight)), w * .04f * scale, Offset(cx, fanY))
-    } else {
-        drawLine(ink.copy(alpha = .7f), Offset(cx - w * .1f, fanY - w * .2f), Offset(cx + w * .1f, fanY), w * .05f, StrokeCap.Round)
+        when (mode) {
+            android.media.AudioManager.RINGER_MODE_SILENT -> {
+                drawPath(speaker, tint)
+                drawLine(tint, Offset(4f * u, 4f * u), Offset(20f * u, 20f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+            }
+            android.media.AudioManager.RINGER_MODE_VIBRATE -> {
+                drawRoundRect(tint, Offset(9f * u, 2.5f * u), Size(6f * u, 19f * u),
+                    CornerRadius(2f * u, 2f * u), style = Stroke(1.6f * u))
+                drawLine(tint, Offset(11f * u, 18.6f * u), Offset(13f * u, 18.6f * u), strokeWidth = 1.4f * u, cap = StrokeCap.Round)
+                val c = Offset(12f * u, 12f * u)
+                for (r in listOf(8.5f, 11f)) {
+                    val rr = r * u
+                    drawArc(tint, 150f, 60f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(1.6f * u, cap = StrokeCap.Round))
+                    drawArc(tint, -30f, 60f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(1.6f * u, cap = StrokeCap.Round))
+                }
+            }
+            else -> {
+                drawPath(speaker, tint)
+                val c = Offset(13.5f * u, 12f * u)
+                for (r in listOf(3.4f, 6.2f)) {
+                    val rr = r * u
+                    drawArc(tint, -48f, 96f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(1.7f * u, cap = StrokeCap.Round))
+                }
+            }
+        }
     }
+}
+
+/**
+ * The Duo's ring: a 41 pt circle closed over the top and broken only at the bottom, where four
+ * dots ride the track and read the cellular strength. The battery fills it from the top, the
+ * left half first; inside stands the connection at SF's own measures — the Wi-Fi fan, or the
+ * cellular bars when there is no Wi-Fi — at 46% of the circle. The charge's own light stands
+ * as it stood on the mark this ring replaces: the swell on plugging in, the comet riding the
+ * fill while it charges, the slow breath under a tenth.
+ */
+@Composable
+private fun DuoRing(
+    status: DeviceStatus,
+    wifiVisual: WifiSignalVisual,
+    cellularVisual: CellularSignalVisual,
+    ink: Color,
+    onLight: Boolean,
+    batteryColor: Color,
+    surgeVal: Float,
+    fullSwellVal: Float,
+    still: Boolean,
+) {
+    val look = RingLook.of(false, androidx.compose.ui.platform.LocalConfiguration.current.fontWeightAdjustment)
+    fun faint(alpha: Float) = if (onLight) (alpha * 1.6f).coerceAtMost(.6f) else alpha
+    val ring = duoRing()
+    // The charge as the ring draws it: it glides to a new reading instead of jumping, and a
+    // surge runs it a little past the reading while the swell lasts, as the old mark's did.
+    val rawLevel = ((status.battery ?: 0).coerceIn(0, 100)) / 100f
+    val effectiveTarget = if (surgeVal > 0f) maxOf(rawLevel, rawLevel + (1f - rawLevel) * .45f * surgeVal) else rawLevel
+    val level by animateFloatAsState(effectiveTarget,
+        if (still) snap() else FolioMotion.spring<Float>(FolioMotion.Glide),
+        label = "ring level") // english-only
+    val arcColor by animateColorAsState(batteryColor,
+        if (still) snap() else tween(FolioMotion.GAUGE_MS), label = "ring color") // english-only
+    val motion = rememberRingMotion(status.charging, status.battery, still)
+    val searching = !status.wifiConnected && cellularVisual !is CellularSignalVisual.Available && !status.airplane
+    val sweep = if (searching && !still) rememberInfiniteTransition(label = "no connection") // english-only
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(2_400, easing = LinearEasing)), label = "sweep") else null // english-only
+    val showsDots = !status.airplane && cellularVisual is CellularSignalVisual.Available
+    val litDots = (status.cellularLevel ?: 0).coerceIn(0, 4)
+    Box(Modifier.size(DUO_RING_DIAMETER), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val strokePx = DUO_RING_STROKE_DP.dp.toPx() * (if (look === RingLook.STRONG) RingLook.GAUGE_SCALE else 1f)
+            val radius = (w - strokePx) / 2f
+            val center = Offset(w / 2, w / 2)
+            val corner = Offset(center.x - radius, center.y - radius)
+            val box = Size(radius * 2, radius * 2)
+            val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+            val track = ink.copy(alpha = faint(look.trackAlpha))
+            drawArc(track, ring.leftStart, ring.side, false, corner, box, style = stroke)
+            drawArc(track, ring.rightStart, ring.side, false, corner, box, style = stroke)
+            if (status.battery != null) {
+                val (left, right) = gaugeSweeps(level, ring.side)
+                val swell = maxOf(surgeVal, fullSwellVal)
+                val breath = motion.breath?.value ?: 1f
+                val drift = motion.drift?.value ?: -1f
+                if (swell > 0f) {
+                    val glowStroke = Stroke(width = strokePx * (1f + .45f * swell), cap = StrokeCap.Round)
+                    val glowColor = arcColor.copy(alpha = .35f * swell)
+                    if (left > 0f) drawArc(glowColor, ring.leftStart + ring.side, -left, false, corner, box, style = glowStroke)
+                    if (right > 0f) drawArc(glowColor, ring.rightStart + ring.side, -right, false, corner, box, style = glowStroke)
+                }
+                // Both halves fill towards the top: the left from the top down, the right from the
+                // bottom up, so the ring closes as the battery fills.
+                if (left > 0f) drawArc(arcColor.copy(alpha = breath), ring.leftStart + ring.side, -left, false, corner, box, style = stroke)
+                if (right > 0f) drawArc(arcColor.copy(alpha = breath), ring.rightStart + ring.side, -right, false, corner, box, style = stroke)
+                if (drift >= 0f) {
+                    // The comet runs down each half in step: a bright head with a fading tail, fading in and out at the ends.
+                    val fade = kotlin.math.sin(Math.PI * drift).toFloat()
+                    val cometStroke = Stroke(width = strokePx * .8f, cap = StrokeCap.Butt)
+                    for ((begin, filled) in listOf(ring.leftStart + ring.side to left, ring.rightStart + ring.side to right)) {
+                        if (filled < 12f) continue
+                        val travelled = filled * drift
+                        for (k in 0 until 5) {
+                            val back = (k + 1) * 5f
+                            if (back > travelled) break
+                            drawArc(Color.White.copy(alpha = .85f * fade * (1f - k / 5f)), begin - travelled + back, -5.6f, false, corner, box, style = cometStroke)
+                        }
+                    }
+                }
+            }
+            // The connection inside, at 46% of the circle: Wi-Fi when joined, otherwise the
+            // cellular bars, an airplane in Airplane Mode (drawn over the top), or the searching
+            // fan while there is no connection at all.
+            val glyphBox = w * DUO_RING_GLYPH_FRACTION
+            when {
+                wifiVisual is WifiSignalVisual.Connected -> drawDuoWifiFan(glyphBox, center, wifiVisual, ink, onLight)
+                cellularVisual is CellularSignalVisual.Available -> drawDuoCellBars(glyphBox, center, litDots, ink)
+                searching -> drawDuoSearchingFan(glyphBox, center, sweep?.value ?: -1f, ink, onLight)
+                else -> Unit
+            }
+            // Cellular strength as four dots on the track, in the break at the bottom.
+            if (showsDots) {
+                val dotRadius = 2.dp.toPx()
+                for (i in 0 until 4) {
+                    val angle = Math.toRadians(DUO_RING_DOT_ANGLES[i].toDouble())
+                    drawCircle(ink.copy(alpha = if (i < litDots) 1f else faint(.28f)), dotRadius,
+                        Offset(center.x + radius * kotlin.math.cos(angle).toFloat(), center.y + radius * kotlin.math.sin(angle).toFloat()))
+                }
+            }
+        }
+        if (status.airplane && !status.wifiConnected)
+            Icon(Icons.Rounded.AirplanemodeActive, null, tint = ink, modifier = Modifier.size(DUO_RING_DIAMETER * .38f))
+    }
+}
+
+/**
+ * SF's Wi-Fi fan at the original's own measures: an apex dot and three arcs on the one centre,
+ * the radii near-even and widening a little as they go out, the whole mark [box] wide. Signal
+ * lights the elements from the apex up; an unlit arc stands at .30, as the original's does.
+ */
+private fun DrawScope.drawDuoWifiFan(box: Float, center: Offset, wifiVisual: WifiSignalVisual.Connected, ink: Color, onLight: Boolean) {
+    val stroke = box * .088f
+    val apex = Offset(center.x, center.y + box * .22f)
+    for ((i, fraction) in listOf(.16f, .293f, .445f).withIndex()) {
+        val r = box * fraction
+        drawArc(ink.copy(alpha = signalAlpha(wifiVisual.elements[i + 1], onLight)), 225f, 90f, false,
+            Offset(apex.x - r, apex.y - r), Size(r * 2, r * 2), style = Stroke(stroke, cap = StrokeCap.Round))
+    }
+    drawCircle(ink.copy(alpha = signalAlpha(wifiVisual.elements[0], onLight)), box * .05f, apex)
 }
 
 private val BatteryCharging = Color(0xFF6EE39A)
@@ -1670,35 +1449,41 @@ private val BatteryLow = Color(0xFFFFB35C)
 private val BatteryChargingOnLight = Color(0xFF248A3D)
 private val BatteryLowOnLight = Color(0xFFC93400)
 
-/** Four rising cellular bars centered in the ring, lit up to [activeDots] of 5. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCellBars(w: Float, activeDots: Int, ink: Color, onLight: Boolean = false) {
-    val bar = w * .075f
-    val gap = w * .045f
-    val left = w / 2 - (4 * bar + 3 * gap) / 2
-    val bottom = w * .66f
-    for (i in 0 until 4) {
-        val h = w * (.12f + i * .07f)
-        drawRoundRect(ink.copy(alpha = if (i < (activeDots * 4 + 4) / 5) 1f else if (onLight) .45f else .28f), Offset(left + i * (bar + gap), bottom - h), Size(bar, h),
-            androidx.compose.ui.geometry.CornerRadius(bar / 2))
+/**
+ * SF's cellular bars at the original's own measures: four bars on one baseline, their heights
+ * climbing in even steps from about a third of the tallest to the tallest, the bars a little
+ * wider than the gaps between them and their corners eased at 30% of a bar's width — not the
+ * capsules the old drawing wore. Signal lights them from the left; an unlit bar stands at .30.
+ */
+private fun DrawScope.drawDuoCellBars(box: Float, center: Offset, lit: Int, ink: Color) {
+    val bar = box * .158f
+    val gap = box * .122f
+    val tallest = box * .58f
+    val left = center.x - box / 2
+    val baseline = center.y + tallest / 2
+    for ((i, fraction) in listOf(.345f, .563f, .782f, 1f).withIndex()) {
+        val h = tallest * fraction
+        drawRoundRect(ink.copy(alpha = if (i < lit) 1f else .3f),
+            Offset(left + i * (bar + gap), baseline - h), Size(bar, h),
+            CornerRadius(bar * .3f, bar * .3f))
     }
 }
 
-/** No connection: a dim Wi-Fi fan whose arcs light one after another, like it's looking; with a slash when still ([phase] < 0). */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSearchingFan(w: Float, phase: Float, ink: Color, onLight: Boolean = false) {
-    val cx = size.width / 2
-    val fanY = w * .6f
-    for (i in 1..3) {
-        val r = w * (.07f + i * .075f)
-        val lit = if (phase < 0f) 0f else (1f - kotlin.math.abs(phase * 4f - i)).coerceIn(0f, 1f)
-        drawArc(ink.copy(alpha = (if (onLight) .36f else .22f) + .5f * lit), 225f, 90f, false, Offset(cx - r, fanY - r), Size(r * 2, r * 2),
-            style = Stroke(w * .05f, cap = StrokeCap.Round))
+/** No connection: the fan's arcs light one after another, like it's looking; with a slash when still ([phase] < 0). */
+private fun DrawScope.drawDuoSearchingFan(box: Float, center: Offset, phase: Float, ink: Color, onLight: Boolean) {
+    val apex = Offset(center.x, center.y + box * .22f)
+    for ((i, fraction) in listOf(.16f, .293f, .445f).withIndex()) {
+        val r = box * fraction
+        val lit = if (phase < 0f) 0f else (1f - kotlin.math.abs(phase * 4f - (i + 1))).coerceIn(0f, 1f)
+        drawArc(ink.copy(alpha = (if (onLight) .36f else .22f) + .5f * lit), 225f, 90f, false,
+            Offset(apex.x - r, apex.y - r), Size(r * 2, r * 2), style = Stroke(box * .088f, cap = StrokeCap.Round))
     }
-    drawCircle(ink.copy(alpha = .3f), w * .04f, Offset(cx, fanY))
-    if (phase < 0f) drawLine(ink.copy(alpha = .7f), Offset(cx - w * .16f, fanY - w * .26f), Offset(cx + w * .16f, fanY + w * .02f), w * .045f, StrokeCap.Round)
+    drawCircle(ink.copy(alpha = .3f), box * .05f, apex)
+    if (phase < 0f) drawLine(ink.copy(alpha = .7f), Offset(apex.x - box * .27f, apex.y - box * .44f), Offset(apex.x + box * .27f, apex.y + box * .03f), box * .08f, StrokeCap.Round)
 }
 
 private fun signalAlpha(emphasis: SignalElementEmphasis, onLight: Boolean = false): Float = when (emphasis) {
-    SignalElementEmphasis.DIM -> if (onLight) .45f else .3f
+    SignalElementEmphasis.DIM -> .3f
     SignalElementEmphasis.NEUTRAL -> if (onLight) .75f else .62f
     SignalElementEmphasis.LIT -> 1f
 }
