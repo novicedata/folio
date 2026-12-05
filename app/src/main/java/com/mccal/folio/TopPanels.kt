@@ -92,7 +92,6 @@ import androidx.compose.ui.semantics.dismiss
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
-import androidx.compose.animation.togetherWith
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
@@ -202,18 +201,14 @@ internal fun TopPanels(panel: ShadePanel?, progress: () -> Float, status: Device
                     transformOrigin = TransformOrigin(1f, 0f)
                 }
             }
-        androidx.compose.animation.AnimatedContent(current, Modifier.fillMaxWidth(), transitionSpec = {
-            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200))
-                .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)))
-                .using(androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() })
-        }, contentAlignment = Alignment.TopStart, label = "panel switch") {
-            Box(Modifier.fillMaxWidth(), contentAlignment = when {
-                wide && ccCentered -> Alignment.TopCenter
-                wide && ccLeft -> Alignment.TopStart
-                else -> Alignment.TopEnd
-            }) {
-                ControlCenter(panelModifier, status, ccControls, onCcControls, ccSize, ccOptions, wide, onClose, focusModes, activeFocus, onFocus, panelOpen = open, pageBack = pageBack, ccLayout = ccLayout, onCcLayout = onCcLayout) { onSystemPanel(ShadePanel.QUICK_SETTINGS) }
-            }
+        // No switch to animate: [current] can only ever be QUICK_SETTINGS (see [open]), so the panel switch animation the
+        // AnimatedContent here used to run between Notification Center and Control Center has nothing left to switch between.
+        Box(Modifier.fillMaxWidth(), contentAlignment = when {
+            wide && ccCentered -> Alignment.TopCenter
+            wide && ccLeft -> Alignment.TopStart
+            else -> Alignment.TopEnd
+        }) {
+            ControlCenter(panelModifier, status, ccControls, onCcControls, ccSize, ccOptions, wide, onClose, focusModes, activeFocus, onFocus, panelOpen = open, pageBack = pageBack, ccLayout = ccLayout, onCcLayout = onCcLayout) { onSystemPanel(ShadePanel.QUICK_SETTINGS) }
         }
     }
     }
