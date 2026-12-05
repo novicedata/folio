@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -82,10 +83,10 @@ internal class SuperellipseCornerShape(val exponent: Float, val tangentFraction:
  */
 internal class SuperellipseBoxShape(val exponent: Float, val tangentFraction: Float) :
     CornerBasedShape(
-        CornerSize(tangentFraction * 100f),
-        CornerSize(tangentFraction * 100f),
-        CornerSize(tangentFraction * 100f),
-        CornerSize(tangentFraction * 100f)) {
+        CornerSize((tangentFraction * 100f).roundToInt()),
+        CornerSize((tangentFraction * 100f).roundToInt()),
+        CornerSize((tangentFraction * 100f).roundToInt()),
+        CornerSize((tangentFraction * 100f).roundToInt())) {
     /**
      * The contract's own outline method: the base holds the shape interface's method final,
      * resolves the four declared sizes to pixels there and hands them here (27.b.8.7.41 put
