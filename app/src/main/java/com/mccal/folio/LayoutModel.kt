@@ -70,9 +70,9 @@ internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Floa
  */
 internal fun duoGridCoordinates(windowWidth: Float, windowHeight: Float): DuoGridCoordinates? = when {
     kotlin.math.abs(windowWidth - 475f) <= 2f && kotlin.math.abs(windowHeight - 751f) <= 2f ->
-        DuoGridCoordinates(98.9f, -255.4f, 87.7f, -44.1f, -313f, 44.4f) // the cover (the Duo at 466 x 678)
+        DuoGridCoordinates(98.1f, -253.2f, 87.7f, -44.1f, -313f, 44.4f) // the cover (the Duo at 466 x 678)
     kotlin.math.abs(windowWidth - 704f) <= 2f && kotlin.math.abs(windowHeight - 932f) <= 2f ->
-        DuoGridCoordinates(117.6f, -361.4f, 106.11f, 0.5f, -452f, 417.8f) // the inner screen upright (the Duo at 669 x 951)
+        DuoGridCoordinates(116.9f, -360.1f, 105.2f, 0.6f, -452f, 417.8f) // the inner screen upright (the Duo at 669 x 951)
     kotlin.math.abs(windowWidth - 932f) <= 2f && kotlin.math.abs(windowHeight - 704f) <= 2f ->
         DuoGridCoordinates(98f, -249.3f, 87.7f, -41.9f, -312.3f, 45.8f) // the inner screen unfolded (the Duo at 951 x 669)
     else -> null
@@ -92,12 +92,13 @@ const val DUO_PORTRAIT_ROW_PITCH_MAX_DP = 125.4f
 const val DUO_PORTRAIT_ROW_GAIN_CAP = 0.30f
 
 /**
- * The upright screen's column pitch, from the iOS 27 UI Kit's upright Duo screen: 106.11 pt, kept as the
- * fixed measure it is on the Duo, the way its columns keep their rhythm whatever the screen. The upright
- * grid takes its width from the pitch, instead of from the dock's width, which the upright screen's
- * bottom bar does not use.
+ * The upright screen's column pitch, from the iOS 27 UI Kit's upright Duo screen: 105.2 pt (re-struck
+ * off the measuring tool's slots in 27.b.8.7.58; 106.11 stood here before), kept as the fixed measure
+ * it is on the Duo, the way its columns keep their rhythm whatever the screen. The upright grid takes
+ * its width from the pitch, instead of from the dock's width, which the upright screen's bottom bar
+ * does not use.
  */
-const val DUO_PORTRAIT_COLUMN_PITCH_DP = 106.11f
+const val DUO_PORTRAIT_COLUMN_PITCH_DP = 105.2f
 
 /**
  * The phone-sized screen's column pitch, struck from the measurement slots (27.b.8.7.46): 87.7 pt.

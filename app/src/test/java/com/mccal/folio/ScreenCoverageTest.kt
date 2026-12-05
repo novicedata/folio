@@ -275,12 +275,13 @@ class ScreenCoverageTest {
     /** On the Fold8's three measured windows the Home grid is placed by the struck coordinates themselves. */
     @Test fun `coordinate mode places the fold8 grids on the struck coordinates`() {
         // The coordinate table struck on the measuring tool's slots (centre-based: every figure is a
-        // displacement from the window's own centre), with the cover's row pitch re-struck at 98.9 off
-        // the centre-nearest row (-57.6 held, the rest of the chain re-spaced from it). The widget row
+        // displacement from the window's own centre), with the cover's row pitch re-struck at 98.1 off
+        // the centre-nearest row (-57.6 held, the rest of the chain re-spaced from it; the whole table
+        // re-struck off the slots in 27.b.8.7.58). The widget row
         // keeps riding the pitch (two pitches less 18), never its own pin.
         val table = listOf(
-            floatArrayOf(475f, 751f, 98.9f, -255.4f, 87.7f, -44.1f),
-            floatArrayOf(704f, 932f, 117.6f, -361.4f, 106.11f, 0.5f),
+            floatArrayOf(475f, 751f, 98.1f, -253.2f, 87.7f, -44.1f),
+            floatArrayOf(704f, 932f, 116.9f, -360.1f, 105.2f, 0.6f),
             floatArrayOf(932f, 704f, 98f, -249.3f, 87.7f, -41.9f))
         for (row in table) {
             val w = row[0]; val h = row[1]; val pitch = row[2]; val firstDy = row[3]; val colPitch = row[4]; val centreDx = row[5]
@@ -311,8 +312,8 @@ class ScreenCoverageTest {
         // was not the struck four; 27.b.8.7.51 strikes the asking back.)
         // (window w, window h, top inset, bottom inset, left inset, pitch, first row dy)
         val boxed = listOf(
-            floatArrayOf(475f, 751f, 38f, 24f, 0f, 98.9f, -255.4f),
-            floatArrayOf(704f, 932f, 37f, 20f, 0f, 117.6f, -361.4f),
+            floatArrayOf(475f, 751f, 38f, 24f, 0f, 98.1f, -253.2f),
+            floatArrayOf(704f, 932f, 37f, 20f, 0f, 116.9f, -360.1f),
             floatArrayOf(932f, 704f, 24f, 0f, 37f, 98f, -249.3f))
         for (row in boxed) {
             val w = row[0]; val h = row[1]; val top = row[2]; val bottom = row[3]; val left = row[4]

@@ -45,6 +45,15 @@ class IslandListenerService : NotificationListenerService() {
         connected.value = true
         instance = this
         publish()
+        // Seed the badges with what is already sitting in the shade, the way the iPhone's badges
+        // show the whole pile and not only what arrives after the launcher starts
+        // (27.b.8.7.58). The connect-time read can come back empty or short — the system's own
+        // listener sync settles after the bind — so a second pass reads the active set again once
+        // it has settled. Both passes go through the one read below, so the seed is filtered and
+        // keyed exactly like a pass struck by a post or a removal, and a removal afterwards takes
+        // a seeded item back out by the same key. Disconnect and destroy clear both passes with
+        // the rest (the disconnect removes this runnable, the destroy removes every message).
+        workerHandler.postDelayed(publishPass, SEED_SETTLE_MS)
     }
 
     override fun onListenerDisconnected() {
@@ -122,6 +131,8 @@ class IslandListenerService : NotificationListenerService() {
             notificationsMutable.value = emptyList()
         }
         private const val PUBLISH_COALESCE_MS = 120L
+        /** The second seeding read after a connect, late enough for the system's listener sync to have settled. */
+        private const val SEED_SETTLE_MS = 1200L
         private val OVERFLOW_TITLE = Regex("^\\d+ more notifications?$", RegexOption.IGNORE_CASE)
         private var instance: IslandListenerService? = null
 

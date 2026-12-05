@@ -115,7 +115,7 @@ private fun spokenName(app: AppEntry): String = if (app.kind == ProfileKind.CLON
  * fixed side here and the padding is struck from the box, never the other way round. (The old strike
  * fixed the gap at 10 and let the padding give, which is how the cover's padding came out narrow
  * while its box matched the Duo's exactly — and why striking the icons alone at 60 in 8.4.9 would
- * have swung that padding wide of the Duo's.) Upright, the Duo's box is a 190.8 pt square whatever
+ * have swung that padding wide of the Duo's.) Upright, the Duo's box is a 191.1 pt square whatever
  * the column offers — the recheck: it is square, not the wide rectangle the first measure read — so
  * the card caps its own width there and centres in its slot; the cap is a size, not a shape.
  * [labelTop] stands the title's ink — not its frame — at the Duo's distance under the box (about
@@ -146,8 +146,8 @@ internal fun libraryBoxSpec(screen: LayoutScreen): LibraryBoxSpec = when (screen
         labelTop = 2.dp, labelZoneBottom = 18.dp, rowGap = 16.7.dp, pillWidth = 333.2.dp)
     LayoutScreen.INNER -> LibraryBoxSpec(gapH = 13.2.dp, gapV = 13.8.dp, boxMax = null,
         labelTop = 2.dp, labelZoneBottom = 17.dp, rowGap = 17.dp, pillWidth = 334.dp)
-    LayoutScreen.INNER_UPRIGHT -> LibraryBoxSpec(gapH = 21.5.dp, gapV = 21.3.dp, boxMax = 190.8.dp,
-        labelTop = 1.dp, labelZoneBottom = 17.dp, rowGap = 21.1.dp, pillWidth = 401.9.dp)
+    LayoutScreen.INNER_UPRIGHT -> LibraryBoxSpec(gapH = 21.5.dp, gapV = 21.3.dp, boxMax = 191.1.dp,
+        labelTop = 1.dp, labelZoneBottom = 17.dp, rowGap = 21.1.dp, pillWidth = 404.2.dp)
 }
 
 /**
