@@ -1,5 +1,7 @@
 package com.mccal.folio
 
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -32,7 +34,7 @@ internal const val LIBRARY_BOX_TANGENT_FRACTION = .22f
 internal val TileIconShape = SuperellipseCornerShape(TILE_ICON_EXPONENT, TILE_ICON_TANGENT_FRACTION)
 
 /** The App Library category box's outline, at the Duo's own tangent length for a box of its size. */
-internal val LibraryBoxShape = SuperellipseCornerShape(LIBRARY_BOX_EXPONENT, LIBRARY_BOX_TANGENT_FRACTION)
+internal val LibraryBoxShape = SuperellipseBoxShape(LIBRARY_BOX_EXPONENT, LIBRARY_BOX_TANGENT_FRACTION)
 
 /**
  * A rectangle whose corners are superellipse arcs of [exponent], each arc's tangent length
@@ -54,6 +56,58 @@ internal class SuperellipseCornerShape(val exponent: Float, val tangentFraction:
 
     override fun equals(other: Any?): Boolean =
         other is SuperellipseCornerShape && exponent == other.exponent && tangentFraction == other.tangentFraction
+
+    override fun hashCode(): Int = 31 * exponent.hashCode() + tangentFraction.hashCode()
+}
+
+/**
+ * The library box's corner, declared in the one form the backdrop lens will read. The lens
+ * (kyant's stock one and Folio's fused copy alike) accepts a shape by type alone — kyant's own
+ * rounded shape or a [CornerBasedShape] — and reads nothing from it but the four declared
+ * corner sizes, which its shader spends as circular-arc radii; the outline itself it never
+ * reads. 27.b.8.7.5's box died on exactly that: this curve drawn by the plain
+ * [SuperellipseCornerShape] threw the lens's unsupported-shape exception the moment the
+ * library opened. So the box's shape declares itself corner-based, its declared size the
+ * tangent length itself — an arc of that radius and this curve agree at the tangent points
+ * and hug the edges alike, parting only toward the diagonal, where the shader's arc stands
+ * inside the silhouette by at most some 3 dp inside the refraction band — while
+ * [createOutline] returns the same superellipse polyline [SuperellipseCornerShape] draws,
+ * so the silhouette everything clips and trims by is the measured curve itself.
+ *
+ * The declared size is a percentage, and a percentage corner size is read off the shorter
+ * side: exact here because the box is square (its aspect is fixed at 1), and a trap anywhere
+ * else — this class is the box's alone and must not be reused on a surface that is not
+ * square. The tiles keep the plain [SuperellipseCornerShape]: no lens reads them, and they
+ * gain nothing by declaring a corner size.
+ */
+internal class SuperellipseBoxShape(val exponent: Float, val tangentFraction: Float) :
+    CornerBasedShape(
+        CornerSize(tangentFraction * 100f),
+        CornerSize(tangentFraction * 100f),
+        CornerSize(tangentFraction * 100f),
+        CornerSize(tangentFraction * 100f)) {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val path = Path()
+        val points = superellipseRectPoints(size.width, size.height, exponent, tangentFraction * size.width)
+        if (points.size >= 4) {
+            path.moveTo(points[0], points[1])
+            for (i in 2 until points.size step 2) path.lineTo(points[i], points[i + 1])
+            path.close()
+        }
+        return Outline.Generic(path)
+    }
+
+    /**
+     * The contract's copy, held to this shape's own parameters: the four declared sizes are
+     * one tangent length in four places, so a copy struck from different sizes could only
+     * come back as a silently different curve — it returns this shape's own measure instead.
+     * Nothing in Folio copies the box's shape.
+     */
+    override fun copy(topStart: CornerSize, topEnd: CornerSize, bottomEnd: CornerSize, bottomStart: CornerSize) =
+        SuperellipseBoxShape(exponent, tangentFraction)
+
+    override fun equals(other: Any?): Boolean =
+        other is SuperellipseBoxShape && exponent == other.exponent && tangentFraction == other.tangentFraction
 
     override fun hashCode(): Int = 31 * exponent.hashCode() + tangentFraction.hashCode()
 }

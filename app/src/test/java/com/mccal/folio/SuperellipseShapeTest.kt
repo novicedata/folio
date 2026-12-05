@@ -1,5 +1,10 @@
 package com.mccal.folio
 
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,6 +39,22 @@ class SuperellipseShapeTest {
 
     @Test fun `box outline lies on the fitted superellipse`() =
         assertCornerOnCurve(145f, LIBRARY_BOX_EXPONENT, LIBRARY_BOX_TANGENT_FRACTION)
+
+    @Test fun `the box shape declares its tangent length to the lens`() {
+        // The backdrop lens reads a shape by type alone and spends its declared corner sizes
+        // as arc radii (27.b.8.7.5 died of the plain shape it used to be): the box's shape
+        // must be corner-based, declare the tangent length itself at all four corners, and
+        // still outline the measured polyline.
+        assertTrue(LibraryBoxShape is CornerBasedShape)
+        val size = Size(200f, 200f)
+        val density = Density(1f)
+        val tangent = LIBRARY_BOX_TANGENT_FRACTION * size.width
+        for (corner in listOf(LibraryBoxShape.topStart, LibraryBoxShape.topEnd,
+            LibraryBoxShape.bottomEnd, LibraryBoxShape.bottomStart)) {
+            assertEquals(tangent, corner.toPx(size, density), .01f)
+        }
+        assertTrue(LibraryBoxShape.createOutline(size, LayoutDirection.Ltr, density) is Outline.Generic)
+    }
 
     @Test fun `the arc meets the edges at the tangent length`() {
         val width = 288f

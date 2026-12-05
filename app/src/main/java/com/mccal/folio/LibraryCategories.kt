@@ -201,14 +201,19 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // The Duo's boxes round on a superellipse arc, the icons' own curve family (fitted off the
         // Duo's and the SE3's boxes in 27.b.8.7.4, duo-liquid-rim-spec §8: exponent about 2.5,
-        // tangent length about 22% of the box's width) — but the box wears the 17% circular arc
-        // again in 27.b.8.7.6. The superellipse points themselves audit clean offline (finite,
-        // monotone, no self-intersection at every box size and aspect), yet 27.b.8.7.5 died
-        // entering the library in both postures, and the box is the one surface whose Generic
-        // polyline outline feeds the backdrop lens — a combination no other glass surface runs.
-        // The box returns to the arc 27.b.8.7.3 shipped while the superellipse box is debugged
-        // offline; LibraryBoxShape stays defined in SuperellipseShape.kt for that work.
-        val boxShape = RoundedCornerShape(percent = 17)
+        // tangent length about 22% of the box's width). 27.b.8.7.5 shipped that curve and died
+        // entering the library in both postures, and 27.b.8.7.6 put the box back on the 17%
+        // circular arc while the cause was run down offline: the points audit clean (finite,
+        // monotone, no self-intersection at every box size and aspect), but the shape that drew
+        // them was a plain Shape, and the backdrop lens reads a shape by type alone — kyant's
+        // own rounded shape or a corner-based one, nothing else — so the box's Generic outline
+        // threw the lens's unsupported-shape exception on the library's first frame.
+        // LibraryBoxShape is that same curve declared as a corner-based shape now, its declared
+        // corner size the tangent length itself, so the lens takes it and the outline everything
+        // clips and trims by is the measured curve again. One quiet cost rides with it: the
+        // corner fan reads a Rounded outline or nothing, so on this Generic outline the box's
+        // corners keep the straight band alone (superellipse-lens-survey §4, accepted).
+        val boxShape = LibraryBoxShape
         BoxWithConstraints(Modifier.onGloballyPositioned { coordinates ->
                 // The ground reading is struck here, in the layout phase (27.b.8.7.33,
                 // codebase audit H1): the bounds land in the memo's plain fields, the luma
