@@ -100,11 +100,16 @@ class StatusStyleJsonTest {
         assertEquals(StatusStyle(), StatusStyle.fromJson(null))
     }
 
-    @Test fun olderSavesCarryNothingTheStackReads() {
-        // Saves from before the fixing hold the whole old look; none of it is read any more,
-        // and the dock's frost alone comes through.
+    @Test fun olderSavesCarryTheirLookAsData() {
+        // Saves and theme files from before the fixing hold the whole old look. It is carried
+        // whole — a load loses none of it, and a save writes it all back — while the struck
+        // stack reads none of it: only the dock's frost still reaches a surface.
         val json = org.json.JSONObject().put("glyph", "RING").put("spacing", 99.0).put("railGlass", .5)
-        assertEquals(StatusStyle(railGlass = .5f), StatusStyle.fromJson(json))
+        val style = StatusStyle.fromJson(json)
+        assertEquals(StatusGlyph.RING, style.glyph)
+        assertEquals(16f, style.spacing)
+        assertEquals(.5f, style.railGlass)
+        assertEquals(style, StatusStyle.fromJson(style.toJson()))
     }
 }
 

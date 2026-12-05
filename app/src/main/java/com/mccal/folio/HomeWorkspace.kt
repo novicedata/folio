@@ -182,15 +182,22 @@ internal fun ExpandedWorkspace(
         }
     }
     // A pane that has slid off to the left leaves its last stretch in the margin before the first grid column (the panes
-    // start 259 px in, so the one before is not gone when the next arrives). That edge is not a page to look at: it fades out
-    // as it reaches the margin and, once only the margin holds it, is moved out of reach so a touch there cannot land on it.
+    // start 259 px in, so the one before is not gone when the next arrives). That edge is not a page to look at: once only
+    // the margin holds it, it is moved out of reach so a touch there cannot land on it.
     val marginPx = (initialHomeOrigin - stride).coerceAtLeast(0f)
-    val marginFadePx = with(density) { 96.dp.toPx() }
     // The Side Bar's lane at the end edge gets the same treatment as the start margin. A pane the pager keeps
     // composed beside the visible pair parks its first column in that lane, where it shows through the floating
-    // bar's glass even at rest: it fades as it reaches the lane and, once the lane holds it, is moved out of reach.
+    // bar's glass even at rest: once the lane holds it, it is moved out of reach.
     val lanePx = with(density) { railLaneWidth.toPx() }
     val laneStartPx = viewportWidth - lanePx
+    // The moving out of reach is a rest-only affair, and there is no fade any more (27.b.8.7.64):
+    // a travelling pane rides out whole, the Duo's way — under the bar's lane and out of the
+    // window at the end edge, off the start edge the same — drawn exactly as it stands until it
+    // is gone. The throws above stand guard over the settled spread alone, at the very places
+    // they always stood, so a parked pane's rest is what 27.b.8.7.62 struck: its first column
+    // off the window (935.3 on the fit road, 943.8 on the struck one, against the 932 edge),
+    // and the margin's pane wholly past the margin. The moment a swipe begins, every pane is
+    // simply where it stands.
     val clearOfMargin: Modifier.(Int, Float) -> Modifier = { page, x ->
         graphicsLayer {
             val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
@@ -198,11 +205,10 @@ internal fun ExpandedWorkspace(
             val extra = parkingExtraPx(page, physicalPosition)
             val right = x + extra - scroll + homePaneWidth
             val left = x + extra - scroll
-            val hidden = right <= marginPx
-            val inLane = lanePx > 0f && left >= laneStartPx
+            val atRest = nativePager.currentPageOffsetFraction == 0f
+            val hidden = atRest && right <= marginPx
+            val inLane = atRest && lanePx > 0f && left >= laneStartPx
             translationX = if (hidden) -2f * homePaneWidth else if (inLane) 2f * homePaneWidth else 0f
-            val laneAlpha = if (lanePx > 0f) ((laneStartPx - left) / marginFadePx).coerceIn(0f, 1f) else 1f
-            alpha = minOf(((right - marginPx) / marginFadePx).coerceIn(0f, 1f), laneAlpha)
         }
     }
     val showDiscover by remember(nativePager, firstHome) {

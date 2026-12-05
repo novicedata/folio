@@ -88,22 +88,70 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * What is left of the rail's saved look. The status stack is the Duo's own now and is struck in
- * code — its mark, its spacing and the capsule it no longer wears are not chosen anywhere — so
- * the one strength that is still a saved value is the dock capsule's frost, which the status
- * itself no longer reads. Saves from before the fixing carry the old keys; they are not read
- * any more, and nothing in them can move the stack.
+ * The rail status's saved look, carried whole. The status stack is the Duo's own now and is
+ * struck in code — its mark, its spacing and the capsule it no longer wears are not chosen
+ * anywhere, and nothing in this style can move it: the one value a surface still reads is
+ * [railGlass], the dock capsule's frost. The rest is data, not settings — theme files carry
+ * the whole look (the shared themes in the repo are written with it) and saves from before
+ * the fixing hold it too, so every field is parsed and written back whole: a load and a save
+ * lose none of it, even though the stack itself never reads it.
  */
 data class StatusStyle(
+    val showTime: Boolean = true,
+    val showDate: Boolean = true,
+    val showBatteryPercent: Boolean = true,
+    val glyph: StatusGlyph = StatusGlyph.GAUGE,
+    val colorfulBattery: Boolean = true,
+    /** A small bolt beside the percentage while charging. Off leaves the green colour and the moving light to say it. */
+    val chargingBolt: Boolean = true,
     /** Frost strength of the dock capsule (0 = clear, 1 = solid). .33 is iOS's Dock glass token strength. */
     val railGlass: Float = .33f,
+    /** A bell with a slash while the ringer is on silent or vibrate, like iPhone's status bar. */
+    val showSilent: Boolean = true,
+    /** The frosted capsule behind the status (the dock keeps its own). */
+    val background: Boolean = true,
+    /** Space between the status items (time, date, icons) in dp: [STANDARD_SPACING], or [COMPACT_SPACING] packed tight. */
+    val spacing: Float = STANDARD_SPACING,
+    /** Thicker rings with a clearer track (also on while Android's Bold text is on, see [RingLook]). */
+    val strongRings: Boolean = false,
 ) {
-    fun toJson(): org.json.JSONObject = org.json.JSONObject().put("railGlass", railGlass.toDouble())
+    /** At or near Compact, text lines pack tight too, as the old Compact choice did. */
+    val tight get() = spacing < (COMPACT_SPACING + STANDARD_SPACING) / 2f
+    fun toJson(): org.json.JSONObject = org.json.JSONObject().put("showTime", showTime).put("showDate", showDate)
+        .put("showBatteryPercent", showBatteryPercent).put("glyph", glyph.name).put("colorfulBattery", colorfulBattery).put("chargingBolt", chargingBolt)
+        .put("railGlass", railGlass.toDouble()).put("showSilent", showSilent)
+        .put("background", background).put("spacing", spacing.toDouble()).put("strongRings", strongRings)
 
     companion object {
+        const val STANDARD_SPACING = 4f
+        const val COMPACT_SPACING = 0f
         fun fromJson(j: org.json.JSONObject?): StatusStyle = if (j == null) StatusStyle() else StatusStyle(
-            railGlass = j.optDouble("railGlass", .33).toFloat().coerceIn(0f, 1f))
+            showTime = j.optBoolean("showTime", true), showDate = j.optBoolean("showDate", true),
+            showBatteryPercent = j.optBoolean("showBatteryPercent", true),
+            glyph = runCatching { StatusGlyph.valueOf(j.optString("glyph")) }.getOrDefault(StatusGlyph.GAUGE),
+            colorfulBattery = j.optBoolean("colorfulBattery", true),
+            chargingBolt = j.optBoolean("chargingBolt", true),
+            railGlass = j.optDouble("railGlass", .33).toFloat().coerceIn(0f, 1f),
+            showSilent = j.optBoolean("showSilent", true),
+            background = j.optBoolean("background", true),
+            strongRings = j.optBoolean("strongRings", false),
+            // Before the slider, spacing was Standard or Compact.
+            spacing = if (j.has("spacing")) j.optDouble("spacing", STANDARD_SPACING.toDouble()).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 16f) ?: STANDARD_SPACING
+                else if (j.optBoolean("compactSpacing", false)) COMPACT_SPACING else STANDARD_SPACING)
     }
+}
+
+enum class StatusGlyph(@androidx.annotation.StringRes val label: Int) {
+    RING(R.string.ring),
+    /** Apple Watch Activity-style: battery, Wi-Fi and cellular as three nested rings. */
+    RINGS(R.string.rings),
+    /** The battery ring with the percentage inside, like iPhone's Batteries widget. */
+    PERCENT(R.string.ring_with_percentage),
+    /** The Duo's stack: the ring with the percentage inside, then the Wi-Fi and cellular marks under it, with SOS when there is no signal. */
+    STACK(R.string.status_stack),
+    /** One mark: the connection inside a battery arc, with the percentage above the arc's opening. */
+    GAUGE(R.string.gauge),
+    ICONS(R.string.icons), MINIMAL(R.string.battery_only), NONE(R.string.hidden),
 }
 
 /**
