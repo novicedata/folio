@@ -54,8 +54,14 @@ const val DUO_CAPPED_ORIGIN_DROP_DP = 1f
  * place, 27.b.8.7.51); the app rows follow at [rowPitch] a row from it. [centreDx] is where the
  * grid's centre sits: the stacked
  * grid's own centre on the cover and the upright screen, the whole two-page spread's centre unfolded.
+ * The rail furniture keeps struck places of its own, independent of the grid's origin (27.b.8.7.52):
+ * [dockCentreDy] is the centre of the dock the home slots struck — the side rail's bar on the cover
+ * and unfolded, the bottom bar upright — and [statusTopDy] is the top edge of the Duo's status stack,
+ * read off the Duo reference frames (the Duo draws that stack straight on its wallpaper, with no
+ * capsule of its own for the slots to strike); Folio's capsule column takes the stack's place.
  */
-internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Float, val columnPitch: Float, val centreDx: Float)
+internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Float, val columnPitch: Float, val centreDx: Float,
+    val statusTopDy: Float, val dockCentreDy: Float)
 
 /**
  * The measured windows whose Home grid is placed by [DuoGridCoordinates] instead of by the fit: the
@@ -64,11 +70,11 @@ internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Floa
  */
 internal fun duoGridCoordinates(windowWidth: Float, windowHeight: Float): DuoGridCoordinates? = when {
     kotlin.math.abs(windowWidth - 475f) <= 2f && kotlin.math.abs(windowHeight - 751f) <= 2f ->
-        DuoGridCoordinates(98.9f, -255.4f, 87.7f, -44.1f) // the cover (the Duo at 466 x 678)
+        DuoGridCoordinates(98.9f, -255.4f, 87.7f, -44.1f, -313f, 44.4f) // the cover (the Duo at 466 x 678)
     kotlin.math.abs(windowWidth - 704f) <= 2f && kotlin.math.abs(windowHeight - 932f) <= 2f ->
-        DuoGridCoordinates(117.6f, -361.4f, 106.11f, 0.5f) // the inner screen upright (the Duo at 669 x 951)
+        DuoGridCoordinates(117.6f, -361.4f, 106.11f, 0.5f, -452f, 417.8f) // the inner screen upright (the Duo at 669 x 951)
     kotlin.math.abs(windowWidth - 932f) <= 2f && kotlin.math.abs(windowHeight - 704f) <= 2f ->
-        DuoGridCoordinates(98f, -249.3f, 87.7f, -41.9f) // the inner screen unfolded (the Duo at 951 x 669)
+        DuoGridCoordinates(98f, -249.3f, 87.7f, -41.9f, -312.3f, 45.8f) // the inner screen unfolded (the Duo at 951 x 669)
     else -> null
 }
 
@@ -905,6 +911,17 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
         else if (p.dockAlignToGrid) contentTop + widget + 18f - 2f * dockSpace else height * p.dockPosition - homeDockHeight / 2f)
         .coerceIn(topLimit, maxOf(topLimit, height - homeDockHeight - homeReserve))
     val dockTop = homeDockTop.coerceIn(topLimit, maxOf(topLimit, height - dockHeight - bottomReserve))
+    // 27.b.8.7.52: in coordinate mode the placed status and dock answer to their own struck centre
+    // offsets, not to the grid's origin — .51's origin repair dragged both along by the
+    // pitch-minus-icon difference because they hung off the page's top. The chains above keep their
+    // chained values (they size the dock and bound the page); only the placed fields move. The status
+    // pin needs a measured status (statusHeight > 0); the dock is centred on the height of the form
+    // its offset was struck on — the rail's own height, or the bottom bar's on the bottom-bar form.
+    val placedStatusTop = if (coordinates != null && statusHeight > 0f)
+        (height - topInset + bottomInset) / 2f + coordinates.statusTopDy else statusTop
+    val placedDockTop = if (coordinates != null)
+        (height - topInset + bottomInset) / 2f + coordinates.dockCentreDy -
+            (if (horizontalDock) dockBarHeight else dockHeight) / 2f else dockTop
     // Bottom bar: the spacing widens each app's slot, but the bar still fits its window (beside the Side Bar, or the whole width).
     val barRoom = (if (dockBesideRail) width - p.dockWidth - 12f else width) - 32f
     // DUO_SPACING dock apps: never smaller than today's, larger only while the pill, the row (or the bar, and its room)
@@ -928,9 +945,9 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // With the dock at the bottom and no Side Bar beside the page (upright unfolded, or Full-width Home), the page is
     // centered in the window, so narrower columns stay centered too instead of hugging the left edge.
     val columnsInset = if (!splitColumns && horizontalDock && !dockBesideRail) (gridWidth - 4f * cell) / 2f else 0f
-    val laidOut = HomeGeometry(expanded, homeWidth, gridWidth, icon, row, widget, contentTop, dockTop, dockHeight, dockRowHeight,
+    val laidOut = HomeGeometry(expanded, homeWidth, gridWidth, icon, row, widget, contentTop, placedDockTop, dockHeight, dockRowHeight,
         splitColumns = splitColumns, cellWidth = if (splitColumns) splitCell else cell, zoneGap = if (splitColumns) zoneGap else 0f,
-        horizontalDock = horizontalDock, dockBarHeight = dockBarHeight, dockBesideRail = dockBesideRail, statusTop = statusTop,
+        horizontalDock = horizontalDock, dockBarHeight = dockBarHeight, dockBesideRail = dockBesideRail, statusTop = placedStatusTop,
         appRows = rows, fitAppRows = if (splitColumns) BASE_APP_ROWS else fitRows, rowGap = gap, columnsInset = columnsInset, dockPitch = dockPitch,
         // barRoom keeps a 32 dp margin for spacing the apps out; the bar itself may use the whole room beside the Side Bar.
         dockBarRoom = (barRoom + 32f).coerceAtLeast(0f), dockIcon = dockIcon, dockShownSlots = shownSlots.toInt(),

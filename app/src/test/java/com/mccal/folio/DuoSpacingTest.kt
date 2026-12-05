@@ -69,7 +69,12 @@ class DuoSpacingTest {
                 val pageEnd = on.contentTop - on.rowGap + on.widgetHeight + 18f + 4f * on.rowHeight
                 val offEnd = off.contentTop - off.rowGap + off.widgetHeight + 18f + 4f * off.rowHeight
                 assertTrue("$tag page end $pageEnd (was $offEnd) inside $h", pageEnd <= maxOf(offEnd, h - 44f) + 0.5f)
-                assertTrue("$tag dock inside the window", on.dockTop + on.dockHeight <= maxOf(h, off.dockTop + off.dockHeight) + 0.01f)
+                // The dock's extent is the height of its own form: the rail's height on the side forms, the
+                // bottom bar's on the bottom-bar form — the side height field does not describe the bar, and
+                // 27.b.8.7.52 places the bar's top by its own struck centre, which the side reading would run
+                // past the window's foot on a window the bar stands at the foot of.
+                fun dockEnd(g: HomeGeometry) = g.dockTop + if (g.horizontalDock) g.dockBarHeight else g.dockHeight
+                assertTrue("$tag dock inside the window", dockEnd(on) <= maxOf(h, dockEnd(off)) + 0.01f)
                 assertTrue("$tag rows >= 48", on.rowHeight >= 48f && on.dockRowHeight >= 48f)
             }
         }
