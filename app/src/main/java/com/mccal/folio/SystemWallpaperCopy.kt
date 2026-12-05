@@ -354,7 +354,13 @@ private val copyWriteLock = Any()
  * a refresh failed. Off the main thread: [loadPhoneWallpaper] is a binder call and a decode.
  */
 internal fun refreshSystemWallpaperCopy(context: Context, display: WallpaperDisplay): Bitmap? = synchronized(copyWriteLock) {
-    val bitmap = loadPhoneWallpaper(context)?.asAndroidBitmap()
+    // The inner screen's copy is asked for as the original picture the system keeps (see
+    // loadWallpaperOriginal in PhoneWallpaperCopy.kt): the inner screen's two postures share this one
+    // copy, so a framed read — the framing of whichever posture was live when it was taken — left the
+    // other posture cropping a crop, at about twice the system's own scale. The file names no screen,
+    // so the cover's copy is not asked for it: the cover has the one posture, and the framed read
+    // already frames it truly.
+    val bitmap = loadPhoneWallpaper(context, originalFile = display == WallpaperDisplay.INNER)?.asAndroidBitmap()
         ?: return@synchronized SystemWallpaperCache.bitmapFor(display).also { SystemWallpaperCopyStatus.update(context, display) }
     if (bitmap !== SystemWallpaperCache.bitmapFor(display)) {
         storeSystemWallpaperCopy(context, bitmap, display)

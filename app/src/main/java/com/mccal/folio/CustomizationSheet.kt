@@ -350,13 +350,17 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     // the wallpaper: themes, the colors, the text, the glass and the screen's corners.
                     // A standing report, not a control: the copy of Android's wallpaper is kept on its own
                     // (SystemWallpaperCopy.kt), and this only says whether it is working, and why not when it
-                    // isn't — a failed read names its ending in brackets, so it can be read off a screenshot.
+                    // isn't — each read names its ending in brackets (the original file's read apart from
+                    // the framed one), so it can be read off a screenshot.
                     // Without access the row itself opens the system's screen for it, as Home's prompt offers.
                     SettingsCard(stringResource(R.string.wallpaper_copy)) {
                         val copyState = SystemWallpaperCopyStatus.state
                         val copyStage = SystemWallpaperCopyStatus.stage
                         val copyNote = when (copyState) {
-                            WallpaperCopyState.ACTIVE -> stringResource(R.string.wallpaper_copy_status_on, SystemWallpaperCopyStatus.width, SystemWallpaperCopyStatus.height)
+                            WallpaperCopyState.ACTIVE -> {
+                                val base = stringResource(R.string.wallpaper_copy_status_on, SystemWallpaperCopyStatus.width, SystemWallpaperCopyStatus.height)
+                                if (copyStage != null) "$base ($copyStage)" else base
+                            }
                             WallpaperCopyState.NO_ACCESS -> stringResource(R.string.wallpaper_copy_status_no_access)
                             WallpaperCopyState.INACTIVE -> {
                                 val base = stringResource(if (copyStage?.startsWith("live") == true) R.string.wallpaper_copy_status_live else R.string.wallpaper_copy_status_failed)

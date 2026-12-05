@@ -4,12 +4,15 @@ import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import android.system.Os
+import android.system.OsConstants
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,8 +55,9 @@ internal object WallpaperPlacement {
 }
 
 /**
- * How the last [loadPhoneWallpaper] read ended, as one short token: "ok 2048x1152", "ok-raster …", "live", "nodraw",
- * "nointr <drawable kind>" or "throw <exception kind>". The read's failures are otherwise swallowed whole, and the
+ * How the last [loadPhoneWallpaper] read ended, as one short token: "ok 2048x1152", "ok-raster …", "ok-file …" (the
+ * original picture served, see [loadWallpaperOriginal]), "live", "nodraw", "nointr <drawable kind>" or
+ * "throw <exception kind>". The read's failures are otherwise swallowed whole, and the
  * wallpaper copy's standing (SystemWallpaperCopy.kt) carries this so a dead read can be told from a live one on
  * screen, from a screenshot alone. Written off the main thread, read on it.
  */
@@ -105,12 +109,23 @@ internal fun rememberPhoneWallpaper(use: Boolean): ImageBitmap? {
     return image
 }
 
-internal fun loadPhoneWallpaper(context: Context): ImageBitmap? {
+/**
+ * The phone's wallpaper as a picture. With [originalFile] the read asks first for the original picture the
+ * system itself keeps (see [loadWallpaperOriginal]) — whole and unframed, so a screen cropping it for itself
+ * crops the picture, not a crop of it. A system that keeps no file, or will not hand it over, is fallen back
+ * from silently to the framed read below, exactly as that read ran before the ask existed.
+ */
+internal fun loadPhoneWallpaper(context: Context, originalFile: Boolean = false): ImageBitmap? {
     val read = runCatching {
         val manager = WallpaperManager.getInstance(context)
         // One UI reports its wallpaper service even for a still picture, so a live report is not taken as the
         // verdict: the read below is tried anyway, and only a read that finds no picture settles the matter.
         val reportedLive = manager.wallpaperInfo != null
+        if (originalFile) loadWallpaperOriginal(context)?.let { original ->
+            val sized = capWallpaperCopy(original)
+            lastWallpaperReadStage = "ok-file" + (if (reportedLive) "-live" else "") + " ${sized.width}x${sized.height}"
+            return@runCatching sized.asImageBitmap()
+        }
         val drawable = manager.getDrawable() ?: run { lastWallpaperReadStage = "nodraw"; return@runCatching null }
         // One UI hands the wallpaper back as its own drawable kind, not a BitmapDrawable, so anything that is not
         // already a bitmap is drawn onto one at its own size; the scale below still caps the long side afterwards.
@@ -125,15 +140,47 @@ internal fun loadPhoneWallpaper(context: Context): ImageBitmap? {
             drawable.draw(Canvas(drawn))
             drawn
         }
-        val scale = minOf(1f, COPY_MAX_SIDE / max(source.width, source.height).toFloat())
-        val soft = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
-        val sized = if (scale < 1f) Bitmap.createScaledBitmap(soft, (soft.width * scale).roundToInt(), (soft.height * scale).roundToInt(), true) else soft
+        val sized = capWallpaperCopy(source)
         lastWallpaperReadStage = (if (raster) "ok-raster" else "ok") + (if (reportedLive) "-live" else "") + " ${sized.width}x${sized.height}"
         sized.asImageBitmap()
     }
     read.exceptionOrNull()?.let { lastWallpaperReadStage = "throw ${it.javaClass.simpleName}" }
     return read.getOrNull()
 }
+
+/** [source] at the copy's measure: its long side capped at [COPY_MAX_SIDE], and off hardware memory, which a copy's readers cannot draw from. */
+private fun capWallpaperCopy(source: Bitmap): Bitmap {
+    val scale = minOf(1f, COPY_MAX_SIDE / max(source.width, source.height).toFloat())
+    val soft = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
+    return if (scale < 1f) Bitmap.createScaledBitmap(soft, (soft.width * scale).roundToInt(), (soft.height * scale).roundToInt(), true) else soft
+}
+
+/**
+ * The original picture of the system wallpaper, from the file the system itself keeps for it
+ * ([WallpaperManager.getWallpaperFile] with [WallpaperManager.FLAG_SYSTEM]), or null when there is none to
+ * have: a live wallpaper keeps no file, and a refusal or an unreadable file is answered the same way, so the
+ * caller falls back without ever seeing why. The file names no screen — the system's calls know the wallpaper
+ * only as a whole — so which screen's picture it holds cannot be told from here, and callers ask for it only
+ * where that cannot mislead them (see the standing copy's refresh in SystemWallpaperCopy.kt).
+ *
+ * Decoded in two passes over the one descriptor, rewound between them: the bounds first, then the picture
+ * sampled toward [COPY_MAX_SIDE], so a very large original is never decoded at its own size; the caller's
+ * own cap ([capWallpaperCopy]) then finishes the measure exactly.
+ */
+private fun loadWallpaperOriginal(context: Context): Bitmap? = runCatching {
+    val manager = WallpaperManager.getInstance(context)
+    val descriptor = manager.getWallpaperFile(WallpaperManager.FLAG_SYSTEM) ?: return@runCatching null
+    descriptor.use { file ->
+        val fd = file.fileDescriptor
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFileDescriptor(fd, null, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= COPY_MAX_SIDE) sample *= 2
+        Os.lseek(fd, 0, OsConstants.SEEK_SET)
+        BitmapFactory.decodeFileDescriptor(fd, null, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+}.getOrNull()
 
 /** Draws [image] where Android has it, only over the half of the screen that moves (the other half is the system's own). */
 internal fun DrawScope.drawPhoneWallpaper(image: ImageBitmap, geometry: FoldGeometry) {
