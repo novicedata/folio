@@ -272,6 +272,42 @@ class ScreenCoverageTest {
             homeGeometry(475f, 751f, loose, true, statusHeight = 160f).dockHeight)
     }
 
+    /** On the Fold8's three measured windows the Home grid is placed by the struck coordinates themselves. */
+    @Test fun `coordinate mode places the fold8 grids on the struck coordinates`() {
+        // The coordinate table struck on the measuring tool's slots (centre-based: every figure is a
+        // displacement from the window's own centre), with the cover's row pitch re-struck at 98.9 off
+        // the centre-nearest row (-57.6 held, the rest of the chain re-spaced from it). The widget row
+        // keeps riding the pitch (two pitches less 18), never its own pin.
+        val table = listOf(
+            floatArrayOf(475f, 751f, 98.9f, -255.4f, 87.7f, -44.1f),
+            floatArrayOf(704f, 932f, 117.6f, -361.4f, 106.11f, 0.5f),
+            floatArrayOf(932f, 704f, 98f, -249.3f, 87.7f, -41.9f))
+        for (row in table) {
+            val w = row[0]; val h = row[1]; val pitch = row[2]; val firstDy = row[3]; val colPitch = row[4]; val centreDx = row[5]
+            val g = homeGeometry(w, h, LayoutPreset(), true,
+                statusHeight = if (fitsRegularHomeLayout(w, h)) 180f else 160f,
+                widgetsFillRows = true, fillSpace = true, duoSpacing = true,
+                controlsSpace = homeControlsSpace(true, 0f))
+            val tag = "${w}x$h"
+            org.junit.Assert.assertTrue("$tag coordinate mode", g.coordinateMode)
+            org.junit.Assert.assertEquals("$tag pitch", pitch, g.rowHeight, 0.01f)
+            org.junit.Assert.assertEquals("$tag cell", colPitch, g.cellWidth, 0.01f)
+            org.junit.Assert.assertEquals("$tag centre", centreDx, g.contentCenterDx, 0.01f)
+            org.junit.Assert.assertEquals("$tag widget rides the pitch", 2f * pitch - 18f, g.widgetHeight, 0.01f)
+            for (k in 0..5) {
+                val dy = g.contentTop + (k + 0.5f) * g.rowHeight - h / 2f
+                org.junit.Assert.assertEquals("$tag slot $k", firstDy + k * pitch, dy, 0.1f)
+            }
+        }
+        // Off the measured windows the same switches keep the fit: no coordinates, no movement.
+        val other = homeGeometry(411f, 891f, LayoutPreset(), true, statusHeight = 160f,
+            widgetsFillRows = true, fillSpace = true, duoSpacing = true)
+        org.junit.Assert.assertFalse(other.coordinateMode)
+        val noFill = homeGeometry(475f, 751f, LayoutPreset(), true, statusHeight = 160f,
+            widgetsFillRows = true, duoSpacing = true)
+        org.junit.Assert.assertFalse(noFill.coordinateMode)
+    }
+
     /** Switching Rows between Automatic and 4 (or the other screen fitting fewer) never moves the dock or the apps. */
     @Test fun `more rows keep the columns, icons and dock size and only re-center the page`() {
         for ((w, h) in listOf(475f to 751f, 932f to 704f, 704f to 932f, 412f to 915f, 1200f to 900f, 800f to 1280f)) {

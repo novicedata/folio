@@ -265,7 +265,14 @@ internal fun PagerSection(
     val railLane = if (geometry.expanded && !bookFolded && state.verticalStatus) preset.dockWidth + 28f else 0f
     val spreadCenter = (rawLeftOrigin + 16f + rawPanelWidth.value + 16f + geometry.gridWidth) / 2f
     val usableCenter = if (state.leftHanded) (railLane + maxWidth.value) / 2f else (maxWidth.value - railLane) / 2f
-    val spreadShift = if (railLane > 0f) (usableCenter - spreadCenter).coerceIn(-railLane, railLane) else 0f
+    // Centre-based placement (27.b.8.7.49): on a measured window the spread's centre is the struck
+    // coordinate, not the middle of the space beside the rail, so the shift lands it there instead —
+    // under the same bound, and struck in the screen's frame (the box is padded by the bars beside it).
+    // Partly folded the fold rule still wins: no lane, no shift.
+    val spreadCenterTarget = if (geometry.coordinateMode)
+        (maxWidth.value - leftInset + rightInset) / 2f + (if (state.leftHanded) -geometry.contentCenterDx else geometry.contentCenterDx)
+        else usableCenter
+    val spreadShift = if (railLane > 0f) (spreadCenterTarget - spreadCenter).coerceIn(-railLane, railLane) else 0f
     val panelWidth = rawPanelWidth + spreadShift.dp
     val targetLeftOrigin = (rawLeftOrigin + spreadShift).dp
     val leftColumnOrigin by animateDpAsState(targetLeftOrigin,
@@ -284,6 +291,20 @@ internal fun PagerSection(
     // keeps its corner — the centering is struck regardless of where it sits.
     val uprightInner = geometry.horizontalDock && !geometry.expanded && !geometry.splitColumns && contentWidth >= 600.dp
     val screenCenterShift = if (uprightInner) ((rightInset - leftInset) / 2f).dp else 0.dp
+    // Centre-based placement (27.b.8.7.49): on a measured window the stacked grid's centre is the struck
+    // coordinate too. The shift is struck against where the arrangement below actually leaves the grid —
+    // its lane beside the rail, or centred over the bottom bar — in the screen's own frame, since the
+    // box is padded by the bars and its centre is not the screen's. Only the Duo's own arrangements take
+    // it: a page with neither the rail beside it nor the bar under it keeps today's centring.
+    val homeCenterShift = if (geometry.coordinateMode && !geometry.expanded &&
+        (geometry.horizontalDock || state.verticalStatus)) {
+        val gridCenter = if (geometry.horizontalDock) maxWidth.value / 2f
+            else if (state.leftHanded) maxWidth.value - geometry.gridWidth / 2f
+            else 16f + geometry.gridWidth / 2f
+        val currentDx = leftInset + gridCenter - (maxWidth.value + leftInset + rightInset) / 2f
+        val targetDx = if (!geometry.horizontalDock && state.leftHanded) -geometry.contentCenterDx else geometry.contentCenterDx
+        (targetDx - currentDx - screenCenterShift.value).dp
+    } else 0.dp
     // At rest the upright screen stacks the Duo's way: the apps, then the page controls, then the
     // dock bar at the very bottom. Editing keeps today's stack: the bar stays over the edit shelf
     // and the dock's drag handle keeps reading the geometry's dock.
@@ -464,7 +485,7 @@ internal fun PagerSection(
                     // the bar instead of centering into the width the pager gained. Left-handed mirrors the lane.
                     // With the dock at the bottom there is no lane beside the page, so the page centers in the
                     // window even under a vertical status capsule (the upright inner screen).
-                    Row(Modifier.fillMaxSize().testTag("home-surface").offset(x = screenCenterShift), horizontalArrangement = if (state.verticalStatus && !geometry.horizontalDock) (if (state.leftHanded) Arrangement.End else Arrangement.Start) else Arrangement.Center) {
+                    Row(Modifier.fillMaxSize().testTag("home-surface").offset(x = screenCenterShift + homeCenterShift), horizontalArrangement = if (state.verticalStatus && !geometry.horizontalDock) (if (state.leftHanded) Arrangement.End else Arrangement.Start) else Arrangement.Center) {
                         Box(Modifier.pageEffect(pageEffect, nativePager, physicalPage)) {
                             HomePagePane(page, state, previewLayout.slots, previewLayout.leadingSlots, previewLayout.widgetPlacements, appsById, geometry, contentHeight,
                                 bottomSpace, widgets, drag, target, insertionTarget, showLargeWidget = false,
