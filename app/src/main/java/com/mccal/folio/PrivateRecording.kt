@@ -120,6 +120,7 @@ internal object PrivateRecording {
     /** From the window manager's callback: whether Folio's windows are in a recording now. */
     fun report(visible: Boolean, source: String = PrivateViewState.ACTIVITY) = state.report(visible, source)
     fun detach(source: String) = state.detach(source)
+}
 
 /**
  * Listens for the Android 15 screen-recording callback on a window manager and feeds [PrivateRecording] as [source].

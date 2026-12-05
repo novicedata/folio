@@ -1642,3 +1642,39 @@ private class DeviceControls(private val context: Context) {
 private fun androidx.compose.ui.hapticfeedback.HapticFeedback.toggle(on: Boolean) = performHapticFeedback(
     if (on) androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOn else androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOff)
 
+
+@Composable
+private fun Module(modifier: Modifier, color: Color? = null, content: @Composable BoxScope.() -> Unit) {
+    val look = LocalCcLook.current
+    Box(modifier.clip(RoundedCornerShape(26.dp)).background(color ?: look.tile)
+        .border(look.edge, RoundedCornerShape(26.dp)), content = content)
+}
+
+@Composable
+private fun GlassIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    // The drawn circle and its icon follow the font size the person chose (up to a third larger), inside a target that never drops below 48 dp.
+    val grow = ccIconScale(LocalDensity.current.fontScale)
+    Box(Modifier.minimumInteractiveComponentSize().clickable(onClick = onClick).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center) { Box(Modifier.size((34 * grow).dp).clip(CircleShape).background(NotifGlass), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size((18 * grow).dp))
+    } }
+}
+
+@Composable
+private fun PanelPill(label: String, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = FolioTouch.MIN.dp).clip(RoundedCornerShape(50)).background(NotifGlass).clickable(onClick = onClick)
+        .padding(horizontal = FolioSpace.COMFY.dp, vertical = FolioSpace.MEDIUM.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = Color.White, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** How far a drag has to take a Control Center page (as a fraction of its height) before letting go turns it. */
+private const val CC_PAGE_TURN = .12f
+
+/** How much Control Center's header and strip icons grow with the font size: never smaller than drawn, never past a third larger, so they stay inside their 48 dp targets. */
+internal fun ccIconScale(fontScale: Float): Float = fontScale.coerceIn(1f, 4f / 3f)
+
+/** Text on a control tile, [base] sp at normal size and growing with the system text size only up to 1.3x: the tile does not grow with it, so past that the text would not fit. */
+@Composable
+private fun ccTileSp(base: Float): androidx.compose.ui.unit.TextUnit =
+    with(LocalDensity.current) { (base * minOf(fontScale, 1.3f)).dp.toSp() }

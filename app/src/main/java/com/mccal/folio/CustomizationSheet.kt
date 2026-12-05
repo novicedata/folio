@@ -3347,3 +3347,34 @@ private data class BridgeWayRow(val tier: PrivilegeTier?, @androidx.annotation.S
             color = if (tier == PrivilegeTier.STANDARD) FolioColors.Green else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/**
+ * Smart clock ink: off until the person turns on its own accessibility service, after reading what it does. The switch
+ * follows the service, so it is on exactly when Android has the service on; both ways lead to Android's Accessibility
+ * settings, where the real switch is.
+ */
+@Composable private fun SmartClockInkRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val on by SmartInkService.connected.collectAsStateWithLifecycle()
+    var ask by remember { mutableStateOf(false) }
+    val openAccessibility = {
+        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        Unit
+    }
+    SettingsSwitch(stringResource(R.string.smart_clock_ink), on, { if (on) openAccessibility() else ask = true }, "smart-clock-ink-switch")
+    CardNote(stringResource(if (on) R.string.smart_clock_ink_on_note else R.string.smart_clock_ink_off_note))
+    if (ask) AlertDialog(onDismissRequest = { ask = false },
+        title = { Text(stringResource(R.string.smart_clock_ink)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
+                Text(stringResource(R.string.smart_ink_lead), fontSize = FolioType.SUBHEAD.sp)
+                Text(stringResource(R.string.smart_ink_fact_looks), fontSize = FolioType.SUBHEAD.sp)
+                Text(stringResource(R.string.smart_ink_fact_kept), fontSize = FolioType.SUBHEAD.sp)
+                Text(stringResource(R.string.smart_ink_fact_home), fontSize = FolioType.SUBHEAD.sp)
+                Text(stringResource(R.string.smart_ink_fact_separate), fontSize = FolioType.SUBHEAD.sp)
+            }
+        },
+        confirmButton = { TextButton(onClick = { ask = false; openAccessibility() }, modifier = Modifier.testTag("smart-clock-ink-open")) {
+            Text(stringResource(R.string.open_accessibility_settings)) } },
+        dismissButton = { TextButton(onClick = { ask = false }) { Text(stringResource(R.string.not_now)) } })
+}

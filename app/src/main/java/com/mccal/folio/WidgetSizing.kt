@@ -120,6 +120,9 @@ fun widgetSpanConstraints(provider: WidgetProviderSizing, grid: WidgetGridSizing
 private fun spanForSize(sizeDp: Float, cellDp: Float, gapDp: Float): Int =
     ceil(((sizeDp.coerceAtLeast(0f) + gapDp) / cellDp).toDouble()).toInt().coerceAtLeast(1)
 
+/** The fewest columns the Music widget can be placed at: the Strip needs 230 dp to show its art, title and both controls, and two columns of a phone are about 165. */
+internal const val MUSIC_MIN_COLUMNS = 3
+
 /**
  * Size limits for Folio's own widgets, which have no provider to ask. Suggestions resizes freely, from one cell to the
  * whole 4 x 4 grid. Music is short enough for the Strip at its minimum (3 x 1: two columns of a phone leave no room for a title beside the controls) and square at its maximum for the Poster; the
