@@ -395,14 +395,14 @@ private fun DiscoverDock(state: LauncherState, status: DeviceStatus, fullSize: S
     val apps = remember(state.apps) { state.apps.associateBy { it.id } }
     val progress = DiscoverMotion.progress.floatValue
     val backgroundRevision = SystemWallpaperCache.revision.intValue
-    val wallpaperDisplay = wallpaperDisplayFor(androidx.compose.ui.platform.LocalConfiguration.current)
+    val wallpaperKey = wallpaperCopyKeyFor(androidx.compose.ui.platform.LocalConfiguration.current)
     val backgroundPhoto = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
-        initialValue = SystemWallpaperCache.bitmapFor(wallpaperDisplay)?.asImageBitmap(),
-        backgroundRevision, wallpaperDisplay) {
-        // The load answers with the copy in hand when it is already this screen's, and decodes this screen's
-        // file when it is not, so a new copy arriving for this screen is picked up here too.
+        initialValue = SystemWallpaperCache.bitmapFor(wallpaperKey)?.asImageBitmap(),
+        backgroundRevision, wallpaperKey) {
+        // The load answers with the copy in hand when it is already this screen-and-posture's, and decodes
+        // its file when it is not, so a new copy arriving for it is picked up here too.
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            loadSystemWallpaperCopy(context, wallpaperDisplay)
+            loadSystemWallpaperCopy(context, wallpaperKey)
         }?.asImageBitmap()
     }.value
     DiscoverMotion.pageWidth = (fullWidth - preset.dockWidth - 28f) * density.density

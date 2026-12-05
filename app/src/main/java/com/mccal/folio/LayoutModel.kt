@@ -126,6 +126,9 @@ const val DUO_EXPANDED_COLUMN_PITCH_DP = 87.7f
  */
 const val DUO_FLAT_PANE_GAP_DP = 44.9f
 
+/** The gap the upright bottom bar's foot keeps above the system's gesture bar zone: 3 px at the Fold8's density (27.b.8.7.62). */
+const val DOCK_BAR_GESTURE_CLEARANCE_DP = 1.1f
+
 /** The bottom dock bar packs its apps closer than the Side Bar does: the Duo's upright bar sits its apps 15 dp apart, so the bar lands on the Duo's measured length instead of stretching past it. */
 const val DUO_BOTTOM_DOCK_GAP_DP = 15f
 
@@ -921,11 +924,32 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // chained values (they size the dock and bound the page); only the placed fields move. The status
     // pin needs a measured status (statusHeight > 0); the dock is centred on the height of the form
     // its offset was struck on — the rail's own height, or the bottom bar's on the bottom-bar form.
-    val placedStatusTop = if (coordinates != null && statusHeight > 0f)
-        (height - topInset + bottomInset) / 2f + coordinates.statusTopDy else statusTop
-    val placedDockTop = if (coordinates != null)
-        (height - topInset + bottomInset) / 2f + coordinates.dockCentreDy -
+    // 27.b.8.7.62: the rail's furniture answers to the table on a measured window even when the
+    // grid itself falls back to the fit. The unfolded window's grid asking is the thinnest of the
+    // three — a tall controls space drops its capped flag in the re-layout pass at the foot of
+    // this function — and the capsule and the rail dock then stood at the fit's places on exactly
+    // the window the table was struck on, while the cover's and the upright screen's stood struck.
+    // The grid keeps its own asking (and its row-fit guard, which is the rows' concern); the
+    // rail's asking is the table and the two feature gates alone. The bottom bar is not rail
+    // furniture: its placed top keeps following the grid's coordinates, as 27.b.8.7.61 set it.
+    val railCoordinates = if (duoSpacing && widgetsFillRows)
+        duoGridCoordinates(width + leftInset + rightInset, height + topInset + bottomInset) else null
+    val placedStatusTop = if (railCoordinates != null && statusHeight > 0f)
+        (height - topInset + bottomInset) / 2f + railCoordinates.statusTopDy else statusTop
+    val dockCoordinates = if (horizontalDock) coordinates else railCoordinates
+    val struckDockTop = if (dockCoordinates != null)
+        (height - topInset + bottomInset) / 2f + dockCoordinates.dockCentreDy -
             (if (horizontalDock) dockBarHeight else dockHeight) / 2f else dockTop
+    // The bottom bar clears the system's gesture bar (27.b.8.7.62): struck on its centre, the
+    // upright bar's foot stands only some 3 dp above the window's foot, inside the gesture bar's
+    // own zone — the box's foot, the safe drawing area's bottom the bar must clear — so the
+    // system's swipe bar showed through its glass. The placed top is therefore held far enough
+    // up that the bar's foot keeps a 3 px gap (1.1 dp at the Fold8's density) above the box's
+    // foot. A bar already clear stands where it was struck; the rail form and the cover, whose
+    // feet never reach the zone, are untouched, and a bar beside the rail keeps its own place.
+    val placedDockTop = if (coordinates != null && horizontalDock && !dockBesideRail)
+        minOf(struckDockTop, (height - DOCK_BAR_GESTURE_CLEARANCE_DP - dockBarHeight).coerceAtLeast(0f))
+        else struckDockTop
     // Bottom bar: the spacing widens each app's slot, but the bar still fits its window (beside the Side Bar, or the whole width).
     val barRoom = (if (dockBesideRail) width - p.dockWidth - 12f else width) - 32f
     // DUO_SPACING dock apps: never smaller than today's, larger only while the pill, the row (or the bar, and its room)

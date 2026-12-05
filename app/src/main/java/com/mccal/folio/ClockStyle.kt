@@ -449,7 +449,7 @@ internal fun rememberClockInkSample(box: Rect, enabled: Boolean, windowAspect: F
     LaunchedEffect(box, revision, enabled, windowAspect) {
         if (!enabled || box.isEmpty) { sample = null; return@LaunchedEffect }
         sample = withContext(Dispatchers.Default) {
-            val bitmap = loadSystemWallpaperCopy(context, wallpaperDisplayForAspect(windowAspect)) ?: return@withContext null
+            val bitmap = loadSystemWallpaperCopy(context, wallpaperCopyKeyForAspect(windowAspect)) ?: return@withContext null
             runCatching { sampleClockRegion(bitmap, box, windowAspect) }.getOrNull()
         }
     }

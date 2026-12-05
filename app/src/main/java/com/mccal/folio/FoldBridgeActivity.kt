@@ -66,12 +66,12 @@ class FoldBridgeActivity : Activity() {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
             return
         }
-        SystemWallpaperCache.bitmapFor(WallpaperDisplay.COVER)?.let {
+        SystemWallpaperCache.bitmapFor(WallpaperCopyKey.COVER)?.let {
             window.setBackgroundDrawable(CoverWallpaperDrawable(it))
             return
         }
         Thread {
-            val loaded = runCatching { loadSystemWallpaperCopy(this, WallpaperDisplay.COVER) }.getOrNull()
+            val loaded = runCatching { loadSystemWallpaperCopy(this, WallpaperCopyKey.COVER) }.getOrNull()
             if (loaded != null) handler.post {
                 if (!isFinishing && !isDestroyed) window.setBackgroundDrawable(CoverWallpaperDrawable(loaded))
             }

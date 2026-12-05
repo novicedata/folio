@@ -45,6 +45,7 @@ internal const val LUMA_GRID_CELLS = 32
 private const val SYSTEM_WALLPAPER_COPY_FILE = "system-wallpaper-copy.jpg"
 private const val SYSTEM_WALLPAPER_COPY_COVER_FILE = "system-wallpaper-copy-cover.jpg"
 private const val SYSTEM_WALLPAPER_COPY_INNER_FILE = "system-wallpaper-copy-inner.jpg"
+private const val SYSTEM_WALLPAPER_COPY_INNER_LANDSCAPE_FILE = "system-wallpaper-copy-inner-landscape.jpg"
 
 /**
  * Which of the fold's two screens a copy belongs to. One UI keeps a separate wallpaper for the cover and for
@@ -128,7 +129,40 @@ internal fun wallpaperLumaBehind(grid: FloatArray, bitmapWidth: Int, bitmapHeigh
 }
 
 /**
- * The copies as currently kept: one decoded bitmap per screen, what each is a picture of, and a revision
+ * The copy a read belongs to: the fold's two screens, with the inner screen's two postures kept
+ * apart (27.b.8.7.62). The framed read the copy falls back to — wherever the system's own file
+ * is not handed over, which on the device is everywhere — is framed for the posture live at the
+ * read, so one inner copy wore the other posture's framing and the turned screen ended up
+ * cropping a crop. Each posture now keeps its own copy, read while that posture is live; the
+ * cover keeps the one posture it has. Everything keyed by the screen alone (a tone, a luma
+ * grid) keys by this instead, so no posture's read can stand in for the other's anywhere.
+ */
+internal enum class WallpaperCopyKey { COVER, INNER_PORTRAIT, INNER_LANDSCAPE }
+
+/** The copy key of the screen and posture a [configuration] describes. */
+internal fun wallpaperCopyKeyFor(configuration: android.content.res.Configuration): WallpaperCopyKey =
+    when (wallpaperDisplayFor(configuration)) {
+        WallpaperDisplay.COVER -> WallpaperCopyKey.COVER
+        WallpaperDisplay.INNER ->
+            if (configuration.screenWidthDp > configuration.screenHeightDp) WallpaperCopyKey.INNER_LANDSCAPE
+            else WallpaperCopyKey.INNER_PORTRAIT
+    }
+
+/**
+ * The copy key for a window of this aspect (width over height — the raw ratio, not the folded
+ * one [wallpaperDisplayForAspect] judges by): the cover's ratio stays under the split whichever
+ * way the window turns, an inner window wider than tall is the landscape posture, and the rest
+ * of the inner windows are the upright one. Null only where the aspect says nothing at all.
+ */
+internal fun wallpaperCopyKeyForAspect(aspect: Float): WallpaperCopyKey? {
+    if (aspect <= 0f || !aspect.isFinite()) return null
+    val folded = if (aspect > 1f) 1f / aspect else aspect
+    if (folded < .70f) return WallpaperCopyKey.COVER
+    return if (aspect > 1f) WallpaperCopyKey.INNER_LANDSCAPE else WallpaperCopyKey.INNER_PORTRAIT
+}
+
+/**
+ * The copies as currently kept: one decoded bitmap per copy key, what each is a picture of, and a revision
  * everything drawing them keys on. Both screens' copies stay decoded, so folding or unfolding draws the
  * other screen's picture at once instead of fading through a decode (found on device, 2026-12-01). Never
  * recycled here: a canvas may still be drawing one when it is replaced, so letting go of the reference is
@@ -136,8 +170,8 @@ internal fun wallpaperLumaBehind(grid: FloatArray, bitmapWidth: Int, bitmapHeigh
  * which has no recomposition to key on the revision.
  */
 internal object SystemWallpaperCache {
-    private val bitmaps = java.util.EnumMap<WallpaperDisplay, Bitmap>(WallpaperDisplay::class.java)
-    private val identities = java.util.EnumMap<WallpaperDisplay, String>(WallpaperDisplay::class.java)
+    private val bitmaps = java.util.EnumMap<WallpaperCopyKey, Bitmap>(WallpaperCopyKey::class.java)
+    private val identities = java.util.EnumMap<WallpaperCopyKey, String>(WallpaperCopyKey::class.java)
 
     /**
      * Each screen's copy measured once, when it lands: the mean luma of a 32 × 32 shrink of it, 0 to 1,
@@ -146,7 +180,7 @@ internal object SystemWallpaperCache {
      * over instead of holding one brightness over every wallpaper. Measured here, where a new picture
      * is a rare event — never per frame, and the full-resolution copy is never read back for it.
      */
-    private val tones = mutableStateMapOf<WallpaperDisplay, Float>()
+    private val tones = mutableStateMapOf<WallpaperCopyKey, Float>()
 
     /**
      * Each screen's copy as a grid of lumas, measured with its tone when it lands: the luma of each
@@ -155,23 +189,23 @@ internal object SystemWallpaperCache {
      * reads (see [wallpaperLumaBehind]), so a box standing on the dark ridge is not lit like one
      * standing under the sky. Plain storage like the bitmaps': readers key on [revision].
      */
-    private val grids = java.util.EnumMap<WallpaperDisplay, FloatArray>(WallpaperDisplay::class.java)
+    private val grids = java.util.EnumMap<WallpaperCopyKey, FloatArray>(WallpaperCopyKey::class.java)
     val revision = mutableIntStateOf(0)
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
 
-    /** The copy kept for [display], or null when that screen's copy is not in hand. */
-    fun bitmapFor(display: WallpaperDisplay): Bitmap? = bitmaps[display]?.takeUnless { it.isRecycled }
+    /** The copy kept for [key], or null when that screen-and-posture's copy is not in hand. */
+    fun bitmapFor(key: WallpaperCopyKey): Bitmap? = bitmaps[key]?.takeUnless { it.isRecycled }
 
-    /** Any screen's copy in hand, for the callers that only ask whether one is. */
-    fun anyBitmap(): Bitmap? = WallpaperDisplay.values().firstNotNullOfOrNull { bitmapFor(it) }
+    /** Any copy in hand, for the callers that only ask whether one is. */
+    fun anyBitmap(): Bitmap? = WallpaperCopyKey.values().firstNotNullOfOrNull { bitmapFor(it) }
 
-    /** The copy for the screen a window of this aspect sits on, for surfaces that know their size but not their screen. */
+    /** The copy for the screen and posture a window of this aspect sits in, for surfaces that know their size but not their screen. */
     fun bitmapForAspect(aspect: Float): Bitmap? =
-        wallpaperDisplayForAspect(aspect)?.let { bitmapFor(it) } ?: anyBitmap()
+        wallpaperCopyKeyForAspect(aspect)?.let { bitmapFor(it) } ?: anyBitmap()
 
-    /** The measured tone of the copy for the screen a window of this aspect sits on, if one is in hand. */
+    /** The measured tone of the copy for the screen and posture a window of this aspect sits in, if one is in hand. */
     fun toneFor(aspect: Float): Float? =
-        wallpaperDisplayForAspect(aspect)?.let { tones[it] } ?: tones.values.firstOrNull()
+        wallpaperCopyKeyForAspect(aspect)?.let { tones[it] } ?: tones.values.firstOrNull()
 
     /** The mean luma of a picture, read off a 32 × 32 shrink of it — the downsample the rim fit calls for. */
     private fun meanLuma(bitmap: Bitmap): Float {
@@ -191,11 +225,11 @@ internal object SystemWallpaperCache {
      * pairs one screen's picture with the other's measures. Null when either is not in hand.
      */
     fun copyAndGridFor(aspect: Float): Pair<Bitmap, FloatArray>? {
-        wallpaperDisplayForAspect(aspect)?.let { display ->
-            bitmapFor(display)?.let { bitmap -> grids[display]?.let { grid -> return bitmap to grid } }
+        wallpaperCopyKeyForAspect(aspect)?.let { key ->
+            bitmapFor(key)?.let { bitmap -> grids[key]?.let { grid -> return bitmap to grid } }
         }
-        for (display in WallpaperDisplay.values()) {
-            bitmapFor(display)?.let { bitmap -> grids[display]?.let { grid -> return bitmap to grid } }
+        for (key in WallpaperCopyKey.values()) {
+            bitmapFor(key)?.let { bitmap -> grids[key]?.let { grid -> return bitmap to grid } }
         }
         return null
     }
@@ -212,18 +246,18 @@ internal object SystemWallpaperCache {
         }
     }
 
-    /** The token [display]'s in-memory copy was decoded or read from, for the loader's freshness check. */
-    fun identityFor(display: WallpaperDisplay): String? = identities[display]
+    /** The token [key]'s in-memory copy was decoded or read from, for the loader's freshness check. */
+    fun identityFor(key: WallpaperCopyKey): String? = identities[key]
 
     fun listen(listener: () -> Unit) { listeners += listener }
     fun forget(listener: () -> Unit) { listeners -= listener }
 
-    fun changed(bitmap: Bitmap?, identity: String? = null, display: WallpaperDisplay? = null) {
-        if (display != null && bitmap != null) {
-            bitmaps[display] = bitmap
-            if (identity != null) identities[display] = identity else identities.remove(display)
-            tones[display] = meanLuma(bitmap)
-            grids[display] = lumaGrid(bitmap)
+    fun changed(bitmap: Bitmap?, identity: String? = null, key: WallpaperCopyKey? = null) {
+        if (key != null && bitmap != null) {
+            bitmaps[key] = bitmap
+            if (identity != null) identities[key] = identity else identities.remove(key)
+            tones[key] = meanLuma(bitmap)
+            grids[key] = lumaGrid(bitmap)
         } else if (bitmap == null) {
             // A clear (memory pressure) drops every screen's decoded copy, as the single shared copy
             // was dropped before the split.
@@ -260,14 +294,14 @@ internal object SystemWallpaperCopyStatus {
      * Recomputes the standing from the access, the cache and the copy kept on disk, so a cold start that has not
      * read yet still reports the file's copy as the one in use. Off the main thread: the disk copy may need decoding.
      */
-    fun update(context: Context, display: WallpaperDisplay? = null) {
+    fun update(context: Context, key: WallpaperCopyKey? = null) {
         stage = lastWallpaperReadStage
         if (!hasWallpaperAccess()) {
             state = WallpaperCopyState.NO_ACCESS
             return
         }
-        val bitmap = (if (display != null) SystemWallpaperCache.bitmapFor(display) else SystemWallpaperCache.anyBitmap())
-            ?: loadSystemWallpaperCopy(context, display)
+        val bitmap = (if (key != null) SystemWallpaperCache.bitmapFor(key) else SystemWallpaperCache.anyBitmap())
+            ?: loadSystemWallpaperCopy(context, key)
         if (bitmap != null && !bitmap.isRecycled) {
             state = WallpaperCopyState.ACTIVE
             width = bitmap.width
@@ -284,8 +318,9 @@ internal object SystemWallpaperCopyStatus {
  */
 internal fun wallpaperCopyKept(context: Context): Boolean =
     SystemWallpaperCache.anyBitmap() != null ||
-        systemWallpaperCopyFile(context, WallpaperDisplay.COVER).isFile ||
-        systemWallpaperCopyFile(context, WallpaperDisplay.INNER).isFile ||
+        systemWallpaperCopyFile(context, WallpaperCopyKey.COVER).isFile ||
+        systemWallpaperCopyFile(context, WallpaperCopyKey.INNER_PORTRAIT).isFile ||
+        systemWallpaperCopyFile(context, WallpaperCopyKey.INNER_LANDSCAPE).isFile ||
         legacySystemWallpaperCopyFile(context).isFile
 
 /**
@@ -296,15 +331,18 @@ internal fun wallpaperCopyKept(context: Context): Boolean =
 @Composable
 internal fun rememberWallpaperCopyInHand(): Boolean {
     SystemWallpaperCache.revision.intValue
-    val display = wallpaperDisplayFor(LocalConfiguration.current)
-    return SystemWallpaperCache.bitmapFor(display) != null
+    val key = wallpaperCopyKeyFor(LocalConfiguration.current)
+    return SystemWallpaperCache.bitmapFor(key) != null
 }
 
-/** The file one screen's copy is kept in, so a cold start has the picture before any binder call is made. */
-internal fun systemWallpaperCopyFile(context: Context, display: WallpaperDisplay) = File(context.filesDir,
-    when (display) {
-        WallpaperDisplay.COVER -> SYSTEM_WALLPAPER_COPY_COVER_FILE
-        WallpaperDisplay.INNER -> SYSTEM_WALLPAPER_COPY_INNER_FILE
+/** The file one copy key's picture is kept in, so a cold start has the picture before any binder call is made. */
+internal fun systemWallpaperCopyFile(context: Context, key: WallpaperCopyKey) = File(context.filesDir,
+    when (key) {
+        WallpaperCopyKey.COVER -> SYSTEM_WALLPAPER_COPY_COVER_FILE
+        // The upright posture keeps the inner file's name, so the copy already kept there stands as its
+        // own until its first read under the split replaces it.
+        WallpaperCopyKey.INNER_PORTRAIT -> SYSTEM_WALLPAPER_COPY_INNER_FILE
+        WallpaperCopyKey.INNER_LANDSCAPE -> SYSTEM_WALLPAPER_COPY_INNER_LANDSCAPE_FILE
     })
 
 /** The single file copies were kept in before they were split per screen; read as a stand-in until a screen's own read replaces it. */
@@ -316,9 +354,9 @@ private fun systemWallpaperCopyToken(file: File): String? {
     return "${file.lastModified()}-${file.length()}"
 }
 
-/** The file a read for [display] comes from: its own, or the pre-split single file while its own is not kept yet. */
-private fun systemWallpaperCopySource(context: Context, display: WallpaperDisplay): File? {
-    val own = systemWallpaperCopyFile(context, display)
+/** The file a read for [key] comes from: its own, or the pre-split single file while its own is not kept yet. */
+private fun systemWallpaperCopySource(context: Context, key: WallpaperCopyKey): File? {
+    val own = systemWallpaperCopyFile(context, key)
     if (own.isFile) return own
     return legacySystemWallpaperCopyFile(context).takeIf { it.isFile }
 }
@@ -328,9 +366,9 @@ private fun systemWallpaperCopySource(context: Context, display: WallpaperDispla
  * decoded. A decode that finishes after the file was replaced underneath it is handed back to its caller but not
  * installed as the shared copy. Null when no copy has been kept yet.
  */
-internal fun loadSystemWallpaperCopy(context: Context, display: WallpaperDisplay? = null): Bitmap? {
-    // No screen named: whichever copy is in memory is the answer, as before the split.
-    val wanted = display ?: return SystemWallpaperCache.anyBitmap()
+internal fun loadSystemWallpaperCopy(context: Context, key: WallpaperCopyKey? = null): Bitmap? {
+    // No key named: whichever copy is in memory is the answer, as before the split.
+    val wanted = key ?: return SystemWallpaperCache.anyBitmap()
     val source = systemWallpaperCopySource(context, wanted)
     val token = source?.let { systemWallpaperCopyToken(it) }
     SystemWallpaperCache.bitmapFor(wanted)?.let {
@@ -353,25 +391,27 @@ private val copyWriteLock = Any()
  * impossible read (no access, a live wallpaper) leaves what was there, so the background never goes blank because
  * a refresh failed. Off the main thread: [loadPhoneWallpaper] is a binder call and a decode.
  */
-internal fun refreshSystemWallpaperCopy(context: Context, display: WallpaperDisplay): Bitmap? = synchronized(copyWriteLock) {
-    // The inner screen's copy is asked for as the original picture the system keeps (see
-    // loadWallpaperOriginal in PhoneWallpaperCopy.kt): the inner screen's two postures share this one
-    // copy, so a framed read — the framing of whichever posture was live when it was taken — left the
-    // other posture cropping a crop, at about twice the system's own scale. The file names no screen,
-    // so the cover's copy is not asked for it: the cover has the one posture, and the framed read
-    // already frames it truly.
-    val bitmap = loadPhoneWallpaper(context, originalFile = display == WallpaperDisplay.INNER)?.asAndroidBitmap()
-        ?: return@synchronized SystemWallpaperCache.bitmapFor(display).also { SystemWallpaperCopyStatus.update(context, display) }
-    if (bitmap !== SystemWallpaperCache.bitmapFor(display)) {
-        storeSystemWallpaperCopy(context, bitmap, display)
-        SystemWallpaperCache.changed(bitmap, systemWallpaperCopyToken(systemWallpaperCopyFile(context, display)), display)
+internal fun refreshSystemWallpaperCopy(context: Context, key: WallpaperCopyKey): Bitmap? = synchronized(copyWriteLock) {
+    // An inner copy is asked for as the original picture the system keeps (see loadWallpaperOriginal
+    // in PhoneWallpaperCopy.kt): the original names no posture, so it serves both of the inner
+    // screen's. Where the system does not hand the file over — on the device, everywhere — the
+    // framed read stands in, and it is framed for the posture live at the read, which is the very
+    // posture this copy is filed under (see WallpaperCopyKey): the framing finally matches the
+    // filing, instead of the two postures sharing one read framed for whichever was live. The file
+    // names no screen either, so the cover's copy is not asked for it: the cover has the one
+    // posture, and the framed read already frames it truly.
+    val bitmap = loadPhoneWallpaper(context, originalFile = key != WallpaperCopyKey.COVER)?.asAndroidBitmap()
+        ?: return@synchronized SystemWallpaperCache.bitmapFor(key).also { SystemWallpaperCopyStatus.update(context, key) }
+    if (bitmap !== SystemWallpaperCache.bitmapFor(key)) {
+        storeSystemWallpaperCopy(context, bitmap, key)
+        SystemWallpaperCache.changed(bitmap, systemWallpaperCopyToken(systemWallpaperCopyFile(context, key)), key)
     }
-    bitmap.also { SystemWallpaperCopyStatus.update(context, display) }
+    bitmap.also { SystemWallpaperCopyStatus.update(context, key) }
 }
 
 /** Writes the copy beside its final name and moves it over, so a reader never meets a half-written file. */
-private fun storeSystemWallpaperCopy(context: Context, bitmap: Bitmap, display: WallpaperDisplay): Boolean {
-    val target = systemWallpaperCopyFile(context, display)
+private fun storeSystemWallpaperCopy(context: Context, bitmap: Bitmap, key: WallpaperCopyKey): Boolean {
+    val target = systemWallpaperCopyFile(context, key)
     val temporary = File(target.parentFile, "${target.name}.tmp")
     val written = runCatching {
         FileOutputStream(temporary).use { output ->
@@ -406,9 +446,9 @@ private fun storeSystemWallpaperCopy(context: Context, bitmap: Bitmap, display: 
 @Composable
 internal fun SystemWallpaperCopyKeeper() {
     val context = LocalContext.current.applicationContext
-    // The screen this Home is on: the read below is filed under it, because the manager hands back the live
-    // screen's wallpaper (see WallpaperDisplay).
-    val display = wallpaperDisplayFor(LocalConfiguration.current)
+    // The screen and posture this Home is in: the read below is filed under it, because the manager hands
+    // back the live screen's wallpaper, framed for the live posture (see WallpaperCopyKey).
+    val key = wallpaperCopyKeyFor(LocalConfiguration.current)
     val access = rememberWallpaperAccess()
     var version by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
@@ -420,29 +460,30 @@ internal fun SystemWallpaperCopyKeeper() {
         onDispose { if (manager != null) runCatching { manager.removeOnColorsChangedListener(listener) } }
     }
     androidx.lifecycle.compose.LifecycleResumeEffect(context) { version++; onPauseOrDispose { } }
-    var seenDisplay by remember { mutableStateOf<WallpaperDisplay?>(null) }
-    var displayChangedAt by remember { mutableStateOf(0L) }
-    LaunchedEffect(context, access, version, display) {
+    var seenKey by remember { mutableStateOf<WallpaperCopyKey?>(null) }
+    var keyChangedAt by remember { mutableStateOf(0L) }
+    LaunchedEffect(context, access, version, key) {
         // A read taken while a fold is still settling is handed the previous screen's framing by the
         // manager, then filed — and drawn, crossfaded — under the new screen: for a breath the new
         // screen wears a wrongly cropped picture before a settled read puts it right (found on device,
         // 2026-12-01). So a screen change lets the fold land before reading; the copy already in hand
         // for the new screen draws meanwhile, and a wallpaper change of its own still arrives through
-        // the colors listener, a moment later at worst.
-        if (seenDisplay != null && seenDisplay != display) displayChangedAt = android.os.SystemClock.elapsedRealtime()
-        seenDisplay = display
-        if (displayChangedAt > 0L) {
-            val sinceChange = android.os.SystemClock.elapsedRealtime() - displayChangedAt
+        // the colors listener, a moment later at worst. A turn between the inner screen's postures is
+        // the same hazard in miniature — the framed read is the posture's own — so it waits the fold
+        // out on the same terms.
+        if (seenKey != null && seenKey != key) keyChangedAt = android.os.SystemClock.elapsedRealtime()
+        seenKey = key
+        if (keyChangedAt > 0L) {
+            val sinceChange = android.os.SystemClock.elapsedRealtime() - keyChangedAt
             if (sinceChange < 700L) delay(700L - sinceChange)
         }
         // The refresh reports the standing itself; without access there is nothing to read, so report that instead.
-        if (access) withContext(Dispatchers.IO) { refreshSystemWallpaperCopy(context, display) }
-        else withContext(Dispatchers.IO) { SystemWallpaperCopyStatus.update(context, display) }
-        // Warm the other screen's copy from its file (Folio's own file, so no access is needed), so folding
-        // or unfolding draws it at once instead of fading through a decode.
+        if (access) withContext(Dispatchers.IO) { refreshSystemWallpaperCopy(context, key) }
+        else withContext(Dispatchers.IO) { SystemWallpaperCopyStatus.update(context, key) }
+        // Warm the other copies from their files (Folio's own files, so no access is needed), so folding,
+        // unfolding or turning draws them at once instead of fading through a decode.
         withContext(Dispatchers.IO) {
-            loadSystemWallpaperCopy(context,
-                if (display == WallpaperDisplay.COVER) WallpaperDisplay.INNER else WallpaperDisplay.COVER)
+            for (other in WallpaperCopyKey.values()) if (other != key) loadSystemWallpaperCopy(context, other)
         }
     }
 }

@@ -48,13 +48,13 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
     // The copy of Android's wallpaper is the only material: a copy arriving, or a wallpaper change replacing
     // it, fades in through the machinery below.
     val revision = SystemWallpaperCache.revision.intValue
-    // Each of the fold's screens draws its own copy of the wallpaper (see WallpaperDisplay).
-    val display = wallpaperDisplayFor(LocalConfiguration.current)
-    val initial = remember(revision, display) {
-        SystemWallpaperCache.bitmapFor(display)
+    // Each of the fold's screens draws its own copy of the wallpaper, the inner screen one per posture (see WallpaperCopyKey).
+    val key = wallpaperCopyKeyFor(LocalConfiguration.current)
+    val initial = remember(revision, key) {
+        SystemWallpaperCache.bitmapFor(key)
     }
-    val photo = produceState(initialValue = initial, key1 = context, key2 = revision, key3 = display) {
-        value = withContext(Dispatchers.IO) { loadSystemWallpaperCopy(context, display) }
+    val photo = produceState(initialValue = initial, key1 = context, key2 = revision, key3 = key) {
+        value = withContext(Dispatchers.IO) { loadSystemWallpaperCopy(context, key) }
     }.value
     // A new picture arriving after this one was first drawn fades in over the old one (iOS does the same when the wallpaper is set).
     // The first picture of a cold start, found while the screen is already up, just appears: nothing was there to fade from.
@@ -65,15 +65,15 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
     val reduceMotion = LocalReduceMotion.current
     val firstRevision = remember { revision }
     var settled by remember { mutableStateOf(photo) }
-    var settledDisplay by remember { mutableStateOf(display) }
-    var settledIdentity by remember { mutableStateOf(SystemWallpaperCache.identityFor(display)) }
-    val identity = SystemWallpaperCache.identityFor(display)
+    var settledKey by remember { mutableStateOf(key) }
+    var settledIdentity by remember { mutableStateOf(SystemWallpaperCache.identityFor(key)) }
+    val identity = SystemWallpaperCache.identityFor(key)
     // A picture still fading in when the next one arrives stays under it at the strength it had reached, so a second change continues
     // from what is on screen instead of dropping back to the last settled picture. Plain fields: the fade's own value redraws the layer.
     val layers = remember { BackgroundLayers<android.graphics.Bitmap>() }
     // Made anew for each picture, so the first frame of a change already has the new one at zero and never flashes it at full.
     val fade = remember(photo) {
-        val newContent = settledDisplay == display && settledIdentity != identity
+        val newContent = settledKey == key && settledIdentity != identity
         val fades = backgroundFades(revision != firstRevision, reduceMotion, newContent)
         layers.change(photo, fades)
         Animatable(if (fades) 0f else 1f).also { layers.fade = it }
@@ -81,7 +81,7 @@ internal fun DuneWallpaper(modifier: Modifier = Modifier) {
     LaunchedEffect(fade) {
         if (fade.value < 1f) fade.animateTo(1f, FolioMotion.spring(FolioMotion.Glide))
         settled = photo
-        settledDisplay = display
+        settledKey = key
         settledIdentity = identity
         layers.under.clear()
     }

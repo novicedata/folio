@@ -139,6 +139,24 @@ internal fun ExpandedWorkspace(
     val stride = motion.homeStride
     val initialHomeOrigin = with(density) { panelWidth.toPx() }
     val homePaneWidth = with(density) { (geometry.gridWidth + 16f).dp.toPx() }
+    // The gap past the spread's right-hand page is wider than the gap between the two pages
+    // (27.b.8.7.62): the pair keeps the struck spacing (the stride itself), while a page standing
+    // past the right-hand one parks further out by this much again, so at rest its first column
+    // stands off the window altogether instead of showing through the Side Bar's glass in its
+    // lane. The extra rides the pager's own position — a page travelling in covers it as it
+    // comes, a page travelling out gains it as it goes — so the pair's own spacing never
+    // changes, and nothing is faded, hidden or clipped to do it; the lane's treatment below
+    // only ever reads the place a page truly stands. Struck off the fit road's parking, the
+    // wider of the two: the parked pane's edge at 817.7, plus the 29.6 its first column stands
+    // inside it (the 16 dp margin and the icon centred in its 87.7 cell), puts the first icon
+    // at 847.3 against the window's 932 edge — 84.7 to clear it, and the rest is margin for
+    // the bars' own rounding of the window they report.
+    val outerGapPx = with(density) { 88.dp.toPx() }
+    fun parkingExtraPx(page: Int, physicalPosition: Float): Float {
+        if (railLaneWidth <= 0.dp) return 0f
+        val logical = physicalPosition - firstHome
+        return outerGapPx * (page - logical).coerceIn(0f, 1f)
+    }
     val stateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val visibleHomes by remember(nativePager, motion, firstHome, visibleHomePages, initialHomeOrigin, homePaneWidth) {
         derivedStateOf(structuralEqualityPolicy()) {
@@ -157,10 +175,10 @@ internal fun ExpandedWorkspace(
                 .filter { it in 0 until visibleHomePages }.distinct().sorted()
         }
     }
-    val place: Modifier.(Float) -> Modifier = { x ->
+    val place: Modifier.(Int, Float) -> Modifier = { page, x ->
         offset {
             val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
-            IntOffset((x - motion.offset(physicalPosition)).roundToInt(), 0)
+            IntOffset((x + parkingExtraPx(page, physicalPosition) - motion.offset(physicalPosition)).roundToInt(), 0)
         }
     }
     // A pane that has slid off to the left leaves its last stretch in the margin before the first grid column (the panes
@@ -173,12 +191,13 @@ internal fun ExpandedWorkspace(
     // bar's glass even at rest: it fades as it reaches the lane and, once the lane holds it, is moved out of reach.
     val lanePx = with(density) { railLaneWidth.toPx() }
     val laneStartPx = viewportWidth - lanePx
-    val clearOfMargin: Modifier.(Float) -> Modifier = { x ->
+    val clearOfMargin: Modifier.(Int, Float) -> Modifier = { page, x ->
         graphicsLayer {
             val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
             val scroll = motion.offset(physicalPosition)
-            val right = x - scroll + homePaneWidth
-            val left = x - scroll
+            val extra = parkingExtraPx(page, physicalPosition)
+            val right = x + extra - scroll + homePaneWidth
+            val left = x + extra - scroll
             val hidden = right <= marginPx
             val inLane = lanePx > 0f && left >= laneStartPx
             translationX = if (hidden) -2f * homePaneWidth else if (inLane) 2f * homePaneWidth else 0f
@@ -203,7 +222,7 @@ internal fun ExpandedWorkspace(
     Box(Modifier.fillMaxSize().clipToBounds().testTag("expanded-workspace")) {
         if (showDiscover) {
             key("discover-pane") {
-                Box(Modifier.place(-viewportWidth).fillMaxSize()) { leftPageContent(
+                Box(Modifier.place(-1, -viewportWidth).fillMaxSize()) { leftPageContent(
                     // No lane for the floating bar: the widget page's column centres on the whole screen,
                     // the same as the pager postures (step 13d), and starts where Home's apps start (13f).
                     0.dp, geometry.contentTop.dp, Modifier.fillMaxSize()) }
@@ -213,7 +232,7 @@ internal fun ExpandedWorkspace(
         if (showLeading) {
             key("expanded-leading-home") {
                 stateHolder.SaveableStateProvider("expanded-leading-home") {
-                    Box(Modifier.place(leadingX).clearOfMargin(leadingX).width((geometry.gridWidth + 16f).dp).fillMaxHeight()
+                    Box(Modifier.place(-1, leadingX).clearOfMargin(-1, leadingX).width((geometry.gridWidth + 16f).dp).fillMaxHeight()
                         .testTag("expanded-leading-home")) {
                         if (besideContent != null) besideContent(Modifier.fillMaxSize()) else HomePagePane(
                             -1, state, previewSlots, previewLeadingSlots, previewWidgetPlacements, appsById, geometry, contentHeight, bottomSpace,
@@ -230,7 +249,7 @@ internal fun ExpandedWorkspace(
         visibleHomes.forEach { page ->
             key("expanded-home-$page") {
                 stateHolder.SaveableStateProvider("expanded-home-$page") {
-                    Box(Modifier.place(initialHomeOrigin + page * stride).clearOfMargin(initialHomeOrigin + page * stride)
+                    Box(Modifier.place(page, initialHomeOrigin + page * stride).clearOfMargin(page, initialHomeOrigin + page * stride)
                         .width((geometry.gridWidth + 16f).dp).fillMaxHeight()) {
                         HomePagePane(
                             page, state, previewSlots, previewLeadingSlots, previewWidgetPlacements, appsById, geometry, contentHeight, bottomSpace,
