@@ -295,15 +295,20 @@ class ScreenCoverageTest {
             org.junit.Assert.assertEquals("$tag centre", centreDx, g.contentCenterDx, 0.01f)
             org.junit.Assert.assertEquals("$tag widget rides the pitch", 2f * pitch - 18f, g.widgetHeight, 0.01f)
             for (k in 0..5) {
-                val dy = g.contentTop + (k + 0.5f) * g.rowHeight - h / 2f
+                // The slots are the rows' icon centres: the tool struck the icons' middles, and the
+                // tile lays the icon at its slot's top edge, an icon's half below the slot's top.
+                val dy = g.contentTop + k * g.rowHeight + g.iconSize / 2f - h / 2f
                 org.junit.Assert.assertEquals("$tag slot $k", firstDy + k * pitch, dy, 0.1f)
             }
         }
         // The device never hands over the bare window: the box arrives padded by its bars and the bars
-        // come back as insets, at the person's label height. That smaller box's own fit holds only the
-        // four rows on the cover and the unfolded screen, so the coordinates must not ask the fit's
-        // capped / upright flags for leave to stand (27.b.8.7.50): judged on the whole window they
-        // fire, and every slot lands on its struck displacement from the window's centre.
+        // come back as insets, at the label height the caller actually builds — 20 dp, the 14 dp line
+        // and its 6 dp of air at the person's text size. At that height the smaller box's own fit
+        // still clears five rows on all three windows, so the capped / upright flags stand and the
+        // coordinates fire on the device's own road too, every slot's icon centre on its struck
+        // displacement from the window's centre. (27.b.8.7.50 struck the flags out of the asking on
+        // a 26 dp label that never occurs, and let the coordinates fire on pages whose row count
+        // was not the struck four; 27.b.8.7.51 strikes the asking back.)
         // (window w, window h, top inset, bottom inset, left inset, pitch, first row dy)
         val boxed = listOf(
             floatArrayOf(475f, 751f, 38f, 24f, 0f, 98.9f, -255.4f),
@@ -313,7 +318,7 @@ class ScreenCoverageTest {
             val w = row[0]; val h = row[1]; val top = row[2]; val bottom = row[3]; val left = row[4]
             val pitch = row[5]; val firstDy = row[6]
             val g = homeGeometry(w - left, h - top - bottom, LayoutPreset(), true,
-                statusHeight = if (fitsRegularHomeLayout(w, h)) 180f else 160f, labelHeight = 26f,
+                statusHeight = if (fitsRegularHomeLayout(w, h)) 180f else 160f, labelHeight = 20f,
                 widgetsFillRows = true, fillSpace = true, duoSpacing = true,
                 controlsSpace = homeControlsSpace(true, 0f),
                 topInset = top, bottomInset = bottom, leftInset = left)
@@ -321,7 +326,7 @@ class ScreenCoverageTest {
             org.junit.Assert.assertTrue("$tag coordinate mode", g.coordinateMode)
             org.junit.Assert.assertEquals("$tag pitch", pitch, g.rowHeight, 0.01f)
             for (k in 0..5) {
-                val dy = top + g.contentTop + (k + 0.5f) * g.rowHeight - h / 2f
+                val dy = top + g.contentTop + k * g.rowHeight + g.iconSize / 2f - h / 2f
                 org.junit.Assert.assertEquals("$tag slot $k", firstDy + k * pitch, dy, 0.1f)
             }
         }

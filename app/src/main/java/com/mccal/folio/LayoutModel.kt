@@ -49,8 +49,10 @@ const val DUO_CAPPED_ORIGIN_DROP_DP = 1f
  * The Duo's Home grid on one measured window, struck as centre-based coordinates (27.b.8.7.49): every
  * value is a displacement from the window's own centre, in dp, from the owner's own measured
  * coordinates (the measurement slots, restored in the centre-anchor survey §2 — those are the canon).
- * [firstRowDy] is the centre of the first row slot — the widget zone's top slot; the app rows follow
- * at [rowPitch] a slot, two slots under it. [centreDx] is where the grid's centre sits: the stacked
+ * [firstRowDy] is the centre of the first app row's icon — the tool strikes icon centres, not slot
+ * centres (the slot reading stood every icon half the pitch-minus-icon difference above its struck
+ * place, 27.b.8.7.51); the app rows follow at [rowPitch] a row from it. [centreDx] is where the
+ * grid's centre sits: the stacked
  * grid's own centre on the cover and the upright screen, the whole two-page spread's centre unfolded.
  */
 internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Float, val columnPitch: Float, val centreDx: Float)
@@ -768,15 +770,14 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // The coordinates hold only while the row's own contents — the icon and its label at the person's
     // text size — still fit inside the struck pitch; past that the fit takes the page back, so a larger
     // label tightens the rows instead of running them together.
-    // The capped and upright flags are no part of the asking (27.b.8.7.50): they are struck from the fit
-    // on the box the window's bars leave, and on the real cover and unfolded windows that box's fit holds
-    // only the four rows — the cover's bars take some 62 dp of its height, the unfolded's status bar some
-    // 24 of its own, and either loss drops fitRows to four and stands the flags down on exactly the
-    // windows the coordinates were struck for. The upright window's fit still cleared five rows, so it
-    // alone fired, and the other two kept the fitted page the coordinates were meant to replace. What
-    // qualifies a page is the measured window itself, judged whole, with the Duo spacing and the filling
-    // rows the struck slots presuppose — never a flag the fit derives from the shrunken box.
-    val coordinates = (if (duoSpacing && widgetsFillRows && fillSpace)
+    // The asking was widened in 27.b.8.7.50 (the flags struck out of it, the window and the filling
+    // rows left to qualify a page) and is struck back in 27.b.8.7.51: the widening stood on a 26 dp
+    // label the device never hands over — at the 20 the caller builds, the box's own fit still clears
+    // five rows on all three windows and the flags stand, so the coordinates fired all along — and
+    // without the flags' row count the coordinates also fired on pages whose rows were not the struck
+    // four, leaving those pages' top and bottom bands in disarray. The flags also carry the split
+    // defence: a page in two columns is never capped or upright, so the struck table never reaches it.
+    val coordinates = (if (duoSpacing && widgetsFillRows && (duoCapped || duoUpright))
         duoGridCoordinates(width + leftInset + rightInset, height + topInset + bottomInset) else null)
         ?.takeIf { rowBeforeFill <= it.rowPitch + 0.01f }
     val duoPitchMax = if (tallRegular) DUO_PORTRAIT_ROW_PITCH_MAX_DP else DUO_ROW_PITCH_MAX_DP
@@ -844,11 +845,14 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // controls' whole stack is tall enough to eat the entire balance and pin the page where it already sat.
     val duoContentTop = if (duoCapped) minOf((height - (pageHeight - gap) + bottomInset - topInset) / 2f + DUO_CAPPED_ORIGIN_DROP_DP, height - homeBottomSpace - (pageHeight - gap))
         else (height - (pageHeight - gap) - homeBottomSpace - realExtra) / 2f
-    // Centre-based placement: the page's top is the first row slot's top edge, struck from the screen's
-    // centre — the one translation the coordinates need, since they are read off the whole screen and
+    // Centre-based placement: the page's top is struck from the screen's centre so the first row's icon
+    // centre sits on firstRowDy — the tile lays its icon at the slot's top edge, so that edge stands
+    // the icon's own half above the struck centre (27.b.8.7.51; the pitch's half stood here before,
+    // reading the struck figure as the slot's centre, and every row stood that half-difference high).
+    // The one translation the coordinates need, since they are read off the whole screen and
     // contentTop is measured from the box's top (the bars sit outside the box, half their difference
     // moves the centre, the same translation the Duo balance above already makes).
-    val contentTop = if (coordinates != null) (height - topInset + bottomInset) / 2f + coordinates.firstRowDy - coordinates.rowPitch / 2f
+    val contentTop = if (coordinates != null) (height - topInset + bottomInset) / 2f + coordinates.firstRowDy - icon / 2f
         else if (p.pageTop && !((duoCapped || duoUpright) && duoSpacing)) 16f else if (duoSpacing && !splitColumns) duoContentTop.coerceAtLeast(16f)
         else ((height - pageHeight - homeBottomSpace) / 2f).coerceIn(16f, maxOf(72f, height * .18f))
     // Search reclaims the redundant bottom controls' space for all four dock apps.
