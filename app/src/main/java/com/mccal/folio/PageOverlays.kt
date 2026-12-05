@@ -308,7 +308,7 @@ internal fun HomeDialogs(
     // A short confirmation ("Layout backup saved.") is a notice in Home's island, which nothing has to dismiss; a problem,
     // or a long message the person has to read (what a restore did, which widgets to reconnect), keeps its dialog.
     launcherActivity.backups.successMessage?.takeIf { launcherActivity.backups.errorMessage == null && it.length <= shortConfirmation }?.let { message ->
-        LaunchedEffect(message) { IslandEvents.notice(launcherActivity, message); launcherActivity.backups.clearMessage() }
+        LaunchedEffect(message) { FolioNotice.show(launcherActivity, message); launcherActivity.backups.clearMessage() }
     }
     (launcherActivity.backups.errorMessage ?: launcherActivity.backups.successMessage)?.takeIf { it.length > shortConfirmation || launcherActivity.backups.errorMessage != null }?.let { message ->
         AlertDialog(onDismissRequest = launcherActivity.backups::clearMessage,

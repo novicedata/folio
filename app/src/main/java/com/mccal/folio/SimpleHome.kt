@@ -350,7 +350,7 @@ private fun SimpleHome(state: LauncherState, setup: SimpleSetup, model: Launcher
         hint = false
         // ACTION_DIAL only opens the dialer with the number filled in; the person presses call themselves.
         if (runCatching { context.startActivity(dialIntent(person.phone).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure)
-            IslandEvents.notice(context, context.getString(R.string.app_is_unavailable, person.name.ifBlank { person.phone }))
+            FolioNotice.show(context, context.getString(R.string.app_is_unavailable, person.name.ifBlank { person.phone }))
     }
     val callId by produceState<String?>(null, state.apps) {
         value = withContext(Dispatchers.IO) { runCatching { simpleRoleApps(context, state.apps).call }.getOrNull() }

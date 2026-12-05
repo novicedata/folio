@@ -249,8 +249,6 @@ internal fun VisualWidgetPicker(
     val widgetPanelLabel = stringResource(R.string.widget_panel_title)
     val suggestionsLabel = stringResource(R.string.suggestions)
     val bigClockLabel = stringResource(R.string.big_clock)
-    val musicWidgetLabel = stringResource(R.string.music)
-    val musicWidgetOpen = rememberGateOpen(FeatureGate.MUSIC_WIDGET)
     val photosLabel = stringResource(R.string.photos_widget)
     val photoWidgetOpen = rememberGateOpen(FeatureGate.PHOTO_WIDGET)
     val searchLabel = stringResource(R.string.search)
@@ -285,9 +283,8 @@ internal fun VisualWidgetPicker(
     } }
     val allBuiltins = listOf(Triple(CLOCK_WIDGET, clockLabel, Icons.Rounded.Schedule), Triple(DATE_WIDGET, dateLabel, Icons.Rounded.CalendarToday),
         Triple(UP_NEXT_WIDGET, upNextLabel, androidx.compose.material.icons.Icons.AutoMirrored.Rounded.EventNote), Triple(BIG_CLOCK_WIDGET, bigClockLabel, Icons.Rounded.LockClock), Triple(SUGGESTIONS_WIDGET, suggestionsLabel, androidx.compose.material.icons.Icons.Rounded.AutoAwesome),
-        Triple(MUSIC_WIDGET, musicWidgetLabel, Icons.Rounded.MusicNote), Triple(PHOTO_WIDGET, photosLabel, Icons.Rounded.PhotoLibrary), Triple(SEARCH_WIDGET, searchLabel, Icons.Rounded.Search),
+        Triple(PHOTO_WIDGET, photosLabel, Icons.Rounded.PhotoLibrary), Triple(SEARCH_WIDGET, searchLabel, Icons.Rounded.Search),
         Triple(INFO_WIDGET, widgetPanelLabel, Icons.Rounded.Widgets))
-        .filter { it.first != MUSIC_WIDGET || musicWidgetOpen }
         .filter { it.first != PHOTO_WIDGET || photoWidgetOpen }
         .filter { it.first != SEARCH_WIDGET || searchWidgetOpen }
     // Folio's own widgets are searchable like any app's, and shown with the Folio chip or while browsing.

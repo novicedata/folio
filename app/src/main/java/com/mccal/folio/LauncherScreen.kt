@@ -211,9 +211,9 @@ fun LauncherScreen(
         val pkg = deletingPackage
         deleting = null; deletingPackage = null
         when (deleteOutcome(result.resultCode, installResultOf(result.data), pkg == null || isInstalled(launcherActivity, pkg))) {
-            DeleteOutcome.DELETED -> IslandEvents.notice(launcherActivity, launcherActivity.getString(R.string.app_deleted, label))
+            DeleteOutcome.DELETED -> FolioNotice.show(launcherActivity, launcherActivity.getString(R.string.app_deleted, label))
             DeleteOutcome.CANCELED -> Unit
-            DeleteOutcome.FAILED -> IslandEvents.notice(launcherActivity, launcherActivity.getString(R.string.app_not_deleted, label))
+            DeleteOutcome.FAILED -> FolioNotice.show(launcherActivity, launcherActivity.getString(R.string.app_not_deleted, label))
         }
     }
     val deleteApp: (AppEntry) -> Unit = { app ->
@@ -221,7 +221,7 @@ fun LauncherScreen(
         deletingPackage = app.packageName
         runCatching { uninstall.launch(uninstallIntent(app.packageName)) }.onFailure {
             deleting = null; deletingPackage = null
-            IslandEvents.notice(launcherActivity, launcherActivity.getString(R.string.app_not_deleted, app.label))
+            FolioNotice.show(launcherActivity, launcherActivity.getString(R.string.app_not_deleted, app.label))
         }
     }
     // A kept copy of Android's wallpaper is Home's background in either mode (SystemWallpaperCopy.kt): while one
@@ -250,8 +250,8 @@ fun LauncherScreen(
                 pulled = marketSession.turnOffPulled()
             }
         }
-        interrupted?.let { IslandEvents.notice(recoveryContext, recoveryContext.getString(R.string.market_install_put_back, it.name)) }
-        pulled.forEach { IslandEvents.notice(recoveryContext, recoveryContext.getString(R.string.text_1_s_was_pulled_so_it_s_off, it.name)) }
+        interrupted?.let { FolioNotice.show(recoveryContext, recoveryContext.getString(R.string.market_install_put_back, it.name)) }
+        pulled.forEach { FolioNotice.show(recoveryContext, recoveryContext.getString(R.string.text_1_s_was_pulled_so_it_s_off, it.name)) }
     }
     // Keyd's source, offered once to anyone with the Market open. Apart from recovery above so Home never waits on the network.
     LaunchedEffect(marketSession) {
@@ -1096,11 +1096,7 @@ fun LauncherScreen(
         var homeBoxTop by remember { mutableFloatStateOf(0f) }
         val hinge = LocalHinge.current
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { homeBoxTop = it.positionInWindow().y }
-            .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime).union(rememberHiddenCameraInsets())
-            // Short windows run the rail the full height, so keep the upright island's strip clear there. Regular-size
-            // windows (unfolded portrait) keep Home centered: the island sits below the status and beside the dock bar.
-            .union(rememberSideIslandInsets(state.island && androidx.compose.ui.platform.LocalConfiguration.current.let {
-                !it.fitsRegularHomeLayout() })))) {
+            .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime).union(rememberHiddenCameraInsets()))) {
             // Tier C: a tiny cover screen gets the focused Home instead of a full page shrunk past tappable sizes.
             // Settings still opens over the regular screen below.
             if (isMicroWindow(maxWidth.value, maxHeight.value) && sheet.isEmpty()) {
@@ -1285,7 +1281,7 @@ fun LauncherScreen(
                 if (wide && FirstUseHints.pending(launcherActivity, FirstUseHint.UNFOLD)) {
                     kotlinx.coroutines.delay(2_500)
                     // The island holds one notice, so the unfold hint waits out the hold hint instead of replacing it.
-                    if (FirstUseHints.pending(launcherActivity, FirstUseHint.HOLD)) kotlinx.coroutines.delay(IslandEvents.NOTICE_SHOW_MS + 1_000)
+                    if (FirstUseHints.pending(launcherActivity, FirstUseHint.HOLD)) kotlinx.coroutines.delay(FolioNotice.NOTICE_SHOW_MS + 1_000)
                     FirstUseHints.show(launcherActivity, FirstUseHint.UNFOLD)
                 }
             }
@@ -1352,12 +1348,7 @@ fun LauncherScreen(
                 focus = state.focusModes.firstOrNull { it.id == state.activeFocus },
                 // A tap opens Control Center (not while Home is being edited or an icon is dragged).
                 onOpen = if (homeEdit.active || drag.active) null else ({ launcherActivity.openSystemShade(ShadePanel.QUICK_SETTINGS) }),
-                openLabel = stringResource(R.string.control_center),
-                // Live activities grow the rail under the status; the dock below moves with the measured height.
-                island = if (state.island && state.railActivities) ({
-                    RailLiveActivity(IslandListenerService.activity.collectAsStateWithLifecycle().value
-                        ?.takeUnless { it is IslandActivity.Call && "CALL" in state.islandEventsOff }, preset.dockWidth.dp)
-                }) else null)
+                openLabel = stringResource(R.string.control_center))
         DragGhostOverlay(drag = drag, appsById = appsById, state = state, widgets = widgets, swappedApps = swappedApps,
             launcherActivity = launcherActivity, pager = pager, homePages = homePages, edge = edge, blockedDock = blockedDock,
             target = target, expandedWorkspace = expandedWorkspace, caseFitInset = caseFitInset)

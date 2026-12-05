@@ -11,9 +11,8 @@ class ExperienceProfileTest {
         assertEquals(LauncherState(), LauncherState().withProfile(ExperienceProfile.FOLIO))
     }
 
-    @Test fun `Android style turns off the island and Folio's panels and sends a swipe down to the shade`() {
+    @Test fun `Android style turns off Folio's panels and sends a swipe down to the shade`() {
         val android = LauncherState().withProfile(ExperienceProfile.ANDROID_STYLE)
-        assertEquals(false, android.island)
         assertEquals(false, android.folioPanels)
         assertEquals("NOTIFICATIONS", android.swipeDownHome)
         assertEquals(ExperienceProfile.ANDROID_STYLE, android.profile())
@@ -22,11 +21,11 @@ class ExperienceProfileTest {
     @Test fun `choosing a profile leaves every other setting alone`() {
         val mine = LauncherState(haptics = false, minPages = 3, searchEngine = "DUCKDUCKGO")
         val after = mine.withProfile(ExperienceProfile.ANDROID_STYLE)
-        assertEquals(mine.copy(island = false, folioPanels = false, swipeDownHome = "NOTIFICATIONS"), after)
+        assertEquals(mine.copy(folioPanels = false, swipeDownHome = "NOTIFICATIONS"), after)
     }
 
     @Test fun `any other mix is Custom, and Custom is never applied`() {
-        val mixed = LauncherState(island = false)
+        val mixed = LauncherState(folioPanels = false)
         assertEquals(ExperienceProfile.CUSTOM, mixed.profile())
         assertEquals(mixed, mixed.withProfile(ExperienceProfile.CUSTOM))
     }

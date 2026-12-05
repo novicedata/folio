@@ -172,9 +172,7 @@ internal data class TintOptions(
     val notifications: Boolean = false,
     val media: Boolean = true,
     val notificationAppRow: Boolean = true,
-    val mediaIsland: Boolean = true,
     val appMenu: Boolean = true,
-    val islandNotifications: Boolean = true,
 )
 internal val LocalTintOptions = androidx.compose.runtime.staticCompositionLocalOf { TintOptions() }
 
@@ -186,9 +184,7 @@ internal fun tintOptionsFor(state: LauncherState, wide: Boolean): TintOptions {
         notifications = paletteOn,
         media = FeatureScopes.on(state.featureScopes, "tintMedia", state.tintMedia, screen) && TweakOptions.on(state.tweakOptions, "tintMedia", "card"),
         notificationAppRow = FeatureScopes.on(state.featureScopes, "notificationAppRow", state.notificationAppRow, screen),
-        mediaIsland = FeatureScopes.on(state.featureScopes, "tintMedia", state.tintMedia, screen) && TweakOptions.on(state.tweakOptions, "tintMedia", "island"),
         appMenu = paletteOn && TweakOptions.on(state.tweakOptions, "tintNotifications", "appMenu"),
-        islandNotifications = paletteOn && TweakOptions.on(state.tweakOptions, "tintNotifications", "island"),
     )
 }
 

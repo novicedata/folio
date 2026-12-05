@@ -25,7 +25,7 @@ enum class FolioTrigger(@androidx.annotation.StringRes val label: Int, val gestu
 }
 
 enum class FolioAction(@androidx.annotation.StringRes val label: Int) {
-    NONE(R.string.nothing), SPOTLIGHT(R.string.spotlight), NOTIFICATIONS(R.string.notification_center), CONTROL_CENTER(R.string.control_center),
+    NONE(R.string.nothing), SPOTLIGHT(R.string.spotlight), CONTROL_CENTER(R.string.control_center),
     LOCK(R.string.lock_screen), SCREENSHOT(R.string.screenshot), TORCH(R.string.flashlight), DND_ON(R.string.do_not_disturb_on), DND_OFF(R.string.do_not_disturb_off),
     FOCUS_SLEEP(R.string.sleep_focus_on_off), FOCUS_WORK(R.string.work_focus_on_off), FOCUS_PERSONAL(R.string.personal_focus_on_off), FOCUS_OFF(R.string.turn_off_focus),
 }
@@ -61,7 +61,6 @@ internal object FolioActions {
         when (action) {
             FolioAction.NONE -> Unit
             FolioAction.SPOTLIGHT -> showOnHome(context, ShadePanel.SEARCH)
-            FolioAction.NOTIFICATIONS -> showOnHome(context, ShadePanel.NOTIFICATIONS)
             FolioAction.CONTROL_CENTER -> showOnHome(context, ShadePanel.QUICK_SETTINGS)
             FolioAction.LOCK -> return SystemShadeAccessibilityService.global(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
             FolioAction.SCREENSHOT -> return SystemShadeAccessibilityService.global(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)

@@ -103,7 +103,7 @@ internal class SettingsScroll(private var page: CustomizationPage, offset: Int) 
     }
 }
 
-internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS, GESTURES, FOLD, BACKUP, HELP, SIDE_KEY, LOCK, CREDITS, TWEAKS, TWEAK, MARKET, ADVANCED, NOTIFICATIONS, SEARCH, TODAY, ISLAND, PERMISSIONS, FOCUS, FOCUS_MODE, THEMES, COMING_SOON, TWEAK_LIBRARY, SOFTWARE_UPDATE, LIBRARY_TWEAK, ISLAND_APPS, ISLAND_ADVANCED, SUPPORTER, SUPPORTERS, GENERAL, SUPPORT, FOLD_TWEAK, ACCESSIBILITY, SYSTEM_BRIDGE, WHAT_TO_TEST, DEVELOPER, SCREENSHOT_SWAP, STORAGE, ICON_ACTIONS, TIPS;
+internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS, GESTURES, FOLD, BACKUP, HELP, SIDE_KEY, CREDITS, TWEAKS, TWEAK, MARKET, ADVANCED, NOTIFICATIONS, SEARCH, TODAY, PERMISSIONS, FOCUS, FOCUS_MODE, THEMES, COMING_SOON, TWEAK_LIBRARY, SOFTWARE_UPDATE, LIBRARY_TWEAK, SUPPORTER, SUPPORTERS, GENERAL, SUPPORT, FOLD_TWEAK, ACCESSIBILITY, SYSTEM_BRIDGE, WHAT_TO_TEST, DEVELOPER, SCREENSHOT_SWAP, STORAGE, ICON_ACTIONS, TIPS;
 
     /** The page Back returns to: the nav bar button and the system Back gesture both use it. */
     val parent: CustomizationPage get() = when (this) {
@@ -111,7 +111,6 @@ internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS
         LIBRARY_TWEAK -> TWEAK_LIBRARY // a tweak opened from the Tweak Library goes back there
         FOLD_TWEAK -> FOLD // Duet opened from Fold & Displays goes back there
         FOCUS_MODE -> FOCUS
-        ISLAND_APPS, ISLAND_ADVANCED -> ISLAND
         // The pages you open once live under General, as iOS keeps them under General › About.
         SOFTWARE_UPDATE, ADVANCED, BACKUP, HELP, COMING_SOON, CREDITS, STORAGE, PERMISSIONS, SUPPORT, TIPS -> GENERAL
         SUPPORTER, SUPPORTERS -> SUPPORT
@@ -141,7 +140,6 @@ internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS
         STORAGE -> R.string.storage
         HELP -> R.string.help
         SIDE_KEY -> R.string.side_key
-        LOCK -> R.string.lock_cover
         CREDITS -> R.string.credits
         SUPPORTERS -> R.string.supporters
         TWEAKS -> R.string.tweaks
@@ -156,9 +154,6 @@ internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS
         NOTIFICATIONS -> R.string.notifications_control_center
         SEARCH -> R.string.search_app_library
         TODAY -> R.string.today_view
-        ISLAND -> R.string.dynamic_island
-        ISLAND_APPS -> R.string.other_notifications
-        ISLAND_ADVANCED -> R.string.island_advanced
         PERMISSIONS -> R.string.privacy_permissions
         COMING_SOON -> R.string.roadmap
         TWEAK_LIBRARY -> R.string.tweak_library
@@ -273,8 +268,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     SheetGroupLabel(stringResource(R.string.settings_group_extensions))
                     // The Market sits inside Tweaks, where tweaks come from (McCal, 28 Sep 2026).
                     SheetGroup {
-                        TweakRow(Icons.Rounded.Circle, FolioColors.Value.SecondaryBackground, stringResource(R.string.dynamic_island), "customization-island", selected = pick(CustomizationPage.ISLAND), chevron = !sidebar) { onPage(CustomizationPage.ISLAND) }
-                        MenuDivider()
                         TweakRow(Icons.Rounded.Notifications, FolioColors.Value.RedLight, stringResource(R.string.notifications_control_center), "customization-notifications", selected = pick(CustomizationPage.NOTIFICATIONS), chevron = !sidebar) { onPage(CustomizationPage.NOTIFICATIONS) }
                         MenuDivider()
                         TweakRow(Icons.Rounded.DarkMode, FolioColors.Value.Indigo, stringResource(R.string.focus), "customization-focus",
@@ -283,9 +276,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         TweakRow(Icons.Rounded.Devices, FolioColors.Value.Pink, stringResource(R.string.fold_displays), "customization-fold", selected = pick(CustomizationPage.FOLD), chevron = !sidebar) { onPage(CustomizationPage.FOLD) }
                         MenuDivider()
                         TweakRow(Icons.Rounded.TouchApp, FolioColors.Value.Orange, stringResource(R.string.side_key), "customization-side-key", selected = pick(CustomizationPage.SIDE_KEY), chevron = !sidebar) { onPage(CustomizationPage.SIDE_KEY) }
-                        MenuDivider()
-                        TweakRow(Icons.Rounded.Lock, FolioColors.Value.Green, stringResource(R.string.lock_cover), "customization-lock",
-                            if (state.lockCover) stringResource(R.string.on) else stringResource(R.string.off), selected = pick(CustomizationPage.LOCK), chevron = !sidebar) { onPage(CustomizationPage.LOCK) }
                         MenuDivider()
                         TweakRow(Icons.Rounded.AutoAwesome, FolioColors.Value.Purple, stringResource(R.string.tweaks), "customization-tweaks",
                             pluralStringResource(R.plurals.count_installed, state.installedTweaks.size, state.installedTweaks.size), selected = pick(CustomizationPage.TWEAKS), chevron = !sidebar) { onPage(CustomizationPage.TWEAKS) }
@@ -454,19 +444,13 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                                 CardNote(stringResource(R.string.pull_target_note))
                             }
                         }
-                        SettingsSwitch(stringResource(R.string.big_clock_in_notification_center), state.notificationClock, model::setNotificationClock, "notification-clock-switch")
-                        SettingsSwitch(stringResource(R.string.stack_notifications_by_app), state.groupNotifications, model::setGroupNotifications, "notification-group-switch")
-                        IosMenuRow(stringResource(R.string.nc_layout_title), NcLayout.entries.map { it to stringResource(it.label) }, state.ncLayout, model::setNcLayout, tag = "nc-layout")
-                        CardNote(stringResource(R.string.nc_layout_note))
-                        SettingsSwitch(stringResource(R.string.notification_sections), state.notificationSections, model::setNotificationSections, "notification-sections-switch")
-                        if (state.notificationSections) CardNote(stringResource(R.string.notification_sections_note))
                         if (!ccV2) {
                         IosMenuRow(stringResource(R.string.control_center_size), PanelSize.entries.map { it to stringResource(it.label) }, state.ccSize, model::setCcSize, tag = "cc-size")
                         CcSizeNote()
                         IosMenuRow(stringResource(R.string.control_center_look), CcLook.entries.map { it to stringResource(it.label) }, state.ccLook, model::setCcLook, tag = "cc-look")
                         CardNote(stringResource(R.string.cc_look_note))
                         // Side by side puts Control Center on the right itself, and a card sits under its own corner, so only Full screen can centre it.
-                        if (state.ncLayout == NcLayout.FULL_SCREEN) CcSideChoice(state, model)
+                        CcSideChoice(state, model)
                         CardNote(stringResource(R.string.tip_tap_at_the_top_of_control_center_to))
                         CardNote(stringResource(R.string.to_restyle_samsungs_own_pull_down_colors))
                         }
@@ -560,7 +544,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         CardNote(stringResource(R.string.when_off_the_search_button_opens_spotlig))
                     }
                 }
-                CustomizationPage.STATUS, CustomizationPage.ISLAND -> {
+                CustomizationPage.STATUS -> {
                     if (page == CustomizationPage.STATUS && !split) MiniHomePreview(state, 210.dp)
                     val st = state.statusStyle
                     if (page == CustomizationPage.STATUS) AppIconCard(state, model, onChanged = { model.refresh() })
@@ -646,95 +630,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         }
                         CardNote(stringResource(R.string.glass_lab_note))
                     }
-                    if (page == CustomizationPage.ISLAND) {
-                        // Why the island is or is not showing over other apps, with the fix when there is one.
-                        val statusContext = androidx.compose.ui.platform.LocalContext.current
-                        IslandStatusCard(state) { reason ->
-                            fun open(action: String) { runCatching { statusContext.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-                            when (reason) {
-                                IslandReason.DO_NOT_DISTURB -> open(android.provider.Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)
-                                IslandReason.ANDROID_POPUP -> model.setMessagesAvoidDouble(false)
-                                IslandReason.GESTURES_SERVICE_OFF -> onShadeSetup()
-                                IslandReason.NOTIFICATION_ACCESS_OFF -> open(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                                else -> Unit
-                            }
-                        }
-                    }
-                    if (page == CustomizationPage.ISLAND) SettingsCard(stringResource(R.string.island)) {
-                        val islandContext = androidx.compose.ui.platform.LocalContext.current
-                        SettingsSwitch(stringResource(R.string.music_and_live_progress), state.island, { on ->
-                            model.setIsland(on)
-                            if (on && !IslandListenerService.hasAccess(islandContext))
-                                runCatching { islandContext.startActivity(IslandListenerService.accessSettingsIntent(islandContext)) }
-                        }, "island-switch")
-                        if (state.island && state.verticalStatus) SettingsSwitch(stringResource(R.string.live_activities_under_the_status_bar), state.railActivities, model::setRailActivities, "rail-activities-switch")
-                        if (state.island && !IslandListenerService.hasAccess(islandContext)) CardAction(stringResource(R.string.allow_notification_access), onClick = {
-                            runCatching { islandContext.startActivity(IslandListenerService.accessSettingsIntent(islandContext)) }
-                        })
-                        if (state.island) {
-                            // Adjust island: a handle to make it wider, arrows to nudge it, Fit to camera and Reset, on a dimmed screen (IslandAdjust.kt).
-                            var adjusting by remember { mutableStateOf(false) }
-                            if (remember { FeatureGate.ISLAND_ADJUST.isOpen(islandContext) }) {
-                                CardAction(stringResource(R.string.island_adjust), onClick = { adjusting = true })
-                                CardNote(stringResource(R.string.island_adjust_note))
-                                if (adjusting) IslandAdjustDialog(onDone = { adjusting = false })
-                            }
-                            // Advanced island: color, corner radius, animation speed, haptics and gestures, on their own page (IslandAdvanced.kt).
-                            // Gated apart from Adjust island (FeatureGate.ISLAND_ADVANCED, opens in 0.7.0).
-                            if (remember { FeatureGate.ISLAND_ADVANCED.isOpen(islandContext) }) {
-                                CardAction(stringResource(R.string.island_advanced), onClick = { onPage(CustomizationPage.ISLAND_ADVANCED) })
-                                CardNote(stringResource(R.string.island_advanced_note))
-                            }
-                            CardAction(stringResource(R.string.put_the_island_back_at_the_camera), onClick = { IslandPosition.reset(islandContext); IslandSize.reset(islandContext); IslandNudge.reset(islandContext) })
-                            CardNote(stringResource(R.string.long_press_and_drag_the_island_to_move_i))
-                        }
-                    }
-                    if (page == CustomizationPage.ISLAND) SettingsCard(stringResource(R.string.brief_pop_ups)) {
-                        val islandContext = androidx.compose.ui.platform.LocalContext.current
-                        if (state.island) {
-                            listOf("CHARGING" to stringResource(R.string.charging), "SILENT" to stringResource(R.string.silent_mode), "FOCUS" to stringResource(R.string.do_not_disturb), "BLUETOOTH" to stringResource(R.string.headphones_speakers), "MESSAGE" to stringResource(R.string.new_messages_with_quick_reply), "CALL" to stringResource(R.string.calls_answer_decline_end)).forEach { (kind, label) ->
-                                SettingsSwitch(label, kind !in state.islandEventsOff, { model.setIslandEvent(kind, it) }, "island-event-${kind.lowercase()}")
-                            }
-                            if ("MESSAGE" !in state.islandEventsOff) MessageBannerSettings(state.messagesAvoidDouble, model::setMessagesAvoidDouble)
-                            IslandAlertSettings(state.islandAlerts, state.islandAlertAppsOff, model::setIslandAlerts) { onPage(CustomizationPage.ISLAND_APPS) }
-                            val islandStyle = remember { IslandStyle.load(islandContext) }
-                            var notifRolling by remember { mutableStateOf(islandStyle.notificationRolling) }
-                            SettingsSwitch(stringResource(R.string.island_notif_rolling), notifRolling, { on ->
-                                notifRolling = on
-                                IslandStyle.saveNotificationRolling(islandContext, on)
-                            }, "island-notif-rolling-main-switch")
-                            CardNote(stringResource(R.string.island_notif_rolling_detail))
-                        } else {
-                            SettingsSwitch(stringResource(R.string.headphones_speakers), "BLUETOOTH" !in state.islandEventsOff, { model.setIslandEvent("BLUETOOTH", it) }, "island-event-bluetooth")
-                            if (state.messagesAvoidDouble) {
-                                // Apps that were switched to the island show no pop-up at all while the island is off.
-                                CardNote(stringResource(R.string.message_pop_ups_come_from_the_island_whi))
-                                MessageChannelList()
-                            }
-                        }
-                        CardNote(stringResource(R.string.reads_only_music_calls_timers_navigation))
-                    }
-                    // AirPods battery from the AirPods' own broadcast, no root: beside the Headphones & speakers switch it adds to (AirPodsBleCard.kt).
-                    if (page == CustomizationPage.ISLAND && rememberGateOpen(FeatureGate.AIRPODS_BLE)) AirPodsBleSettingsCard()
-                    if (page == CustomizationPage.ISLAND) SettingsCard(stringResource(R.string.in_every_app)) {
-                        SettingsSwitch(stringResource(R.string.dynamic_island), state.islandEverywhere, { on ->
-                            model.setIslandEverywhere(on); if (on && !SystemShadeAccessibilityService.isConnected()) onShadeSetup()
-                        }, "island-everywhere-switch")
-                        if (state.islandEverywhere) {
-                            // A pill over a full-screen film or game is in the way, so it steps aside by default.
-                            SettingsSwitch(stringResource(R.string.hide_in_full_screen), state.islandHideFullScreen, model::setIslandHideFullScreen, "island-hide-full-screen-switch")
-                            SettingsSwitch(stringResource(R.string.hide_in_landscape), state.islandHideLandscape, model::setIslandHideLandscape, "island-hide-landscape-switch")
-                            if (state.islandHideLandscape) {
-                                SettingsSwitch(stringResource(R.string.also_on_the_unfolded_screen), state.islandHideLandscapeInner, model::setIslandHideLandscapeInner, "island-hide-landscape-inner-switch")
-                                CardNote(stringResource(R.string.the_unfolded_screen_is_always_wider_than_tall))
-                            }
-                            CardNote(stringResource(R.string.the_island_comes_back_as_soon_as_the_app))
-                        }
-                        SettingsSwitch(stringResource(R.string.dock_handle_on_the_rail_edge), state.dockEverywhere, { on ->
-                            model.setDockEverywhere(on); if (on && !SystemShadeAccessibilityService.isConnected()) onShadeSetup()
-                        }, "dock-everywhere-switch")
-                        CardNote(stringResource(R.string.uses_folios_accessibility_service_the_sa))
-                    }
                 }
                 CustomizationPage.FOLD -> {
                     // What Folio has learned about how fast you fold (it adapts the animation to this).
@@ -755,51 +650,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         IosNavRow("Duet", if (duetOn) stringResource(state.duet.look.name) else stringResource(R.string.off), // english-only
                             { tweakId = DUET_ID; onPage(CustomizationPage.FOLD_TWEAK) }, "fold-duet")
                         CardNote(stringResource(R.string.duet_moved_note))
-                    }
-                    val standByMoreOpen = rememberGateOpen(FeatureGate.STANDBY_CHARGING)
-                    // Only the ways this phone can use: half-open and tent need a hinge.
-                    val standByOffered = remember(standByMoreOpen) { standByWaysOffered(hasHinge(sheetContext), standByMoreOpen) }
-                    if (standByOffered.isNotEmpty()) SettingsCard(stringResource(R.string.standby)) {
-                        if (StandByWay.HALF_OPEN in standByOffered)
-                            SettingsSwitch(stringResource(R.string.standby_half_open_like_a_laptop), state.standBy, model::setStandBy, "standby-switch")
-                        if (StandByWay.CHARGING in standByOffered)
-                            SettingsSwitch(stringResource(R.string.standby_while_charging_on_its_side), state.standByCharging, model::setStandByCharging, "standby-charging-switch")
-                        if (StandByWay.TENT in standByOffered)
-                            SettingsSwitch(stringResource(R.string.standby_standing_as_a_tent), state.standByTent, model::setStandByTent, "standby-tent-switch")
-                        val standBy2Gate = rememberGateOpen(FeatureGate.STANDBY_2)
-                        if (standBy2Gate) {
-                            val standBy2On = STANDBY2_ID in state.installedTweaks && state.standBy2
-                            IosNavRow(stringResource(R.string.standby2_customize),
-                                if (standBy2On) stringResource(R.string.on) else stringResource(R.string.off),
-                                { tweakId = STANDBY2_ID; onPage(CustomizationPage.FOLD_TWEAK) }, "fold-standby2")
-                        }
-                        CardNote(stringResource(R.string.big_clock_date_next_alarm_battery_and_mu))
-                        if (StandByWay.TENT in standByOffered) CardNote(stringResource(R.string.standby_ways_note))
-                    }
-                    // What StandBy is waiting for, live, so a phone that never shows it can say why.
-                    if (standByOffered.isNotEmpty()) {
-                        val standByConfig = resolveStandByConfig(state, rememberGateOpen(FeatureGate.STANDBY_2),
-                            onCover = !androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout())
-                        val checkActivity = sheetContext.asActivity()
-                        if (checkActivity != null) StandByReadinessCard(checkActivity, StandByWays(
-                            halfOpen = StandByWay.HALF_OPEN in standByOffered && state.standBy,
-                            charging = StandByWay.CHARGING in standByOffered && state.standByCharging,
-                            tent = StandByWay.TENT in standByOffered && state.standByTent,
-                            offCharger = standByConfig.activePackage && standByConfig.offCharger))
-                    }
-                    // StandBy over the lock screen is Android's screen saver set to Folio StandBy: Folio can't choose
-                    // it, so the row says whether it's chosen and the setup alert says where to choose it.
-                    if (standByMoreOpen) {
-                        val saverChosen = rememberFolioScreenSaverChosen()
-                        var saverSetup by remember { mutableStateOf(false) }
-                        SettingsCard(stringResource(R.string.standby_on_the_lock_screen)) {
-                            IosNavRow(stringResource(R.string.screen_saver),
-                                stringResource(if (saverChosen) R.string.standby_screen_saver_name else R.string.not_set_up),
-                                { if (saverChosen) openScreenSaverSettings(sheetContext) else saverSetup = true }, "standby-screen-saver")
-                            CardNote(stringResource(if (saverChosen) R.string.standby_screen_saver_on_note else R.string.standby_screen_saver_off_note))
-                        }
-                        if (saverSetup) StandByScreenSaverAlert(onOpen = { saverSetup = false; openScreenSaverSettings(sheetContext) },
-                            onCancel = { saverSetup = false })
                     }
                     SettingsCard(stringResource(R.string.closing_from_home)) {
                         SettingsSwitch(stringResource(R.string.stay_awake_on_the_cover_screen), state.stayAwakeOnFold, model::setStayAwakeOnFold, "fold-awake-switch")
@@ -869,12 +719,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                 }
                 CustomizationPage.SIDE_KEY -> SideKeyPage()
-                CustomizationPage.LOCK -> {
-                    SettingsCard(stringResource(R.string.lock_cover)) {
-                        SettingsSwitch(stringResource(R.string.show_after_unlocking), state.lockCover, model::setLockCover, "lock-cover-switch")
-                        CardNote(stringResource(R.string.android_doesn_t_let_apps_replace_the_rea))
-                    }
-                }
                 CustomizationPage.CREDITS -> CreditsPage()
                 CustomizationPage.STORAGE -> StoragePage()
                 CustomizationPage.SUPPORTERS -> SupportersPage()
@@ -942,8 +786,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                     CardNote(stringResource(R.string.folio_is_free_and_always_will_be_if_it_m), Modifier.padding(horizontal = FolioSpace.LARGE.dp))
                 }
-                CustomizationPage.ISLAND_ADVANCED -> IslandAdvancedPage()
-                CustomizationPage.ISLAND_APPS -> IslandAlertApps(state.islandAlertAppsOff, state.messagesAvoidDouble, model::setIslandAlertApp)
                 CustomizationPage.HELP -> {
                     // Getting help lives here rather than as more rows in the main list (fewer choices there).
                     val helpContext = androidx.compose.ui.platform.LocalContext.current
@@ -1325,7 +1167,6 @@ private fun LauncherHelp(
         MenuDivider()
         HelpTip(Icons.Rounded.SwipeDown, FolioColors.Value.RedLight, stringResource(R.string.notifications_control_center), stringResource(R.string.pull_down_from_the_top_left_or_top_right))
         MenuDivider()
-        HelpTip(Icons.Rounded.Circle, FolioColors.Value.SecondaryBackground, stringResource(R.string.dynamic_island), stringResource(R.string.tap_it_for_details_hold_and_drag_to_move))
         MenuDivider()
         HelpTip(Icons.Rounded.Devices, FolioColors.Value.Pink, stringResource(R.string.folding), stringResource(R.string.folio_fades_between_screens_and_keeps_th))
     }
@@ -1509,12 +1350,6 @@ internal val SettingsIndex: List<Triple<Int, Int, CustomizationPage>> = listOf(
     Triple(R.string.notification_badges, R.string.settings_keywords_notification_badges, CustomizationPage.STATUS),
     Triple(R.string.settings_live_clock_and_calendar_icons, R.string.settings_keywords_live_clock_and_calendar_icons, CustomizationPage.STATUS),
     Triple(R.string.settings_side_bar_status_bar, R.string.settings_keywords_side_bar_status_bar, CustomizationPage.STATUS),
-    Triple(R.string.dynamic_island, R.string.settings_keywords_dynamic_island, CustomizationPage.ISLAND),
-    Triple(R.string.settings_other_notifications_in_the_islan, R.string.settings_keywords_other_notifications_in_the_islan, CustomizationPage.ISLAND_APPS),
-    Triple(R.string.settings_island_and_dock_in_every_app, R.string.settings_keywords_island_and_dock_in_every_app, CustomizationPage.ISLAND),
-    Triple(R.string.settings_hide_the_island_in_full_screen, R.string.settings_keywords_hide_the_island_in_full_screen, CustomizationPage.ISLAND),
-    Triple(R.string.island_adjust, R.string.settings_keywords_island_adjust, CustomizationPage.ISLAND),
-    Triple(R.string.island_advanced, R.string.settings_keywords_island_advanced, CustomizationPage.ISLAND),
     Triple(R.string.notification_center, R.string.settings_keywords_notification_center, CustomizationPage.NOTIFICATIONS),
     Triple(R.string.control_center, R.string.settings_keywords_control_center, CustomizationPage.NOTIFICATIONS),
     Triple(R.string.spotlight, R.string.settings_keywords_spotlight, CustomizationPage.SEARCH),
@@ -1525,9 +1360,7 @@ internal val SettingsIndex: List<Triple<Int, Int, CustomizationPage>> = listOf(
     Triple(R.string.settings_swipe_down_on_home, R.string.settings_keywords_swipe_down_on_home, CustomizationPage.GESTURES),
     Triple(R.string.actions, R.string.settings_keywords_actions, CustomizationPage.GESTURES),
     Triple(R.string.side_key, R.string.settings_keywords_side_key, CustomizationPage.SIDE_KEY),
-    Triple(R.string.lock_cover, R.string.settings_keywords_lock_cover, CustomizationPage.LOCK),
     Triple(R.string.fold_animation, R.string.settings_keywords_fold_animation, CustomizationPage.FOLD),
-    Triple(R.string.standby, R.string.settings_keywords_standby, CustomizationPage.FOLD),
     Triple(R.string.themes, R.string.settings_keywords_themes, CustomizationPage.THEMES),
     Triple(R.string.focus, R.string.settings_keywords_focus, CustomizationPage.FOCUS),
     Triple(R.string.tweaks, R.string.settings_keywords_tweaks, CustomizationPage.TWEAKS),
@@ -1568,15 +1401,11 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.automatic_updates to CustomizationPage.SOFTWARE_UPDATE,
     R.string.beta_updates to CustomizationPage.SOFTWARE_UPDATE,
     R.string.background_blur to CustomizationPage.NOTIFICATIONS,
-    R.string.big_clock_in_notification_center to CustomizationPage.NOTIFICATIONS,
     R.string.iphone_style_control_center_and_notifica to CustomizationPage.NOTIFICATIONS,
-    R.string.stack_notifications_by_app to CustomizationPage.NOTIFICATIONS,
-    R.string.nc_layout_title to CustomizationPage.NOTIFICATIONS,
     R.string.shade_over_apps to CustomizationPage.NOTIFICATIONS,
     R.string.shade_pull to CustomizationPage.NOTIFICATIONS,
     R.string.pull_tab to CustomizationPage.NOTIFICATIONS,
     R.string.pull_target_title to CustomizationPage.NOTIFICATIONS,
-    R.string.notification_sections to CustomizationPage.NOTIFICATIONS,
     R.string.control_center_side to CustomizationPage.NOTIFICATIONS,
     R.string.glass_lab_apply to CustomizationPage.STATUS,
     R.string.glass_lab_compare to CustomizationPage.STATUS,
@@ -1602,13 +1431,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.show_app_names to CustomizationPage.STATUS,
     R.string.show_status_in_the_rail to CustomizationPage.STATUS,
     R.string.silent_mode_icon to CustomizationPage.STATUS,
-    R.string.dock_handle_on_the_rail_edge to CustomizationPage.ISLAND,
-    R.string.dont_double_up_with_android_pop_ups to CustomizationPage.ISLAND,
-    R.string.headphones_speakers to CustomizationPage.ISLAND,
-    R.string.airpods_ble_switch to CustomizationPage.ISLAND,
-    R.string.island_notif_rolling to CustomizationPage.ISLAND,
-    R.string.live_activities_under_the_status_bar to CustomizationPage.ISLAND,
-    R.string.music_and_live_progress to CustomizationPage.ISLAND,
     R.string.fade_when_idle to CustomizationPage.ACCESSIBILITY,
     R.string.width to CustomizationPage.ACCESSIBILITY,
     R.string.drag_page_dots_to_flip_pages to CustomizationPage.GESTURES,
@@ -1622,11 +1444,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.search_button_opens_the_google_app to CustomizationPage.SEARCH,
     R.string.search_with_enter to CustomizationPage.SEARCH,
     R.string.work_apps to CustomizationPage.SEARCH,
-    R.string.show_after_unlocking to CustomizationPage.LOCK,
-    R.string.standby_half_open_like_a_laptop to CustomizationPage.FOLD,
-    R.string.standby_standing_as_a_tent to CustomizationPage.FOLD,
-    R.string.standby_while_charging_on_its_side to CustomizationPage.FOLD,
-    R.string.standby2_customize to CustomizationPage.FOLD,
     R.string.stay_awake_on_the_cover_screen to CustomizationPage.FOLD,
     R.string.text_color to CustomizationPage.WALLPAPER,
     R.string.wallpaper_copy to CustomizationPage.WALLPAPER,
@@ -1680,17 +1497,12 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.cc_wifi_name to CustomizationPage.NOTIFICATIONS,
     R.string.edit_controls to CustomizationPage.NOTIFICATIONS,
     R.string.cc_reset to CustomizationPage.NOTIFICATIONS,
-    R.string.hide_in_full_screen to CustomizationPage.ISLAND,
-    R.string.hide_in_landscape to CustomizationPage.ISLAND,
-    R.string.also_on_the_unfolded_screen to CustomizationPage.ISLAND,
     R.string.private_while_recording to CustomizationPage.ADVANCED,
-    R.string.other_notifications_2 to CustomizationPage.ISLAND,
     R.string.suggestions to CustomizationPage.TODAY,
     R.string.rounded_corners to CustomizationPage.WALLPAPER,
     R.string.outline to CustomizationPage.WALLPAPER,
     R.string.style to CustomizationPage.WALLPAPER,
     R.string.wallpaper_tint to CustomizationPage.WALLPAPER,
-    R.string.screen_saver to CustomizationPage.FOLD,
     R.string.restore to CustomizationPage.BACKUP,
     R.string.dark_appearance to CustomizationPage.FOCUS,
     R.string.dim_wallpaper to CustomizationPage.FOCUS,
@@ -1707,8 +1519,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.known_issues to CustomizationPage.HELP,
     R.string.release_notes to CustomizationPage.HELP,
     R.string.allow_do_not_disturb_access to CustomizationPage.FOCUS,
-    R.string.allow_notification_access to CustomizationPage.ISLAND,
-    R.string.put_the_island_back_at_the_camera to CustomizationPage.ISLAND,
     R.string.check_for_updates to CustomizationPage.SOFTWARE_UPDATE,
     R.string.rollback_show to CustomizationPage.SOFTWARE_UPDATE,
     R.string.rollback_try_again to CustomizationPage.SOFTWARE_UPDATE,
@@ -1745,9 +1555,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.bridge_rootgrant_undo to CustomizationPage.SYSTEM_BRIDGE,
     R.string.bridge_grant_copy to CustomizationPage.SYSTEM_BRIDGE,
     R.string.bridge_grant_copy_revoke to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.airpods_refresh to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.airpods_on_card to CustomizationPage.SYSTEM_BRIDGE,
-    R.string.airpods_report to CustomizationPage.SYSTEM_BRIDGE,
     R.string.copy_diagnostics to CustomizationPage.ADVANCED,
     R.string.share_latest to CustomizationPage.ADVANCED,
     R.string.storage_free_up_space to CustomizationPage.STORAGE,
@@ -1789,12 +1596,8 @@ internal fun availableSettingsEntries(context: android.content.Context): List<Tr
     return SettingsEntries.filter { it.first != R.string.widget_size || !FeatureGate.WIDGETS_FILL_ROWS.isOpen(context) }
             // Storage is held back for supporters and Folio Dev (FeatureGate.STORAGE), so search doesn't offer it to anyone else.
             .filter { it.third != CustomizationPage.STORAGE || FeatureGate.STORAGE.isOpen(context) }
-            // Adjust island is held back for supporters and Folio Dev (FeatureGate.ISLAND_ADJUST), so search doesn't offer it to anyone else.
-            .filter { it.first != R.string.island_adjust || FeatureGate.ISLAND_ADJUST.isOpen(context) }
             // Private While Recording is held back for supporters and Folio Dev (FeatureGate.PRIVATE_RECORDING).
             .filter { it.first != R.string.private_while_recording || FeatureGate.PRIVATE_RECORDING.isOpen(context) }
-            // Advanced island has its own gate (FeatureGate.ISLAND_ADVANCED), so search offers it only while that is open.
-            .filter { it.first != R.string.island_advanced || FeatureGate.ISLAND_ADVANCED.isOpen(context) }
             // Hinge detents are on the Fold page only while their gate is open, so search only finds them then.
             .filter { it.first != R.string.hinge_detents || FeatureGate.HINGE_DETENTS.isOpen(context) }
             // The deeper Control Center rows are on the page only while their gate is open, so search only finds them then.
@@ -1909,10 +1712,6 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
         Perm(context.getString(R.string.calendar_optional), context.getString(R.string.up_next_widget), UpNext.hasCalendar(context)) { open(appSettings) },
         Perm(context.getString(R.string.contacts), context.getString(R.string.spotlight_contact_search), context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED) { open(appSettings) },
         Perm(context.getString(R.string.digital_assistant), context.getString(R.string.side_key_picker), AssistPickerActivity.isDefaultAssistant(context)) { open(AssistPickerActivity.settingsIntent()) },
-    ) + listOfNotNull(
-        // Nearby devices is used by nothing else, so its row shows only where the AirPods battery card can be found.
-        Perm(context.getString(R.string.nearby_devices), context.getString(R.string.airpods_root_title), AirPodsBle.hasPermission(context)) { open(appSettings) }
-            .takeIf { FeatureGate.AIRPODS_BLE.isOpen(context) },
     ) }
     CardNote(stringResource(R.string.everything_stays_on_your_phone_folio_has), Modifier.padding(horizontal = FolioSpace.TINY.dp))
     SheetGroup {
@@ -1982,7 +1781,6 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
     if (tweak.id == "pageEffects") FlipbookEffects(state, model::setPageEffect, model::setPackagedEffect)
     // Duet's look, only while it's on, like the fold settings always were.
     if (tweak.id == DUET_ID && on) DuetSettings(state, model)
-    if (tweak.id == STANDBY2_ID && on) StandByVisualSettings(state, model)
     TweakOptionsCard(tweak, state, model, on)
     SettingsCard(stringResource(R.string.use_on)) {
         Column(Modifier.alpha(tweakDependentAlpha(on))) {
@@ -2022,7 +1820,6 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
         list
     }
     for ((sectionRes, items) in groups) {
-        if (tweak.id == STANDBY2_ID && sectionRes == R.string.look) continue
         val cardTitle = sectionRes?.let { stringResource(it) } ?: stringResource(R.string.options)
         SettingsCard(cardTitle) {
             Column(Modifier.alpha(tweakDependentAlpha(on))) {
@@ -2037,12 +1834,6 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
                             { model.setTweakOption(tweak.id, option.id, it) }, tag = tag, enabled = on)
                     }
                 }
-            }
-            if (tweak.id == STANDBY2_ID && sectionRes == R.string.standby2_night_mode) {
-                CardNote(stringResource(R.string.standby2_night_brightness_note))
-            }
-            if (tweak.id == STANDBY2_ID && sectionRes == R.string.battery) {
-                CardNote(stringResource(R.string.standby2_off_charger_note))
             }
         }
     }
@@ -2318,7 +2109,7 @@ private fun riskLabel(risk: OperationRisk) = when (risk) {
         }, modifier = Modifier.testTag("share-diagnostics"))
         // Copy is the other half of Share (#239): the report on the clipboard, to paste into a form, with the same text a shared file has.
         CardAction(stringResource(R.string.copy_diagnostics), onClick = {
-            shareScope.launch { runCatching { Diagnostics.copy(context); IslandEvents.notice(context, context.getString(R.string.diagnostics_copied)) } }
+            shareScope.launch { runCatching { Diagnostics.copy(context); FolioNotice.show(context, context.getString(R.string.diagnostics_copied)) } }
         }, modifier = Modifier.testTag("copy-diagnostics"))
         CardNote(stringResource(R.string.diagnostics_file_note))
     }
@@ -2598,415 +2389,6 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
     }
 }
 
-@Composable
-private fun StandByVisualSettings(state: LauncherState, model: LauncherModel) {
-    val haptic = LocalHapticFeedback.current
-    val currentLookStr = TweakOptions.value(state.tweakOptions, STANDBY2_ID, "clock").ifEmpty { "thin" }
-    val currentColorStr = TweakOptions.value(state.tweakOptions, STANDBY2_ID, "clockColor").ifEmpty { "white" }
-    val clockColor = standByClockColor(currentColorStr)
-
-    // 1. Live StandBy Preview Card
-    SettingsCard(stringResource(R.string.standby2_preview)) {
-        var previewWidget by remember { mutableIntStateOf(0) }
-        val previewOuterShape = RoundedCornerShape(FolioRadius.GROUPED_CARD.dp)
-        val previewMiniShape = RoundedCornerShape(FolioRadius.ROW.dp)
-        val previewFlipShape = RoundedCornerShape(FolioRadius.SEGMENT_THUMB.dp)
-        val previewNeonShape = RoundedCornerShape(FolioRadius.CONTROL.dp)
-        val previewNixieShape = RoundedCornerShape(FolioRadius.SEGMENT.dp)
-        val thumbCardShape = RoundedCornerShape(FolioRadius.CARD.dp)
-
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(previewOuterShape)
-                .background(FolioColors.StandByBg)
-                .border(
-                    androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))
-                        )
-                    ),
-                    previewOuterShape
-                )
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            val scale = (maxWidth.value / 340f).coerceIn(0.72f, 1.15f)
-            val previewH = (124.dp * scale).coerceIn(105.dp, 140.dp)
-            val fs7 = (7 * scale).sp
-            val fs8 = (8 * scale).sp
-            val fs9 = (9 * scale).sp
-            val fs10 = (10 * scale).sp
-            val fs12 = (12 * scale).sp
-            val fs14 = (14 * scale).sp
-            val fs16 = (16 * scale).sp
-            val fs17 = (17 * scale).sp
-            val fs18 = (18 * scale).sp
-            val fs20 = (20 * scale).sp
-            val fs22 = (22 * scale).sp
-            val fs26 = (26 * scale).sp
-            val fs28 = (28 * scale).sp
-            val fs30 = (30 * scale).sp
-
-            Row(
-                modifier = Modifier.fillMaxWidth().height(previewH),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Left half: Clock Face
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    when (currentLookStr) {
-                        "bold" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("10:09", color = clockColor, fontSize = fs28, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                            Text("Mon, Oct 24", color = Color.White.copy(alpha = 0.6f), fontSize = fs10, fontWeight = FontWeight.Medium, maxLines = 1) // english-only
-                        }
-                        "analog" -> Box(Modifier.size((58 * scale).dp), contentAlignment = Alignment.Center) {
-                            Canvas(Modifier.fillMaxSize()) {
-                                val c = Offset(size.width / 2f, size.height / 2f)
-                                val r = size.minDimension / 2f - 2.dp.toPx()
-                                drawCircle(color = Color.White.copy(alpha = 0.2f), radius = r, center = c, style = Stroke(width = 2.dp.toPx()))
-                                for (i in 0 until 12) {
-                                    val rad = Math.toRadians((i * 30.0) - 90.0)
-                                    val len = if (i % 3 == 0) 5.dp.toPx() else 2.5.dp.toPx()
-                                    val startX = (c.x + (r - len) * Math.cos(rad)).toFloat()
-                                    val startY = (c.y + (r - len) * Math.sin(rad)).toFloat()
-                                    val endX = (c.x + (r - 1.dp.toPx()) * Math.cos(rad)).toFloat()
-                                    val endY = (c.y + (r - 1.dp.toPx()) * Math.sin(rad)).toFloat()
-                                    drawLine(color = clockColor, start = Offset(startX, startY), end = Offset(endX, endY), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                                }
-                                val hrRad = Math.toRadians((10 + 9 / 60.0) * 30.0 - 90.0)
-                                val minRad = Math.toRadians((9 + 0 / 60.0) * 6.0 - 90.0)
-                                drawLine(color = clockColor, start = c, end = c + Offset((r * 0.5f * Math.cos(hrRad)).toFloat(), (r * 0.5f * Math.sin(hrRad)).toFloat()), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                                drawLine(color = clockColor, start = c, end = c + Offset((r * 0.75f * Math.cos(minRad)).toFloat(), (r * 0.75f * Math.sin(minRad)).toFloat()), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                                drawCircle(color = clockColor, radius = 2.dp.toPx(), center = c)
-                            }
-                        }
-                        "numerals" -> Box(Modifier.size((58 * scale).dp), contentAlignment = Alignment.Center) {
-                            Canvas(Modifier.fillMaxSize()) {
-                                val c = Offset(size.width / 2f, size.height / 2f)
-                                val r = size.minDimension / 2f - 2.dp.toPx()
-                                drawCircle(color = Color.White.copy(alpha = 0.2f), radius = r, center = c, style = Stroke(width = 2.dp.toPx()))
-                                val hrRad = Math.toRadians((10 + 9 / 60.0) * 30.0 - 90.0)
-                                val minRad = Math.toRadians((9 + 0 / 60.0) * 6.0 - 90.0)
-                                drawLine(color = clockColor, start = c, end = c + Offset((r * 0.5f * Math.cos(hrRad)).toFloat(), (r * 0.5f * Math.sin(hrRad)).toFloat()), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                                drawLine(color = clockColor, start = c, end = c + Offset((r * 0.75f * Math.cos(minRad)).toFloat(), (r * 0.75f * Math.sin(minRad)).toFloat()), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                                drawCircle(color = clockColor, radius = 2.dp.toPx(), center = c)
-                            }
-                            Text("12", color = clockColor, fontSize = fs7, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
-                            Text("6", color = clockColor, fontSize = fs7, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
-                        }
-                        "flip" -> Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size((30 * scale).dp, (36 * scale).dp).clip(previewFlipShape).background(FolioColors.StandByCardDark), contentAlignment = Alignment.Center) {
-                                Text("10", color = clockColor, fontSize = fs17, fontWeight = FontWeight.Bold)
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.Black.copy(alpha = 0.8f)))
-                            }
-                            Text(":", color = Color.White.copy(alpha = 0.6f), fontSize = fs14, fontWeight = FontWeight.Bold)
-                            Box(Modifier.size((30 * scale).dp, (36 * scale).dp).clip(previewFlipShape).background(FolioColors.StandByCardDark), contentAlignment = Alignment.Center) {
-                                Text("09", color = clockColor, fontSize = fs17, fontWeight = FontWeight.Bold)
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.Black.copy(alpha = 0.8f)))
-                            }
-                        }
-                        "world" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("10:09", color = clockColor, fontSize = fs22, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
-                            Text(stringResource(R.string.standby2_utc), color = Color.White.copy(alpha = 0.5f), fontSize = fs8, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        }
-                        "stack" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("10", color = clockColor, fontSize = fs20, fontWeight = FontWeight.Black, lineHeight = fs20)
-                            Text("09", color = clockColor.copy(alpha = 0.8f), fontSize = fs20, fontWeight = FontWeight.Black, lineHeight = fs20)
-                        }
-                        "words" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("TEN", color = clockColor, fontSize = fs14, fontWeight = FontWeight.Bold)
-                            Text("PAST TEN", color = Color.White.copy(alpha = 0.6f), fontSize = fs10, fontWeight = FontWeight.Medium)
-                        }
-                        "neon" -> Box(
-                            Modifier.clip(previewNeonShape).background(FolioColors.StandByNeonBg)
-                                .border(1.dp, clockColor.copy(alpha = 0.6f), previewNeonShape)
-                                .padding(horizontal = 6.dp, vertical = 3.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("10:09", color = clockColor, fontSize = fs20, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                        }
-                        "solar" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Canvas(Modifier.size((42 * scale).dp, (20 * scale).dp)) {
-                                drawArc(color = clockColor, startAngle = 180f, sweepAngle = 180f, useCenter = false, style = Stroke(width = 2.dp.toPx()))
-                                drawCircle(color = FolioColors.StandBySolarYellow, radius = 3.dp.toPx(), center = Offset(size.width * 0.65f, size.height * 0.4f))
-                            }
-                            Text("10:09", color = clockColor, fontSize = fs14, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                        }
-                        "nixie" -> Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size((22 * scale).dp, (38 * scale).dp).clip(previewNixieShape).background(FolioColors.StandByNixieGlass).border(0.5.dp, FolioColors.StandByNixieGlow.copy(alpha = 0.6f), previewNixieShape), contentAlignment = Alignment.Center) {
-                                Text("10", color = FolioColors.StandBySolarSun, fontSize = fs14, fontWeight = FontWeight.Bold)
-                            }
-                            Text(":", color = FolioColors.StandByNixieGlow, fontSize = fs12, fontWeight = FontWeight.Bold)
-                            Box(Modifier.size((22 * scale).dp, (38 * scale).dp).clip(previewNixieShape).background(FolioColors.StandByNixieGlass).border(0.5.dp, FolioColors.StandByNixieGlow.copy(alpha = 0.6f), previewNixieShape), contentAlignment = Alignment.Center) {
-                                Text("09", color = FolioColors.StandBySolarSun, fontSize = fs14, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        "minimal" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("10", color = clockColor, fontSize = fs26, fontWeight = FontWeight.ExtraLight)
-                            Box(Modifier.width(1.dp).height((20 * scale).dp).background(Color.White.copy(alpha = 0.35f)))
-                            Text("09", color = clockColor.copy(alpha = 0.75f), fontSize = fs26, fontWeight = FontWeight.ExtraLight)
-                        }
-                        else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("10:09", color = clockColor, fontSize = fs30, fontWeight = FontWeight.Thin, maxLines = 1, softWrap = false)
-                            Text("Mon, Oct 24", color = Color.White.copy(alpha = 0.6f), fontSize = fs10, fontWeight = FontWeight.Medium, maxLines = 1)
-                        }
-                    }
-                }
-
-                Box(Modifier.width(1.dp).height((65 * scale).dp).background(Color.White.copy(alpha = 0.12f)))
-
-                // Right half: Interactive Mini Widget Preview (tap to cycle)
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable(remember { MutableInteractionSource() }, null) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            previewWidget = (previewWidget + 1) % 3
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth(0.94f)
-                            .clip(previewMiniShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .padding((7 * scale).dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        when (previewWidget) {
-                            1 -> {
-                                // Mini Month Grid
-                                Text("OCT 2026", color = clockColor, fontSize = fs9, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                                    listOf("S", "M", "T", "W", "T", "F", "S").forEach {
-                                        Text(it, color = Color.White.copy(alpha = 0.4f), fontSize = fs7)
-                                    }
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                                    listOf("21", "22", "23", "24", "25", "26", "27").forEach { d ->
-                                        val isToday = d == "24"
-                                        Box(Modifier.size((14 * scale).dp).then(if (isToday) Modifier.background(clockColor, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-                                            Text(d, color = if (isToday) Color.Black else Color.White, fontSize = fs7, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
-                                        }
-                                    }
-                                }
-                            }
-                            2 -> {
-                                // Battery & Vitals
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text(stringResource(R.string.battery), color = clockColor, fontSize = fs9, fontWeight = FontWeight.Bold)
-                                    Text("⚡", fontSize = fs10)
-                                }
-                                Text("94%", color = FolioColors.GreenLight, fontSize = fs18, fontWeight = FontWeight.Bold)
-                                Text(stringResource(R.string.standby2_ram_avail, "4.2 GB"), color = Color.White.copy(alpha = 0.5f), fontSize = fs8)
-                            }
-                            else -> {
-                                // Up Next
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Box(Modifier.size((5 * scale).dp).background(FolioColors.RedLight, CircleShape))
-                                    Text("10:30 AM", color = FolioColors.RedLight, fontSize = fs8, fontWeight = FontWeight.Bold) // english-only
-                                }
-                                Text(stringResource(R.string.standby2_sample_event), color = Color.White, fontSize = fs10, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text(stringResource(R.string.standby2_sample_location), color = Color.White.copy(alpha = 0.5f), fontSize = fs8)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 2. Visual Clock Styles Carousel
-    val styles = listOf(
-        "thin" to R.string.standby2_clock_thin,
-        "bold" to R.string.standby2_clock_bold,
-        "analog" to R.string.standby2_clock_analog,
-        "numerals" to R.string.standby2_clock_numerals,
-        "flip" to R.string.standby2_clock_flip,
-        "world" to R.string.standby2_clock_world,
-        "stack" to R.string.standby2_clock_stack,
-        "words" to R.string.standby2_clock_words,
-        "neon" to R.string.standby2_clock_neon,
-        "solar" to R.string.standby2_clock_solar,
-        "nixie" to R.string.standby2_clock_nixie,
-        "minimal" to R.string.standby2_clock_minimal,
-    )
-    val thumbBoxShape = RoundedCornerShape(FolioRadius.CARD.dp)
-    val thumbNixieShape = RoundedCornerShape(FolioRadius.CONTROL.dp)
-
-    val thumbFs8 = 8.sp
-    val thumbFs9 = 9.sp
-    val thumbFs10 = 10.sp
-    val thumbFs12 = 12.sp
-    val thumbFs13 = 13.sp
-    val thumbFs14 = 14.sp
-    val thumbFs16 = 16.sp
-
-    SettingsCard(stringResource(R.string.standby2_clock_style)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = FolioSpace.TINY.dp),
-            horizontalArrangement = Arrangement.spacedBy(FolioSpace.SNUG.dp)
-        ) {
-            styles.forEach { (styleKey, nameRes) ->
-                val isSelected = styleKey.equals(currentLookStr, ignoreCase = true)
-                Box(
-                    modifier = Modifier
-                        .width(86.dp)
-                        .height(80.dp)
-                        .clip(thumbBoxShape)
-                        .background(if (isSelected) FolioColors.SecondaryBackground else Color.White.copy(alpha = 0.05f))
-                        .border(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) Color.White else Color.White.copy(alpha = 0.1f),
-                            shape = thumbBoxShape
-                        )
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            model.setTweakOption(STANDBY2_ID, "clock", styleKey)
-                        }
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            when (styleKey) {
-                                "bold" -> Text("10:09", color = if (isSelected) clockColor else Color.White, fontSize = thumbFs16, fontWeight = FontWeight.Bold)
-                                "analog" -> Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                                    Canvas(Modifier.fillMaxSize()) {
-                                        val c = Offset(size.width / 2f, size.height / 2f)
-                                        drawCircle(color = if (isSelected) clockColor else Color.White, radius = size.minDimension / 2f - 1.dp.toPx(), center = c, style = Stroke(width = 1.5.dp.toPx()))
-                                        drawLine(color = if (isSelected) clockColor else Color.White, start = c, end = Offset(c.x, c.y - 6.dp.toPx()), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                                        drawLine(color = if (isSelected) clockColor else Color.White, start = c, end = Offset(c.x + 5.dp.toPx(), c.y), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                                    }
-                                }
-                                "numerals" -> Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                                    Text("12", color = if (isSelected) clockColor else Color.White, fontSize = thumbFs9, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopCenter))
-                                    Text("6", color = if (isSelected) clockColor else Color.White, fontSize = thumbFs9, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomCenter))
-                                }
-                                "flip" -> Text("10|09", color = if (isSelected) clockColor else Color.White, fontSize = thumbFs14, fontWeight = FontWeight.Bold)
-                                "world" -> Text(stringResource(R.string.standby2_utc), color = if (isSelected) clockColor else Color.White, fontSize = thumbFs13, fontWeight = FontWeight.Bold)
-                                "stack" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("10", color = if (isSelected) clockColor else Color.White, fontSize = thumbFs10, fontWeight = FontWeight.Black, lineHeight = thumbFs10)
-                                    Text("09", color = if (isSelected) clockColor else Color.White, fontSize = thumbFs10, fontWeight = FontWeight.Black, lineHeight = thumbFs10)
-                                }
-                                "words" -> Text("TEN", color = if (isSelected) clockColor else Color.White, fontSize = thumbFs12, fontWeight = FontWeight.Bold)
-                                "neon" -> Text(stringResource(R.string.standby2_clock_neon), color = if (isSelected) clockColor else FolioColors.StandByNeonBlue, fontSize = thumbFs12, fontWeight = FontWeight.Bold)
-                                "solar" -> Text("☀️", fontSize = thumbFs14)
-                                "nixie" -> Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(14.dp, 22.dp).clip(thumbNixieShape).background(FolioColors.StandByNixieGlass).border(0.5.dp, FolioColors.StandByNixieGlow.copy(alpha = 0.6f), thumbNixieShape), contentAlignment = Alignment.Center) {
-                                        Text("10", color = FolioColors.StandBySolarSun, fontSize = thumbFs8, fontWeight = FontWeight.Bold)
-                                    }
-                                    Text(":", color = FolioColors.StandByNixieGlow, fontSize = thumbFs8, fontWeight = FontWeight.Bold)
-                                    Box(Modifier.size(14.dp, 22.dp).clip(thumbNixieShape).background(FolioColors.StandByNixieGlass).border(0.5.dp, FolioColors.StandByNixieGlow.copy(alpha = 0.6f), thumbNixieShape), contentAlignment = Alignment.Center) {
-                                        Text("09", color = FolioColors.StandBySolarSun, fontSize = thumbFs8, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                "minimal" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("10", color = if (isSelected) clockColor else Color.White, fontSize = thumbFs14, fontWeight = FontWeight.ExtraLight)
-                                    Box(Modifier.width(1.dp).height(12.dp).background(Color.White.copy(alpha = 0.4f)))
-                                    Text("09", color = if (isSelected) clockColor.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.7f), fontSize = thumbFs14, fontWeight = FontWeight.ExtraLight)
-                                }
-                                else -> Text("10:09", color = if (isSelected) clockColor else Color.White, fontSize = thumbFs16, fontWeight = FontWeight.Thin)
-                            }
-                        }
-                        Text(
-                            stringResource(nameRes),
-                            color = if (isSelected) Color.White else Color.White.copy(alpha = 0.6f),
-                            fontSize = FolioType.CAPTION.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    // 3. Signature 6-Color Swatch Row
-    SettingsCard(stringResource(R.string.standby2_clock_color)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = FolioSpace.TINY.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            STANDBY_CLOCK_COLORS.forEach { swatch ->
-                val isSelected = swatch.id.equals(currentColorStr, ignoreCase = true)
-                val dotScale by animateFloatAsState(if (isSelected) 1.25f else 1.0f, if (LocalReduceMotion.current) androidx.compose.animation.core.snap() else FolioMotion.spring(FolioMotion.Appear), label = "swatchScale")
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        model.setTweakOption(STANDBY2_ID, "clockColor", swatch.id)
-                    }
-                ) {
-                    Box(
-                        modifier = Modifier.size(36.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isSelected) {
-                            Box(
-                                Modifier
-                                    .size(34.dp)
-                                    .border(2.dp, Color.White, CircleShape)
-                            )
-                        }
-                        Box(
-                            Modifier
-                                .size(24.dp)
-                                .graphicsLayer { scaleX = dotScale; scaleY = dotScale }
-                                .background(swatch.color, CircleShape)
-                        )
-                    }
-                    Text(
-                        stringResource(swatch.nameRes),
-                        color = if (isSelected) Color.White else Color.White.copy(alpha = 0.5f),
-                        fontSize = FolioType.CAPTION.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                    )
-                }
-            }
-        }
-        val playerValue = TweakOptions.value(state.tweakOptions, STANDBY2_ID, "player").ifEmpty { "card" }
-        IosMenuRow(
-            stringResource(R.string.standby2_now_playing),
-            listOf(
-                "card" to stringResource(R.string.standby2_card),
-                "compact" to stringResource(R.string.standby2_compact),
-                "off" to stringResource(R.string.off)
-            ),
-            playerValue,
-            { model.setTweakOption(STANDBY2_ID, "player", it) },
-            tag = "tweak-option-standby2-player",
-            enabled = true
-        )
-        SettingsSwitch(stringResource(R.string.standby2_ambient_lamp), TweakOptions.on(state.tweakOptions, STANDBY2_ID, "ambientLamp"),
-            { model.setTweakOption(STANDBY2_ID, "ambientLamp", if (it) TweakOptions.ON else TweakOptions.OFF) }, "tweak-option-standby2-ambientLamp")
-        SettingsSwitch(stringResource(R.string.standby2_steady), TweakOptions.on(state.tweakOptions, STANDBY2_ID, "steady"),
-            { model.setTweakOption(STANDBY2_ID, "steady", if (it) TweakOptions.ON else TweakOptions.OFF) }, "tweak-option-standby2-steady")
-    }
-}
-
-/**
- * The Crackgate joke (a pretend Duo hinge fault drawn over the screen, for fun), shown only while its gate is open and Duet is on. Show me
- * draws it now; it needs Folio's gestures service, which owns the window over other apps. Shake the phone to clear it.
- */
 @Composable private fun CrackgateCard(state: LauncherState, model: LauncherModel) {
     val duet = state.duet
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -3213,82 +2595,6 @@ private class DuetHome(val layer: androidx.compose.ui.graphics.layer.GraphicsLay
         }
     }
     CardNote(stringResource(R.string.changes_how_icons_look_on_one_page_widge), Modifier.padding(horizontal = FolioSpace.TINY.dp))
-}
-
-/** Keeps Android's pop-up and Folio's island message card from showing for the same message. */
-@Composable private fun MessageBannerSettings(avoidDouble: Boolean, onAvoidDouble: (Boolean) -> Unit) {
-    SettingsSwitch(stringResource(R.string.dont_double_up_with_android_pop_ups), avoidDouble, onAvoidDouble, "messages-avoid-double-switch")
-    CardNote(if (avoidDouble) stringResource(R.string.messages_that_android_already_pops_up_ar)
-        else stringResource(R.string.the_island_shows_every_new_message_even))
-    if (!avoidDouble) return
-    MessageChannelList()
-}
-
-/** Brief pop-ups › Other notifications: any app's new notifications in the island, like messages. Off until turned on. */
-@Composable private fun IslandAlertSettings(on: Boolean, appsOff: Set<String>, onOn: (Boolean) -> Unit, onChooseApps: () -> Unit) {
-    SettingsSwitch(stringResource(R.string.other_notifications_2), on, onOn, "island-alerts-switch")
-    if (on) {
-        val channels by IslandListenerService.messageChannels.collectAsStateWithLifecycle()
-        val seen = channels.values.filter { !it.isMessage }.map { it.packageName }.toSet() + appsOff
-        IosNavRow(stringResource(R.string.apps), if (seen.isEmpty()) null else stringResource(R.string.count_of_total, (seen - appsOff).size, seen.size), onChooseApps, "island-alert-apps")
-    }
-    CardNote(if (on) stringResource(R.string.new_notifications_from_the_apps_you_choo)
-        else stringResource(R.string.show_new_notifications_from_other_apps_i))
-}
-
-/** Dynamic Island › Other Notifications: which apps' notifications pop up in the island (apps appear once they've sent one). */
-@Composable private fun IslandAlertApps(appsOff: Set<String>, avoidDouble: Boolean, onApp: (String, Boolean) -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val channels by IslandListenerService.messageChannels.collectAsStateWithLifecycle()
-    val seen = channels.values.filter { !it.isMessage }.groupBy { it.packageName }
-    val pm = context.packageManager
-    fun label(pkg: String) = seen[pkg]?.first()?.appLabel
-        ?: runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-    val apps = remember(seen.keys, appsOff) { (seen.keys + appsOff).map { it to label(it) }.sortedBy { it.second.lowercase() } }
-    SettingsCard(stringResource(R.string.show_in_the_island)) {
-        if (apps.isEmpty()) Text(stringResource(R.string.apps_show_up_here_after_they_send_a_noti),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = FolioSpace.MEDIUM.dp))
-        apps.forEach { (pkg, name) -> key(pkg) {
-            val enabled = pkg !in appsOff
-            // With "don't double up" on, a channel Android pops up itself stays with Android; offer the same way over.
-            val android = seen[pkg].orEmpty().firstOrNull { it.popsUp }?.takeIf { avoidDouble && enabled }
-            val icon = remember(pkg) { runCatching { pm.getApplicationIcon(pkg).toBitmap(84, 84).asImageBitmap() }.getOrNull() }
-            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                icon?.let { Image(it, null, Modifier.size(29.dp).clip(RoundedCornerShape(7.dp))) }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    if (android != null) Text(stringResource(R.string.android_shows_its_own_pop_up), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (android != null) CardAction(stringResource(R.string.use_island), onClick = { runCatching { context.startActivity(android.settingsIntent()) } })
-                IosSwitch(enabled, { onApp(pkg, it) }, Modifier.testTag("island-alert-$pkg"))
-            }
-        } }
-    }
-    CardNote(if (avoidDouble) stringResource(R.string.apps_that_android_already_pops_up_stay_w)
-        else stringResource(R.string.the_island_shows_these_apps_new_notifica), Modifier.padding(horizontal = FolioSpace.LARGE.dp))
-}
-
-/** Messaging apps Folio has seen, and whether each one pops up through Android or the island. */
-@Composable private fun MessageChannelList() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val channels by IslandListenerService.messageChannels.collectAsStateWithLifecycle()
-    val list = channels.values.filter { it.isMessage }.sortedWith(compareBy({ !it.popsUp }, { it.appLabel }))
-    if (list.isEmpty()) CardNote(stringResource(R.string.messaging_apps_appear_here_after_they_po))
-    list.forEach { channel ->
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(channel.appLabel, style = MaterialTheme.typography.bodyLarge)
-                CardNote(listOfNotNull(channel.channelName, if (channel.popsUp) stringResource(R.string.android_pop_up) else stringResource(R.string.island)).joinToString(" · "))
-            }
-            // Both ways lead to the app's own notification settings: turn Android's pop-up off to use the island,
-            // or back on to get Android's pop-up again (the only way back once an app was switched over).
-            TextButton(onClick = { runCatching { context.startActivity(channel.settingsIntent()) } }) {
-                Text(if (channel.popsUp) stringResource(R.string.use_island) else stringResource(R.string.android_popup_title))
-            }
-        }
-    }
 }
 
 @Composable internal fun SettingsSwitch(label: String, checked: Boolean, onChecked: (Boolean) -> Unit, tag: String? = null, enabled: Boolean = true) {
@@ -3524,53 +2830,6 @@ internal fun layoutSnapshotsShown(layoutHistory: Boolean, layoutDamaged: Boolean
 }
 
 /** Before Android's screen saver list opens: the one choice to make there, and what it gives. */
-/**
- * Smart clock ink: off until the person turns on its own accessibility service, after reading what it does. The switch
- * follows the service, so it is on exactly when Android has the service on; both ways lead to Android's Accessibility
- * settings, where the real switch is.
- */
-@Composable private fun SmartClockInkRow() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val on by SmartInkService.connected.collectAsStateWithLifecycle()
-    var ask by remember { mutableStateOf(false) }
-    val openAccessibility = {
-        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        Unit
-    }
-    SettingsSwitch(stringResource(R.string.smart_clock_ink), on, { if (on) openAccessibility() else ask = true }, "smart-clock-ink-switch")
-    CardNote(stringResource(if (on) R.string.smart_clock_ink_on_note else R.string.smart_clock_ink_off_note))
-    if (ask) AlertDialog(onDismissRequest = { ask = false },
-        title = { Text(stringResource(R.string.smart_clock_ink)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-                Text(stringResource(R.string.smart_ink_lead), fontSize = FolioType.SUBHEAD.sp)
-                Text(stringResource(R.string.smart_ink_fact_looks), fontSize = FolioType.SUBHEAD.sp)
-                Text(stringResource(R.string.smart_ink_fact_kept), fontSize = FolioType.SUBHEAD.sp)
-                Text(stringResource(R.string.smart_ink_fact_home), fontSize = FolioType.SUBHEAD.sp)
-                Text(stringResource(R.string.smart_ink_fact_separate), fontSize = FolioType.SUBHEAD.sp)
-            }
-        },
-        confirmButton = { TextButton(onClick = { ask = false; openAccessibility() }, modifier = Modifier.testTag("smart-clock-ink-open")) {
-            Text(stringResource(R.string.open_accessibility_settings)) } },
-        dismissButton = { TextButton(onClick = { ask = false }) { Text(stringResource(R.string.not_now)) } })
-}
-
-@Composable private fun StandByScreenSaverAlert(onOpen: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.standby_screen_saver_setup_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-                Text(stringResource(R.string.standby_screen_saver_setup_body), fontSize = FolioType.SUBHEAD.sp)
-                Text(stringResource(R.string.standby_screen_saver_step_open), fontSize = FolioType.SUBHEAD.sp)
-                Text(stringResource(R.string.standby_screen_saver_step_choose), fontSize = FolioType.SUBHEAD.sp)
-            }
-        },
-        confirmButton = { TextButton(onClick = onOpen, modifier = Modifier.testTag("standby-screen-saver-open")) {
-            Text(stringResource(R.string.open_screen_saver_settings)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.not_now)) } })
-}
-
-/** Tweak Library: every built-in tweak as a package, Sileo-style. Get adds it to Settings › Tweaks and turns it on. */
 @Composable private fun TweakLibraryPage(state: LauncherState, model: LauncherModel, onOpen: (TweakFeature) -> Unit) {
     CardNote(stringResource(R.string.built_into_folio_and_off_until_you_get_t), Modifier.padding(horizontal = FolioSpace.TINY.dp))
     SheetGroup {
@@ -3863,8 +3122,7 @@ internal fun readCapped(input: java.io.InputStream, limit: Int): ByteArray? {
     var off by remember { mutableStateOf(SystemBridge.isOff(context)) }
     val safe = SafeMode.active
     val broker = remember { SystemBridge.broker(context) }
-    val airPodsOpen = remember { FeatureGate.AIRPODS_ROOT.isOpen(context) }
-    fun read() = SystemBridge.visibleStates(broker.states(), airPodsOpen)
+    fun read() = SystemBridge.visibleStates(broker.states())
     var states by remember { mutableStateOf(read()) }
     var rootState by remember { mutableStateOf(RootHingeStore.state(context)) }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -3943,7 +3201,6 @@ internal fun readCapped(input: java.io.InputStream, limit: Int): ByteArray? {
             val cdRoot = stringResource(R.string.bridge_details_root_cd)
             CardAction(stringResource(R.string.bridge_details), Modifier.fillMaxWidth().semantics { contentDescription = cdRoot }.testTag("bridge-details-root"), onClick = { dialog = "details-root" })
         }
-        if (airPodsOpen) AirPodsBridgeCard(off, safe, rootState)
         SettingsCard(stringResource(R.string.bridge_grant_title)) {
             CardNote(stringResource(R.string.bridge_grant_note))
             SystemBridge.pausedNote(off, safe)?.let { CardNote(stringResource(it), Modifier.testTag("bridge-grant-paused")) }
@@ -4052,65 +3309,6 @@ internal fun readCapped(input: java.io.InputStream, limit: Int): ByteArray? {
             }
         }
         CardNote(stringResource(R.string.bridge_recent_note))
-    }
-}
-
-/**
- * AirPods battery from the system (docs/airpods-root-tier.md): the current reading and when it was read, Refresh, the switch for the
- * headphones card, and a redacted report to copy. Nothing reads until Refresh is tapped or the card shows with its switch on.
- */
-@Composable private fun AirPodsBridgeCard(off: Boolean, safe: Boolean, rootState: RootState) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val ui by AirPodsRoot.state.collectAsStateWithLifecycle()
-    val ready = rootState == RootState.READY
-    SettingsCard(stringResource(R.string.airpods_root_title)) {
-        CardNote(stringResource(R.string.airpods_root_note))
-        SystemBridge.pausedNote(off, safe)?.let { CardNote(stringResource(it), Modifier.testTag("bridge-airpods-paused")) }
-        val read = ui.last ?: if (!ready) AirPodsRead.NotAllowed else null
-        val done = read as? AirPodsRead.Done
-        // The AirPods' own broadcast (no root, AirPodsBle.kt) wins over the system record while it is not expired.
-        AirPodsBleSurface(BleSurface.BRIDGE)
-        val bleRead by AirPodsBle.state.collectAsStateWithLifecycle()
-        val now = rememberAirPodsNow()
-        val shown = AirPodsFreshness.best((bleRead as? AirPodsBleRead.Found)?.battery, (done?.reading as? AirPodsReading.Found)?.battery, now)
-        val numbers = shown?.let { AirPodsBleText.line(context, it, now) }
-        val summary = AirPodsText.summary(read, ui.running)
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}.testTag("bridge-airpods-now"), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.airpods_now), Modifier.padding(end = FolioSpace.SMALL.dp), style = MaterialTheme.typography.bodyLarge)
-            Text(numbers ?: stringResource(summary ?: R.string.airpods_ble_expired), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End)
-        }
-        if (shown != null) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}.testTag("bridge-airpods-source"), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.airpods_source), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(AirPodsBleText.sourceLabel(shown.source)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        val at = shown?.readAtMillis ?: (read as? AirPodsRead.Done)?.atMillis ?: (read as? AirPodsRead.Failed)?.atMillis
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}.testTag("bridge-airpods-last"), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.airpods_last_read), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(at?.let { android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it)) } ?: stringResource(R.string.airpods_never),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        val canRun = ready && !off && !safe && !ui.running
-        CardAction(stringResource(R.string.airpods_refresh), Modifier.fillMaxWidth().testTag("bridge-airpods-refresh"), enabled = canRun, onClick = { AirPodsRoot.refresh(context) })
-        var onCard by remember { mutableStateOf(AirPodsRoot.showOnCard(context)) }
-        SettingsSwitch(stringResource(R.string.airpods_on_card), onCard, { on -> onCard = on; AirPodsRoot.setShowOnCard(context, on) }, "bridge-airpods-card")
-        CardNote(stringResource(R.string.airpods_on_card_note))
-        var menu by remember { mutableStateOf(false) }
-        var copied by remember { mutableStateOf(false) }
-        Box {
-            CardAction(stringResource(R.string.airpods_report), Modifier.fillMaxWidth().testTag("bridge-airpods-report"), enabled = canRun || ui.last is AirPodsRead.Done,
-                onClick = { menu = true })
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.airpods_report_hidden)) }, modifier = Modifier.testTag("bridge-airpods-copy"), onClick = {
-                    menu = false; AirPodsRoot.copyReport(context, keepNames = false) { copied = true }
-                })
-                DropdownMenuItem(text = { Text(stringResource(R.string.airpods_report_names)) }, modifier = Modifier.testTag("bridge-airpods-copy-names"), onClick = {
-                    menu = false; AirPodsRoot.copyReport(context, keepNames = true) { copied = true }
-                })
-            }
-        }
-        if (copied) Text(stringResource(R.string.airpods_copied), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = FolioSpace.SMALL.dp).testTag("bridge-airpods-copied"))
-        CardNote(stringResource(R.string.airpods_report_note))
     }
 }
 

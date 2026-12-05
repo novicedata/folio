@@ -1024,6 +1024,7 @@
     <string name="stack_1">%1$s Stack</string>
     <string name="swipe_down_on_1_to_open_these_2_of_3">Swipe down on %1$s to open these. %2$d of %3$d</string>
     <string name="no_shortcuts_or_notifications_for_1">No shortcuts or notifications for %1$s right now.</string>
+    <string name="no_shortcuts_for_1">No shortcuts for %1$s right now.</string>
     <string name="home_editing_is_off_while_1_is_on">Home editing is off while %1$s is on</string>
     <string name="turn_off_1_to_edit_home_screen">Turn off %1$s to edit Home Screen</string>
     <string name="skip">Skip</string>

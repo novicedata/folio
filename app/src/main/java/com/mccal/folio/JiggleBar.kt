@@ -146,10 +146,6 @@ internal fun BoxScope.JiggleBar(
     overlays: HomeOverlays,
     onEditPillBoundsChange: (IntRect) -> Unit
 ): Boolean {
-    val barRightPx = with(density) { pagerWidth.toPx() - FolioSpace.COMFY.dp.toPx() }
-    val barSpanPx = with(density) { JIGGLE_BAR_SPAN.toPx() * LocalDensity.current.fontScale.coerceAtLeast(1f) }
-    val barAroundIsland = geometry.expanded && state.island && homeEdit.active && !state.leftHanded && IslandFootprint.shown &&
-        IslandFootprint.rightPx > barRightPx - barSpanPx && IslandFootprint.leftPx < barRightPx
     // The lift is as much as the strip above the bar allows, up to JIGGLE_BAR_LIFT: the pills' drawn top sits ~10 dp inside the bar's
     // box, and keeps 4 dp from the window's top edge. A short, wide window has no strip, so its bar stays on screen and Home gives
     // way for what the lift falls short by (HomePagePane reads it from here).
@@ -164,12 +160,12 @@ internal fun BoxScope.JiggleBar(
         // At the top in every posture, as on iOS, clear of the Dynamic Island. Unfolded it used to sit at the bottom beside
         // the page dots and the Library button, where Edit, Undo and Redo crowded them. Unfolded, the pills gather at the
         // pager's far end, away from the island at the middle of the top edge.
-        Modifier.align(if (state.leftHanded) Alignment.TopEnd else Alignment.TopStart).then(if (barAroundIsland) Modifier.fillMaxWidth() else Modifier.width(pagerWidth))
+        Modifier.align(if (state.leftHanded) Alignment.TopEnd else Alignment.TopStart).width(pagerWidth)
             .onGloballyPositioned { onBarBoxTopChange(it.positionInWindow().y) }
             .then(if (geometry.expanded) Modifier.offset(y = -homeEdit.barLift) else Modifier),
         enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { -it / 2 },
         exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { -it / 2 }) {
-        val barTop = if (state.island && !geometry.expanded) JIGGLE_BAR_ISLAND_GAP else FolioSpace.HAIR.dp
+        val barTop = FolioSpace.HAIR.dp
         // A narrow window (a flip's cover screen is about 360 dp wide, less the Side Bar) cannot hold Add, Edit, Undo, Redo and Done in
         // one row: Done was squeezed into a column of single letters. The pills wrap to a second row there instead, and Home gives
         // way for the height (the bar's own height beyond one row of pills, measured here and read by HomeWorkspace).
@@ -206,20 +202,7 @@ internal fun BoxScope.JiggleBar(
             val donePill: @Composable () -> Unit = {
                 if (!railHasControls) JigglePill(stringResource(R.string.done), emphasized = true) { haptic.perform(FolioHaptic.Commit); homeEdit.stop() }
             }
-            if (barAroundIsland) Row(barModifier, verticalAlignment = Alignment.CenterVertically) {
-                // The pills to the left of the island end beside it, and Done starts beside its far edge.
-                val gap = JIGGLE_BAR_ISLAND_SIDE_GAP
-                val leftRoom = with(density) { (IslandFootprint.leftPx - FolioSpace.COMFY.dp.toPx()).toDp() } - gap
-                Box(Modifier.width(leftRoom.coerceAtLeast(0.dp)), contentAlignment = Alignment.CenterEnd) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-                        addPill()
-                        if (stepsBesideEdit) { editPill(); stepPills() }
-                        else Column { editPill(); Row { stepPills() } }
-                    }
-                }
-                Spacer(Modifier.width(with(density) { (IslandFootprint.rightPx - IslandFootprint.leftPx).toDp() } + gap * 2))
-                donePill()
-            } else FlowRow(barModifier,
+            FlowRow(barModifier,
                 horizontalArrangement = if (geometry.expanded) Arrangement.spacedBy(FolioSpace.SMALL.dp, Alignment.End) else Arrangement.Start,
                 itemVerticalAlignment = Alignment.CenterVertically) {
                 addPill()

@@ -50,16 +50,10 @@ class FeatureGateTest {
         assertTrue("shut for everyone but Folio Dev and beta supporters", !gate.open)
     }
 
-    @Test fun `the Advanced island opens one release after Adjust island on its own gate`() {
-        assertEquals("0.7.0", FeatureGate.ISLAND_ADVANCED.opensIn)
-        assertEquals("0.6.9", FeatureGate.ISLAND_ADJUST.opensIn)
-        assertTrue("it is a gate of its own, not Adjust island's", FeatureGate.ISLAND_ADVANCED != FeatureGate.ISLAND_ADJUST)
-    }
-
     @Test fun `Private While Recording is held back for a later release on a gate of its own`() {
         assertEquals("0.7.0", FeatureGate.PRIVATE_RECORDING.opensIn)
-        assertTrue("it is not Adjust island's or the island style's gate",
-            FeatureGate.PRIVATE_RECORDING != FeatureGate.ISLAND_ADJUST && FeatureGate.PRIVATE_RECORDING != FeatureGate.ISLAND_ADVANCED)
+        assertTrue("it is not the Control Center editor's gate",
+            FeatureGate.PRIVATE_RECORDING != FeatureGate.CC_EDITOR)
     }
 
     @Test fun `the Control Center editor opens with the 0_7_0 release on a gate of its own`() {
@@ -90,11 +84,6 @@ class FeatureGateTest {
     @Test fun `the Crackgate joke opens with this release on a gate of its own`() {
         assertEquals("0.6.9", FeatureGate.CRACKGATE.opensIn)
         assertTrue("it is not the reorder gate", FeatureGate.CRACKGATE != FeatureGate.CC_REORDER)
-    }
-
-    @Test fun `StandBy 2 is held back for 0_7_0 on a gate of its own`() {
-        assertEquals("0.7.0", FeatureGate.STANDBY_2.opensIn)
-        assertTrue("it is not StandBy's charger gate", FeatureGate.STANDBY_2 != FeatureGate.STANDBY_CHARGING)
     }
 
     @Test fun `the Market is the gate it used to be`() {

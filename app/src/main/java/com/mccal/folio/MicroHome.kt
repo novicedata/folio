@@ -60,8 +60,8 @@ private const val MICRO_GAP = 10f
 private const val MICRO_SIDE = 18f
 
 /**
- * A focused Home for tiny cover screens: the time, your first dock apps, what's playing, and ways into Notification
- * Center and Spotlight. Same apps and look as the full Home, just fewer things at once.
+ * A focused Home for tiny cover screens: the time, your first dock apps, and ways into the phone's notifications
+ * and Spotlight. Same apps and look as the full Home, just fewer things at once.
  */
 @Composable
 internal fun MicroHome(apps: List<AppEntry>, status: DeviceStatus, width: Dp, height: Dp,
@@ -70,7 +70,6 @@ internal fun MicroHome(apps: List<AppEntry>, status: DeviceStatus, width: Dp, he
     // The shared minute tick rather than a loop of its own (DYN-14).
     val now by rememberMinuteTick()
     val roomy = minOf(width, height) >= 300.dp
-    val media = IslandListenerService.activity.collectAsStateWithLifecycle().value as? IslandActivity.Media
     val notifications = IslandListenerService.notifications.collectAsStateWithLifecycle().value.size
     // Like the iOS Lock Screen: no AM/PM, so the time always fits one line.
     val time = android.text.format.DateFormat.format(
@@ -97,32 +96,9 @@ internal fun MicroHome(apps: List<AppEntry>, status: DeviceStatus, width: Dp, he
                 }
             }
         }
-        media?.let { MicroNowPlaying(it) }
         if (roomy) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             MicroChip(androidx.compose.ui.res.pluralStringResource(R.plurals.text_1_d_notifications, notifications, notifications), null, onNotifications)
             MicroChip(stringResource(R.string.search), Icons.Rounded.Search, onSearch)
-        }
-    }
-}
-
-@Composable
-private fun MicroNowPlaying(media: IslandActivity.Media) {
-    val controls = runCatching { media.controller.transportControls }.getOrNull()
-    val open = runCatching { media.controller.sessionActivity }.getOrNull()
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(FolioRadius.PANEL.dp)).background(Color.White.copy(alpha = .14f))
-        .clickable(enabled = open != null, onClickLabel = stringResource(R.string.open_named, media.title)) { runCatching { open?.send() } }
-        .padding(start = FolioSpace.SMALL.dp, end = FolioSpace.TINY.dp), verticalAlignment = Alignment.CenterVertically) {
-        val art = media.art ?: media.icon
-        if (art != null) Image(art.asImageBitmap(), null, Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-        Spacer(Modifier.size(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(media.title, color = Color.White, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            media.subtitle?.let { Text(it, color = Color.White.copy(alpha = .65f), fontSize = FolioType.GROUP_LABEL.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
-        Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = .9f))
-            .clickable(onClickLabel = stringResource(if (media.playing) R.string.pause else R.string.play)) { if (media.playing) controls?.pause() else controls?.play() },
-            contentAlignment = Alignment.Center) {
-            Icon(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(22.dp))
         }
     }
 }

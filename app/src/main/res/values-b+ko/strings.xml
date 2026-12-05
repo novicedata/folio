@@ -1027,6 +1027,7 @@
     <string name="stack_1">%1$s 스택</string>
     <string name="swipe_down_on_1_to_open_these_2_of_3">%1$s에서 아래로 쓸어내려 여세요. %2$d / %3$d</string>
     <string name="no_shortcuts_or_notifications_for_1">현재 %1$s의 바로가기나 알림이 없습니다.</string>
+    <string name="no_shortcuts_for_1">현재 %1$s의 바로가기가 없습니다.</string>
     <string name="home_editing_is_off_while_1_is_on">%1$s 사용 중에는 홈 화면을 편집할 수 없습니다</string>
     <string name="turn_off_1_to_edit_home_screen">홈 화면을 편집하려면 %1$s을(를) 끄세요</string>
     <string name="skip">건너뛰기</string>

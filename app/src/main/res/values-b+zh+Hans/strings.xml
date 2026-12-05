@@ -1028,6 +1028,7 @@
     <string name="stack_1">%1$s 叠放</string>
     <string name="swipe_down_on_1_to_open_these_2_of_3">在 %1$s 上下滑即可打开这些。第 %2$d 个，共 %3$d 个</string>
     <string name="no_shortcuts_or_notifications_for_1">%1$s 目前没有快捷方式或通知。</string>
+    <string name="no_shortcuts_for_1">%1$s 目前没有快捷方式。</string>
     <string name="home_editing_is_off_while_1_is_on">%1$s 开启时无法编辑主屏幕</string>
     <string name="turn_off_1_to_edit_home_screen">关闭%1$s以编辑主屏幕</string>
     <string name="skip">跳过</string>

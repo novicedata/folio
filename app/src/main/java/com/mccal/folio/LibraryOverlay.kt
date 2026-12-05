@@ -155,8 +155,6 @@ internal fun LibraryOverlay(
     // sampled by window position, so the blur still lines up with the Home it covers.
     val libraryInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
         .union(rememberHiddenCameraInsets())
-        .union(rememberSideIslandInsets(state.island &&
-            androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout().not()))
     val libraryDensity = density
     val libraryLayoutDirection = LocalLayoutDirection.current
     // The same union read as plain values, the way the full-bleed root below reads it:

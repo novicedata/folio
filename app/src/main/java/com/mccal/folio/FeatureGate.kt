@@ -163,11 +163,6 @@ internal enum class FeatureGate(
      */
     SEARCH_WIDGET("searchWidget", closedSince = "2026-11-15", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
-    /**
-     * Adjust island: pull a handle to make the island wider, nudge it, or fit it to the camera Android reports. A supporter on a
-     * smaller minimum width found the pill narrower than the camera area; the automatic fit stays the default.
-     */
-    ISLAND_ADJUST("islandAdjust", closedSince = "2026-10-27", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
 
     /**
      * Control Center without repeats: the Media and Connectivity pages show only when the first page cannot hold what they
@@ -177,30 +172,8 @@ internal enum class FeatureGate(
      */
     CC_PAGES_DEDUPE("ccPagesDedupe", closedSince = "2026-10-27", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
 
-    /**
-     * AirPods battery from the system, the first root extra for AirPods (docs/airpods-root-tier.md): with root tested on the
-     * System Bridge page, Folio reads Android's own Bluetooth record of the AirPods' left, right and case battery, on demand
-     * only. Its parser was written from AOSP's dump format without a real dump from a Fold, so supporters and Folio Dev try it
-     * first and send a report when it reads wrong. Everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it.
-     */
-    AIRPODS_ROOT("airpodsRoot", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
-    /**
-     * AirPods battery with no root (docs/airpods-ble.md): with the person's switch on and Nearby devices allowed, a few seconds of
-     * filtered Bluetooth scan while an AirPods battery card shows, reading the battery the AirPods broadcast. The decoder was written
-     * from published notes without real AirPods, so supporters and Folio Dev try it first. Everyone gets it in 0.7.0: flip
-     * [OPEN_IN_0_7_0] to open it.
-     */
-    AIRPODS_BLE("airpodsBle", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
-    /**
-     * Advanced island: color, corner radius, animation speed, haptics and gestures on their own page. It is a large new
-     * surface that reaches into the island's touch code and has not been tried on a device yet, so it is gated by risk
-     * apart from Adjust island: supporters and Folio Dev try it in the betas and everyone gets it in 0.7.0: flip
-     * [OPEN_IN_0_7_0] to open it. While shut the Settings row and its search entry are hidden and the island is drawn and
-     * handled exactly as before, whatever was saved ([IslandStyle.active]).
-     */
-    ISLAND_ADVANCED("islandAdvanced", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * Private While Recording: Home switches to a private view while Folio's screen is recorded or shared. It reads a
@@ -273,15 +246,8 @@ internal enum class FeatureGate(
      * springs back to the middle of its own half to clear the crease (McCal, 2 Nov 2026). Supporters and Folio Dev try it in the 0.7.0
      * betas and everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it. While shut, the left page stays centered in its half.
      */
-    DUO_PANE_GAP("duoPaneGap", closedSince = "2026-11-02", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
+    DUO_PANE_GAP("duoPaneGap", closedSince = "2026-11-02", opensIn = "0.7.0", { OPEN_IN_0_7_0 });
 
-    /**
-     * StandBy 2: posture-aware layouts (book, tabletop, tent, landscape, portrait) and the StandBy 2 tweak options
-     * (clock look, player card, Up Next, timers, notification colors, night mode). Supporters and Folio Dev try it in
-     * the betas and everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it. While shut the tweak is hidden from
-     * the Tweak Library and [resolveStandByConfig] returns 0.6.9's exact defaults.
-     */
-    STANDBY_2("standby2", closedSince = "2026-11-02", opensIn = "0.7.0", { OPEN_IN_0_7_0 });
 
     /** True once the feature ships to everyone and the gate stops mattering. */
     val open: Boolean get() = openToEveryone()

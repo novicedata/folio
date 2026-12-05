@@ -117,7 +117,6 @@ class MainActivity : ComponentActivity() {
         setupExperience = SetupExperience(this)
         Installs.start(this); NewApps.load(this)
         badgesGateOpen = FeatureGate.BADGES_WHEN_OPENED.isOpen(this)
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { syncStandByScreenSaver(this@MainActivity) }
         FocusScheduler.run(this)
         // Focus triggers (folding, charging, headphones): listen only while some Focus uses one.
         // Gated (FeatureGate.FOCUS_TRIGGERS): a phone the feature is shut for never registers a listener.
@@ -132,8 +131,6 @@ class MainActivity : ComponentActivity() {
             runCatching { MarketAutoUpdate.applyStaged(applicationContext, MarketSession(applicationContext, ModelLauncher(model))) }
         }
         // USER_PRESENT is a protected system broadcast delivered to runtime receivers.
-        androidx.core.content.ContextCompat.registerReceiver(this, unlockReceiver, android.content.IntentFilter(Intent.ACTION_USER_PRESENT),
-            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         showFirstRun.value = setupExperience.entryDecision(SetupExperience.hadLauncherState(this)) ==
             SetupEntryDecision.SHOW
         showWhatsNew.value = savedInstanceState == null && WhatsNew.shouldShow(this, firstRun = showFirstRun.value)
@@ -153,11 +150,11 @@ class MainActivity : ComponentActivity() {
             LiveDiscover.setExternalResultPending(this, "main", "layout-backup", active)
         }.also { it.restore() }
         status = DeviceStatusMonitor(this).also { lifecycle.addObserver(it) }
-        lifecycle.addObserver(IslandEvents.Observer(this))
+        lifecycle.addObserver(TriggerSignals.Observer(this))
         PrivateRecording.load(this)
         // One notice when the private view goes on, none when it goes off (everything just returns).
         lifecycleScope.launch {
-            PrivateRecording.started.collect { IslandEvents.notice(this@MainActivity, getString(R.string.recording_private_view_on), toastFallback = false) }
+            PrivateRecording.started.collect { FolioNotice.show(this@MainActivity, getString(R.string.recording_private_view_on), toastFallback = false) }
         }
         updateDefaultHome()
         if (savedInstanceState == null && intent.getStringExtra("duo_destination") == "search") searchRequests.intValue++
@@ -183,9 +180,8 @@ class MainActivity : ComponentActivity() {
             // wherever the branches below ask whether the original shows through, a copy in hand answers no.
             val copyInHand = rememberWallpaperCopyInHand()
             androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(31_000); SafeMode.markStable(this@MainActivity) }
-            // The island and Notification Center show a swapped app by its stand-in while the private view is on.
+            // Badge numbers become dots while the private view is on.
             val privateView by PrivateRecording.on.collectAsStateWithLifecycle()
-            androidx.compose.runtime.LaunchedEffect(state.apps) { PrivateRecording.standIns.value = swappedByPackage(state.apps) }
             // Saveable: a theme or language change recreates the activity, and the answer must not be asked again.
             val safeAcknowledged = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             if (safeMode.value && !safeAcknowledged.value) AlertDialog(onDismissRequest = {}, dismissible = false,
@@ -211,7 +207,7 @@ class MainActivity : ComponentActivity() {
                     unreported.value = null
                     reportScope.launch {
                         if (Diagnostics.send(this@MainActivity, email = true)) report?.let { Diagnostics.markAsked(this@MainActivity, it) }
-                        else IslandEvents.notice(this@MainActivity, getString(R.string.the_report_couldn_t_be_opened))
+                        else FolioNotice.show(this@MainActivity, getString(R.string.the_report_couldn_t_be_opened))
                     }
                 }) { androidx.compose.material3.Text(stringResource(R.string.send_report)) } },
                 dismissButton = { androidx.compose.material3.TextButton(onClick = {
@@ -227,13 +223,11 @@ class MainActivity : ComponentActivity() {
                     else show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
                 }
             }
-            val overlayOpen = topPanel.value != null || spotlightVisible.value || LauncherSheets.isOpen(this@MainActivity) ||
-                // Only a Lock Cover that's actually drawn blurs Home (turning the setting off mid-way must not leave a blur).
-                (lockCoverVisible.value && state.lockCover)
+            val overlayOpen = topPanel.value != null || spotlightVisible.value || LauncherSheets.isOpen(this@MainActivity)
             MotionSpeed.current = state.motionSpeed
             // The trail for bug reports: what was open, and a heartbeat while Home is showing.
             val overlayName = listOfNotNull(topPanel.value?.name, getString(R.string.spotlight).takeIf { spotlightVisible.value },
-                "sheet".takeIf { LauncherSheets.isOpen(this@MainActivity) }, getString(R.string.lock_cover).takeIf { lockCoverVisible.value && state.lockCover })
+                "sheet".takeIf { LauncherSheets.isOpen(this@MainActivity) })
                 .joinToString(" + ").ifEmpty { null }
             androidx.compose.runtime.LaunchedEffect(overlayName) { Diagnostics.event(overlayName?.let { "Open: $it" } ?: getString(R.string.nothing_open_over_home)) }
             val regular = androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout()
@@ -426,36 +420,12 @@ class MainActivity : ComponentActivity() {
                     onAppearanceClear = { cancelAppearanceLocation(); appearance.clearLocation(systemDark()) },
                     onShadeSetup = ::showShadeSetup, onShowWhatsNew = { whatsNewRequested.value = true })
                 }
-                // StandBy's ways in (Settings › Fold & Displays): half-open as before, and behind the 0.6.8 gate,
-                // charging on its side and a tent on the cover.
-                val standByMore = androidx.compose.runtime.remember { FeatureGate.STANDBY_CHARGING.isOpen(this@MainActivity) }
-                val standBy2Open = rememberGateOpen(FeatureGate.STANDBY_2)
-                val standByConfig = resolveStandByConfig(
-                    state = state,
-                    gateOpen = standBy2Open,
-                    onCover = !androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout(),
-                )
-                val standByShowing = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                val halfOpenPose = rememberHalfOpenPose(this@MainActivity)
-                val hinge = androidx.compose.runtime.remember { hasHinge(this@MainActivity) }
-                val standByWays = StandByWays(
-                    halfOpen = state.standBy && hinge,
-                    charging = standByMore && state.standByCharging,
-                    tent = standByMore && state.standByTent && hinge,
-                    offCharger = standByConfig.activePackage && standByConfig.offCharger,
-                )
-                val standBySignals = rememberStandBySignals(this@MainActivity, standByWays, deviceStatus.charging, halfOpenPose != null, batteryLevel = deviceStatus.battery)
-                StandByOverlay(standByWay(standByWays, standBySignals), standByWay(standByWays, standBySignals.copy(still = true)) != null,
-                    halfOpenPose, blocked = overlayOpen, status = deviceStatus, onShowing = { standByShowing.value = it }, config = standByConfig)
-                // Home stays portrait on the cover screen (FoldAvoidance.kt); StandBy owns the orientation while it's up.
-                CoverPortraitLock(standByShowing.value)
-                LockCover(lockCoverVisible.value && state.lockCover) { lockCoverVisible.value = false }
+                // Home stays portrait on the cover screen (FoldAvoidance.kt).
+                CoverPortraitLock(false)
                 // Simple Mode: nothing appears by itself over Simple Home. Held, not marked seen, so each still shows after.
                 val simpleQuiet = state.simple != null
-                // Nothing draws over StandBy while it's up: the headphones card, the setup reminder and the island wait.
-                AudioDeviceCard("BLUETOOTH" !in state.islandEventsOff, blocked = overlayOpen || standByShowing.value || simpleQuiet)
                 // One prompt at a time: the card also waits while the gestures dialog is up, and comes back when it closes.
-                SetupReminderCard(defaultHome.value, blocked = simpleQuiet || overlayOpen || standByShowing.value || showFirstRun.value || !defaultHome.value || shadeSetupUp.value, onMakeDefault = ::makeDefault,
+                SetupReminderCard(defaultHome.value, blocked = simpleQuiet || overlayOpen || showFirstRun.value || !defaultHome.value || shadeSetupUp.value, onMakeDefault = ::makeDefault,
                     onShadeSetup = ::showShadeSetup) { SettingsLink.page = CustomizationPage.PERMISSIONS; settingsRequests.intValue++ }
                 sharedTheme.value?.let { theme ->
                     AlertDialog(onDismissRequest = { sharedTheme.value = null },
@@ -482,19 +452,12 @@ class MainActivity : ComponentActivity() {
                         showWhatsNew.value = false; whatsNewRequested.value = false; WhatsNew.markSeen(this@MainActivity)
                         SettingsLink.page = CustomizationPage.WHAT_TO_TEST; settingsRequests.intValue++
                     }) else null) { showWhatsNew.value = false; whatsNewRequested.value = false; WhatsNew.markSeen(this@MainActivity) }
-                // With live activities in the side rail, the camera island on Home keeps only its brief events.
-                if (state.island && !standByShowing.value) CutoutIsland(IslandListenerService.activity.collectAsStateWithLifecycle().value
-                    ?.takeUnless { it is IslandActivity.Call && "CALL" in state.islandEventsOff }
-                    ?.takeUnless { state.railActivities && state.verticalStatus && !overlayOpen }, state.islandEventsOff + "BLUETOOTH") {
-                    IslandListenerService.open(this@MainActivity, it)
-                }
                 androidx.compose.runtime.CompositionLocalProvider(LocalShadeBackdropImage provides panelBackdrop, LocalShadeBackdropPending provides panelStandIn) {
                 TopPanels(topPanel.value, { OverlayBack.shown(overlayProgress, OverlayBack.swipe.value) }, deviceStatus, onClose = { topPanel.value = null },
-                    onSystemPanel = { openAndroidShade(it) }, showClock = state.notificationClock, grouped = state.groupNotifications, sections = state.notificationSections,
+                    onSystemPanel = { openAndroidShade(it) },
                     ccControls = state.ccControls, onCcControls = model::setCcControls, ccLayout = state.ccLayout, onCcLayout = model::setCcLayout,
-                    ccSize = state.ccSize, ccCentered = state.ccCentered, ccLeft = state.ccLeft, ncLayout = state.ncLayout, ccLook = state.ccLook, ccOptions = state.ccOptions,
-                    focusModes = state.focusModes, activeFocus = state.activeFocus, onFocus = model::setFocus,
-                    onSwitchPanel = { topPanel.value = it })
+                    ccSize = state.ccSize, ccCentered = state.ccCentered, ccLeft = state.ccLeft, ccLook = state.ccLook, ccOptions = state.ccOptions,
+                    focusModes = state.focusModes, activeFocus = state.activeFocus, onFocus = model::setFocus)
                 }
                 SpotlightOverlay(spotlightVisible.value, { OverlayBack.shown(overlayProgress, OverlayBack.swipe.value) }, state, onClose = { spotlightVisible.value = false },
                     onLaunch = { launchApp(it) },
@@ -503,7 +466,7 @@ class MainActivity : ComponentActivity() {
                     onAddToHome = { app ->
                         // Stays open, so more can be added; the row turns into "On Home" by itself.
                         model.setPinned(app.id, true)
-                        IslandEvents.notice(this@MainActivity, getString(R.string.added_to_home, app.label), app.icon)
+                        FolioNotice.show(this@MainActivity, getString(R.string.added_to_home, app.label), app.icon)
                     })
                 // Last, so the corners sit above everything in Home's window.
                 if (state.roundedCorners) RoundedScreenCorners(state.cornerRadius.dp)
@@ -550,7 +513,6 @@ class MainActivity : ComponentActivity() {
     }
     override fun onDestroy() {
         LauncherSheets.closeAllOf(this); LauncherPages.closeAllOf(this) // an entry left by a window that never closed cannot outlive its screen
-        runCatching { unregisterReceiver(unlockReceiver) }
         recreatingShadeSetup = isChangingConfigurations
         shadeSetupDialog?.dismiss()
         if (!isChangingConfigurations) releaseShadeSetupOwnership()
@@ -575,9 +537,6 @@ class MainActivity : ComponentActivity() {
         Diagnostics.checkpoint(this, visible = true)
         FolioActions.home = java.lang.ref.WeakReference(this)
         model.syncFocus()
-        // Unlock arrived just before Home resumed: show the cover now.
-        if (unlockedAt > 0 && android.os.SystemClock.uptimeMillis() - unlockedAt < 2_000 && model.state.value.lockCover) lockCoverVisible.value = true
-        unlockedAt = 0L
         if (SpotlightRequest.consume()) openSpotlight()
         FolioActions.pendingPanel?.let { FolioActions.pendingPanel = null; showPanel(it) }
         if (returningFromShadeSettings) {
@@ -600,16 +559,6 @@ class MainActivity : ComponentActivity() {
     /** The notifications on screen now, for Clear Badge. */
     internal var latestNotifications: List<NotificationItem> = emptyList()
     internal val spotlightVisible = androidx.compose.runtime.mutableStateOf(false)
-    /** Lock Cover: shown when the phone is unlocked straight to Home. */
-    private val lockCoverVisible = androidx.compose.runtime.mutableStateOf(false)
-    private var unlockedAt = 0L
-    private val unlockReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context, intent: Intent) {
-            if (!model.state.value.lockCover) return
-            unlockedAt = android.os.SystemClock.uptimeMillis()
-            if (FolioForeground.visible.value) lockCoverVisible.value = true
-        }
-    }
     /** Opens Spotlight, Notification Center or Control Center (Folio's own panels when enabled). */
     internal fun showPanel(panel: ShadePanel) { if (panel == ShadePanel.SEARCH) openSpotlight() else openSystemShade(panel) }
 
@@ -623,19 +572,20 @@ class MainActivity : ComponentActivity() {
      */
     private fun closeEverything() {
         Diagnostics.panelClosed(topPanel.value, PanelClose.HOME_BUTTON)
-        closeOverlays(); setupExperience.deferByHome(showFirstRun.value); showFirstRun.value = false; lockCoverVisible.value = false
+        closeOverlays(); setupExperience.deferByHome(showFirstRun.value); showFirstRun.value = false
     }
 
     internal fun openSystemShade(panel: ShadePanel) {
-        if (model.state.value.folioPanels) topPanel.value = panel else openAndroidShade(panel)
+        // Folio's own panels are Control Center only now; notifications are the phone's own shade, as the owner chose.
+        if (panel == ShadePanel.QUICK_SETTINGS && model.state.value.folioPanels) topPanel.value = panel else openAndroidShade(panel)
     }
 
     internal fun openAndroidShade(panel: ShadePanel) {
         when (SystemShadeAccessibilityService.open(this, panel)) {
             ShadeOpenResult.OPENED -> Unit
             ShadeOpenResult.SERVICE_DISABLED -> showShadeSetup()
-            ShadeOpenResult.SERVICE_STARTING -> IslandEvents.notice(this, getString(R.string.folio_gestures_are_starting_swipe_down_a))
-            ShadeOpenResult.ACTION_REJECTED -> IslandEvents.notice(this, getString(R.string.android_couldn_t_open_the_system_panel))
+            ShadeOpenResult.SERVICE_STARTING -> FolioNotice.show(this, getString(R.string.folio_gestures_are_starting_swipe_down_a))
+            ShadeOpenResult.ACTION_REJECTED -> FolioNotice.show(this, getString(R.string.android_couldn_t_open_the_system_panel))
         }
     }
 
@@ -665,7 +615,7 @@ class MainActivity : ComponentActivity() {
                 if (!opened) {
                     returningFromShadeSettings = false
                     releaseShadeSetupOwnership()
-                    IslandEvents.notice(this, getString(R.string.accessibility_settings_are_unavailable))
+                    FolioNotice.show(this, getString(R.string.accessibility_settings_are_unavailable))
                 }
             }
             .also { dialog -> dialog.setOnDismissListener {
@@ -747,7 +697,7 @@ class MainActivity : ComponentActivity() {
         else if (takeMarketLink(intent)) settingsRequests.intValue++
         else if (intent.hasCategory(Intent.CATEGORY_HOME) || fromAppIcon(intent) || intent.getStringExtra("duo_destination") == "home") {
             // Pressing the Home button on Home goes to the first page; from an app (stopped, so true here) it keeps the page you left.
-            val overlayOpen = spotlightVisible.value || topPanel.value != null || showFirstRun.value || lockCoverVisible.value
+            val overlayOpen = spotlightVisible.value || topPanel.value != null || showFirstRun.value
             homeFromFront.value = intent.hasCategory(Intent.CATEGORY_HOME) && !stoppedSinceHome && !overlayOpen
             closeEverything(); homeRequests.intValue++
         }
@@ -782,7 +732,7 @@ class MainActivity : ComponentActivity() {
             val shortcut = app.shortcutId
             if (shortcut != null) launcherApps.startShortcut(app.packageName, shortcut, screenBounds(bounds), launchOptions(bounds), user)
             else launcherApps.startMainActivity(app.component, user, screenBounds(bounds), launchOptions(bounds))
-        } catch (_: Exception) { IslandEvents.notice(this, getString(R.string.app_is_unavailable, app.label), app.icon); model.refresh() }
+        } catch (_: Exception) { FolioNotice.show(this, getString(R.string.app_is_unavailable, app.label), app.icon); model.refresh() }
     }
 
     private fun screenBounds(bounds: android.graphics.Rect?): android.graphics.Rect? = bounds?.takeUnless { it.isEmpty }?.let {
@@ -944,7 +894,7 @@ class MainActivity : ComponentActivity() {
                 ?: throw IllegalStateException(getString(R.string.profile_is_unavailable))
             getSystemService(LauncherApps::class.java).startAppDetailsActivity(app.component, user, null, null)
         } catch (_: Exception) {
-            IslandEvents.notice(this, getString(R.string.app_is_unavailable, app.label), app.icon)
+            FolioNotice.show(this, getString(R.string.app_is_unavailable, app.label), app.icon)
             model.refresh()
         }
     }
