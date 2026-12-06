@@ -70,6 +70,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -405,14 +406,21 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             // the tile's superellipse for its silhouette; the trim is the glass's thin rim where
             // the flat plate's plain border stood. With no backdrop in hand, or on a runtime
             // without render effects, the tile keeps the flat plate it stood at.
+            // The tile's tint (27.b.8.7.93, the owner's word): over the veil the tile takes the
+            // rail's own tint at the rail's fixed share — DockGlassTint by luminosity, exactly
+            // the wash the rail form wears — so tile and rail stand at one colour. The veil's
+            // own .27, the trim and the glass chain stand exactly as they stood; the tint is
+            // the one measure that moves.
             val glassRecipe = rememberGlassRecipe()
             val rimHighlight = rememberFolioRimHighlight()
+            val railTint = DockGlassTint
             val tileGlassShape = RoundedCornerShape((size * TILE_ICON_TANGENT_FRACTION).dp)
             val plate = if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { tileGlassShape },
                 effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                 highlight = { rimHighlight },
                 shadow = null,
-                onDrawSurface = { drawRect(tint?.copy(alpha = .78f) ?: Color.White.copy(alpha = .27f)) })
+                onDrawSurface = { drawRect(tint?.copy(alpha = .78f) ?: Color.White.copy(alpha = .27f))
+                    drawRect(railTint.copy(alpha = FOLIO_RAIL_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
                 .folioGlassTrim(TileIconShape)
             else Modifier.background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)
             Box(Modifier.fillMaxSize().clip(TileIconShape).then(plate)

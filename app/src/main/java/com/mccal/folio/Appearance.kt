@@ -92,7 +92,8 @@ val LocalDuoPalette = staticCompositionLocalOf { LightDuoPalette }
 /**
  * The dock and status capsule's tint: iOS's Dock glass token, a neutral grey — #333 on the dark palette,
  * #999 on the light one — where the shared palette glass is a blue-grey that washes whatever is behind the
- * rail out to a milky grey. Only the rail surfaces (the dock and the status capsule) take this tint; widget
+ * rail out to a milky grey. Only the rail surfaces (the dock and the status capsule) take this tint — and,
+ * since 27.b.8.7.93, the folder tile, at the rail's own fixed share; widget
  * cards, the library and every other surface keep the palette glass. It is drawn with a luminosity blend
  * (see the onDrawSurface calls), so the backdrop keeps its own hue and saturation and takes on the tint's
  * lightness, as the token specifies.

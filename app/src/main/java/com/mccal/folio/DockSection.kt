@@ -112,7 +112,10 @@ internal fun BoxScope.DockSection(
     // The glass recipe in force (Glass Lab values while the lab is on), read in composition so a
     // slider move rebuilds the dock's backdrop effects at once.
     val glassRecipe = rememberGlassRecipe()
-    val dockGlassAlpha = glassRecipe.tintAlpha ?: state.statusStyle.railGlass
+    // The rail form's tint stands fixed at its own share since 27.b.8.7.93 (FOLIO_RAIL_TINT_ALPHA),
+    // off the shared recipe and the status style; the bottom bar keeps the reading it always had.
+    val dockGlassAlpha = if (geometry.horizontalDock) glassRecipe.tintAlpha ?: state.statusStyle.railGlass
+        else FOLIO_RAIL_TINT_ALPHA
     val rimHighlight = rememberFolioRimHighlight()
     // 27.b.8.7.61: in coordinate mode the plain bottom bar stands at the geometry's placed top,
     // the rail form's own way below — the struck centre the table carries — instead of the

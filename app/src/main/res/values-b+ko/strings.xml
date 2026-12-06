@@ -2886,6 +2886,7 @@
     <string name="glass_panel_fan">판 부채 빛</string>
     <string name="glass_panel_top_light">판 윗변 빛</string>
     <string name="glass_panel_glow_strength">판 빛 세기</string>
+    <string name="glass_panel_foot_diag">판 아래 빛 진단</string>
     <string name="glass_lab_duo_library">듀오 — 보관함</string>
     <string name="glass_lab_duo_home">듀오 — 홈</string>
     <string name="glass_lab_folio">폴리오 — 실시간</string>

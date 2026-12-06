@@ -487,6 +487,15 @@ internal fun folioPlateBakeEffect(blurPx: Float, bakeVibrancy: Boolean): RenderE
 internal const val FOLIO_RAIL_BLUR_DP = 1.9f
 
 /**
+ * The rail form's own tint strength, fixed (27.b.8.7.93, the owner's word): the rail's surfaces
+ * read this share of [DockGlassTint] over their glass, where they read the shared recipe's tint
+ * before — the lab's tint knob or the status style's own share, which the bottom bar keeps.
+ * The folder tile takes the same tint at the same share (see FolderTile), so the two stand at
+ * one colour; nothing else reads this constant.
+ */
+internal const val FOLIO_RAIL_TINT_ALPHA = .17f
+
+/**
  * How strong the rim light stands over a ground of this luma (0 to 1, in the weights the Duo's captures were
  * read in). The Duo's bright edge is not a fixed line laid over the glass: its peak follows the ground it
  * stands on, fitted off the Duo's and the SE3's libraries as peak ≈ min(253, .62 × luma + 122) on the 0–255
@@ -759,6 +768,11 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
     // and reach unscaled. Since 27.b.8.7.16 the recipe carries the rail group's own three beside
     // the library group's, and a surface reads its own group's set.
     val recipe = rememberGlassRecipe()
+    // The foot-light diagnostic (27.b.8.7.93): read here, in composition, so the bench switch
+    // restrikes the panels at once. Only a panel's foot light reads it — the two calls at the
+    // foot of the panel branch below — and the switch's whole wiring is those two calls and the
+    // panel light's own hands; it all goes together when the fault is found.
+    val panelFootDiag = panel && GlassLab.panelFootDiag
     val fanK = if (railKnobs) recipe.railFanStrength else recipe.fanStrength
     val glowK = if (railKnobs) recipe.railGlowStrength else recipe.glowStrength
     val sizeK = if (railKnobs) recipe.railGlowSize else recipe.glowSize
@@ -885,7 +899,8 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                     else glowDistanceCurve(FOLIO_GLOW_BOTTOM_FRACTIONS, bottomLength * sizeK)
                 folioEdgeGlowFan(alpha0 = bottomAlpha * glowK, lengthDp = bottomLength * sizeK,
                     curve = bottomCurve, outline = outline, top = false,
-                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK, walkedFan = panel)
+                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK, walkedFan = panel,
+                    diagLight = panelFootDiag)
                 // The foot's inside smear (27.b.8.7.81, restruck 27.b.8.7.83): the same falloff
                 // as the head's — and the head's own peak since 27.b.8.7.89, the foot's own
                 // struck peak gone at the owner's word, so the one knob drives both edges —
@@ -893,7 +908,8 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // corners fanned by the same hand: all four corners take the fan, driven by
                 // the one fan knob.
                 if (panel) drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
-                    outline = outline, top = false, fanK = recipe.panelFanStrength)
+                    outline = outline, top = false, fanK = recipe.panelFanStrength,
+                    diagLight = panelFootDiag)
             }
         }
     }
@@ -1181,30 +1197,37 @@ private fun DrawScope.folioEdgeGlowFan(alpha0: Float, lengthDp: Float, curve: Li
      *  fan's arc-struck sectors are the one road the panel's foot corners were still read
      *  through, and the foot's light stood the fainter for it on the device however the values
      *  above were mirrored. Every other caller keeps the shared fan exactly as it stood. */
-    walkedFan: Boolean = false) {
+    walkedFan: Boolean = false,
+    /** The foot-light diagnostic (27.b.8.7.93): while it stands on, this band and its fans are
+     *  drawn in flat magenta at the plain SrcOver blend — the same geometry, the same reach,
+     *  another colour and blend — so a capture can say whether the drawing lands at all. Only
+     *  the panels' foot band is ever handed it; every other caller keeps the default. */
+    diagLight: Boolean = false) {
     if (alpha0 <= 0f) return
     val length = lengthDp.dp.toPx()
+    val bandBlend = if (diagLight) BlendMode.SrcOver else BlendMode.Plus
     // The band's gradient stops off the distance curve: the top's gradient runs from the edge
     // (fraction 0) inward, the bottom's from the band's inner end (fraction 0) to the edge —
     // the same stops the pre-fan glow drew, so the straight run is unchanged.
     val bandStops = normalizeGlowStops(curve.map { (d, r) ->
         (if (top) d / lengthDp else 1f - d / lengthDp) to
-            Color.White.copy(alpha = (alpha0 * r).coerceIn(0f, 1f))
+            if (diagLight) Color.Magenta.copy(alpha = alpha0.coerceIn(0f, 1f))
+            else Color.White.copy(alpha = (alpha0 * r).coerceIn(0f, 1f))
     })
     val corners = if (fanK > 0f) glowCorners(outline, top) else null
     if (corners == null) {
-        drawGlowBand(top = top, length = length, stops = bandStops)
+        drawGlowBand(top = top, length = length, stops = bandStops, blendMode = bandBlend)
         return
     }
     val (left, right) = corners
     drawGlowBand(top = top, length = length, stops = bandStops,
-        fromX = left?.center?.x ?: 0f, toX = right?.center?.x ?: size.width)
+        fromX = left?.center?.x ?: 0f, toX = right?.center?.x ?: size.width, blendMode = bandBlend)
     for (corner in listOfNotNull(left, right)) {
         if (fanK < 1f) drawGlowBand(top = top, length = length,
             stops = normalizeGlowStops(bandStops.map { (f, c) -> f to c.copy(alpha = c.alpha * (1f - fanK)) }),
-            fromX = corner.quarter.left, toX = corner.quarter.right)
-        if (walkedFan) drawCornerFanWalked(corner, curve, alpha0, taper, fanK)
-        else drawCornerFan(corner, curve, alpha0, taper, fanK)
+            fromX = corner.quarter.left, toX = corner.quarter.right, blendMode = bandBlend)
+        if (walkedFan) drawCornerFanWalked(corner, curve, alpha0, taper, fanK, diagLight)
+        else drawCornerFan(corner, curve, alpha0, taper, fanK, diagLight)
     }
 }
 
@@ -1218,7 +1241,7 @@ private fun DrawScope.folioEdgeGlowFan(alpha0: Float, lengthDp: Float, curve: Li
  * this hand; the boxes and the rail keep the shared fan exactly as they stood.
  */
 private fun DrawScope.drawCornerFanWalked(corner: GlowCorner, curve: List<Pair<Float, Float>>, alpha0: Float,
-    taper: List<Pair<Float, Float>>, fanK: Float) {
+    taper: List<Pair<Float, Float>>, fanK: Float, diagLight: Boolean = false) {
     val sectors = 12
     val c = corner.center
     val r = corner.radiusPx
@@ -1239,7 +1262,12 @@ private fun DrawScope.drawCornerFanWalked(corner: GlowCorner, curve: List<Pair<F
             close()
         }
         clipPath(sector) {
-            drawRect(glowFanBrush(curve, r, c, alpha0, mult),
+            // The foot-light diagnostic (27.b.8.7.93): flat magenta at SrcOver in place of the
+            // fan's own brush at Plus — same sector, same reach, another colour and blend.
+            if (diagLight) drawRect(Color.Magenta.copy(alpha = (alpha0 * mult).coerceIn(0f, 1f)),
+                topLeft = Offset(corner.quarter.left, corner.quarter.top),
+                size = Size(corner.quarter.width, corner.quarter.height), blendMode = BlendMode.SrcOver)
+            else drawRect(glowFanBrush(curve, r, c, alpha0, mult),
                 topLeft = Offset(corner.quarter.left, corner.quarter.top),
                 size = Size(corner.quarter.width, corner.quarter.height), blendMode = BlendMode.Plus)
         }
@@ -1254,7 +1282,7 @@ private fun DrawScope.drawCornerFanWalked(corner: GlowCorner, curve: List<Pair<F
  * its slice of the corner's square, so nothing of the fan stands outside the arc's quarter.
  */
 private fun DrawScope.drawCornerFan(corner: GlowCorner, curve: List<Pair<Float, Float>>, alpha0: Float,
-    taper: List<Pair<Float, Float>>, fanK: Float) {
+    taper: List<Pair<Float, Float>>, fanK: Float, diagLight: Boolean = false) {
     val sectors = 12
     val c = corner.center
     val r = corner.radiusPx
@@ -1271,7 +1299,12 @@ private fun DrawScope.drawCornerFan(corner: GlowCorner, curve: List<Pair<Float, 
             close()
         }
         clipPath(sector) {
-            drawRect(glowFanBrush(curve, r, c, alpha0, mult),
+            // The foot-light diagnostic (27.b.8.7.93): flat magenta at SrcOver in place of the
+            // fan's own brush at Plus — same sector, same reach, another colour and blend.
+            if (diagLight) drawRect(Color.Magenta.copy(alpha = (alpha0 * mult).coerceIn(0f, 1f)),
+                topLeft = Offset(corner.quarter.left, corner.quarter.top),
+                size = Size(corner.quarter.width, corner.quarter.height), blendMode = BlendMode.SrcOver)
+            else drawRect(glowFanBrush(curve, r, c, alpha0, mult),
                 topLeft = Offset(corner.quarter.left, corner.quarter.top),
                 size = Size(corner.quarter.width, corner.quarter.height), blendMode = BlendMode.Plus)
         }
@@ -1296,16 +1329,18 @@ private fun DrawScope.glowFanBrush(curve: List<Pair<Float, Float>>, radiusPx: Fl
 }
 
 /** The glow band itself, shared by both edges: a Plus rect of [length] seated on the chosen
- *  edge, over the span [fromX, toX) — the whole width unless a corner fan takes the ends. */
+ *  edge, over the span [fromX, toX) — the whole width unless a corner fan takes the ends. The
+ *  blend stands at Plus for every standing caller; the foot-light diagnostic (27.b.8.7.93)
+ *  alone hands SrcOver, so the band it tests is the band that stands, drawn another way. */
 private fun DrawScope.drawGlowBand(top: Boolean, length: Float, stops: Array<Pair<Float, Color>>,
-    fromX: Float = 0f, toX: Float = size.width) {
+    fromX: Float = 0f, toX: Float = size.width, blendMode: BlendMode = BlendMode.Plus) {
     if (toX <= fromX) return
     if (top) {
         drawRect(Brush.verticalGradient(colorStops = stops, startY = 0f, endY = length),
-            topLeft = Offset(fromX, 0f), size = Size(toX - fromX, length), blendMode = BlendMode.Plus)
+            topLeft = Offset(fromX, 0f), size = Size(toX - fromX, length), blendMode = blendMode)
     } else {
         drawRect(Brush.verticalGradient(colorStops = stops, startY = size.height - length, endY = size.height),
-            topLeft = Offset(fromX, size.height - length), size = Size(toX - fromX, length), blendMode = BlendMode.Plus)
+            topLeft = Offset(fromX, size.height - length), size = Size(toX - fromX, length), blendMode = blendMode)
     }
 }
 
@@ -1328,18 +1363,25 @@ private fun DrawScope.drawGlowBand(top: Boolean, length: Float, stops: Array<Pai
  * An outline whose corners the fan cannot follow keeps the plain band, as the glow's
  * other readers do.
  */
-private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: Boolean, fanK: Float) {
+private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: Boolean, fanK: Float,
+    /** The foot-light diagnostic (27.b.8.7.93): while it stands on, the smear and its corner
+     *  fans are drawn in flat magenta at the plain SrcOver blend — the same run, the same
+     *  slices, the same fans, another colour and blend. Only the foot's smear is ever handed
+     *  it; the head's keeps the default. */
+    diagLight: Boolean = false) {
     if (alpha0 <= 0f) return
     val lengthDp = FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP
     val length = lengthDp.dp.toPx()
     val curve = FOLIO_PANEL_CORE_STOPS
+    val bandBlend = if (diagLight) BlendMode.SrcOver else BlendMode.Plus
     val bandStops = normalizeGlowStops(curve.map { (d, r) ->
         (if (top) d / lengthDp else 1f - d / lengthDp) to
-            Color.White.copy(alpha = (alpha0 * r).coerceIn(0f, 1f))
+            if (diagLight) Color.Magenta.copy(alpha = alpha0.coerceIn(0f, 1f))
+            else Color.White.copy(alpha = (alpha0 * r).coerceIn(0f, 1f))
     })
     val corners = glowCorners(outline, top)
     if (corners == null) {
-        drawGlowBand(top = top, length = length, stops = bandStops)
+        drawGlowBand(top = top, length = length, stops = bandStops, blendMode = bandBlend)
         return
     }
     val (left, right) = corners
@@ -1362,11 +1404,11 @@ private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: B
             if (share <= 0f) continue
             drawGlowBand(top = top, length = length,
                 stops = normalizeGlowStops(bandStops.map { (f, c) -> f to c.copy(alpha = (c.alpha * share).coerceIn(0f, 1f)) }),
-                fromX = x0, toX = x1)
+                fromX = x0, toX = x1, blendMode = bandBlend)
         }
     }
     for (corner in listOfNotNull(left, right)) {
-        drawPanelCornerFan(corner, alpha0, fanK)
+        drawPanelCornerFan(corner, alpha0, fanK, diagLight)
     }
 }
 
@@ -1384,7 +1426,8 @@ private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: B
  * so the foot takes the fan the head takes. The boxes and the rail keep the shared hand and
  * its fans exactly as they stood.
  */
-private fun DrawScope.drawPanelCornerFan(corner: GlowCorner, alpha0: Float, fanK: Float) {
+private fun DrawScope.drawPanelCornerFan(corner: GlowCorner, alpha0: Float, fanK: Float,
+    diagLight: Boolean = false) {
     val sectors = 12
     val c = corner.center
     val r = corner.radiusPx
@@ -1406,7 +1449,12 @@ private fun DrawScope.drawPanelCornerFan(corner: GlowCorner, alpha0: Float, fanK
             close()
         }
         clipPath(sector) {
-            drawRect(glowFanBrush(curve, r, c, alpha0, mult),
+            // The foot-light diagnostic (27.b.8.7.93): flat magenta at SrcOver in place of the
+            // fan's own brush at Plus — same sector, same reach, another colour and blend.
+            if (diagLight) drawRect(Color.Magenta.copy(alpha = (alpha0 * mult).coerceIn(0f, 1f)),
+                topLeft = Offset(corner.quarter.left, corner.quarter.top),
+                size = Size(corner.quarter.width, corner.quarter.height), blendMode = BlendMode.SrcOver)
+            else drawRect(glowFanBrush(curve, r, c, alpha0, mult),
                 topLeft = Offset(corner.quarter.left, corner.quarter.top),
                 size = Size(corner.quarter.width, corner.quarter.height), blendMode = BlendMode.Plus)
         }

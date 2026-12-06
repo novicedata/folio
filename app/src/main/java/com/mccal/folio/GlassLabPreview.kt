@@ -227,6 +227,7 @@ private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, on
                     LabKnob(stringResource(R.string.glass_panel_fan), "${(GlassLab.panelFanStrength * 100).toInt()}%", GlassLab.panelFanStrength, 0f..1.5f) { GlassLab.applyPanelFan(it) }
                     LabKnob(stringResource(R.string.glass_panel_top_light), "${(GlassLab.panelTopLight * 100).toInt()}%", GlassLab.panelTopLight, 0f..0.6f) { GlassLab.applyPanelTopLight(it) }
                     LabKnob(stringResource(R.string.glass_panel_glow_strength), "${(GlassLab.panelGlowStrength * 100).toInt()}%", GlassLab.panelGlowStrength, 0.5f..1.5f) { GlassLab.applyPanelGlowStrength(it) }
+                    LabSwitchRow(stringResource(R.string.glass_panel_foot_diag), GlassLab.panelFootDiag, "glass-panel-foot-diag-switch") { GlassLab.applyPanelFootDiag(it) }
                 }
             }
             }
@@ -247,6 +248,18 @@ private fun LabKnob(label: String, valueLabel: String, value: Float, range: Clos
             modifier = Modifier.weight(1f).semantics { contentDescription = label })
         Text(valueLabel, Modifier.width(52.dp), color = Color.White.copy(alpha = .6f), fontSize = FolioType.BODY.sp,
             maxLines = 1, textAlign = TextAlign.End)
+    }
+}
+
+/** One switch of the bench on a single row — its name and the switch itself, at the knob
+ *  rows' own height, for the bench's few either-or choices beside its many sliders. */
+@Composable
+private fun LabSwitchRow(label: String, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.width(108.dp), color = Color.White, fontSize = FolioType.BODY.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.weight(1f))
+        IosSwitch(checked, onChange, Modifier.testTag(tag))
     }
 }
 
@@ -416,7 +429,8 @@ private fun GlassLabRail(state: LauncherState, preset: LayoutPreset, geometry: H
     val recipe = rememberGlassRecipe()
     val rimHighlight = rememberFolioRimHighlight()
     val dockGlassTint = DockGlassTint
-    val dockGlassAlpha = recipe.tintAlpha ?: state.statusStyle.railGlass
+    // The rail form's fixed tint, as DockSection reads it since 27.b.8.7.93.
+    val dockGlassAlpha = FOLIO_RAIL_TINT_ALPHA
     val railShape = RoundedCornerShape((preset.dockWidth * DUO_RAIL_RADIUS_FRACTION).dp)
     // The places the Side Bar shows whole, as DockSection shows them.
     val shownApps = dockApps.take(geometry.dockShownSlots)

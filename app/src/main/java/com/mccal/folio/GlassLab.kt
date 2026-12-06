@@ -113,6 +113,16 @@ object GlassLab {
         private set
     var panelGlowStrength by mutableStateOf(BAKED_PANEL_GLOW_STRENGTH)
         private set
+    /** The foot-light diagnostic (27.b.8.7.93): a bench switch, off by default and no part of
+     *  any recipe — while it stands on, the folder panels' foot light (the soft band and the
+     *  core smear, fans and all) is drawn in flat magenta at the plain SrcOver blend instead of
+     *  white at Plus, so a capture can split the foot's silence in two: magenta standing means
+     *  the drawing reaches the foot and the blend or the compositing eats it, magenta absent
+     *  means the drawing itself never lands. Its wiring is gathered in folioGlassTrim's panel
+     *  branch and the panel light's own hands in StatusRail.kt; when the fault is found the
+     *  switch and its wiring go together. */
+    var panelFootDiag by mutableStateOf(false)
+        private set
 
     fun load(context: Context) {
         if (loaded) return
@@ -137,6 +147,7 @@ object GlassLab {
         panelFanStrength = prefs.getFloat("panel_fan", BAKED_PANEL_FAN_STRENGTH)
         panelTopLight = prefs.getFloat("panel_top_light", BAKED_PANEL_TOP_LIGHT)
         panelGlowStrength = prefs.getFloat("panel_glow_strength", BAKED_PANEL_GLOW_STRENGTH)
+        panelFootDiag = prefs.getBoolean("panel_foot_diag", false)
     }
 
     private fun save(key: String, value: Any) {
@@ -167,6 +178,7 @@ object GlassLab {
     fun applyPanelFan(value: Float) { panelFanStrength = value; save("panel_fan", value) }
     fun applyPanelTopLight(value: Float) { panelTopLight = value; save("panel_top_light", value) }
     fun applyPanelGlowStrength(value: Float) { panelGlowStrength = value; save("panel_glow_strength", value) }
+    fun applyPanelFootDiag(on: Boolean) { panelFootDiag = on; save("panel_foot_diag", on) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -187,6 +199,7 @@ object GlassLab {
         applyPanelFan(BAKED_PANEL_FAN_STRENGTH)
         applyPanelTopLight(BAKED_PANEL_TOP_LIGHT)
         applyPanelGlowStrength(BAKED_PANEL_GLOW_STRENGTH)
+        applyPanelFootDiag(false)
     }
 }
 
