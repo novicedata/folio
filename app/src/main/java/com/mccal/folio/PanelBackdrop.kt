@@ -29,15 +29,24 @@ internal class PanelBackdropHolder {
     /** What the panels draw; null when there is no picture. */
     var image: ImageBitmap? by mutableStateOf(null)
         private set
+    /**
+     * The size of the layer the standing picture was taken from, where its maker struck one
+     * (the folder's picture, 27.b.8.7.85): the slice a panel draws is read off the picture
+     * against it, so it stands true whatever size the picture was made at. Null for a picture
+     * struck without one, and gone with the picture.
+     */
+    var captureSize: androidx.compose.ui.unit.IntSize? by mutableStateOf(null)
+        private set
     private var current: Bitmap? = null
     private val retired = mutableListOf<Bitmap>()
 
     /** How many bitmaps wait to be recycled. */
     val retiredCount: Int get() = retired.size
 
-    fun put(blurred: Bitmap) {
+    fun put(blurred: Bitmap, captureSize: androidx.compose.ui.unit.IntSize? = null) {
         retire()
         current = blurred
+        this.captureSize = captureSize
         image = blurred.asImageBitmap()
     }
 
@@ -55,5 +64,6 @@ internal class PanelBackdropHolder {
     private fun retire() {
         current?.let { retired += it }
         current = null
+        captureSize = null
     }
 }

@@ -125,26 +125,30 @@ internal object FolderBackdrop {
      * at the foot (its peak 193 over 159), and nothing down the sides worth the name. The reach is
      * struck off the Duo's own edge (27.b.8.7.83, the owner's re-measure): the Duo's ridge is two to
      * three pixels thick, its peak some 3 px inside the boundary, and it rides the corner arc to its
-     * end, fading 219 to 195 along the turn, where Folio's line died before the corner turned. The
-     * reach widens to three points in 27.b.8.7.84 — the head's peak already saturates on the device,
-     * so the light spreads further in rather than standing stronger — and the fans that carry it
-     * around the corners take their own strength ([PANEL_TRIM_CORE_FAN_STRENGTH]) from this build:
-     * the lab's shared fan knob throttled them to a tenth and the corners stood dark, the audit's
-     * finding, where the smear's own arc taper already carries the Duo's measured fade.
+     * end, fading 219 to 195 along the turn, where Folio's line died before the corner turned. Two
+     * restrikes since, both at the owner's word on the device: the reach widened to three points in
+     * 27.b.8.7.84 and stands at two again in 27.b.8.7.85, and the light no longer runs even along
+     * the edge — an even band stood on the panel as a cap, so along the straight run it pools at
+     * the edge's middle and fades toward its ends, and the corners take their own radial fan at
+     * the faded end's own strength ([PANEL_TRIM_CORE_FAN_STRENGTH]), the two meeting at the
+     * tangent with no step.
      */
     const val PANEL_TRIM_CORE_ALPHA = .55f
     /** The foot's share of the bright inside smear, against the head's .55. */
     const val PANEL_TRIM_CORE_BOTTOM_ALPHA = .35f
-    /** The bright inside smear's reach: three dp of falloff inside the boundary, widened from two in 27.b.8.7.84. */
-    const val PANEL_TRIM_CORE_LENGTH_DP = 3f
+    /** The bright inside smear's reach: two dp of falloff inside the boundary (27.b.8.7.83), widened to three in 27.b.8.7.84 and back to two in 27.b.8.7.85 — at three the pooled light stood on the panel as a cap. */
+    const val PANEL_TRIM_CORE_LENGTH_DP = 2f
     /**
-     * The strength the panels' inside smear takes through its corner fans (27.b.8.7.84): the whole
-     * of it, eased only by the smear's own arc taper — the Duo's ridge holds .86 to .77 of its head
-     * peak around the turn, and that fade is the taper's, struck in StatusRail. Every other surface
-     * keeps the lab recipe's fan knob; the panels' smear alone stands apart from it, since the
-     * shared knob's baked measure (.09) left the panels' corner light at a few hundredths.
+     * The strength of the panels' own corner fans (27.b.8.7.85): the corners are not the straight
+     * band stretched around the turn — each takes its own radial fan off its arc's centre, the
+     * boxes' and the rail's corner light brought to the panels and eased along the arc by the
+     * smear's own taper. The strength is struck at the share the straight run fades to at its
+     * ends, so the band's dead end and the fan meet at the tangent with no step and no second
+     * peak. Twice struck wrong before: the lab's shared fan knob (.09 baked) left the corners at
+     * a few hundredths in 27.b.8.7.83, and the whole strength in 27.b.8.7.84 stood them as a
+     * bright cap of their own, its peak bumping where the fan took over.
      */
-    const val PANEL_TRIM_CORE_FAN_STRENGTH = 1f
+    const val PANEL_TRIM_CORE_FAN_STRENGTH = .35f
     /** The panels' soft bottom band, shrunk under the line structure (27.b.8.7.81), against the shared .09. */
     const val PANEL_TRIM_BOTTOM_ALPHA = .10f
     /**
@@ -273,32 +277,62 @@ internal fun RegisterFolderBlur(level: () -> Float) {
 }
 
 /**
+ * A folder panel's picture of Home, with the size of the layer it was taken from (27.b.8.7.85): the
+ * picture is struck at its own size off the capture (see [FolderBackdrop.snapshotSide]), so the slice
+ * a panel draws is read off the picture's size against the capture's — never off a struck share of
+ * the window the picture no longer stands at.
+ */
+internal class FolderSnapshotPicture(
+    val image: androidx.compose.ui.graphics.ImageBitmap,
+    val captureSize: androidx.compose.ui.unit.IntSize)
+
+/**
  * The blurred picture of Home an open folder's panel lays inside itself (27.b.8.7.81): taken once when the
  * folder opens, by the activity, on PNL-8's machinery — Home's recorded layer at a quarter, blurred off the
  * main thread harder than the folder's field (see [FolderBackdrop.SNAPSHOT_SIDE_FRACTION]) — and dropped
  * when the folder has gone. Null while no picture stands: the panel's plain fill holds those frames, and
  * the whole of a session in which the picture cannot be made.
  */
-internal val LocalFolderSnapshot = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.ui.graphics.ImageBitmap?> { null }
+internal val LocalFolderSnapshot = androidx.compose.runtime.staticCompositionLocalOf<FolderSnapshotPicture?> { null }
 
 /**
- * Draws this panel's slice of the folder's picture (27.b.8.7.81): the picture is the whole window at a
- * quarter, so the slice stands at the panel's seat in Home's window — [homeTopLeft], the panel's top-left
- * carried into Home's frame by the folder's own toHome conversion and the root's place in its window —
- * divided by four, and is drawn back at the panel's own size, so the scene inside the panel stands where
- * the scene behind it stands, only softer. The caller clips to the panel's shape.
+ * The slice of the folder's picture that stands inside a panel (27.b.8.7.85): the picture's own size
+ * against the size of the layer it was taken from gives the scale, axis by axis, and the panel's seat
+ * and size in the window read through it. Until this build the slice was struck divided by four —
+ * true while the picture stood at the capture's own quarter size, and wrong once 27.b.8.7.84 struck
+ * the picture at .90 of the capture's long side instead: the slice was read too large and too far
+ * out, and the scene inside the panel stood shifted and stretched against the scene behind it.
+ * Pure, so the unit tests can hold it.
+ */
+internal fun folderSnapshotSlice(pictureW: Int, pictureH: Int, captureW: Int, captureH: Int,
+    originX: Float, originY: Float, panelW: Float, panelH: Float):
+    Pair<androidx.compose.ui.unit.IntOffset, androidx.compose.ui.unit.IntSize> {
+    val scaleX = if (captureW > 0) pictureW.toFloat() / captureW else 0f
+    val scaleY = if (captureH > 0) pictureH.toFloat() / captureH else 0f
+    val srcX = (originX * scaleX).roundToInt().coerceIn(0, (pictureW - 1).coerceAtLeast(0))
+    val srcY = (originY * scaleY).roundToInt().coerceIn(0, (pictureH - 1).coerceAtLeast(0))
+    val srcW = (panelW * scaleX).roundToInt().coerceIn(1, (pictureW - srcX).coerceAtLeast(1))
+    val srcH = (panelH * scaleY).roundToInt().coerceIn(1, (pictureH - srcY).coerceAtLeast(1))
+    return androidx.compose.ui.unit.IntOffset(srcX, srcY) to androidx.compose.ui.unit.IntSize(srcW, srcH)
+}
+
+/**
+ * Draws this panel's slice of the folder's picture: the slice stands at the panel's seat in Home's
+ * window — [homeTopLeft], the panel's top-left carried into Home's frame by the folder's own toHome
+ * conversion and the root's place in its window — read off the picture against its capture by
+ * [folderSnapshotSlice], and is drawn back at the panel's own size, so the scene inside the panel
+ * stands where the scene behind it stands, only softer. The caller clips to the panel's shape.
  */
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFolderSnapshot(
-    picture: androidx.compose.ui.graphics.ImageBitmap,
+    picture: FolderSnapshotPicture,
     homeTopLeft: androidx.compose.ui.geometry.Offset, alpha: Float) {
     if (alpha <= 0f) return
-    val srcX = (homeTopLeft.x / 4f).roundToInt().coerceIn(0, (picture.width - 1).coerceAtLeast(0))
-    val srcY = (homeTopLeft.y / 4f).roundToInt().coerceIn(0, (picture.height - 1).coerceAtLeast(0))
-    val srcW = (size.width / 4f).roundToInt().coerceIn(1, (picture.width - srcX).coerceAtLeast(1))
-    val srcH = (size.height / 4f).roundToInt().coerceIn(1, (picture.height - srcY).coerceAtLeast(1))
-    drawImage(picture,
-        srcOffset = androidx.compose.ui.unit.IntOffset(srcX, srcY),
-        srcSize = androidx.compose.ui.unit.IntSize(srcW, srcH),
+    val (srcOffset, srcSize) = folderSnapshotSlice(picture.image.width, picture.image.height,
+        picture.captureSize.width, picture.captureSize.height,
+        homeTopLeft.x, homeTopLeft.y, size.width, size.height)
+    drawImage(picture.image,
+        srcOffset = srcOffset,
+        srcSize = srcSize,
         dstOffset = androidx.compose.ui.unit.IntOffset.Zero,
         dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()),
         alpha = alpha, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)

@@ -366,7 +366,7 @@ class MainActivity : ComponentActivity() {
                     val blurred = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                         PanelBackdrop.blurAndRelease(shot.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)) { FrostBlur.blurred(it, maxSide = side) }
                     }
-                    folderBackdropHolder.put(blurred)
+                    folderBackdropHolder.put(blurred, full)
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { folderSnapshotFailed = true }
             }
             // Gone when the folder has gone: the registration is the folder's own life, so the picture stands
@@ -460,7 +460,9 @@ class MainActivity : ComponentActivity() {
                 LocalIconsAreDark provides iconsAreDark,
                 LocalRecentPackages provides recentPackages,
                 LocalSwappedApps provides androidx.compose.runtime.remember(state.apps) { swappedByPackage(state.apps) },
-                LocalBadgeCounts provides badgeCounts, LocalBadgeDots provides badgeDots, LocalInstallProgress provides installProgress, LocalNewApps provides newApps, LocalFolderColors provides state.folderColors, LocalFolderSnapshot provides if (state.folderPlateSnapshot && folderSession && !folderSnapshotFailed) folderSnapshot else null) { FoldTransitionHost(FeatureScopes.on(state.featureScopes, DUET_ID, state.foldEffect,
+                LocalBadgeCounts provides badgeCounts, LocalBadgeDots provides badgeDots, LocalInstallProgress provides installProgress, LocalNewApps provides newApps, LocalFolderColors provides state.folderColors, LocalFolderSnapshot provides if (state.folderPlateSnapshot && folderSession && !folderSnapshotFailed)
+                    folderSnapshot?.let { shot -> folderBackdropHolder.captureSize?.let { cap -> FolderSnapshotPicture(shot, cap) } }
+                    else null) { FoldTransitionHost(FeatureScopes.on(state.featureScopes, DUET_ID, state.foldEffect,
                     screenFor(androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout())), state.foldIntensity, state.stayAwakeOnFold,
                     // Reduce Motion: a plain shade, no frost, tilt, shrink or picture moving (DYN-11: motion becomes a fade).
                     state.foldSnapshot && !reduceMotion, state.haptics,

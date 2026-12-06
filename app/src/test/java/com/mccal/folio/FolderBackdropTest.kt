@@ -1,5 +1,7 @@
 package com.mccal.folio
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,12 +89,14 @@ class FolderBackdropTest {
         assertEquals(.35f, FolderBackdrop.PANEL_TRIM_CORE_BOTTOM_ALPHA, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_CORE_ALPHA > FolderBackdrop.PANEL_TRIM_CORE_BOTTOM_ALPHA)
         assertTrue(FolderBackdrop.PANEL_TRIM_CORE_ALPHA > FolderBackdrop.PANEL_TRIM_TOP_ALPHA)
-        assertEquals(3f, FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP, 0f)
+        assertEquals(2f, FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP < FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP)
-        // The smear's corner fans take their own strength since 27.b.8.7.84 — the whole of it,
-        // eased only by the smear's own arc taper — where the lab's shared fan knob (baked at
-        // .09) throttled them to a few hundredths and the panels' corners stood dark.
-        assertEquals(1f, FolderBackdrop.PANEL_TRIM_CORE_FAN_STRENGTH, 0f)
+        // The corners take their own radial fans since 27.b.8.7.85, at the share the straight
+        // run fades to at its ends, so the two meet at the tangent with no step: the lab's
+        // shared fan knob (baked at .09) throttled them to a few hundredths in 27.b.8.7.83,
+        // and the whole strength in 27.b.8.7.84 stood them as a bright cap of their own.
+        assertEquals(.35f, FolderBackdrop.PANEL_TRIM_CORE_FAN_STRENGTH, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_CORE_FAN_STRENGTH < FolderBackdrop.PANEL_TRIM_CORE_ALPHA)
         assertEquals(.10f, FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA > .09f)
         assertTrue(FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA < FolderBackdrop.PANEL_TRIM_TOP_ALPHA)
@@ -114,6 +118,28 @@ class FolderBackdropTest {
         assertEquals(434, FolderBackdrop.snapshotSide(483))
         assertTrue(FolderBackdrop.snapshotSide(483) < 483)
         assertEquals(1, FolderBackdrop.snapshotSide(1))
+    }
+
+    @Test fun folderSnapshotSliceReadsThePictureAgainstItsCapture() {
+        // The slice a panel draws is read off the picture's own size against the size of the
+        // layer it was taken from (27.b.8.7.85): struck at .90 of the cover capture's long side
+        // the picture stands at 280 by 434 off a capture of 1248 by 1933, and a panel seated at
+        // (300, 600) standing 780 by 920 in the window takes the slice at that scale — where
+        // the struck quarter it replaced read the seat divided by four, too far out and too
+        // large, and the scene inside stood shifted and stretched.
+        val (off, size) = folderSnapshotSlice(280, 434, 1248, 1933, 300f, 600f, 780f, 920f)
+        assertEquals(IntOffset(67, 135), off)
+        assertEquals(IntSize(175, 207), size)
+        // A picture standing at the capture's own quarter takes the quarter's slice, as it did.
+        val (off2, size2) = folderSnapshotSlice(312, 483, 1248, 1933, 400f, 800f, 800f, 900f)
+        assertEquals(IntOffset(100, 200), off2)
+        assertEquals(IntSize(200, 225), size2)
+        // A seat past the picture's far edge clamps inside it, and the slice keeps a pixel.
+        val (off3, size3) = folderSnapshotSlice(280, 434, 1248, 1933, 2000f, 3000f, 780f, 920f)
+        assertTrue(off3.x in 0 until 280)
+        assertTrue(off3.y in 0 until 434)
+        assertTrue(size3.width >= 1 && off3.x + size3.width <= 280)
+        assertTrue(size3.height >= 1 && off3.y + size3.height <= 434)
     }
 
     @Test fun folderFieldBlurIsASofterShareOfTheSharedRadius() {
