@@ -854,23 +854,27 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                     taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
                 // The bright smear inside the panel's head (27.b.8.7.81, restruck 27.b.8.7.83,
                 // see FolderBackdrop's PANEL_TRIM_CORE measures): white easing from .55 at the
-                // boundary to nothing over two points inside it, over the shrunk band — the Duo's
+                // boundary to nothing over three points inside it, over the shrunk band — the Duo's
                 // head peak stands inside its edge, not on it, and the corner fans carry the smear
                 // around the turns unbroken on the panels' own gentler arc taper; nothing of it
-                // runs down the sides.
+                // runs down the sides. The fans take the smear's own strength since 27.b.8.7.84
+                // (PANEL_TRIM_CORE_FAN_STRENGTH), not the lab's shared fan knob: the knob's baked
+                // measure throttled the corner fans to a few hundredths and the corners stood
+                // dark, where the arc taper alone carries the Duo's measured fade around the turn.
                 if (panel) folioEdgeGlowFan(alpha0 = FolderBackdrop.PANEL_TRIM_CORE_ALPHA * glowK,
                     lengthDp = FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP,
                     curve = FOLIO_PANEL_CORE_STOPS, outline = outline, top = true,
-                    taper = FOLIO_PANEL_CORE_ARC_TAPER, fanK = fanK)
+                    taper = FOLIO_PANEL_CORE_ARC_TAPER, fanK = FolderBackdrop.PANEL_TRIM_CORE_FAN_STRENGTH)
                 folioEdgeGlowFan(alpha0 = (if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f else if (panel) FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA else .09f) * glowK,
                     lengthDp = 9.5f * sizeK, curve = glowDistanceCurve(FOLIO_GLOW_BOTTOM_FRACTIONS, 9.5f * sizeK),
                     outline = outline, top = false, taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
                 // The foot's own inside smear (27.b.8.7.81, restruck 27.b.8.7.83): the same
-                // falloff at .35, the Duo's foot peak reading middling against its head's.
+                // falloff at .35, the Duo's foot peak reading middling against its head's — and
+                // the same fan split as the head's since 27.b.8.7.84.
                 if (panel) folioEdgeGlowFan(alpha0 = FolderBackdrop.PANEL_TRIM_CORE_BOTTOM_ALPHA * glowK,
                     lengthDp = FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP,
                     curve = FOLIO_PANEL_CORE_STOPS, outline = outline, top = false,
-                    taper = FOLIO_PANEL_CORE_ARC_TAPER, fanK = fanK)
+                    taper = FOLIO_PANEL_CORE_ARC_TAPER, fanK = FolderBackdrop.PANEL_TRIM_CORE_FAN_STRENGTH)
             }
         }
     }
@@ -883,10 +887,13 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
  * the width is the Duo's own ~1 px on both, the depth is the difference, Folio's floor at 50 against
  * the Duo's 21). The outline is inset by half the stroke, so the stroke's whole weight stands inside,
  * its outer edge on the boundary itself. The sides take [FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA] —
- * and the corners with them, the line wrapping as it turns — the foot takes
+ * and the foot's corners with them, the line wrapping as it turns — the foot takes
  * [FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA], and the head takes none at all: the Duo's measured
- * profile, direction by direction. An outline that is not a rounded rect keeps the standing uniform
- * line on the caller's own path.
+ * profile, direction by direction. The head's two corners tapered since 27.b.8.7.84: the .83 wrap
+ * carried the sides' full strength around them, and with no bright light standing on that stretch
+ * the dark line read as a rim climbing onto the head — so along the head's arcs the line eases from
+ * the sides' strength at the side's tangent to nothing at the head's. An outline that is not a
+ * rounded rect keeps the standing uniform line on the caller's own path.
  */
 private fun DrawScope.drawPanelBoundaryLines(outline: Outline, widthPx: Float, fallbackPath: Path) {
     if (outline !is Outline.Rounded) {
@@ -911,8 +918,7 @@ private fun DrawScope.drawPanelBoundaryLines(outline: Outline, widthPx: Float, f
     stroke(side) { moveTo(l, b - rr.bottomLeftCornerRadius.y); lineTo(l, t + rr.topLeftCornerRadius.y) }
     stroke(side) { moveTo(r, t + rr.topRightCornerRadius.y); lineTo(r, b - rr.bottomRightCornerRadius.y) }
     stroke(foot) { moveTo(l + rr.bottomLeftCornerRadius.x, b); lineTo(r - rr.bottomRightCornerRadius.x, b) }
-    // The corners, at the sides' strength: the line wraps its turns, the head's included, since the
-    // head's own run is the only stretch of the boundary that stands without it.
+    // The foot's corners, at the sides' strength: the line wraps its turns there whole.
     fun arc(cx: Float, cy: Float, radius: androidx.compose.ui.geometry.CornerRadius, start: Float) {
         if (radius.x <= 0f || radius.y <= 0f) return
         val oval = Rect(cx - radius.x, cy - radius.y, cx + radius.x, cy + radius.y)
@@ -922,8 +928,28 @@ private fun DrawScope.drawPanelBoundaryLines(outline: Outline, widthPx: Float, f
             arcTo(oval, start, 90f, false)
         }
     }
-    arc(l + rr.topLeftCornerRadius.x, t + rr.topLeftCornerRadius.y, rr.topLeftCornerRadius, 180f)
-    arc(r - rr.topRightCornerRadius.x, t + rr.topRightCornerRadius.y, rr.topRightCornerRadius, 270f)
+    // The head's corners, tapered (27.b.8.7.84): the quarter cut into twelve runs, each at the
+    // share of the sides' strength its own place along the arc stands from the head's direction
+    // (270°) — the whole of it at the side's tangent, nothing at the head's, so the line leaves
+    // the sides at full depth and is gone where the head's own run begins. Twelve runs keep the
+    // easing's steps at a few hundredths, the fan's own count for the same reason.
+    fun headArc(cx: Float, cy: Float, radius: androidx.compose.ui.geometry.CornerRadius, start: Float) {
+        if (radius.x <= 0f || radius.y <= 0f) return
+        val oval = Rect(cx - radius.x, cy - radius.y, cx + radius.x, cy + radius.y)
+        val runs = 12
+        for (j in 0 until runs) {
+            val a0 = start + 90f * j / runs
+            val mid = a0 + 45f / runs
+            val share = (kotlin.math.abs(mid - 270f) / 90f).coerceIn(0f, 1f)
+            val rad = Math.toRadians(a0.toDouble())
+            stroke(side * share) {
+                moveTo(cx + (radius.x * kotlin.math.cos(rad)).toFloat(), cy + (radius.y * kotlin.math.sin(rad)).toFloat())
+                arcTo(oval, a0, 90f / runs, false)
+            }
+        }
+    }
+    headArc(l + rr.topLeftCornerRadius.x, t + rr.topLeftCornerRadius.y, rr.topLeftCornerRadius, 180f)
+    headArc(r - rr.topRightCornerRadius.x, t + rr.topRightCornerRadius.y, rr.topRightCornerRadius, 270f)
     arc(r - rr.bottomRightCornerRadius.x, b - rr.bottomRightCornerRadius.y, rr.bottomRightCornerRadius, 0f)
     arc(l + rr.bottomLeftCornerRadius.x, b - rr.bottomLeftCornerRadius.y, rr.bottomLeftCornerRadius, 90f)
 }
@@ -938,18 +964,20 @@ private val FOLIO_GLOW_TOP_STOPS = listOf(
     3.8f to .13f, 4.6f to .10f, 5.4f to .055f, 6.2f to .02f, 7f to 0f,
 )
 /**
- * The folder panels' inside-smear curve (27.b.8.7.81, restruck 27.b.8.7.83): the bright light that
- * stands inside the panels' boundary — the whole strength at the edge, easing through the smear's
- * two points and gone at its end, where the .81 strike held most of its strength through a single
- * point and read on the device as a plain white line. The reach is struck off the Duo's own edge,
- * re-measured by the owner: the Duo's ridge is two to three pixels thick, its peak some 3 px inside
- * the boundary, so the smear holds near its peak through the first point and is gone by the second.
- * The fan reads the same curve by radial distance in the corners, so the smear runs the whole outline
- * unbroken, the way the Duo's panel light does: a peak just inside the boundary, softening inward to
- * the panel's plain inside.
+ * The folder panels' inside-smear curve (27.b.8.7.81, restruck 27.b.8.7.83, its reach widened
+ * 27.b.8.7.84): the bright light that stands inside the panels' boundary — the whole strength at
+ * the edge, easing through the smear's three points and gone at its end, where the .81 strike held
+ * most of its strength through a single point and read on the device as a plain white line. The
+ * reach is struck off the Duo's own edge, re-measured by the owner: the Duo's ridge is two to three
+ * pixels thick, its peak some 3 px inside the boundary, so the smear holds near its peak through
+ * the first point and is gone by the third. The .84 strike stretches the .83 distances by half
+ * again at the same ratios — the peak already saturates on the device, so the light spreads
+ * further in rather than standing stronger. The fan reads the same curve by radial distance in
+ * the corners, so the smear runs the whole outline unbroken, the way the Duo's panel light does:
+ * a peak just inside the boundary, softening inward to the panel's plain inside.
  */
 private val FOLIO_PANEL_CORE_STOPS = listOf(
-    0f to 1f, .5f to .88f, 1f to .6f, 1.5f to .25f, 2f to 0f,
+    0f to 1f, .75f to .88f, 1.5f to .6f, 2.25f to .25f, 3f to 0f,
 )
 /**
  * How the panels' inside light eases as it rides the corner arc (27.b.8.7.83): the shared arc taper

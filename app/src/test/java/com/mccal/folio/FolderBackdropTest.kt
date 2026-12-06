@@ -47,16 +47,19 @@ class FolderBackdropTest {
 
     @Test fun plainCardFrostFallsAsAGradientAndThePictureTakesALighterVeil() {
         // 27.b.8.7.83, the owner's word against the Duo: a flat .27 read duller than the Duo's
-        // panel, whose head stands brighter than its foot, so the plain fill falls .32 at its
-        // head to .20 at its foot, about the struck measure between them; over a picture the
-        // frost drops to .12 alone, where the card's whole measure killed the picture's colours.
-        assertEquals(.32f, FolderBackdrop.CARD_TOP, 0f)
-        assertEquals(.20f, FolderBackdrop.CARD_BOTTOM, 0f)
-        assertEquals(.12f, FolderBackdrop.CARD_OVER_SNAPSHOT, 0f)
-        assertTrue(FolderBackdrop.CARD_TOP > FolderBackdrop.CARD)
-        assertTrue(FolderBackdrop.CARD > FolderBackdrop.CARD_BOTTOM)
+        // panel, whose head stands brighter than its foot, so the plain fill falls as a gradient,
+        // brighter at its head; over a picture the frost drops to a light veil alone, where the
+        // card's whole measure killed the picture's colours. The whole fall stands lower since
+        // 27.b.8.7.84, at the owner's word that the Duo's panel stands more transparent: .22 at
+        // the head to .12 at the foot (some .17 between them, under the flat .27 now), and .06
+        // over a picture.
+        assertEquals(.22f, FolderBackdrop.CARD_TOP, 0f)
+        assertEquals(.12f, FolderBackdrop.CARD_BOTTOM, 0f)
+        assertEquals(.06f, FolderBackdrop.CARD_OVER_SNAPSHOT, 0f)
+        assertTrue(FolderBackdrop.CARD > FolderBackdrop.CARD_TOP)
+        assertTrue(FolderBackdrop.CARD_TOP > FolderBackdrop.CARD_BOTTOM)
         assertTrue(FolderBackdrop.CARD_OVER_SNAPSHOT < FolderBackdrop.CARD_BOTTOM)
-        assertEquals(.26f, (FolderBackdrop.CARD_TOP + FolderBackdrop.CARD_BOTTOM) / 2f, 1f / 255f)
+        assertEquals(.17f, (FolderBackdrop.CARD_TOP + FolderBackdrop.CARD_BOTTOM) / 2f, 1f / 255f)
     }
 
     @Test fun panelTrimAndSheenStandAtTheirStruckMeasures() {
@@ -84,8 +87,12 @@ class FolderBackdropTest {
         assertEquals(.35f, FolderBackdrop.PANEL_TRIM_CORE_BOTTOM_ALPHA, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_CORE_ALPHA > FolderBackdrop.PANEL_TRIM_CORE_BOTTOM_ALPHA)
         assertTrue(FolderBackdrop.PANEL_TRIM_CORE_ALPHA > FolderBackdrop.PANEL_TRIM_TOP_ALPHA)
-        assertEquals(2f, FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP, 0f)
+        assertEquals(3f, FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP < FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP)
+        // The smear's corner fans take their own strength since 27.b.8.7.84 — the whole of it,
+        // eased only by the smear's own arc taper — where the lab's shared fan knob (baked at
+        // .09) throttled them to a few hundredths and the panels' corners stood dark.
+        assertEquals(1f, FolderBackdrop.PANEL_TRIM_CORE_FAN_STRENGTH, 0f)
         assertEquals(.10f, FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA > .09f)
         assertTrue(FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA < FolderBackdrop.PANEL_TRIM_TOP_ALPHA)
@@ -94,15 +101,18 @@ class FolderBackdropTest {
         assertTrue(FolderBackdrop.SHEEN_TOP < FolderBackdrop.CARD)
     }
 
-    @Test fun folderSnapshotIsBlurredHarderThanThePanelsPicture() {
-        // The folder's picture is shrunk to a share of the side struck for the panels' picture,
-        // and in FrostBlur's making the shrink is the blur: a smaller side is a softer picture.
-        // Restruck to .90 in 27.b.8.7.83: at .55 the picture came out flat — its inside read a
-        // standard deviation of 0.9 against the Duo's 23.8 — so the shrink is barely there now,
-        // the quarter-scale capture's own softening the only blur left.
+    @Test fun folderSnapshotSideIsAShareOfTheQuarterCapture() {
+        // The folder's picture is struck at a share of the quarter-scale capture's own long
+        // side, and in FrostBlur's making the side is the blur: a smaller side is a softer
+        // picture. The share is .90 since 27.b.8.7.83 — at .55 the picture came out flat, its
+        // inside a standard deviation of 0.9 against the Duo's 23.8 — and the base is the
+        // capture itself since 27.b.8.7.84: the shade panels' formula it borrowed before
+        // (360 − 240 at the struck blur) capped the side at 108, a picture stretched some
+        // ninefold to the panel. Off the cover capture's long side (1933 / 4 = 483) the share
+        // makes 434.
         assertEquals(.90f, FolderBackdrop.SNAPSHOT_SIDE_FRACTION, 0f)
-        assertEquals(180, FolderBackdrop.snapshotSide(200))
-        assertTrue(FolderBackdrop.snapshotSide(200) < 200)
+        assertEquals(434, FolderBackdrop.snapshotSide(483))
+        assertTrue(FolderBackdrop.snapshotSide(483) < 483)
         assertEquals(1, FolderBackdrop.snapshotSide(1))
     }
 

@@ -43,10 +43,11 @@ internal object FolioGlass {
  * read as a gray plate. The card is a white frost over the same field (27.b.8.7.76, restruck to the one measure in
  * 27.b.8.7.79): measured off the Duo's own folder, its panel stands BRIGHTER than the field behind it — .27 of white
  * over the blur, struck evenly off the panel's own readings (.25 at its foot, .29 at its head) — where Folio's card was a dark
- * tint at .55 and read inverted against it. Since 27.b.8.7.83 the plain card's frost falls as a gradient — .32 of white
- * at its head easing to .20 at its foot, about the struck measure between them — where the flat .27 read dull against
- * the Duo's own fall, and a panel holding the picture of its scene (27.b.8.7.81) takes a lighter veil of .12 over the
- * picture instead, the two paths kept apart. The scene's tones show through the frost, blurred by the field standing in
+ * tint at .55 and read inverted against it. Since 27.b.8.7.83 the plain card's frost falls as a gradient — white
+ * at its head easing to less at its foot, about the struck measure between them — where the flat .27 read dull against
+ * the Duo's own fall, and a panel holding the picture of its scene (27.b.8.7.81) takes a lighter veil over the
+ * picture instead, the two paths kept apart. Both falls stand lower since 27.b.8.7.84, at the owner's word that
+ * the Duo's panel stands more transparent than Folio's: the gradient at .22 easing to .12, the picture's veil at .06. The scene's tones show through the frost, blurred by the field standing in
  * Home's window behind the folder's own, and the shared trim (.70) rides its edge — the panel itself samples and records
  * nothing, so the glass costs no recording. Home is blurred behind by the shared overlay blur, the one the app menu and
  * Spotlight stand on, with the folder counting toward it (27.b.8.7.73) — at the folder's own softer share of the radius
@@ -61,23 +62,24 @@ internal object FolderBackdrop {
     /** Opacity of the folder card's white frost: .27 of white over the field, the Duo's struck measure. */
     const val CARD = .27f
     /**
-     * The plain card's frost as a fall of light (27.b.8.7.83): a card with no picture of its own no
+     * The plain card's frost as a fall of light (27.b.8.7.83, lowered 27.b.8.7.84): a card with no picture of its own no
      * longer stands at the flat [CARD] — the owner's word is that the flat panel reads duller than
      * the Duo's, whose panel stands brighter at its head than at its foot. The fill is a vertical
-     * gradient now, [CARD_TOP] of white at the head easing to [CARD_BOTTOM] at the foot, the two
-     * standing about the flat measure between them, so the panel's whole light is much as it was
-     * and only its evenness is gone.
+     * gradient now, [CARD_TOP] of white at the head easing to [CARD_BOTTOM] at the foot. The .83
+     * strike stood the two about the flat measure between them; the .84 strike lowers the whole
+     * fall — .22 to .12, some .17 between them — at the owner's word that the Duo's panel stands
+     * more transparent than Folio's, the head still brighter than the foot as the Duo's stands.
      */
-    const val CARD_TOP = .32f
+    const val CARD_TOP = .22f
     /** The foot's share of the plain card's gradient frost, against the head's [CARD_TOP]. */
-    const val CARD_BOTTOM = .20f
+    const val CARD_BOTTOM = .12f
     /**
-     * The veil over the panel's own picture (27.b.8.7.83): where a picture stands inside the panel,
+     * The veil over the panel's own picture (27.b.8.7.83, lowered 27.b.8.7.84): where a picture stands inside the panel,
      * the frost over it drops to this alone — the .81 strike laid the card's whole measure over the
      * picture and its colours died under it, the panel reading as grey mush. A panel with no picture
      * takes the gradient above instead; the two paths never share a fill.
      */
-    const val CARD_OVER_SNAPSHOT = .12f
+    const val CARD_OVER_SNAPSHOT = .06f
     /**
      * The white sheen laid over the card's frost (27.b.8.7.79): the Duo's panel reads a shade brighter at its head
      * than at its foot — .29 of white against .25 on the same capture the frost was struck from — so a breath of
@@ -106,7 +108,9 @@ internal object FolderBackdrop {
      * the sides it reads near black (a valley at 29 and 36 against grounds of 82 and 88), so the
      * sides take .85 of black; at the foot it barely stands (a valley at 101 against 102), so the
      * foot takes .3; at the head there is none at all, and the corners take the sides' strength as
-     * the line wraps them.
+     * the line wraps them — save the head's two corners since 27.b.8.7.84, where the wrap eases
+     * from the sides' strength at the side's tangent to nothing at the head's, so no dark rim
+     * climbs onto the head where no bright light stands against it.
      */
     const val PANEL_TRIM_LINE_SIDE_ALPHA = .85f
     /** The foot's share of the panels' dark line, against the sides' .85 and the head's none. */
@@ -121,28 +125,44 @@ internal object FolderBackdrop {
      * at the foot (its peak 193 over 159), and nothing down the sides worth the name. The reach is
      * struck off the Duo's own edge (27.b.8.7.83, the owner's re-measure): the Duo's ridge is two to
      * three pixels thick, its peak some 3 px inside the boundary, and it rides the corner arc to its
-     * end, fading 219 to 195 along the turn, where Folio's line died before the corner turned.
+     * end, fading 219 to 195 along the turn, where Folio's line died before the corner turned. The
+     * reach widens to three points in 27.b.8.7.84 — the head's peak already saturates on the device,
+     * so the light spreads further in rather than standing stronger — and the fans that carry it
+     * around the corners take their own strength ([PANEL_TRIM_CORE_FAN_STRENGTH]) from this build:
+     * the lab's shared fan knob throttled them to a tenth and the corners stood dark, the audit's
+     * finding, where the smear's own arc taper already carries the Duo's measured fade.
      */
     const val PANEL_TRIM_CORE_ALPHA = .55f
     /** The foot's share of the bright inside smear, against the head's .55. */
     const val PANEL_TRIM_CORE_BOTTOM_ALPHA = .35f
-    /** The bright inside smear's reach: two dp of falloff inside the boundary, the Duo's ridge. */
-    const val PANEL_TRIM_CORE_LENGTH_DP = 2f
+    /** The bright inside smear's reach: three dp of falloff inside the boundary, widened from two in 27.b.8.7.84. */
+    const val PANEL_TRIM_CORE_LENGTH_DP = 3f
+    /**
+     * The strength the panels' inside smear takes through its corner fans (27.b.8.7.84): the whole
+     * of it, eased only by the smear's own arc taper — the Duo's ridge holds .86 to .77 of its head
+     * peak around the turn, and that fade is the taper's, struck in StatusRail. Every other surface
+     * keeps the lab recipe's fan knob; the panels' smear alone stands apart from it, since the
+     * shared knob's baked measure (.09) left the panels' corner light at a few hundredths.
+     */
+    const val PANEL_TRIM_CORE_FAN_STRENGTH = 1f
     /** The panels' soft bottom band, shrunk under the line structure (27.b.8.7.81), against the shared .09. */
     const val PANEL_TRIM_BOTTOM_ALPHA = .10f
     /**
-     * How much harder the folder's own picture is blurred than the panels' (27.b.8.7.81): the picture a
-     * folder takes of Home when it opens (PNL-8's machinery, see MainActivity) is shrunk to this share of
-     * the side struck for the panels' picture, and in FrostBlur's making the shrink is the blur's strength
-     * — so inside the panel the scene stands softer than the field behind the panel, the Duo's own step
-     * from the field to the panel's inside. Restruck to .90 in 27.b.8.7.83: at .55 the shrink blurred the
-     * picture flat — the panel's inside read a standard deviation of 0.9 against the Duo's 23.8 — so the
-     * picture is shrunk barely at all now, the quarter-scale capture's own softening the only blur left,
-     * and its ghosts keep their colours, still softer than the field.
+     * How much of its capture the folder's own picture keeps (27.b.8.7.81): the picture a folder
+     * takes of Home when it opens (PNL-8's machinery, see MainActivity) is struck at this share of
+     * the quarter-scale capture's own long side, and in FrostBlur's making the side is the blur's
+     * strength — so inside the panel the scene stands softer than the field behind the panel, the
+     * Duo's own step from the field to the panel's inside. Restruck to .90 in 27.b.8.7.83: at .55
+     * the shrink blurred the picture flat — the panel's inside read a standard deviation of 0.9
+     * against the Duo's 23.8. The base itself is restruck in 27.b.8.7.84, the audit's finding: the
+     * .83 side was struck off the shade panels' formula (360 − 240 × panelBlur, 120 at the struck
+     * blur), so the picture was made at 108 px and stretched some ninefold to the panel — the
+     * fraction never had the chance to show. Off the capture's own long side (483 px on the cover)
+     * the share makes some 435 px, and the panel's inside stands at the Duo's own softness.
      */
     const val SNAPSHOT_SIDE_FRACTION = .90f
-    /** The longest side of the folder's picture, off the side struck for the panels' picture. */
-    fun snapshotSide(panelSide: Int): Int = (panelSide * SNAPSHOT_SIDE_FRACTION).toInt().coerceAtLeast(1)
+    /** The longest side of the folder's picture, off the long side of the quarter-scale capture it is made from. */
+    fun snapshotSide(captureSide: Int): Int = (captureSide * SNAPSHOT_SIDE_FRACTION).toInt().coerceAtLeast(1)
     /** How much of the shared overlay blur's radius an open folder's field takes when the folder stands alone. */
     const val FIELD_BLUR_FRACTION = .6f
 

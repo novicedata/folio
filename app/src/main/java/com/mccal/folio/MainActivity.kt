@@ -359,7 +359,10 @@ class MainActivity : ComponentActivity() {
                         scale(.25f, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(homeLayer) }
                     }
                     val shot = smallLayer.toImageBitmap()
-                    val side = FolderBackdrop.snapshotSide((360 - 240 * state.panelBlur.coerceIn(0f, 1f)).toInt())
+                    // The folder picture's side is struck off the capture itself since 27.b.8.7.84:
+                    // its share of the quarter capture's long side, where the shade panels' formula
+                    // it borrowed before capped the picture at a tenth of the panel's own size.
+                    val side = FolderBackdrop.snapshotSide(maxOf(quarter.width, quarter.height))
                     val blurred = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                         PanelBackdrop.blurAndRelease(shot.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)) { FrostBlur.blurred(it, maxSide = side) }
                     }
