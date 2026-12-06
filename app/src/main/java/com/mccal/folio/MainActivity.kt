@@ -337,7 +337,10 @@ class MainActivity : ComponentActivity() {
             var folderSnapshotFailed by androidx.compose.runtime.remember { mutableStateOf(false) }
             val folderOpen = FolderBlur.isOpen(this@MainActivity)
             val folderPosture = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp to it.screenHeightDp }
-            androidx.compose.runtime.LaunchedEffect(folderOpen, folderPosture) {
+            androidx.compose.runtime.LaunchedEffect(folderOpen, folderPosture, state.folderPlateSnapshot) {
+                // The owner's switch (Settings › Home › Folders): off, no picture is taken at all and the
+                // panels keep the plain fill they stood on before the picture came (27.b.8.7.82).
+                if (!state.folderPlateSnapshot) return@LaunchedEffect
                 if (!folderOpen) return@LaunchedEffect
                 folderSession = true; folderSnapshotFailed = false
                 // The same early exits as the panels' picture: with Android's own wallpaper showing through,
@@ -454,7 +457,7 @@ class MainActivity : ComponentActivity() {
                 LocalIconsAreDark provides iconsAreDark,
                 LocalRecentPackages provides recentPackages,
                 LocalSwappedApps provides androidx.compose.runtime.remember(state.apps) { swappedByPackage(state.apps) },
-                LocalBadgeCounts provides badgeCounts, LocalBadgeDots provides badgeDots, LocalInstallProgress provides installProgress, LocalNewApps provides newApps, LocalFolderColors provides state.folderColors, LocalFolderSnapshot provides if (folderSession && !folderSnapshotFailed) folderSnapshot else null) { FoldTransitionHost(FeatureScopes.on(state.featureScopes, DUET_ID, state.foldEffect,
+                LocalBadgeCounts provides badgeCounts, LocalBadgeDots provides badgeDots, LocalInstallProgress provides installProgress, LocalNewApps provides newApps, LocalFolderColors provides state.folderColors, LocalFolderSnapshot provides if (state.folderPlateSnapshot && folderSession && !folderSnapshotFailed) folderSnapshot else null) { FoldTransitionHost(FeatureScopes.on(state.featureScopes, DUET_ID, state.foldEffect,
                     screenFor(androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout())), state.foldIntensity, state.stayAwakeOnFold,
                     // Reduce Motion: a plain shade, no frost, tilt, shrink or picture moving (DYN-11: motion becomes a fade).
                     state.foldSnapshot && !reduceMotion, state.haptics,

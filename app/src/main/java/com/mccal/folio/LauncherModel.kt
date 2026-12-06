@@ -251,6 +251,8 @@ data class LauncherState(
     /** Tweaks the user has added from the Tweak Library; only these show in Settings › Tweaks. */
     val installedTweaks: Set<String> = emptySet(),
     val folderBackground: FolderBackground = FolderBackground.GLASS,
+    /** The folder panels lay a one-off picture of Home inside themselves, blurred harder than the field (27.b.8.7.81); off, no picture is taken and the panels keep their plain fill. */
+    val folderPlateSnapshot: Boolean = true,
     val labelSize: LabelSize = LabelSize.STANDARD,
     val motionSpeed: MotionSpeed = MotionSpeed.STANDARD,
     val holdDelay: HoldDelay = HoldDelay.STANDARD,
@@ -1285,6 +1287,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun setWidgetGlass(value: Float) = updateSettings(soon = true) { it.copy(widgetGlass = value.coerceIn(0f, 1f)) }
     fun setFolderColumns(value: Int) = updateSettings(soon = false) { it.copy(folderColumns = value.takeIf { v -> v in setOf(0, 3, 4) } ?: 0) }
     fun setFolderBackground(value: FolderBackground) = updateSettings(soon = false) { it.copy(folderBackground = value) }
+    fun setFolderPlateSnapshot(value: Boolean) = updateSettings(soon = false) { it.copy(folderPlateSnapshot = value) }
     fun setLabelSize(value: LabelSize) = updateSettings(soon = false) { it.copy(labelSize = value) }
     fun setExperienceProfile(profile: ExperienceProfile) = updateSettings(soon = false) { it.withProfile(profile) }
     /**
@@ -1795,7 +1798,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .put("stackRotate", s.stackRotate).put("addNewAppsToHome", s.addNewAppsToHome)
             .put("layoutHistory", s.layoutHistory).put("dockRecentDots", s.dockRecentDots)
             .put("installedTweaks", JSONArray(s.installedTweaks.toList()))
-            .put("folderColumns", s.folderColumns).put("folderBackground", s.folderBackground.name)
+            .put("folderColumns", s.folderColumns).put("folderBackground", s.folderBackground.name).put("folderPlateSnapshot", s.folderPlateSnapshot)
             .put("labelSize", s.labelSize.name).put("motionSpeed", s.motionSpeed.name).put("holdDelay", s.holdDelay.name).put("pageEffect", s.pageEffect.name)
             .put("lastPageEffect", s.lastPageEffect.name)
             .put("packagedEffects", JSONArray().apply { s.packagedEffects.forEach { put(it.toJson()) } })
@@ -2238,6 +2241,7 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         layoutHistory = j.optBoolean("layoutHistory", false), dockRecentDots = j.optBoolean("dockRecentDots", false),
         folderColumns = j.optInt("folderColumns", 0).takeIf { it in setOf(0, 3, 4) } ?: 0,
         folderBackground = runCatching { FolderBackground.valueOf(j.optString("folderBackground")) }.getOrDefault(FolderBackground.GLASS),
+        folderPlateSnapshot = j.optBoolean("folderPlateSnapshot", true),
         labelSize = runCatching { LabelSize.valueOf(j.optString("labelSize")) }.getOrDefault(LabelSize.STANDARD),
         motionSpeed = runCatching { MotionSpeed.valueOf(j.optString("motionSpeed")) }.getOrDefault(MotionSpeed.STANDARD),
         holdDelay = runCatching { HoldDelay.valueOf(j.optString("holdDelay")) }.getOrDefault(HoldDelay.STANDARD),

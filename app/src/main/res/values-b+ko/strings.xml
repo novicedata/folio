@@ -28,6 +28,7 @@
     <string name="undo_last_layout_change">마지막 레이아웃 변경 실행 취소</string>
     <string name="background">배경</string>
     <string name="folder_background">폴더 배경</string>
+    <string name="folder_plate_snapshot">폴더 배경 스냅샷</string>
     <string name="status_bar_background">상태 표시줄 배경</string>
     <string name="settings_keywords_folder_background">폴더 배경 유리 블러 모양</string>
     <string name="text_on_home">홈 화면 텍스트</string>
