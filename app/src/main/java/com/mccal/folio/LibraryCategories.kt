@@ -440,6 +440,19 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
             FolioMotion.spring(FolioMotion.Quick), label = "category carry fade")
         RegisterFolderBlur { FolderBackdrop.blurLevel(appear.value * fade.value * carryFade * (1f - exit.progress.value), solidGlass) }
         val view = androidx.compose.ui.platform.LocalView.current
+        // The same two calls FolderPanel's window takes (27.b.8.7.72): this folder's scrim stands in
+        // a Dialog window too, and without them the window is kept out of the camera's strip and the
+        // swipe bar's strip, so the dimmed field stops short of the screen's edges there as well.
+        // FolioDialogWindow above is shared with the other sheets and keeps its own setup; the
+        // reach is this folder's alone, so it is asked for here.
+        androidx.compose.runtime.LaunchedEffect(view) {
+            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
+                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+                w.attributes = w.attributes.apply {
+                    layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+            }
+        }
         val latestCarryStart by rememberUpdatedState(onCarryStart)
         val latestCarryFinish by rememberUpdatedState(onCarryFinish)
         val latestHomeOrigin by rememberUpdatedState(homeRootOnScreen)

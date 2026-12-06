@@ -145,6 +145,17 @@ internal fun FolderPanel(
         LaunchedEffect(view) {
             (view.parent as? DialogWindowProvider)?.window?.let { w ->
                 w.setDimAmount(0f)
+                // The window itself has to reach the ground the system keeps for itself — the camera's
+                // strip at the top of the cover screen, the swipe bar's strip at the foot of every
+                // screen — or the scrim, however full it stands inside the window, has no window to
+                // stand in there, and the folder's dimmed field stops short of those edges with the
+                // wallpaper standing raw beyond it (27.b.8.7.72, the owner's captures in all three
+                // postures). The windows Folio adds itself take these same two calls to paint there
+                // (EverywhereOverlay, PullStrip, FoldBridgeActivity); a Dialog's window never had them.
+                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+                w.attributes = w.attributes.apply {
+                    layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
                 androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply {
                     systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
