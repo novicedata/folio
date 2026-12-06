@@ -3,12 +3,7 @@ package com.mccal.folio
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
@@ -19,15 +14,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,8 +36,6 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.material.icons.rounded.AddCircle
-import androidx.compose.material.icons.rounded.SortByAlpha
 import kotlinx.coroutines.launch
 
 @Composable
@@ -155,6 +144,10 @@ internal fun FolderPanel(
                 // these calls alone left the swipe bar's strip raw — and the flags stay for the
                 // window's own ground and the measures struck in it.
                 w.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+                // The keyboard changes nothing here (27.b.8.7.78): no resize and no pan for the
+                // rename field, so the panel keeps its seat while the keyboard stands over the
+                // screen's foot. The Duo's folder panel does the same — it never travels.
+                w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
                 w.attributes = w.attributes.apply {
                     layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 }
@@ -177,10 +170,11 @@ internal fun FolderPanel(
         contentAlignment = Alignment.Center) {
         // The ground above stays full-bleed under the island/camera; only the centered content needs to clear it -
         // same split TopPanels.kt uses. Without this, a short folder centers high enough to land under the island.
-        // imePadding lives here too, not on the ground above: it was shrinking the ground's own painted bounds on
-        // some OEM builds (Samsung's inset reporting folds the status bar into the ime-adjacent region while a
-        // text field exists in the tree, even unfocused), leaving a lighter strip at the very top.
-        BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.folioSafeTop).navigationBarsPadding().imePadding(), contentAlignment = Alignment.Center) {
+        // No imePadding any more (27.b.8.7.78): renaming the folder raised the keyboard and the padding
+        // carried the whole panel up the screen with it, the Duo's panel never moving. The panel stands
+        // where it stood now — the window itself is told to do nothing for the keyboard (below), and
+        // the title field rides high above the card, so the keyboard never reaches it.
+        BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.folioSafeTop).navigationBarsPadding(), contentAlignment = Alignment.Center) {
         var headerHeightPx by remember { mutableFloatStateOf(0f) }
         val marginDp = FolioSpace.XL.dp
         // The header (title, swatches, Add Apps) can wrap or grow with text scale, so its real measured height,
@@ -263,58 +257,28 @@ internal fun FolderPanel(
                     alpha = if (pass) (p / FolderOpening.HANDOVER).coerceIn(0f, 1f) else (p * 1.8f).coerceIn(0f, 1f)
                 } else { val s = .86f + .14f * p; scaleX = s; scaleY = s }
             }) {
-        // Just the title and a small options button: color and Add Apps used to sit inline below it always
-        // visible, which was a lot to look at before you'd even opened an app. Both now live in one popup off
-        // the button, the same anchored-menu pattern FolderChild's own "..." button already uses below.
-        var folderMenu by remember { mutableStateOf(false) }
+        // Just the title now (27.b.8.7.78): the options button that kept the row's right end — and
+        // the popup under it, with the folder's colour swatches, Sort A to Z and Add Apps — is gone
+        // at the owner's word, button and menu together; the Duo's folder carries no such button.
+        // The callbacks stay on the panel's signature, simply uninvoked from here.
         // The title stands at the card's own left, the Duo's way (27.b.8.4.7): the
         // row spans the card's width, the name starts about 26 dp in from the
         // card's edge, left-aligned, and the rest between the name's foot and the
-        // card's top is about 30 dp. The options button keeps the row's right end.
+        // card's top is about 30 dp. Its size is the Duo's own (27.b.8.7.78): the
+        // original's title ink measures 30.2 pt tall against Folio's 24.4 dp at
+        // 28 sp — the same font's ink runs .87 of its size — so the field takes
+        // 35 sp to stand the Duo's height.
         Row(verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.width(folderW.dp).padding(bottom = FolioSpace.XL.dp)
                 .onGloballyPositioned { headerHeightPx = it.size.height.toFloat() }
                 .graphicsLayer { if (pass) alpha = FolderOpening.contentAlpha(appear.value) }) {
             androidx.compose.foundation.text.BasicTextField(title, { title = it },
                 Modifier.padding(start = 26.dp).weight(1f, fill = false).widthIn(max = 320.dp).testTag("folder-name"), singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 35.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Start),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (title.isNotBlank()) onRename(title) }))
-            Box {
-                IconButton(onClick = { folderMenu = true }, Modifier.size(FolioTouch.MIN.dp).testTag("folder-options")) {
-                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.folder_options), tint = Color.White)
-                }
-                FolioMenuPopup(folderMenu, onDismiss = { folderMenu = false }, tag = "folder-options") {
-                    // Folder tint: none + a few iOS-like colors. Scrolls rather than assuming eight swatches fit
-                    // the menu's own 280 dp max width.
-                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.SNUG.dp)) {
-                        (listOf<Long?>(null) + FolderSwatches).forEach { swatch ->
-                            val selected = swatch == color
-                            Box(Modifier.width(40.dp).height(FolioTouch.MIN.dp)
-                                .clickable(onClickLabel = stringResource(if (swatch == null) R.string.no_folder_color else R.string.folder_color)) { onColor(swatch) },
-                                contentAlignment = Alignment.Center) {
-                                Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(swatch?.let { Color(it) } ?: Color.White.copy(alpha = .18f))
-                                    .then(if (selected) Modifier.border(2.5.dp, Color.White, androidx.compose.foundation.shape.CircleShape) else Modifier))
-                            }
-                        }
-                    }
-                    if (editing && onSortAlphabetically != null) {
-                        MenuDivider()
-                        MenuRow(stringResource(R.string.sort_a_to_z), icon = Icons.Rounded.SortByAlpha, tag = "folder-sort") {
-                            folderMenu = false; onSortAlphabetically()
-                        }
-                    }
-                    if (onAddApps != null) {
-                        MenuDivider()
-                        MenuRow(stringResource(R.string.add_apps), icon = Icons.Rounded.AddCircle, tag = "folder-add-apps") {
-                            folderMenu = false; onAddApps()
-                        }
-                    }
-                }
-            }
         }
         Box {
         // A small, self-contained drag system, separate from Home's own: a drag that starts here never has to
@@ -379,31 +343,37 @@ internal fun FolderPanel(
             // the card's top. Across: the side padding is struck so the icon, centred in its cell,
             // lands at the 28 — padding = 28 − (width − 56 − 3 icons) / 4 — and what the width
             // leaves between the margins and the three icons falls evenly into the two gaps.
-            // Down: the top margin stands at the struck 28.4 and the bottom margin takes the
-            // same, and the three rows (icon and its label together) split what is left evenly,
-            // each cell standing at that row's height. A card dragged wider than the Duo's, or a
-            // chosen column count, keeps the adaptive grid it always had.
+            // Down (restruck 27.b.8.7.78): the top margin stands at the struck 28.4 and the bottom
+            // margin takes the same, measured to the last row's label foot — a row stands at its
+            // own struck height (the icon, the SNUG rest under it and the label's one line at its
+            // pinned 16), and the two gaps between the three rows split what the card's height
+            // leaves between the margins and the rows. The .76 split stood each cell at a third
+            // of the whole instead, so the label floated high in its zone and the foot margin read
+            // 28.4 plus whatever the zone left under the label — visibly deeper than the top.
+            // A card dragged wider than the Duo's, or a chosen column count, keeps the adaptive
+            // grid it always had.
             val duoCells = folderLook.columns <= 0 && folderW <= 400f
             val folderIconDp = if (regular) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP
             val gridPadH = (28f - (folderW - 56f - 3f * folderIconDp) / 4f).dp
-            val folderRowZone = ((folderH - 56.8f) / 3f).dp
+            val folderRowHeight = (folderIconDp + FolioSpace.SNUG + 16f).dp
+            val folderRowGap = ((folderH - 56.8f - 3f * (folderIconDp + FolioSpace.SNUG + 16f)) / 2f).dp
             Column(Modifier.padding(start = if (duoCells) gridPadH else 15.dp, end = if (duoCells) gridPadH else 15.dp,
                 top = if (duoCells) 28.4.dp else 23.dp, bottom = if (duoCells) 28.4.dp else 15.dp)) {
                 val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
                 LazyVerticalGrid(if (folderLook.columns > 0) FolderColumns(folderLook.columns) else if (duoCells) GridCells.Fixed(3) else GridCells.Adaptive(84.dp), Modifier.fillMaxWidth().weight(1f).edgeFade(gridState), state = gridState,
                     contentPadding = if (duoCells) PaddingValues(0.dp) else PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(if (duoCells) 0.dp else FolioSpace.SMALL.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (duoCells) 0.dp else FolioSpace.COMPACT.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(if (duoCells) folderRowGap else FolioSpace.COMPACT.dp)) {
                     items(order, key = { it }) { appId ->
                         apps[appId]?.let { app ->
-                          Box(Modifier.then(if (duoCells) Modifier.height(folderRowZone) else Modifier).graphicsLayer {
+                          Box(Modifier.then(if (duoCells) Modifier.height(folderRowHeight) else Modifier).graphicsLayer {
                               if (!pass) return@graphicsLayer
                               // Every app arrives together, on the panel's own content measure — the
                               // title's measure, and the one Reduce Motion always took (27.b.8.7.71).
                               alpha = FolderOpening.contentAlpha(appear.value).coerceIn(0f, 1f)
                           }) {
                             val isDragging = appId == draggingAppId
-                            FolderChild(app, folder.id, drag, page, homeDestinations, dockVacancies,
-                                onLaunch = onLaunch, onMoveOut = onMoveOut,
+                            FolderChild(app, folder.id, drag, page,
+                                onLaunch = onLaunch,
                                 iconSize = folderIconDp,
                                 // The cell's place carried into Home's window frame, the
                                 // conversion the category folder's launch makes: toHome puts
@@ -491,24 +461,10 @@ internal fun FolderPanel(
                 }
             }
         }
-        // Resize, the same corner-drag gesture as a Home widget (LauncherScreen.kt's resize handle) - free-form
-        // in dp rather than snapped to grid cells, since a folder doesn't live on Home's app grid. Committed once
-        // on release, like the widget gesture, not on every frame; the box itself already tracks live during drag.
-        if (editing) Box(Modifier.align(Alignment.BottomEnd).size(FolioTouch.MIN.dp)
-            .pointerInput(folder.id, minFolderW, maxFolderW, minFolderH, maxFolderH) {
-                detectDragGestures(
-                    onDragEnd = { onSize(FolderSize(folderW, folderH)) },
-                    onDragCancel = { onSize(FolderSize(folderW, folderH)) },
-                ) { change, dragAmount ->
-                    change.consume()
-                    folderW = (folderW + dragAmount.x / density).coerceIn(minFolderW, maxFolderW)
-                    folderH = (folderH + dragAmount.y / density).coerceIn(minFolderH, maxFolderH)
-                }
-            }
-            .testTag("folder-resize-handle"), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.OpenInFull, stringResource(R.string.resize_folder),
-                tint = Color.White.copy(alpha = .85f), modifier = Modifier.size(18.dp))
-        }
+        // No resize handle any more (27.b.8.7.78): the corner arrow and its drag are gone at the
+        // owner's word — the Duo's folder is the measure it is. A size already struck by hand is
+        // still honoured where the card's measures are struck above; nothing here sets a new one,
+        // and the onSize callback stands uninvoked on the panel's signature.
         }
         }
         }
@@ -528,8 +484,7 @@ private data class FolderColumns(val columns: Int) : GridCells {
 @Composable
 private fun FolderChild(
     app: AppEntry, folderId: String, drag: HomeDragState, page: Int,
-    homeDestinations: List<Int>, dockVacancies: List<Int>,
-    onLaunch: (AppEntry, android.graphics.Rect?) -> Unit, onMoveOut: (String, DropTarget) -> Unit,
+    onLaunch: (AppEntry, android.graphics.Rect?) -> Unit,
     /** The folder's icons are Home's icons (27.b.8.7.46): the screen's Duo measure, passed in
      *  from the panel — the folder keeps no icon size of its own. */
     iconSize: Float,
@@ -539,61 +494,43 @@ private fun FolderChild(
     launchBounds: () -> android.graphics.Rect?,
     reorderModifier: Modifier = Modifier,
 ) {
-    var menu by remember { mutableStateOf(false) }
-    Surface(reorderModifier.fillMaxWidth().testTag("folder-child-${app.id}"), color = Color.Transparent, contentColor = Color.White,
-        shape = RoundedCornerShape(18.dp)) {
+    // No "..." button on the child any more (27.b.8.7.78): the button and its menu — move to a
+    // page, move to the dock, remove — are gone at the owner's word, as the Duo's folder apps
+    // carry none. Carrying an app out over the card's edge still moves it, on the panel's drag.
+    // And no Surface: a Material3 Surface clips its content to its shape, and the cell's rounded
+    // clip was shearing the notification badge where it hangs past the icon's corner — the top
+    // of the pill cut flat at the cell's top edge, its upper side bitten by the corner's arc
+    // (the owner's captures, 27.b.8.7.78). The surface carried nothing but the white content
+    // colour, which the provider below keeps.
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
+    Box(reorderModifier.fillMaxWidth().testTag("folder-child-${app.id}")) {
         androidx.compose.foundation.layout.BoxWithConstraints {
             val badgePlacement = FolderBadge.placement(maxWidth.value, iconSize)
             Column(Modifier.fillMaxWidth().dropRegion(drag, DropTarget.Library(app.id), app.id, page,
                 folderId = folderId, scope = folderId).clickable { onLaunch(app, launchBounds()) }
                 // No vertical padding of the child's own (27.b.8.7.76): in the panel's derived
-                // grid the cell's height is the row's whole zone, and the icon stands at its top.
+                // grid the cell's height is the row's own struck height, and the icon stands at its top.
                 .padding(horizontal = FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                // The badge goes where FolderBadge.CORNER says, kept clear of the "..." button below (#362).
+                // The badge goes where FolderBadge.CORNER says (#362); the button it used to keep
+                // clear of is gone (27.b.8.7.78), and the placement stands as struck.
                 AppIcon(app, null, Modifier.size(iconSize.dp), shape = TileIconShape,
                     badgePlacement = badgePlacement)
+                // The label's line is pinned at 16 (27.b.8.7.78): the panel's row derivation
+                // counts on exactly this height, so the last row's foot lands where it is struck.
                 Text(app.label, Modifier.padding(top = FolioSpace.SNUG.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelMedium)
+                    style = MaterialTheme.typography.labelMedium.copy(lineHeight = 16.sp))
                 if (app.isWork || !app.available) Text(if (app.available) profileName(app) else stringResource(R.string.text_1_s_unavailable, profileName(app)),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
             }
-            IconButton(onClick = { menu = true }, Modifier.align(Alignment.TopEnd).size(FolderBadge.BUTTON.dp)
-                .testTag("folder-options-${app.id}")) {
-                // White dots on a white app icon (Drive, Contacts, Photos) vanished, so they sit on a dark round plate that works over any icon.
-                Box(Modifier.size(24.dp).background(Color.Black.copy(alpha = .5f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.move_1_s, app.label), Modifier.size(18.dp), tint = Color.White)
-                }
-            }
-            // Folio's menu: anchored under this button, growing from the corner it was opened at, and scrolling
-            // when a layout has more pages than the window can show.
-            FolioMenuPopup(menu, onDismiss = { menu = false }, tag = "folder-options-${app.id}") {
-                homeDestinations.distinctBy(::homeCellPage).forEachIndexed { index, destination ->
-                    val destinationPage = homeCellPage(destination)
-                    val label = if (destinationPage == -1) stringResource(R.string.move_to_the_unfolded_only_page)
-                        else stringResource(R.string.move_to_page_1_d, destinationPage + 1)
-                    if (index > 0) MenuDivider()
-                    MenuRow(label, tag = "folder-move-${app.id}-page-$destinationPage") {
-                        menu = false; onMoveOut(app.id, DropTarget.Home(destination))
-                    }
-                }
-                dockVacancies.firstOrNull()?.let { dock ->
-                    MenuDivider()
-                    MenuRow(stringResource(R.string.move_to_dock), tag = "folder-move-${app.id}-dock") {
-                        menu = false; onMoveOut(app.id, DropTarget.Dock(dock))
-                    }
-                }
-                MenuDivider()
-                MenuRow(stringResource(R.string.remove_shortcut), destructive = true, tag = "folder-remove-${app.id}") {
-                    menu = false; onMoveOut(app.id, DropTarget.Remove)
-                }
-            }
         }
+    }
     }
 }
 
 /**
- * An app's badge inside an open folder (#362). The app's "..." button owns the cell's top-right [BUTTON] dp square,
- * so a badge on the icon's top-right corner has to stop short of it.
+ * An app's badge inside an open folder (#362). The app's "..." button used to own the cell's top-right
+ * [BUTTON] dp square, so a badge on the icon's top-right corner had to stop short of it; the button is
+ * gone (27.b.8.7.78) and the struck limits stand as they were.
  */
 internal object FolderBadge {
     /**
@@ -614,8 +551,6 @@ internal object FolderBadge {
     /** The badge's placement for a cell [cellWidth] dp wide, its icon [icon] dp wide. */
     fun placement(cellWidth: Float, icon: Float, corner: BadgeCorner = CORNER) = BadgePlacement(corner, endLimit(cellWidth, icon), startLimit(cellWidth, icon))
 }
-
-private val FolderSwatches = listOf(0xFFFF6B63, 0xFFFFA94D, 0xFFFFD84D, 0xFF63D98B, 0xFF4DB8FF, 0xFF8E7CFF, 0xFFFF7EB9)
 
 /**
  * Which folder is open and how far its panel has grown, 0 to 1, for the 0.6.9 motion pass (MO5): Home's tile for that folder

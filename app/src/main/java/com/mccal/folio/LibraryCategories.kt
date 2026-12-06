@@ -542,17 +542,24 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                 // The grid's side padding, struck so the first icon stands 28 pt in from the
                 // panel's edge, as the Duo's does: padding + (cell − icon) / 2 = 28.
                 val gridPadH = if (folderScreen == LayoutScreen.COVER) 12.8.dp else 14.1.dp
-                // The rows take the same derived split as Home's folder (27.b.8.7.76): the first
-                // icon's top stands 28.4 below the panel's top, the bottom margin takes the
-                // same, and the three rows (icon and label together) split what is left evenly.
-                val folderRowZone = (panelHeight - 56.8.dp) / 3
+                // The rows take the same derived split as Home's folder (27.b.8.7.76, restruck
+                // 27.b.8.7.78): the first icon's top stands 28.4 below the panel's top, the
+                // bottom margin takes the same measured to the last row's label foot, a row
+                // stands at its own struck height (the icon, the TINY rest under it and the
+                // label's one line at its pinned 16), and the two gaps between the three rows
+                // split what the panel's height leaves between the margins and the rows.
+                val folderRowHeight = folderIcon + (FolioSpace.TINY + 16).dp
+                val folderRowGap = (panelHeight - 56.8.dp - folderRowHeight * 3) / 2
                 Column(Modifier.width(width).graphicsLayer {
                     // The exit runs the entrance's own measures backwards: the panel fades and
                     // shrinks toward its .9 on the shown progress, entrance less exit.
                     val shown = appear.value * (1f - exit.progress.value)
                     alpha = shown * fade.value * carryFade; scaleX = .9f + .1f * shown; scaleY = scaleX
                 }) {
-                    Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    // The title takes the Duo's own size (27.b.8.7.78): the original's folder
+                    // title ink measures 30.2 pt tall, where Folio's stood at 24.4 dp of ink —
+                    // 35 sp stands the same height, as Home's folder title now takes.
+                    Text(title, color = Color.White, fontSize = 35.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 25.3.dp, bottom = 32.5.dp))
                     // Lazy, so a category with dozens of apps only builds the rows on screen as it opens.
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
@@ -659,13 +666,13 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                             } else Modifier)
                             .edgeFade(gridState).testTag("category-folder"),
                         state = gridState, userScrollEnabled = !gridScrollLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(start = gridPadH, end = gridPadH, top = 28.4.dp, bottom = 28.4.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        verticalArrangement = Arrangement.spacedBy(folderRowGap)) {
                         items(apps.size, key = { apps[it].id }) { index ->
                             val app = apps[index]
                             Column(Modifier
-                                // The cell stands at its row's derived height (27.b.8.7.76), the
-                                // icon at the zone's top: no vertical padding of its own.
-                                .height(folderRowZone)
+                                // The cell stands at its row's own struck height (27.b.8.7.78),
+                                // the icon at its top: no vertical padding of its own.
+                                .height(folderRowHeight)
                                 .onGloballyPositioned { childBounds[app.id] = it.boundsInWindow() }
                                 .graphicsLayer {
                                     if (draggingAppId == app.id && !carrying) {
@@ -676,7 +683,10 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                     }
                                 }
                                 .zIndex(if (draggingAppId == app.id) 1f else 0f)
-                                .clip(RoundedCornerShape(FolioRadius.CARD.dp))
+                                // No rounded clip on the cell (27.b.8.7.78): it sheared the
+                                // notification badge where the pill hangs past the icon's top
+                                // corner — the same cut Home's folder cells lost with their
+                                // Surface — so the cell's content stands unclipped now.
                                 // With the carry detector live it owns the hold (see menuJob above), so
                                 // the click keeps only the tap; a second long-press detector here raced
                                 // it, and the menu opening mid-hold is what killed carries. Without the
@@ -687,7 +697,9 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                     else Modifier.combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app, launchBounds(app)) }),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 AppIcon(app, null, Modifier.size(folderIcon), shape = TileIconShape)
-                                Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                // The label's line is pinned at 16 (27.b.8.7.78): the grid's row
+                                // derivation counts on exactly this height.
+                                Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
                                 // A clone sits beside its original with the same name, as in the A to Z list.
                                 if (app.kind == ProfileKind.CLONE && app.iconFrom == null) Text(profileName(app), color = Color.White.copy(alpha = .6f), style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
