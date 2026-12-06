@@ -1170,7 +1170,7 @@ fun LauncherScreen(
                 eligibleDragPages = eligibleDragPages, launcherRootView = launcherRootView, wide = wide,
                 launcherActivity = launcherActivity, sheet = sheet, overlays = overlays, widgets = widgets,
                 widgetSessionActive = widgetSession != null, resize = resize, hostedDiscover = hostedDiscover,
-                homeLayer = homeLayer, pagerBackdrop = pagerBackdrop, discoverMode = discoverMode, todayMode = todayMode,
+                homeLayer = homeLayer, pagerBackdrop = pagerBackdrop, wallpaperBackdrop = backdrops.wallpaper, discoverMode = discoverMode, todayMode = todayMode,
                 onDiscover = onDiscover, previewLayout = previewLayout, appsById = appsById, target = target,
                 insertionTarget = insertionTarget, onLaunchFrom = onLaunchFrom, focusLock = focusLock,
                 onLockNotice = { lockNotice++ }, picker = picker, onSheetChange = { sheet = it },

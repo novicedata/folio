@@ -218,6 +218,10 @@ internal fun PagerSection(
     hostedDiscover: Boolean,
     homeLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     pagerBackdrop: LayerBackdrop,
+    /** The wallpaper's own recorded layer (27.b.8.7.90): what a folder tile's glass strikes over.
+     *  The pager's layer holds the tiles themselves, so a tile sampling it would feed on itself;
+     *  the wallpaper's layer holds only the ground the tile stands on. */
+    wallpaperBackdrop: LayerBackdrop,
     discoverMode: Boolean,
     todayMode: Boolean,
     onDiscover: () -> Unit,
@@ -447,6 +451,7 @@ internal fun PagerSection(
                     onProblem = onProblem,
                     leftPageContent = leftPageContent,
                     besideContent = if (todayMode && state.todayUnfolded == "BESIDE") ({ m: Modifier -> todayContent(0.dp, geometry.contentTop.dp, m) }) else null,
+                    tileBackdrop = wallpaperBackdrop,
                 )
             }
         } else {
@@ -494,7 +499,7 @@ internal fun PagerSection(
                                 onFolder = { overlays.folder = it },
                                 onEmptyWidget = onEmptyLongPress,
                                 onMove = { id, offset -> if (focusLock != null) onLockNotice() else model.move(id, offset) },
-                                onProblem = onProblem)
+                                onProblem = onProblem, tileBackdrop = wallpaperBackdrop)
                         }
                         // The pane starts with a 16 dp margin before its grid. With nothing beside the page (dock at the
                         // bottom, no Side Bar) the Row centers the page in the window, so the same margin after it keeps

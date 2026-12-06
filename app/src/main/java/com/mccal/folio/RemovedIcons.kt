@@ -5,7 +5,11 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -118,10 +122,19 @@ private fun RemovedIconView(icon: RemovedIcon, origin: Offset, onDone: () -> Uni
             Box(Modifier.fillMaxSize().clip(TileIconShape)
                 .background(folder.tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f))
                 .border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)) {
-                folder.apps.take(4).forEachIndexed { index, app ->
-                    AppIcon(app, null, Modifier.align(when (index) {
-                        0 -> Alignment.TopStart; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.BottomEnd
-                    }).padding(5.dp).size(icon.size * .38f).clip(TileIconShape))
+                // The tile's minis as they stand since 27.b.8.7.90: three by three at the same
+                // shares of the tile, so the copy is the tile that was there.
+                val mini = icon.size * .21f
+                val inset = icon.size * .095f
+                val gap = (icon.size - inset * 2f - mini * 3f) / 2f
+                Column(Modifier.fillMaxSize().padding(inset), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        for (column in 0 until 3) {
+                            val app = folder.apps.getOrNull(row * 3 + column)
+                            if (app != null) AppIcon(app, null, Modifier.size(mini).clip(TileIconShape))
+                            else Spacer(Modifier.size(mini))
+                        }
+                    }
                 }
             }
         } else icon.app?.let { AppIcon(it, null, Modifier.fillMaxSize(), shape = TileIconShape) }

@@ -93,6 +93,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.kyant.backdrop.Backdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -133,6 +134,9 @@ internal fun ExpandedWorkspace(
     onMove: (String, Int) -> Unit = { _, _ -> },
     /** A tap on the message Home shows when apps or the layout couldn't be loaded. */
     onProblem: () -> Unit,
+    /** The backdrop a folder tile's glass strikes over (27.b.8.7.90): the wallpaper's own recorded
+     *  layer, handed down from the pager section. Null keeps the tile's flat plate. */
+    tileBackdrop: Backdrop? = null,
 ) {
     val density = LocalDensity.current
     val viewportWidth = motion.pageWidth
@@ -245,7 +249,7 @@ internal fun ExpandedWorkspace(
                             widgets, drag, target, insertionTarget, showLargeWidget = true,
                             onLaunch = onLaunchFrom, onActions = onActions, onWidget = onWidget,
                             onFolder = onFolder, onEmptyWidget = onEmptyWidget, onMove = onMove, onProblem = onProblem,
-                            modifier = Modifier,
+                            modifier = Modifier, tileBackdrop = tileBackdrop,
                         )
                     }
                 }
@@ -265,6 +269,7 @@ internal fun ExpandedWorkspace(
                             onEmptyWidget = onEmptyWidget,
                             onMove = onMove,
                             onProblem = onProblem,
+                            tileBackdrop = tileBackdrop,
                         )
                     }
                 }
@@ -299,6 +304,8 @@ internal fun HomePagePane(
     /** A tap on the message Home shows when apps or the layout couldn't be loaded. */
     onProblem: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The backdrop a folder tile's glass strikes over (27.b.8.7.90), handed to the grid. */
+    tileBackdrop: Backdrop? = null,
 ) {
     val homeOptionsLabel = stringResource(R.string.home_options)
     val homeScroll = rememberScrollState()
@@ -386,7 +393,7 @@ internal fun HomePagePane(
                 folders = state.folders, onLaunch = onLaunch, onActions = onActions, onWidget = onWidget,
                 onFolder = onFolder, onEmptyWidget = onEmptyWidget, onMove = onMove,
                 onEmptyDoubleTap = if (doubleTapAction == FolioAction.NONE) null else ({ FolioActions.run(context, doubleTapAction) }),
-                tabletop = TweakOptions.on(state.tweakOptions, DUET_ID, "tabletop"))
+                tabletop = TweakOptions.on(state.tweakOptions, DUET_ID, "tabletop"), tileBackdrop = tileBackdrop)
             if (!state.homeReady) LinearProgressIndicator(Modifier.fillMaxWidth().padding(FolioSpace.LARGE.dp))
             if (state.error != null) Text(state.error, color = Color.White,
                 modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = stringResource(R.string.fix_saved_layout), onClick = onProblem)
@@ -430,6 +437,9 @@ internal fun SharedHomeGrid(
     /** The Double Tap action, for empty cells: each cell takes its own taps, so the page behind never sees them. */
     onEmptyDoubleTap: (() -> Unit)? = null,
     tabletop: Boolean = false,
+    /** The backdrop a folder tile's glass strikes over (27.b.8.7.90): the wallpaper's own recorded
+     *  layer. Null keeps the tile's flat plate. */
+    tileBackdrop: Backdrop? = null,
 ) {
     val rowHeight = geometry.rowHeight
     val edit = LocalHomeEdit.current
@@ -592,7 +602,8 @@ internal fun SharedHomeGrid(
                     onLaunchApp = { onLaunch(it, null) },
                     onRemove = if (edit.active && savedIndex != null) {{ edit.onRemove(DropTarget.Home(savedIndex)) }} else null,
                     onClick = { onFolder(folder.id) },
-                    labelGap = geometry.labelGap.dp)
+                    labelGap = geometry.labelGap.dp,
+                    backdrop = tileBackdrop)
             }
         }
         pageWidgets.forEach { placement ->
