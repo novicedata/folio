@@ -59,9 +59,9 @@ internal object PressFeedback {
 /** The id of the app or folder whose menu is open, so its icon can lift while the menu is up. */
 internal val LocalOpenMenuId = compositionLocalOf<String?> { null }
 
-/** Dip, lift and shadow for one icon. [cornerDp] is the icon's corner radius, so the shadow follows its shape. */
+/** Dip, lift and shadow for one icon. [cornerShape] is the icon's own outline, so the shadow follows its shape. */
 @Composable
-internal fun Modifier.pressFeedback(pressed: Boolean, lifted: Boolean = false, cornerDp: Float = 0f, dimOnly: Boolean = false, kind: PressFeedback.Kind = PressFeedback.Kind.APP): Modifier {
+internal fun Modifier.pressFeedback(pressed: Boolean, lifted: Boolean = false, cornerShape: androidx.compose.ui.graphics.Shape? = null, dimOnly: Boolean = false, kind: PressFeedback.Kind = PressFeedback.Kind.APP): Modifier {
     val reduce = LocalReduceMotion.current
     val v2 = FolioMotion.v2
     val spec = FolioMotion.spring<Float>(PressFeedback.springFor(kind, v2))
@@ -71,6 +71,6 @@ internal fun Modifier.pressFeedback(pressed: Boolean, lifted: Boolean = false, c
     return graphicsLayer {
         scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value
         shadowElevation = shadow.value * density
-        if (shadowElevation > 0f) { shape = RoundedCornerShape(cornerDp.dp); clip = false }
+        if (shadowElevation > 0f) { shape = cornerShape ?: RoundedCornerShape(0.dp); clip = false }
     }
 }

@@ -11,7 +11,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
@@ -31,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -44,7 +47,9 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 
 /** Which installed apps get a live icon: the phone's calendar apps and clock apps. */
@@ -198,7 +203,12 @@ private fun filterFor(look: IconLook): androidx.compose.ui.graphics.ColorFilter?
 @Composable
 internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modifier = Modifier,
     shape: androidx.compose.ui.graphics.Shape? = null, badge: Boolean = shape != null,
-    badgePlacement: BadgePlacement = BadgePlacement.DEFAULT) {
+    badgePlacement: BadgePlacement = BadgePlacement.DEFAULT,
+    /** A caller standing inside a folder passes false (27.b.8.7.79): the numberless dot — the badge
+     *  drawn when an app's notifications could not be counted (see BadgeTally), or when the chosen
+     *  badge style is the dot itself — is not drawn there, and only the number stands. Every other
+     *  surface keeps the dot it always had. */
+    dotBadges: Boolean = true) {
     val context = LocalContext.current
     val launcherLook = LocalIconLook.current
     // While Screenshot Mode swaps this app, every lookup below is the stand-in's, so none of the real app's picture,
@@ -243,12 +253,16 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
     val badgeStyle = badgeShape(look.badges, badgeKey in LocalBadgeDots.current)
     Box(modifier.semantics { contentDescription?.let { this.contentDescription = it } }) {
         val fill = Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier)
-        // App icon bitmaps carry a small transparent margin; inset the drawn live icons to the same visual size.
+        // The soft shadow every iOS icon sits on — strongest at the bottom edge, gone within a few dp; it is what
+        // lifts a white icon off a light wallpaper. The tile's outline casts it, so the artwork itself is untouched.
+        if (clipShape != null) Box(Modifier.fillMaxSize()
+            .shadow(3.dp, clipShape, ambientColor = Color.Black.copy(alpha = .22f), spotColor = Color.Black.copy(alpha = .22f)))
+        // Saved bitmaps are normalised to fill their tile, and the live icons fill theirs too: one visual size.
         when {
             // Real icons come masked; a picture is a plain square, so with no shape to clip to it gets the usual rounded corners.
-            picture != null -> { val shown = remember(picture) { picture!!.asImageBitmap() }; Image(shown, null, if (clipShape != null) fill else Modifier.fillMaxSize().clip(RoundedCornerShape(22))) }
-            liveKind == LiveIcons.Kind.CALENDAR -> BoxWithConstraints(Modifier.fillMaxSize()) { CalendarIcon(Modifier.fillMaxSize().padding(maxWidth * .035f).then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette) }
-            liveKind == LiveIcons.Kind.CLOCK -> BoxWithConstraints(Modifier.fillMaxSize()) { ClockIcon(Modifier.fillMaxSize().padding(maxWidth * .035f).then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette) }
+            picture != null -> { val shown = remember(picture) { picture!!.asImageBitmap() }; Image(shown, null, if (clipShape != null) fill else Modifier.fillMaxSize().clip(TileIconShape)) }
+            liveKind == LiveIcons.Kind.CALENDAR -> CalendarIcon(Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette)
+            liveKind == LiveIcons.Kind.CLOCK -> ClockIcon(Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette)
             look.style == IconStyle.CLEAR -> ClearIcon(src, packIcon, fill)
             else -> {
                 val source = packIcon ?: src.icon
@@ -257,8 +271,49 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
                 Image(bitmap, null, fill, colorFilter = filter)
             }
         }
+        // The iOS 27 glass light, measured from Apple's own icon artwork: a specular band across the top, a weaker
+        // reflection along the bottom, a bright rim on the top edge. Static gradients — nothing is sampled per frame.
+        // Bitmap icons carry this light baked into the tile since 27.b.8.4 (launcherIcon bakes it at load,
+        // and the substituted tiles always carried it in their artwork), so the overlay now serves only the
+        // sources that never pass through the bake: a user's picture, an icon pack's art, the live faces.
+        val baked = picture == null && packIcon == null && liveKind == null
+        if (clipShape != null && look.style != IconStyle.CLEAR && !baked) {
+            Box(fill) {
+                // The body's own shading under the band: the whole tile lifts toward the top and settles toward the
+                // bottom. The pack's icons measure +22–29 of luminance corner to corner; a first cut at
+                // white .10 / black .08 landed at +13–17 on flat artwork, visibly paler than the swapped
+                // tiles beside it, so the lift runs stronger. The bottom shade stays gentler (.085): an
+                // alpha shade bites hardest on the brightest body, and at .12 white tiles greyed at the
+                // bottom well past the pack's own white icons, which sit near +9.
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = .16f), .55f to Color.White.copy(alpha = 0f),
+                    .55f to Color.Black.copy(alpha = 0f), 1f to Color.Black.copy(alpha = .085f))))
+                Box(Modifier.fillMaxWidth().fillMaxHeight(.07f).background(Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = .12f), .35f to Color.White.copy(alpha = .03f), 1f to Color.White.copy(alpha = 0f))))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.08f).background(Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .08f))))
+                // The rim is not two straight strips: it runs along the tile's own edge, around the corners —
+                // brightest at the top, fading down the sides to the weaker bottom run. And it is a shell, not
+                // a line: the pack's icons measure a bright skin that dies within a few percent of the edge,
+                // so three strokes of falling alpha (drawn widest first) stack into that decay — a single
+                // stroke, however thin, ends in a hard inner edge the eye reads as a band.
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().border(maxWidth * .036f, Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = .04f), .3f to Color.White.copy(alpha = .008f),
+                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .026f)), clipShape))
+                    Box(Modifier.fillMaxSize().border(maxWidth * .022f, Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = .10f), .3f to Color.White.copy(alpha = .02f),
+                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .065f)), clipShape))
+                    Box(Modifier.fillMaxSize().border(maxWidth * .010f, Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = .22f), .3f to Color.White.copy(alpha = .04f),
+                        .6f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = .143f)), clipShape))
+                }
+            }
+        }
         val pop = rememberBadgeAppeared(badgeCount)
-        if (badgeCount > 0) {
+        // The dot stands down where the caller asked numbers only (27.b.8.7.79): badgeStyle is the
+        // dot exactly when the tally behind the count is not reliable, or the dot is the chosen style.
+        if (badgeCount > 0 && (dotBadges || badgeStyle == BadgeStyle.COUNT)) {
             val color = when {
                 look.badgeColor == BadgeColor.RED -> BadgeRed
                 look.badgeColor.fixed != null -> Color(look.badgeColor.fixed)
@@ -359,13 +414,30 @@ private fun CalendarIcon(modifier: Modifier, palette: LivePalette) {
     val today = remember(tick) { LocalDate.now() }
     BoxWithConstraints(modifier.clip(RoundedCornerShape(22)).background(palette.calendarBackground), contentAlignment = Alignment.Center) {
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val small = with(density) { (maxWidth * .17f).toSp() }
-        val big = with(density) { (maxWidth * .46f).toSp() }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
-                color = palette.accent, fontSize = small, fontWeight = FontWeight.SemiBold, lineHeight = small * 1.15f)
+        if (palette.face27) {
+            // iOS 27 face, measured on the Duo: the weekday is the full name in black bold up top (not the
+            // classic red short form), and the date is a large black numeral centred below the middle.
+            // Close-up measurements (Duo photo vs a device shot of the first cut): weekday ink .179 high,
+            // centre .223; date ink .452 high, centre .616, in a regular weight — the medium cut's strokes
+            // run about 28% heavy for the glyph size.
+            val weekday = with(density) { (maxWidth * .21f).toSp() }
+            val big = with(density) { (maxWidth * .63f).toSp() }
+            Text(today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()),
+                color = palette.calendarNumber, fontSize = weekday, fontWeight = FontWeight.Bold,
+                lineHeight = weekday * 1.1f, maxLines = 1,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = maxWidth * .083f))
             Text(today.dayOfMonth.toString(), color = palette.calendarNumber, fontSize = big,
-                fontWeight = FontWeight.Light, lineHeight = big * 1.08f)
+                fontWeight = FontWeight.Normal, lineHeight = big * 1.08f,
+                modifier = Modifier.align(Alignment.Center).offset(y = maxWidth * .125f))
+        } else {
+            val small = with(density) { (maxWidth * .17f).toSp() }
+            val big = with(density) { (maxWidth * .46f).toSp() }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
+                    color = palette.accent, fontSize = small, fontWeight = FontWeight.SemiBold, lineHeight = small * 1.15f)
+                Text(today.dayOfMonth.toString(), color = palette.calendarNumber, fontSize = big,
+                    fontWeight = FontWeight.Light, lineHeight = big * 1.08f)
+            }
         }
     }
 }
@@ -375,6 +447,77 @@ private fun ClockIcon(modifier: Modifier, palette: LivePalette) {
     // The tick is read while drawing, so a second redraws the hands without recomposing the icon.
     val tick = rememberSecondTick()
     val screenshot by ScreenshotMode.on.collectAsStateWithLifecycle()
+    if (palette.face27) {
+        // iOS 27 face, measured on the Duo and the pack art: the whole tile is the white face — grey minute
+        // ticks, longer black hour ticks, 12/3/6/9 numerals, black hands and an orange second hand. There is
+        // no black tile and no inner circle any more.
+        BoxWithConstraints(modifier.clip(RoundedCornerShape(22)).background(palette.clockFace)) {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            // The Duo's own numerals stand about .18 of the face tall (the digits of its mini clock in the
+            // library's Utilities box, 27.b.8.7.3); at the device font's digit height of about .74 of the em,
+            // a .24 em asks for about that — the .26 before it drew them some 7% large. 27.b.8.7.22 halves
+            // the ask to .12 on the owner's word — a deliberate step off the Duo's measured size; the
+            // numerals' places and weight and the rest of the face do not move. 27.b.8.7.23 settles the
+            // halved digits: the ring pulls in by .06 of the tile — half the .12 the halving took off the
+            // ask — so the smaller digits sit closer to the centre instead of standing at the places
+            // struck for the larger ones, and the weight steps from Medium to SemiBold so the digits keep
+            // their presence at the smaller size. The rest of the face does not move. 27.b.8.7.24
+            // settles the ask itself midway, at .18 — the owner's call between the Duo's .24 and the
+            // halved .12 — with the pulled-in ring and the SemiBold weight standing as they were.
+            val numeral = with(density) { (maxWidth * .18f).toSp() }
+            val ring = maxWidth * .224f
+            Canvas(Modifier.fillMaxSize()) {
+                tick.value // subscribes this draw to the second tick
+                val now = ScreenshotMode.now(screenshot).toLocalTime()
+                val c = Offset(size.width / 2, size.height / 2)
+                val r = size.minDimension / 2f
+                // The dial is not a circle: the tick ring follows the tile's squircle, swelling from .90r on the
+                // axes toward the corners (superellipse exponent 4.5, measured on the pack art: outer ends .450
+                // of the tile on the axes, .515 at 30 degrees). Hand lengths are fractions of the local ring
+                // radius, so the hands stretch toward the corners too.
+                fun ringR(a: Float): Float {
+                    val s = abs(sin(a)); val co = abs(cos(a))
+                    return r * .90f / (s.pow(4.5f) + co.pow(4.5f)).pow(1f / 4.5f)
+                }
+                for (i in 0 until 60) {
+                    val a = Math.toRadians(i * 6.0 - 90).toFloat()
+                    val hour = i % 5 == 0
+                    val outer = ringR(a)
+                    val inner = outer * (if (hour) .776f else .845f)
+                    drawLine(if (hour) palette.clockHands.copy(alpha = .8f) else palette.clockHands.copy(alpha = .25f),
+                        Offset(c.x + inner * cos(a), c.y + inner * sin(a)), Offset(c.x + outer * cos(a), c.y + outer * sin(a)),
+                        strokeWidth = r * (if (hour) .038f else .012f), cap = StrokeCap.Round)
+                }
+                fun hand(fraction: Float, ringFraction: Float, width: Float, color: Color, tailFraction: Float) {
+                    val a = (fraction * 2 * Math.PI - Math.PI / 2).toFloat()
+                    val reach = ringR(a)
+                    drawLine(color, Offset(c.x - reach * tailFraction * cos(a), c.y - reach * tailFraction * sin(a)),
+                        Offset(c.x + reach * ringFraction * cos(a), c.y + reach * ringFraction * sin(a)),
+                        strokeWidth = r * width, cap = StrokeCap.Round)
+                }
+                val seconds = now.second.toFloat()
+                val minutes = now.minute + seconds / 60f
+                val hours = (now.hour % 12) + minutes / 60f
+                hand(hours / 12f, .480f, .084f, palette.clockHands, tailFraction = .05f)
+                hand(minutes / 60f, .742f, .084f, palette.clockHands, tailFraction = .05f)
+                // The hub is a stack, not a dot: black disc, the second hand over it, then an orange ring with a
+                // white centre.
+                drawCircle(palette.clockHands, r * .068f, c)
+                hand(seconds / 60f, .867f, .038f, palette.secondHand, tailFraction = .147f)
+                drawCircle(palette.secondHand, r * .058f, c)
+                drawCircle(palette.clockFace, r * .022f, c)
+            }
+            Text("12", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.SemiBold,
+                lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(y = -ring))
+            Text("3", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.SemiBold,
+                lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(x = ring))
+            Text("6", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.SemiBold,
+                lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(y = ring))
+            Text("9", color = palette.clockHands.copy(alpha = .8f), fontSize = numeral, fontWeight = FontWeight.SemiBold,
+                lineHeight = numeral, modifier = Modifier.align(Alignment.Center).offset(x = -ring))
+        }
+        return
+    }
     Box(modifier.clip(RoundedCornerShape(22)).background(palette.clockBackground)) {
         Canvas(Modifier.fillMaxSize()) {
             tick.value // subscribes this draw to the second tick
@@ -425,7 +568,9 @@ internal fun isDarkIcon(bitmap: android.graphics.Bitmap): Boolean = runCatching 
  * Dark is the dark-mode versions, Tinted draws the details in the tint color on dark.
  */
 internal data class LivePalette(val calendarBackground: Color, val calendarNumber: Color, val accent: Color,
-    val clockBackground: Color, val clockFace: Color, val clockHands: Color, val secondHand: Color) {
+    val clockBackground: Color, val clockFace: Color, val clockHands: Color, val secondHand: Color,
+    /** The default light face draws the iOS 27 design (white full-face clock, black bold weekday); the styled variants keep the classic faces. */
+    val face27: Boolean = false) {
     companion object {
         /** [onLight]: Home's background is light, so Clear draws dark on a dark-tinted tile instead of white on a white one. */
         fun of(style: IconStyle, tint: Color?, onLight: Boolean = false): LivePalette = when {
@@ -435,7 +580,7 @@ internal data class LivePalette(val calendarBackground: Color, val calendarNumbe
                 Color.Black.copy(alpha = .06f), ClearInkOnLight, ClearInkOnLight.copy(alpha = .7f))
             style == IconStyle.CLEAR -> LivePalette(ClearTile, Color.White, Color.White.copy(alpha = .85f), ClearTile,
                 Color.White.copy(alpha = .1f), Color.White, Color.White.copy(alpha = .7f))
-            else -> LivePalette(Color.White, Color.Black, IconRedLight, Color.Black, Color.White, Color.Black, IconOrange)
+            else -> LivePalette(Color.White, Color.Black, IconRedLight, Color.Black, Color.White, Color.Black, IconOrange, face27 = true)
         }
     }
 }

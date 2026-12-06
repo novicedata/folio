@@ -246,8 +246,8 @@ internal fun SuggestionsCard(onEdit: () -> Unit) {
                 apps.take(columns * rows).chunked(columns).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         row.forEach { app ->
-                            AppIcon(app, app.label, Modifier.size(icon).clip(RoundedCornerShape(icon * .24f)).clickable { home.launch(app) },
-                                shape = RoundedCornerShape(icon * .24f), badge = false)
+                            AppIcon(app, app.label, Modifier.size(icon).clip(TileIconShape).clickable { home.launch(app) },
+                                shape = TileIconShape, badge = false)
                         }
                         repeat(columns - row.size) { Spacer(Modifier.size(icon)) }
                     }

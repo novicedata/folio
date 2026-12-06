@@ -313,7 +313,6 @@ internal fun BuiltinWidgetCard(id: Int, slot: Int, opensApp: Boolean = false, on
         UP_NEXT_WIDGET -> UpNextCard(onTap)
         SUGGESTIONS_WIDGET -> SuggestionsCard(onAdd)
         BIG_CLOCK_WIDGET -> BigClockCard(onTap, slot, home = opensApp)
-        MUSIC_WIDGET -> MusicWidgetCard(onTap)
         PHOTO_WIDGET -> PhotoWidgetCard(onAdd)
         SEARCH_WIDGET -> SearchWidgetCard(onOpen = {
             val activity = context.findMainActivity()

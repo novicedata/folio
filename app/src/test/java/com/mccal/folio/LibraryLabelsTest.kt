@@ -41,7 +41,7 @@ class LibraryLabelsTest {
      */
     @Test fun `a category title is allowed two lines and is centered`() {
         val title = "Productivity & Finance"
-        compose.setContent { Box(Modifier.width(150.dp)) { CategoryCard(title, emptyList(), Modifier, onLaunch = {}, onOpen = {}) } }
+        compose.setContent { Box(Modifier.width(150.dp)) { CategoryCard(title, emptyList(), Modifier, onLaunch = { _, _ -> }, onOpen = {}) } }
         val input = layoutOf(title).layoutInput
         assertEquals(2, input.maxLines)
         assertEquals(androidx.compose.ui.text.style.TextAlign.Center, input.style.textAlign)

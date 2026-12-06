@@ -91,6 +91,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.isRenderEffectSupported
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -110,6 +113,9 @@ internal fun DockAppColumn(
     target: DropTarget?,
     onLaunch: (AppEntry, android.graphics.Rect?) -> Unit,
     onChoose: (Int) -> Unit,
+    /** The folders behind any folder ids in the dock, and opening one (a tap, like a Home folder). */
+    folders: Map<String, FolderEntry>,
+    onFolder: (String) -> Unit,
     magnify: Boolean = false,
     /** How far the icon under the finger swells at its peak (Harborline's Amount), and whether crossing apps ticks. */
     magnifyAmount: Float = .38f,
@@ -117,6 +123,10 @@ internal fun DockAppColumn(
     leftHanded: Boolean = false,
     /** Lay the dock out left to right (the bottom bar) instead of top to bottom (the side rail). */
     horizontal: Boolean = false,
+    /** The backdrop a folder tile in the dock strikes its glass over (27.b.8.7.90): Home's combined
+     *  backdrop, the one the dock's own glass reads — the dock stands in no layer of it, so a tile
+     *  sampling it cannot feed on itself. Null keeps the tile's flat plate. */
+    backdrop: Backdrop? = null,
 ) {
     val chooseDockLabel = stringResource(R.string.choose_dock_app)
     val usedRecentlyLabel = stringResource(R.string.used_recently)
@@ -175,6 +185,7 @@ internal fun DockAppColumn(
         savedDock.indices.forEach { index ->
             val cell = DropTarget.Dock(index)
             val savedApp = appsById[savedDock[index]]
+            val savedFolder = savedDock[index]?.let { folders[it] }
             val previewId = previewDock.getOrNull(index)
             val highlighted = drag.active && target == cell
             val gap = hiddenIndex == index
@@ -188,7 +199,7 @@ internal fun DockAppColumn(
                     previewId == null -> Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(24.dp))
                 }
             }
-            val dockClick = { if (savedApp != null) { if (!edit.active) { if (FolioMotion.v2) launchingSlot = index; onLaunch(savedApp, launchBounds[index]) } } else onChoose(index) }
+            val dockClick = { if (savedApp != null) { if (!edit.active) { if (FolioMotion.v2) launchingSlot = index; onLaunch(savedApp, launchBounds[index]) } } else if (savedFolder != null) { if (!edit.active) onFolder(savedFolder.id) } else onChoose(index) }
             val indication = LocalIndication.current
             // A dock icon opens the app panel like a Home icon: a flick up, or the TalkBack action.
             val openPanel = LocalAppPanel.current
@@ -197,8 +208,8 @@ internal fun DockAppColumn(
                     .combinedClickable(interactionSource = interactions[index], indication = indication, role = Role.Button, onClick = dockClick, onLongClick = null))
             val dockActions = dockGestures.customActions + rememberPanelActions(savedApp, openPanel)
             Box(Modifier.slot(index)
-                .testTag("dock-slot-$index").dropRegion(drag, cell, savedApp?.id)
-                .semantics(mergeDescendants = true) { contentDescription = savedApp?.label ?: "Choose dock app ${index + 1}" }
+                .testTag("dock-slot-$index").dropRegion(drag, cell, savedApp?.id ?: savedFolder?.id)
+                .semantics(mergeDescendants = true) { contentDescription = savedApp?.label ?: savedFolder?.title ?: "Choose dock app ${index + 1}" }
                 .then(dockGestures.modifier)
                 .semantics {
                     onLongClick(chooseDockLabel) { onChoose(index); true }
@@ -237,9 +248,9 @@ internal fun DockAppColumn(
                             // Grow toward the screen, away from the edge the dock sits on.
                             transformOrigin = if (horizontal) androidx.compose.ui.graphics.TransformOrigin(.5f, 1f)
                                 else androidx.compose.ui.graphics.TransformOrigin(if (leftHanded) 0f else 1f, .5f)
-                        }, shape = RoundedCornerShape(11.dp))
+                        }, shape = TileIconShape)
                         if (edit.active && savedIndex >= 0) JiggleRemoveButton(stringResource(R.string.remove_from_dock, app.label), inset = 6.dp) {
-                            removedIcons?.launch(app, launchBounds[savedIndex], iconSize.dp, 11.dp, false)
+                            removedIcons?.launch(app, launchBounds[savedIndex], iconSize.dp, false)
                             edit.onRemove(DropTarget.Dock(savedIndex))
                         }
                     }
@@ -251,6 +262,44 @@ internal fun DockAppColumn(
                 }
             }
         }
+
+        // Folders in the dock render like the apps above: they slide to their preview place while
+        // the dock rearranges, and the tile itself is the Home one, without its name under it.
+        val folderIds = (savedDock + previewDock).filterNotNull().filter(::isFolderId).distinct()
+        folderIds.forEach { id ->
+            val folder = folders[id] ?: return@forEach
+            val savedIndex = savedDock.indexOf(id)
+            val previewIndex = previewDock.indexOf(id)
+            val renderIndex = previewIndex.takeIf { it >= 0 } ?: savedIndex.takeIf { it >= 0 } ?: return@forEach
+            key(id) {
+                val animatedOffset by animateIntOffsetAsState(
+                    if (horizontal) IntOffset((renderIndex * rowHeightPx).roundToInt(), 0) else IntOffset(0, (renderIndex * rowHeightPx).roundToInt()),
+                    animationSpec = if (drag.active) FolioMotion.spring(FolioMotion.Snap, IntOffset(1, 1))
+                        else androidx.compose.animation.core.snap(), label = "dock folder insertion $id") // english-only
+                val visible = previewIndex >= 0 && renderIndex != hiddenIndex
+                val opacity by animateFloatAsState(
+                    if (!visible) 0f else if (dimDragged && id == draggedId) .28f else 1f,
+                    label = "dock folder visibility $id", // english-only
+                )
+                Box(Modifier.offset { animatedOffset }.then(if (horizontal) Modifier.fillMaxHeight().width(rowHeight.dp) else Modifier.fillMaxWidth().height(rowHeight.dp)).graphicsLayer { alpha = opacity * drag.landing.cellAlpha(id) }
+                    .testTag("dock-folder-$id"), contentAlignment = Alignment.Center) {
+                    val bounds = remember { android.graphics.Rect() }
+                    val removedIcons = LocalRemovedIcons.current
+                    val tint = LocalFolderColors.current[folder.id]?.let { Color(it) }
+                    Box(Modifier.size(iconSize.dp)
+                        .onGloballyPositioned { bounds.set(it.boundsInWindow().toAndroidBounds()) }) {
+                        FolderTile(folder, appsById, iconSize, false, drag, null,
+                            onLaunchApp = { app -> onLaunch(app, null) },
+                            onClick = { if (!edit.active) onFolder(id) },
+                            backdrop = backdrop)
+                        if (edit.active && savedIndex >= 0) JiggleRemoveButton(stringResource(R.string.remove_from_dock, folder.title), inset = 6.dp) {
+                            removedIcons?.launchFolder(RemovedFolder(folder.title, tint, folder.appIds.take(9).mapNotNull { appsById[it] }), bounds, iconSize.dp, false)
+                            edit.onRemove(DropTarget.Dock(savedIndex))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -259,13 +308,28 @@ internal fun <T> List<T>.slicePage(range: IntRange): List<T> =
 
 @Composable
 internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: Float, labels: Boolean,
-    drag: HomeDragState, page: Int, modifier: Modifier = Modifier,
+    drag: HomeDragState, page: Int?, modifier: Modifier = Modifier,
     onLaunchApp: ((AppEntry) -> Unit)? = null,
     /** The minus in the corner while icons wiggle; null outside edit mode. */
     onRemove: (() -> Unit)? = null,
-    onClick: () -> Unit) {
+    onClick: () -> Unit,
+    /** The rest between the folder's icon and its name: the Duo's own for this window, carried on the
+     *  geometry (LayoutModel's duoLabelGap). The default is the 9 dp every screen stood at before the
+     *  per-screen strike (27.b.8.4.10). */
+    labelGap: Dp = 9.dp,
+    /** The backdrop the tile's glass strikes over (27.b.8.7.90): Home's tiles read the wallpaper's
+     *  own recorded layer — the pager's layer holds the tiles themselves, so a tile sampling the
+     *  combined backdrop would feed on itself — and the dock's tile reads Home's combined backdrop,
+     *  the dock standing in no layer of it. Null keeps the tile's flat plate. */
+    backdrop: Backdrop? = null) {
     val counts0 = LocalBadgeCounts.current
-    val unread = folder.appIds.mapNotNull { apps[it]?.let(BadgeKey::of) }.distinct().sumOf { counts0[it] ?: 0 }
+    val dots0 = LocalBadgeDots.current
+    // The folder's count is the sum of the numbers that can be counted (27.b.8.7.81): an app whose
+    // tally is not exact — the ones standing in the dots set — contributes nothing to it, where
+    // before it lent the total its raw notification size, so a folder of one uncountable app
+    // announced one unread over an inside with no numbered badge at all. The spoken label here
+    // and the tile's drawn badge below count this same sum, so the two never disagree.
+    val unread = folder.appIds.mapNotNull { apps[it]?.let(BadgeKey::of) }.distinct().sumOf { if (it in dots0) 0 else counts0[it] ?: 0 }
     val folderApps = pluralStringResource(R.plurals.folder_apps, folder.appIds.size, folder.title, folder.appIds.size)
     val folderLabel = if (unread > 0) pluralStringResource(R.plurals.folder_unread, unread, folderApps, unread) else folderApps
     // The whole cell takes the drop, not just the icon, so an app held near a folder's label still goes in.
@@ -306,30 +370,68 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
         val tint = LocalFolderColors.current[folder.id]?.let { Color(it) }
         val bounds = remember { android.graphics.Rect() }
         // An app held over this folder says so before you let go: the folder lifts a little, and the drop is what adds it.
+        // A tile with no page of its own (the dock's) answers for the unpaged regions only:
+        // its own folder target is one of them, which is all this check compares against.
         val hovered = drag.moved && drag.source?.appId?.let { !isFolderId(it) } == true &&
-            drag.destination(drag.pointer, setOf(page))?.target == DropTarget.Folder(folder.id)
+            drag.destination(drag.pointer, if (page != null) setOf(page) else emptySet())?.target == DropTarget.Folder(folder.id)
         val lift by animateFloatAsState(if (hovered) 1.12f else 1f, FolioMotion.spring(FolioMotion.Quick), label = "folder hover")
         // With the motion pass, the tile hands over to the open folder's panel (FolderOpening).
         Box(Modifier.size(size.dp).graphicsLayer { scaleX = lift; scaleY = lift
                 if (FolioMotion.v2) alpha = FolderOpening.tileAlpha(folder.id, FolderOpening.id, FolderOpening.progress) }
             .onGloballyPositioned { bounds.set(it.boundsInWindow().toAndroidBounds()); IconBounds.update(folder.id, bounds) }
-            .jiggle(folder.id).foldMotionIcon().pressFeedback(pressed || opening, lifted, size * .24f, kind = PressFeedback.Kind.FOLDER)) {
+            .jiggle(folder.id).foldMotionIcon().pressFeedback(pressed || opening, lifted, TileIconShape, kind = PressFeedback.Kind.FOLDER)) {
             // Like iOS: a folder's badge is the total of its apps' badges (each app counted once).
             val look = LocalIconLook.current
             val counts = LocalBadgeCounts.current
             val dots = LocalBadgeDots.current
             val keys = folder.appIds.mapNotNull { apps[it]?.let(BadgeKey::of) }.distinct()
-            val total = if (look.badges == BadgeStyle.OFF) 0 else keys.sumOf { counts[it] ?: 0 }
-            // One app with a count Folio cannot trust makes the folder's total just as unsure.
-            val folderBadge = badgeShape(look.badges, keys.any { it in dots && (counts[it] ?: 0) > 0 })
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape((size * .24f).dp))
-                .background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), RoundedCornerShape((size * .24f).dp))
+            val total = if (look.badges == BadgeStyle.OFF) 0 else keys.sumOf { if (it in dots) 0 else counts[it] ?: 0 }
+            // The total stands as its number (27.b.8.7.80, the owner's word): an app inside whose
+            // count cannot be trusted no longer turns the folder's badge into the numberless dot —
+            // inside a folder a badge is its number or nothing (27.b.8.7.79), and the tile that
+            // opens the folder keeps the same rule. The chosen style still rules the shape: off
+            // is off, and a dot chosen as the style stays a dot. And the sum counts only what can
+            // be counted (27.b.8.7.81): an untrusted app lends the total nothing at all — before,
+            // its tally stood in at its raw notification size, so the tile could show a 1 the
+            // folder's inside had no numbered badge to answer for; a total of none draws no
+            // badge here, not even the dot.
+            val folderBadge = badgeShape(look.badges, dot = false)
+            // The tile's plate (27.b.8.7.90, the owner's struck mockup): the Duo's folder tile is
+            // frosted glass standing on the scene behind it, so the plate strikes the shared glass
+            // recipe over the backdrop its seat hands it, under the folder panels' own white veil —
+            // a folder the owner coloured keeps its colour over the glass at the strength the flat
+            // plate stood at. The lens reads its corners off a round shape of the tile's own
+            // tangent length, the way the dock's glass reads its own, and the standing clip keeps
+            // the tile's superellipse for its silhouette; the trim is the glass's thin rim where
+            // the flat plate's plain border stood. With no backdrop in hand, or on a runtime
+            // without render effects, the tile keeps the flat plate it stood at.
+            val glassRecipe = rememberGlassRecipe()
+            val rimHighlight = rememberFolioRimHighlight()
+            val tileGlassShape = RoundedCornerShape((size * TILE_ICON_TANGENT_FRACTION).dp)
+            val plate = if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { tileGlassShape },
+                effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                highlight = { rimHighlight },
+                shadow = null,
+                onDrawSurface = { drawRect(tint?.copy(alpha = .78f) ?: Color.White.copy(alpha = .27f)) })
+                .folioGlassTrim(TileIconShape)
+            else Modifier.background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)
+            Box(Modifier.fillMaxSize().clip(TileIconShape).then(plate)
                 .testTag("folder-drop-${folder.id}")) {
-            folder.appIds.take(4).forEachIndexed { index, id ->
-                apps[id]?.let { app ->
-                    AppIcon(app, null, Modifier.align(when (index) {
-                        0 -> Alignment.TopStart; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.BottomEnd
-                    }).padding(5.dp).size((size * .38f).dp).clip(RoundedCornerShape(6.dp)))
+            // The minis (27.b.8.7.90, drawn together 27.b.8.7.91): the folder's first nine
+            // apps in a three-by-three — a mini .21 of the tile, the gaps between the minis
+            // narrowed to .04 at the owner's word (the nine stood too far apart), and the
+            // inset taking what is left (.145), so the nine cluster toward the tile's middle
+            // — where four large minis stood in a two-by-two before.
+            val mini = size * .21f
+            val gap = size * .04f
+            val inset = (size - mini * 3f - gap * 2f) / 2f
+            Column(Modifier.fillMaxSize().padding(inset.dp), verticalArrangement = Arrangement.spacedBy(gap.dp)) {
+                for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
+                    for (column in 0 until 3) {
+                        val app = folder.appIds.getOrNull(row * 3 + column)?.let { apps[it] }
+                        if (app != null) AppIcon(app, null, Modifier.size(mini.dp).clip(TileIconShape))
+                        else Spacer(Modifier.size(mini.dp))
+                    }
                 }
             }
             }
@@ -338,7 +440,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             // Removing leaves a copy of the tile behind to shrink away (RemovedIcons); the layout itself changes at once.
             val removedIcons = LocalRemovedIcons.current
             if (onRemove != null) JiggleRemoveButton(stringResource(R.string.remove_folder_from_home, folder.title), onRemove = {
-                removedIcons?.launchFolder(RemovedFolder(folder.title, tint, folder.appIds.take(4).mapNotNull { apps[it] }), bounds, size.dp, labels)
+                removedIcons?.launchFolder(RemovedFolder(folder.title, tint, folder.appIds.take(9).mapNotNull { apps[it] }), bounds, size.dp, labels)
                 onRemove()
             })
         }
@@ -347,7 +449,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
         val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
         if (labels) Text(folder.title, color = LocalHomeInk.current.primary, fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
             lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = FolioSpace.TINY.dp),
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = labelGap),
             style = TextStyle(shadow = LocalHomeInk.current.labelShadow))
     }
 }
@@ -359,7 +461,11 @@ private const val UNAVAILABLE_APP_ALPHA = .4f
 internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modifier = Modifier, onClick: (android.graphics.Rect) -> Unit, onLongClick: () -> Unit,
     onRemove: (() -> Unit)? = null,
     /** How far a folder plate has grown behind this icon, 0 to 1, while another app is held over its middle (FolderOrRoom). */
-    plate: (() -> Float)? = null) {
+    plate: (() -> Float)? = null,
+    /** The rest between the icon and its name: the Duo's own for this window, carried on the geometry
+     *  (LayoutModel's duoLabelGap). The default is the 9 dp every screen stood at before the per-screen
+     *  strike (27.b.8.4.10). */
+    labelGap: Dp = 9.dp) {
     val appOptionsLabel = stringResource(R.string.app_options)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -372,7 +478,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
     val bounds = remember { android.graphics.Rect() }
     // Removing leaves a copy of the icon behind to shrink away (RemovedIcons); the layout itself changes at once.
     val removedIcons = LocalRemovedIcons.current
-    val removeIcon = onRemove?.let { remove -> { removedIcons?.launch(app, bounds, size.dp, (size * .24f).dp, labels); remove() } }
+    val removeIcon = onRemove?.let { remove -> { removedIcons?.launch(app, bounds, size.dp, labels); remove() } }
     val openPanel = LocalAppPanel.current
     // Icon Actions: an icon with saved actions gets swipes, a double tap and TalkBack actions for them; any other runs
     // exactly the code it always did (see rememberIconGestures).
@@ -409,7 +515,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
                 val p = plate()
                 alpha = if (still) p else if (p > .001f) 1f else 0f
                 val grown = 1f + FolderOrRoom.PLATE_GROWTH * (if (still) 1f else p); scaleX = grown; scaleY = grown
-            }.background(Glass.copy(alpha = .72f), RoundedCornerShape((size * .24f).dp)).border(1.dp, Color.White.copy(alpha = .55f), RoundedCornerShape((size * .24f).dp)))
+            }.background(Glass.copy(alpha = .72f), TileIconShape).border(1.dp, Color.White.copy(alpha = .55f), TileIconShape))
             if (app.id in LocalStackedApps.current) StackPeek(iconSize)
             AppIcon(app, null, Modifier.fillMaxSize()
                 .graphicsLayer {
@@ -417,11 +523,17 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
                     // An app that is turned off keeps its place, dimmed, until it comes back (see keptWhileDisabled).
                     if (!app.available) alpha = UNAVAILABLE_APP_ALPHA
                 }
-                .pressFeedback(pressed || launching, lifted, size * .24f, kind = PressFeedback.Kind.APP), shape = RoundedCornerShape((size * .24f).dp))
+                .pressFeedback(pressed || launching, lifted, TileIconShape, kind = PressFeedback.Kind.APP), shape = TileIconShape)
             if (removeIcon != null) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = removeIcon)
         }
         val ink = LocalHomeInk.current
-        if (labels) Row(Modifier.padding(top = FolioSpace.TINY.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The rest between an icon and its name is the Duo's own for this screen
+        // (27.b.8.4.10, re-measured posture by posture): about 5 dp on the cover
+        // and the wide screen, about 11 upright. The 8.4.7 strike padded every
+        // posture by the same 9 dp off a figure that mixed the postures together,
+        // which left two of them about 4 dp too wide and the upright still short.
+        // The folder tile's name keeps the same rest.
+        if (labels) Row(Modifier.padding(top = labelGap), verticalAlignment = Alignment.CenterVertically) {
             if (app.iconFrom == null) NewAppDot(app.packageName)
             // A11Y-13: an icon's label is glanceable chrome in a cell that cannot grow, as on iOS; it follows the font scale to 130%.
             val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)

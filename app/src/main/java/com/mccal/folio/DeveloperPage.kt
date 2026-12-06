@@ -40,6 +40,4 @@ internal fun DeveloperPage(onShowBuild: () -> Unit, onClose: () -> Unit) {
         Text(DeveloperText.WARNING, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("developer-warning"))
         CardAction(DeveloperText.ENABLE, Modifier.fillMaxWidth().testTag("developer-enable"), onClick = { enabled = true })
     }
-    // Made-up island activity only; it changes nothing on the phone, so it needs no warning.
-    IslandTesterCard(onClose)
 }

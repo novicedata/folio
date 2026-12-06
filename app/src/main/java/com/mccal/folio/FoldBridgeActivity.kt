@@ -47,9 +47,35 @@ class FoldBridgeActivity : Activity() {
         super.onConfigurationChanged(newConfig)
         if (!newConfig.fitsRegularHomeLayout()) {
             // On the cover now: hand back to Home after the switch settles.
+            paintCoverWallpaper()
             handler.removeCallbacks(giveUp)
             handler.postDelayed({ finishQuietly("cover") }, HANDOFF_MS)
         }
+    }
+
+    /**
+     * While this helper holds the top spot on the cover, its window is transparent, so what shows is the
+     * switch's own black field wherever Home's first cover frame has not landed yet — seen on device as a
+     * black band, last at the bottom, for the length of the handoff hold. Painting the cover's kept
+     * wallpaper copy into the window background makes the hold show the same picture Home is about to
+     * draw, so the handover has no visible seam. The copy is already decoded in memory for Home; when no
+     * copy is kept at all, the real wallpaper shows through instead.
+     */
+    private fun paintCoverWallpaper() {
+        if (!wallpaperCopyKept(this)) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            return
+        }
+        SystemWallpaperCache.bitmapFor(WallpaperCopyKey.COVER)?.let {
+            window.setBackgroundDrawable(CoverWallpaperDrawable(it))
+            return
+        }
+        Thread {
+            val loaded = runCatching { loadSystemWallpaperCopy(this, WallpaperCopyKey.COVER) }.getOrNull()
+            if (loaded != null) handler.post {
+                if (!isFinishing && !isDestroyed) window.setBackgroundDrawable(CoverWallpaperDrawable(loaded))
+            }
+        }.start()
     }
 
     // Any touch means the person is using the phone half-open: get out of the way.
@@ -90,4 +116,31 @@ class FoldBridgeActivity : Activity() {
 
         fun cancel() { wanted = false; instance.get()?.finishQuietly("reopened") }
     }
+}
+
+/** The kept wallpaper copy as a window background, placed exactly as Home places it (see drawLauncherBackground): cover, centred vertically, across the spare width at the parallax position. */
+private class CoverWallpaperDrawable(private val bitmap: android.graphics.Bitmap) : android.graphics.drawable.Drawable() {
+    private val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+    override fun draw(canvas: android.graphics.Canvas) {
+        if (bitmap.isRecycled || bounds.width() <= 0 || bounds.height() <= 0) return
+        val sourceAspect = bitmap.width.toFloat() / bitmap.height
+        val destinationAspect = bounds.width().toFloat() / bounds.height()
+        val sourceWidth: Int
+        val sourceHeight: Int
+        if (sourceAspect > destinationAspect) {
+            sourceHeight = bitmap.height
+            sourceWidth = (sourceHeight * destinationAspect).toInt().coerceIn(1, bitmap.width)
+        } else {
+            sourceWidth = bitmap.width
+            sourceHeight = (sourceWidth / destinationAspect).toInt().coerceIn(1, bitmap.height)
+        }
+        val fraction = WallpaperPlacement.fraction
+        val src = android.graphics.Rect(
+            ((bitmap.width - sourceWidth) * fraction).toInt(), (bitmap.height - sourceHeight) / 2,
+            ((bitmap.width - sourceWidth) * fraction).toInt() + sourceWidth, (bitmap.height - sourceHeight) / 2 + sourceHeight)
+        canvas.drawBitmap(bitmap, src, bounds, paint)
+    }
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(filter: android.graphics.ColorFilter?) { paint.colorFilter = filter }
+    override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
 }

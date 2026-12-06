@@ -17,6 +17,8 @@ class WorkspaceIntegrationTest {
     private fun root() = compose.onNodeWithTag("launcher-root")
     private fun center(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center
     private fun page() = compose.onNodeWithTag("app-pager").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+    /** The App Library overlay is up: its own node carries the "All apps" state (the pager no longer does). */
+    private fun libraryShown() = compose.onAllNodes(hasStateDescription("All apps")).fetchSemanticsNodes().isNotEmpty()
     private fun waitForDock(layout: HomeLayout) {
         val labels = model().state.value.apps.associate { it.id to it.label }
         compose.waitUntil(4000) {
@@ -136,7 +138,7 @@ class WorkspaceIntegrationTest {
             begin("library-app-${app.id}")
             root().performTouchInput { moveTo(Offset(2f, 2f), 250); up() }
             compose.waitForIdle()
-            assertEquals("All apps", page())
+            assertTrue("A cancelled carry returns to the library overlay", libraryShown())
             assertEquals(arranged, model().state.value.layout)
             assertEquals(installed, model().state.value.apps.map { it.id })
         } finally { restore(before) }
@@ -166,7 +168,7 @@ class WorkspaceIntegrationTest {
             assertEquals(arranged, model().state.value.layout)
             root().performTouchInput { moveTo(center("dock-slot-1"), 100); up() }
             compose.waitForIdle()
-            assertEquals("All apps", page())
+            assertTrue("A refused drop returns to the library overlay", libraryShown())
             assertEquals(arranged, model().state.value.layout)
             assertEquals(revision, model().state.value.editRevision)
             assertEquals(canUndo, model().state.value.canUndoEdit)
@@ -240,7 +242,7 @@ class WorkspaceIntegrationTest {
         } finally { restore(before) }
     }
 
-    @Test fun longSwipeCannotSkipPagesAndLibraryReturnsWithADiagonalSwipe() {
+    @Test fun longSwipeCannotSkipPagesAndLibraryOverlayDismissesBackToHome() {
         ready(); val before = model().state.value.layout
         try {
             val occupied = before.slots.indices.filter { before.slots[it] != null }
@@ -260,16 +262,15 @@ class WorkspaceIntegrationTest {
             repeat(3) {
                 compose.onNodeWithTag("library-page-link").performClick()
                 compose.waitForIdle()
-                compose.waitUntil(5000) { page() == "All apps" }
-                assertEquals("All apps", page())
+                compose.waitUntil(5000) { libraryShown() }
+                assertTrue("The library overlay is up", libraryShown())
                 val list = compose.onNodeWithTag("all-apps-list")
                 list.performTouchInput { swipeUp() }
                 compose.waitForIdle()
                 assertTrue("Vertical app scrolling stays available", list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f)
-                pager.performTouchInput {
-                    down(Offset(width * .2f, height * .65f))
-                    moveTo(Offset(width * .9f, height * .70f), 300); up()
-                }
+                // The library is an overlay, not a page, so no swipe turns back from it: a tap on the
+                // empty blur beside its column dismisses it, back to the Home page it covered.
+                root().performTouchInput { click(Offset(width * .1f, height * .5f)) }
                 compose.waitForIdle()
                 assertEquals("Home page 3 of 3", page())
             }

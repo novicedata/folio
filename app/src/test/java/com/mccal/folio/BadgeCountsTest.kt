@@ -26,8 +26,8 @@ class BadgeCountsTest {
 
     private fun note(key: String, unread: Int = 0, user: UserHandle? = null, ongoing: Boolean = false,
         group: String? = null, groupUnread: Int = 0, pkg: String = kakao) =
-        NotificationItem(key, pkg, "App", null, "t", "x", 0L, true, null, ongoing = ongoing, user = user,
-            unread = unread, group = group, groupUnread = groupUnread)
+        NotificationItem(key, pkg, user = user, group = group, groupUnread = groupUnread,
+            unread = unread, ongoing = ongoing)
 
     @After fun reset() { BadgeClears.cleared.value = emptySet() }
 

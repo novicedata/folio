@@ -80,6 +80,17 @@ class LayoutBackupTest {
         assertTrue(docked.id in preview.layout.slots)
     }
 
+    @Test fun `a folder in the dock round-trips with its place and metadata`() {
+        val dockedFolder = state.copy(
+            homeSlots = MutableList<String?>(HOME_CELLS) { null }.apply { this[0] = home.id },
+            dock = listOf(docked.id, folder.id, null, null))
+        val raw = encodeLayoutBackup(dockedFolder, emptyList(), "this-phone")
+        val preview = decodeLayoutBackup(raw, dockedFolder.apps, emptyList(), "this-phone")
+        assertEquals(emptyList<String>(), preview.missingApps)
+        assertEquals(dockedFolder.dock, preview.layout.dock)
+        assertEquals(listOf(folder), preview.layout.folders)
+    }
+
     @Test fun `an app twice on Home, twice in the dock, or in a folder and the dock is still refused`() {
         fun refuses(change: LauncherState): Boolean = runCatching {
             decodeLayoutBackup(encodeLayoutBackup(change, emptyList(), "this-phone"), change.apps, emptyList(), "this-phone")

@@ -62,44 +62,34 @@ data class SimpleSetup(
 /**
  * Every setting Simple changes, and nothing else: the profile's three ([ExperienceProfile.SIMPLE]'s bundle), the Folio
  * extras that draw over Home or other apps (the island and dock everywhere, StandBy, the Lock Cover), motion that
- * Simple leaves out (page effects, the fold animation, wallpaper parallax), and new apps landing on Home. While Simple
+ * Simple leaves out (page effects, the fold animation), and new apps landing on Home. While Simple
  * is on, these are [SIMPLE]; the values from before are kept in [SimpleRestore] and put back when it is turned off.
  */
 internal data class SimpleChanges(
-    val island: Boolean, val folioPanels: Boolean, val swipeDownHome: String,
-    val islandEverywhere: Boolean, val dockEverywhere: Boolean,
-    val standBy: Boolean, val standByCharging: Boolean, val standByTent: Boolean, val lockCover: Boolean,
-    val pageEffect: PageEffect, val foldEffect: Boolean, val wallpaperMotion: Boolean,
+    val folioPanels: Boolean, val swipeDownHome: String,
+    val pageEffect: PageEffect, val foldEffect: Boolean,
     val addNewAppsToHome: Boolean,
 ) {
-    fun applyTo(s: LauncherState) = s.copy(island = island, folioPanels = folioPanels, swipeDownHome = swipeDownHome,
-        islandEverywhere = islandEverywhere, dockEverywhere = dockEverywhere,
-        standBy = standBy, standByCharging = standByCharging, standByTent = standByTent, lockCover = lockCover,
-        pageEffect = pageEffect, foldEffect = foldEffect, wallpaperMotion = wallpaperMotion, addNewAppsToHome = addNewAppsToHome)
+    fun applyTo(s: LauncherState) = s.copy(folioPanels = folioPanels, swipeDownHome = swipeDownHome,
+        pageEffect = pageEffect, foldEffect = foldEffect, addNewAppsToHome = addNewAppsToHome)
 
-    fun toJson(): JSONObject = JSONObject().put("island", island).put("folioPanels", folioPanels).put("swipeDownHome", swipeDownHome)
-        .put("islandEverywhere", islandEverywhere).put("dockEverywhere", dockEverywhere)
-        .put("standBy", standBy).put("standByCharging", standByCharging).put("standByTent", standByTent).put("lockCover", lockCover)
-        .put("pageEffect", pageEffect.name).put("foldEffect", foldEffect).put("wallpaperMotion", wallpaperMotion)
+    fun toJson(): JSONObject = JSONObject().put("folioPanels", folioPanels).put("swipeDownHome", swipeDownHome)
+        .put("pageEffect", pageEffect.name).put("foldEffect", foldEffect)
         .put("addNewAppsToHome", addNewAppsToHome)
 
     companion object {
-        fun of(s: LauncherState) = SimpleChanges(s.island, s.folioPanels, s.swipeDownHome, s.islandEverywhere, s.dockEverywhere,
-            s.standBy, s.standByCharging, s.standByTent, s.lockCover, s.pageEffect, s.foldEffect, s.wallpaperMotion, s.addNewAppsToHome)
+        fun of(s: LauncherState) = SimpleChanges(s.folioPanels, s.swipeDownHome, s.pageEffect, s.foldEffect, s.addNewAppsToHome)
 
         /** Simple's values: nothing drawn over Home or other apps, no motion beyond a fade, and Home changed only by a helper. */
         val SIMPLE: SimpleChanges get() {
             val bundle = ExperienceProfile.SIMPLE.bundle!!
-            return SimpleChanges(bundle.island, bundle.folioPanels, bundle.swipeDownHome, islandEverywhere = false, dockEverywhere = false,
-                standBy = false, standByCharging = false, standByTent = false, lockCover = false,
-                pageEffect = PageEffect.NONE, foldEffect = false, wallpaperMotion = false, addNewAppsToHome = false)
+            return SimpleChanges(bundle.folioPanels, bundle.swipeDownHome,
+                pageEffect = PageEffect.NONE, foldEffect = false, addNewAppsToHome = false)
         }
 
         /** Strict: a snapshot missing a value is not used, so a damaged file can never put back a half-guessed setting. */
-        fun fromJson(o: JSONObject) = SimpleChanges(o.getBoolean("island"), o.getBoolean("folioPanels"), o.getString("swipeDownHome"),
-            o.getBoolean("islandEverywhere"), o.getBoolean("dockEverywhere"),
-            o.getBoolean("standBy"), o.getBoolean("standByCharging"), o.getBoolean("standByTent"), o.getBoolean("lockCover"),
-            PageEffect.valueOf(o.getString("pageEffect")), o.getBoolean("foldEffect"), o.getBoolean("wallpaperMotion"),
+        fun fromJson(o: JSONObject) = SimpleChanges(o.getBoolean("folioPanels"), o.getString("swipeDownHome"),
+            PageEffect.valueOf(o.getString("pageEffect")), o.getBoolean("foldEffect"),
             o.getBoolean("addNewAppsToHome"))
     }
 }

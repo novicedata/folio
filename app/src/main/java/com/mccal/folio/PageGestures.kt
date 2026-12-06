@@ -73,8 +73,7 @@ internal fun boundedPagePosition(position: Float, anchor: Int, count: Int, minPa
 }
 
 internal fun releasePage(position: Float, anchor: Int, count: Int, velocity: Float, threshold: Float,
-    distanceThreshold: Float = .2f, minPage: Int = 0): Int {
-    val displacement = position - anchor
+    distanceThreshold: Float = .2f, minPage: Int = 0, displacement: Float = position - anchor): Int {
     val candidate = when {
         velocity < -threshold -> floor(position + .0001f).toInt() + 1
         velocity > threshold -> ceil(position - .0001f).toInt() - 1
@@ -107,15 +106,31 @@ internal fun Modifier.onePageGestures(
     canStartGesture: (Offset) -> Boolean = { true },
     onDownwardSwipe: ((ShadePanel) -> Unit)? = null,
     onLeadingOverscroll: (() -> Unit)? = null,
+    /** The mirror of [onLeadingOverscroll] at the far end: a pull past the last page, for what lives beyond it. */
+    onTrailingOverscroll: (() -> Unit)? = null,
     /** New motion: whether the first page stretches past its edge (not while Discover opens from there). */
     leadingStretch: Boolean = true,
+    /** The App Library's claim (27.b.8.6.5): the arbitration stays open past the first sample.
+     *  A swipe that begins on the library's own list reaches this claim already contested — the
+     *  list's detectors have the stream in the main pass, and a thumb's arc on the wide inner
+     *  screens leans vertical at the slop sample before it settles horizontal — so a claim that
+     *  drops a taken stream at once, or yields to vertical on one leaning sample, never drives
+     *  at all there, while the same swipe begun on the empty ground beside the cover's narrow
+     *  column turns the page. With this on, a consumed change no longer cancels the gesture
+     *  before the axis is struck (the positions are still reported, so the arbitration reads
+     *  them), and the vertical yield waits for a decisive lean — twice the horizontal travel,
+     *  or two and a half slops of travel — before the gesture is given to the list. Home's own
+     *  claim keeps the single-sample arbitration it has always had. */
+    patientAxis: Boolean = false,
 ) : Modifier {
     val currentEnabled by rememberUpdatedState(enabled)
     val currentCanStartDownwardSwipe by rememberUpdatedState(canStartDownwardSwipe)
     val currentCanStartGesture by rememberUpdatedState(canStartGesture)
     val currentDownwardSwipe by rememberUpdatedState(onDownwardSwipe)
     val currentLeadingOverscroll by rememberUpdatedState(onLeadingOverscroll)
+    val currentTrailingOverscroll by rememberUpdatedState(onTrailingOverscroll)
     val currentLeadingStretch by rememberUpdatedState(leadingStretch)
+    val currentPatientAxis by rememberUpdatedState(patientAxis)
     // New motion's pager feel: catching a settling page is feedback, so it stays under Reduce Motion; the rubber band
     // and the overshoot are spatial, so Reduce Motion keeps today's hard stop.
     val currentCatch by rememberUpdatedState(FolioMotion.v2)
@@ -127,19 +142,26 @@ internal fun Modifier.onePageGestures(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val gestureEnabled = currentEnabled && currentCanStartGesture(down.position)
-                val anchor = pager.currentPage
-                val trace = DuoMotionTrace.begin(anchor,
-                    pager.currentPage + pager.currentPageOffsetFraction, down.position.x, down.position.y)
+                val downPosition = pager.currentPage + pager.currentPageOffsetFraction
+                // Like iOS, a touch on a page that is still moving stops it there, on touch-down rather than after
+                // touch slop, and that touch does not open the app under it.
+                val caught = currentCatch && PagerFeel.catches(motionJob?.isActive == true,
+                    downPosition, pager.targetPage, limits.stretch, 2f * density)
+                // A caught gesture is measured from where the pages were already going, not from the page
+                // nearest the touch: currentPage names the page being left until the position crosses the
+                // midpoint, so anchoring there capped this gesture's travel at the destination itself —
+                // a swipe continuing out of a catch could never carry past it (into the App Library's
+                // slot, or one page further either way), and the release's own target was capped the
+                // same way. The destination is the anchor; the release below still measures how far
+                // the finger travelled from where it caught the pages (27.b.8.6.3).
+                val anchor = if (caught) pager.targetPage else pager.currentPage
+                val trace = DuoMotionTrace.begin(anchor, downPosition, down.position.x, down.position.y)
                 if (!gestureEnabled) {
                     trace?.cancel("disabled", pager.currentPage + pager.currentPageOffsetFraction)
                     return@awaitEachGesture
                 }
                 val feel = currentFeel
                 limits.leadingStretch = currentLeadingStretch
-                // Like iOS, a touch on a page that is still moving stops it there, on touch-down rather than after
-                // touch slop, and that touch does not open the app under it.
-                val caught = currentCatch && PagerFeel.catches(motionJob?.isActive == true,
-                    pager.currentPage + pager.currentPageOffsetFraction, pager.targetPage, limits.stretch, 2f * density)
                 var carried = 0f
                 if (caught) {
                     carried = limits.stretch
@@ -160,7 +182,12 @@ internal fun Modifier.onePageGestures(
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id }
-                        if (change == null || change.isConsumed || limits.editing || event.changes.any { it.id != down.id && it.pressed }) {
+                        // The library's claim shadows a stream the list has already taken
+                        // (27.b.8.6.5): the change's position is still reported, so the axis
+                        // arbitration below can still strike horizontal and take the stream
+                        // over — consuming in this pass is what stops the list's own drag.
+                        // Editing, a second pointer and a vanished pointer still cancel.
+                        if (change == null || (change.isConsumed && !(currentPatientAxis && dragPositions == null)) || limits.editing || event.changes.any { it.id != down.id && it.pressed }) {
                             canceled = true
                             cancelReason = when {
                                 change == null -> "pointer_missing"
@@ -181,6 +208,20 @@ internal fun Modifier.onePageGestures(
                                 trace?.slop(distance.x, distance.y,
                                     pager.currentPage + pager.currentPageOffsetFraction)
                                 if (abs(distance.y) >= abs(distance.x)) {
+                                    // The library's claim waits for a decisive lean before it
+                                    // yields (27.b.8.6.5): a thumb's arc on the wide inner
+                                    // screens leans vertical at the first sample past the slop
+                                    // and settles horizontal after it, and yielding on that
+                                    // sample gave every return swipe that began on the library's
+                                    // list to the list. An indecisive sample is tracked through
+                                    // instead — nothing below this point in the iteration does
+                                    // anything for a pressed move that has not started a drag.
+                                    // A terminal release stays decisive, so the rule below
+                                    // still fires if the finger leaves while vertical leads.
+                                    val decisive = !currentPatientAxis || terminalRelease ||
+                                        abs(distance.y) >= abs(distance.x) * 2f ||
+                                        maxOf(abs(distance.x), abs(distance.y)) > viewConfiguration.touchSlop * 2.5f
+                                    if (!decisive) continue
                                     // A terminal release can preserve meaningful travel after a
                                     // blocked frame dropped every MOVE. It can page horizontally,
                                     // but must not trigger a vertical system action on finger-up.
@@ -208,6 +249,12 @@ internal fun Modifier.onePageGestures(
                                     limits.holdStretch = false
                                     try {
                                         pager.scroll(MutatePriority.UserInput) {
+                                            // Trace only: when the drag's own scroll begins against when the
+                                            // finger went down tells a starved scroll (it starts at the
+                                            // release) from a live one, and place_clamp below tells whether
+                                            // the one-page bound is what holds a pull back (27.b.8.6.3).
+                                            if (DuoMotionTrace.enabled) DuoMotionTrace.event("drag_scroll_acquired",
+                                                "anchor=$anchor caught=$caught position=${position()}")
                                             with(pager) { updateTargetPage((anchor - sign(distance.x).toInt()).coerceIn(limits.minPage.coerceAtMost(pager.pageCount - 1), pager.pageCount - 1)) }
                                             fun moveBy(pixels: Float) {
                                                 val current = position()
@@ -242,10 +289,28 @@ internal fun Modifier.onePageGestures(
                                                 ?.takeIf { it > 0f } ?: stride()
                                             val target = if (canceled) position().roundToInt() else releasePage(
                                                 position(), anchor, pager.pageCount, velocity, 250f * density,
-                                                distanceThreshold = minOf(.2f, 72f * density / releaseStride), minPage = limits.minPage
+                                                distanceThreshold = minOf(.2f, 72f * density / releaseStride), minPage = limits.minPage,
+                                                // A caught gesture's anchor is the settle's destination, a page
+                                                // the finger never rested on: how far the release commits is
+                                                // measured from where the finger caught the pages instead.
+                                                displacement = position() - if (caught) downPosition else anchor.toFloat()
                                             )
                                             trace?.release(position(), velocity, target, canceled)
                                             with(pager) { updateTargetPage(target) }
+                                            // What lives past an end opens on the release decision, while the
+                                            // pages settle — not after the settle has run its course. Waiting
+                                            // for the whole spring below left the App Library trailing the
+                                            // gesture by the settle's full length (plus its own fade-in).
+                                            if (!canceled && anchor == 0 && leadingDrag >= 72f * density) {
+                                                currentLeadingOverscroll?.invoke()
+                                            }
+                                            // The last native page is the App Library's structural slot (2.3.7): a
+                                            // release that lands there is the entry, however slowly it was dragged
+                                            // there — the old shape (anchor on the last page plus a 72 dp pull)
+                                            // cannot be told from an ordinary page turn once the slot exists.
+                                            if (!canceled && target == pager.pageCount - 1) {
+                                                currentTrailingOverscroll?.invoke()
+                                            }
                                             if (feel) {
                                                 settleFeel(pager, currentMotion, limits, target, velocity, size.width.toFloat(), stretchy = true,
                                                     spring = PagerFeel.settleSpring(velocity, 250f * density, limits.stretch != 0f, reduce = false))
@@ -269,9 +334,6 @@ internal fun Modifier.onePageGestures(
                                         trace?.motionCanceled(position(), visualOffset())
                                         if (!limits.holdStretch) limits.stretch = 0f
                                         throw failure
-                                    }
-                                    if (!canceled && anchor == 0 && leadingDrag >= 72f * density) {
-                                        currentLeadingOverscroll?.invoke()
                                     }
                                 }
                                 channel.trySend(distance.x - dragSlopOffset)
@@ -299,6 +361,9 @@ internal fun Modifier.onePageGestures(
                             limits.holdStretch = false
                             val target = PagerFeel.caughtPage(pager.currentPage + pager.currentPageOffsetFraction,
                                 pager.pageCount, limits.minPage)
+                            // Let go nearest the library's slot, the pages land there: that is an entry, the
+                            // same as a release aimed at it, so what lives past the end opens as they settle.
+                            if (target == pager.pageCount - 1) currentTrailingOverscroll?.invoke()
                             try {
                                 pager.scroll(MutatePriority.UserInput) {
                                     with(pager) { updateTargetPage(target) }
@@ -334,6 +399,8 @@ private fun ScrollScope.placeFeel(pager: PagerState, motion: WorkspacePageMotion
     val current = pager.currentPage + pager.currentPageOffsetFraction
     val requested = motion?.position(desired) ?: (desired / stride)
     val clamped = clampTo(requested)
+    if (clamped != requested && DuoMotionTrace.enabled) DuoMotionTrace.event("place_clamp",
+        "requested=$requested clamped=$clamped current=$current")
     val side = if (stretchy) PagerFeel.stretchSide(requested, clamped, pager.pageCount, limits.minPage, limits.leadingStretch) else 0
     limits.stretch = if (side == 0) 0f else PagerFeel.rubberBand(desired - (motion?.offset(clamped) ?: (clamped * stride)), width)
     scrollBy((clamped - current) * stride)

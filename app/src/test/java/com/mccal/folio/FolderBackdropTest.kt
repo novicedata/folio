@@ -4,10 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What sits behind an open folder: a dim strong enough for the title on Home, and a card that stays readable. */
+/** What sits behind an open folder: a light veil over the blurred field, and a glass card the field shows through. */
 class FolderBackdropTest {
-    @Test fun dimIsStrongerThanTheGenericOverlayScrim() {
-        assertTrue(FolderBackdrop.scrimAlpha(solid = false) > FolioGlass.scrim.alpha)
+    @Test fun dimIsALightVeilOverTheBlurredField() {
+        // Struck by hand against the Duo (27.b.8.7.74): a tenth over the blur, where a .55 dim
+        // used to stand — lighter now than the generic overlay scrim it once out-dimmed.
+        assertEquals(.10f, FolderBackdrop.scrimAlpha(solid = false), 0f)
+        assertTrue(FolderBackdrop.scrimAlpha(solid = false) < FolioGlass.scrim.alpha)
     }
 
     @Test fun withoutBlurTheDimIsStronger() {
@@ -23,16 +26,113 @@ class FolderBackdropTest {
         assertEquals(1f, FolderBackdrop.card(solid = true).alpha, 0f)
     }
 
-    @Test fun glassCardIsNearlyOpaque() {
+    @Test fun glassCardIsTranslucentOverTheField() {
+        // The card is a white frost over the blurred field (27.b.8.7.76), struck off the Duo's
+        // own folder: its panel stands brighter than the field behind it, where Folio's dark
+        // tint at .55 (27.b.8.7.74) read inverted against it. The one measure is .27 of white
+        // (27.b.8.7.79), struck evenly off the panel's own readings — .25 at its foot, .29 at
+        // its head: the scene's tones come through it, so it stands well under the generic
+        // card's fill.
         val a = FolderBackdrop.cardAlpha(solid = false)
-        assertTrue(a >= .9f && a < 1f)
-        assertTrue(a > FolioGlass.card.alpha)
+        assertEquals(.27f, a, 0f)
+        assertTrue(a < FolioGlass.card.alpha)
+        val c = FolderBackdrop.card(solid = false)
+        assertEquals(1f, c.red, 0f); assertEquals(1f, c.green, 0f); assertEquals(1f, c.blue, 0f)
+        assertEquals(FolderBackdrop.CARD, c.alpha, 1f / 255f)
+        // The category folder's card is the same frost, on its own surface when solid.
+        val s = FolderBackdrop.sheetCard(solid = false)
+        assertEquals(1f, s.red, 0f); assertEquals(1f, s.green, 0f); assertEquals(1f, s.blue, 0f)
+        assertEquals(1f, FolderBackdrop.sheetCard(solid = true).alpha, 0f)
+    }
+
+    @Test fun plainCardFrostFallsAsAGradient() {
+        // 27.b.8.7.83, the owner's word against the Duo: a flat .27 read duller than the Duo's
+        // panel, whose head stands brighter than its foot, so the plain fill falls as a gradient,
+        // brighter at its head. The whole fall stands lower since 27.b.8.7.84, at the owner's
+        // word that the Duo's panel stands more transparent: .22 at the head to .12 at the foot
+        // (some .17 between them, under the flat .27 now). The picture path the .83 build laid
+        // beside the gradient — a lighter veil over the panel's own picture — is gone with the
+        // picture in 27.b.8.7.86, and the gradient is the only glass fill again.
+        assertEquals(.22f, FolderBackdrop.CARD_TOP, 0f)
+        assertEquals(.12f, FolderBackdrop.CARD_BOTTOM, 0f)
+        assertTrue(FolderBackdrop.CARD > FolderBackdrop.CARD_TOP)
+        assertTrue(FolderBackdrop.CARD_TOP > FolderBackdrop.CARD_BOTTOM)
+        assertEquals(.17f, (FolderBackdrop.CARD_TOP + FolderBackdrop.CARD_BOTTOM) / 2f, 1f / 255f)
+    }
+
+    @Test fun panelTrimAndSheenStandAtTheirStruckMeasures() {
+        // The folder panels' own edge (27.b.8.7.79, restruck 27.b.8.7.81): the soft bands stand
+        // shrunk under the line structure — the head's at .15 over 6 dp, past the shared .14 over
+        // 7 dp in strength and short of it in reach — and the boundary line is a point wide where
+        // the shared one stands at 1.25. The foot's band has no measure of its own since
+        // 27.b.8.7.89: it stands at the head's, so there is no foot band constant to pin here.
+        assertEquals(.15f, FolderBackdrop.PANEL_TRIM_TOP_ALPHA, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_TOP_ALPHA > .14f)
+        assertEquals(6f, FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP < 7f)
+        assertEquals(1f, FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP < 1.25f)
+        // The line structure (27.b.8.7.81, restruck 27.b.8.7.83), struck off the Duo's edge profile
+        // direction by direction: the dark line just inside the boundary is strong down the sides
+        // (a valley at 29 against a ground of 82, its width the Duo's own ~1 px on both — the
+        // depth is the difference) and middling at the foot (101 against 102). The bright light
+        // inside it keeps only its reach here — its strengths are the lab's panel knobs since
+        // 27.b.8.7.86, pinned in panelLightStandsAtTheOwnersStruckRecipe below.
+        assertEquals(.85f, FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA, 0f)
+        assertEquals(.3f, FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA > FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA)
+        assertTrue(FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA > 0f)
+        assertEquals(2f, FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP < FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP)
+        assertEquals(.07f, FolderBackdrop.SHEEN_TOP, 0f)
+        assertEquals(.55f, FolderBackdrop.SHEEN_END, 0f)
+        assertTrue(FolderBackdrop.SHEEN_TOP < FolderBackdrop.CARD)
+    }
+
+    @Test fun panelLightStandsAtTheOwnersStruckRecipe() {
+        // The panels' light and fill are the Glass Lab's panel knobs (27.b.8.7.86), and their
+        // baked stand is the recipe the owner settled on the device in 27.b.8.7.87 and had
+        // struck in 27.b.8.7.88 — the values the sliders read as they stood: the glow
+        // strength at its full 150, the corner fans at 38, the head's peak at 21 and the
+        // foot's at 54, the veil's tint at 90, the fill's transparency at 49 and its
+        // brightness at 133. They are the panels' own values now, not the library group's:
+        // the fan and the glow strength no longer stand at the boxes' shares. The foot's
+        // peak is gone since 27.b.8.7.89 — the foot reads the head's one peak, so there is
+        // no foot value to pin: the recipe carries the head's alone.
+        assertEquals(.21f, GlassLab.BAKED_PANEL_TOP_LIGHT, 0f)
+        assertEquals(.38f, GlassLab.BAKED_PANEL_FAN_STRENGTH, 0f)
+        assertEquals(1.5f, GlassLab.BAKED_PANEL_GLOW_STRENGTH, 0f)
+        assertEquals(.9f, GlassLab.BAKED_PANEL_TINT, 0f)
+        assertEquals(.49f, GlassLab.BAKED_PANEL_OPACITY, 0f)
+        assertEquals(1.33f, GlassLab.BAKED_PANEL_BRIGHTNESS, 0f)
+        // A recipe struck with the lab off — the state every surface stands in — carries the
+        // baked panel values whole.
+        val recipe = GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
+        assertEquals(GlassLab.BAKED_PANEL_TOP_LIGHT, recipe.panelTopLight, 0f)
+        assertEquals(GlassLab.BAKED_PANEL_FAN_STRENGTH, recipe.panelFanStrength, 0f)
+        assertEquals(GlassLab.BAKED_PANEL_GLOW_STRENGTH, recipe.panelGlowStrength, 0f)
+        assertEquals(GlassLab.BAKED_PANEL_TINT, recipe.panelTint, 0f)
+        assertEquals(GlassLab.BAKED_PANEL_OPACITY, recipe.panelOpacity, 0f)
+        assertEquals(GlassLab.BAKED_PANEL_BRIGHTNESS, recipe.panelBrightness, 0f)
+    }
+
+    @Test fun folderFieldBlurIsASofterShareOfTheSharedRadius() {
+        // A folder standing alone takes six tenths of the shared overlay radius for its field
+        // (27.b.8.7.76); Spotlight and the panels keep the whole of it where they read it.
+        assertEquals(.6f, FolderBackdrop.FIELD_BLUR_FRACTION, 0f)
+        // .6f is not exact in binary, so the product lands a hair off 60f on read-back — the
+        // same float read-back step the packed-colour alpha allows above (1f / 255f).
+        assertEquals(60f, FolderBackdrop.fieldBlurPx(100f), 1f / 255f)
+        assertTrue(FolderBackdrop.fieldBlurPx(100f) < 100f)
     }
 
     @Test fun scrimIsBlack() {
         val c = FolderBackdrop.scrim(solid = false)
         assertEquals(0f, c.red, 0f); assertEquals(0f, c.green, 0f); assertEquals(0f, c.blue, 0f)
-        assertEquals(FolderBackdrop.SCRIM, c.alpha, 1e-3f)
+        // A packed colour reads its alpha back in whole 255ths, so the struck tenth stands a
+        // half-step off on read-back (26/255, some .002 out) — the old .55 fell inside 1e-3 by
+        // luck (140/255), the tenth does not, so the read-back is allowed its one step.
+        assertEquals(FolderBackdrop.SCRIM, c.alpha, 1f / 255f)
     }
 
     @Test fun blurIsOutBeforeTheCardIsFullyOpen() {

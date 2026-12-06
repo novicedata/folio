@@ -18,7 +18,7 @@
     "showBatteryPercent": true,
     "glyph": "GAUGE",
     "colorfulBattery": true,
-    "railGlass": 0.26,
+    "railGlass": 0.33,
     "showSilent": true,
     "background": true,
     "compactSpacing": false

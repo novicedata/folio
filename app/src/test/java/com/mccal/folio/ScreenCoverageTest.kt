@@ -12,10 +12,10 @@ class ScreenCoverageTest {
 
     /** The rules for one window, with four app rows and with as many as fit (More rows). Returns what broke. */
     private fun problems(w: Float, h: Float, preset: LayoutPreset = LayoutPreset(), labels: Boolean = true,
-        labelHeight: Float = 20f, status: Float = 160f, dockSlots: Int = MIN_DOCK_SLOTS, statusRail: Boolean = true): List<String> {
-        val base = homeGeometry(w, h, preset, labels, statusHeight = status, labelHeight = labelHeight, dockSlots = dockSlots, statusRail = statusRail)
+        labelHeight: Float = 20f, status: Float = 160f, dockSlots: Int = MIN_DOCK_SLOTS): List<String> {
+        val base = homeGeometry(w, h, preset, labels, statusHeight = status, labelHeight = labelHeight, dockSlots = dockSlots)
         val fit = homeGeometry(w, h, preset, labels, statusHeight = status, labelHeight = labelHeight, appRows = base.fitAppRows,
-            fillSpace = true, dockSlots = dockSlots, statusRail = statusRail)
+            fillSpace = true, dockSlots = dockSlots)
         if (base.fitAppRows !in BASE_APP_ROWS..MAX_APP_ROWS) return listOf("fit rows ${base.fitAppRows}")
         // Fewer rows re-center the page but never change the columns or icon size.
         if (fit.gridWidth != base.gridWidth || fit.iconSize != base.iconSize)
@@ -95,9 +95,9 @@ class ScreenCoverageTest {
             for ((labels, lh) in listOf(false to 20f, true to 26f, true to 30f, true to 40f))
                 yield(Triple(w.toFloat(), h.toFloat()) { problems(w.toFloat(), h.toFloat(), labels = labels, labelHeight = lh) })
             yield(Triple(w.toFloat(), h.toFloat()) { problems(w.toFloat(), h.toFloat(), status = 0f) })
-            // Six dock apps, and Full-width Home (no status Side Bar), alone and together, under each dock placement.
-            for (p in presets.take(2)) for (slots in listOf(4, 6)) for (rail in listOf(true, false))
-                yield(Triple(w.toFloat(), h.toFloat()) { problems(w.toFloat(), h.toFloat(), p, dockSlots = slots, statusRail = rail) })
+            // Six dock apps under each dock placement.
+            for (p in presets.take(2)) for (slots in listOf(4, 6))
+                yield(Triple(w.toFloat(), h.toFloat()) { problems(w.toFloat(), h.toFloat(), p, dockSlots = slots) })
         }
     })
 
@@ -203,9 +203,10 @@ class ScreenCoverageTest {
         val inner = homeGeometry(932f, 704f, LayoutPreset(), true, statusHeight = 160f)
         org.junit.Assert.assertEquals(5, cover.fitAppRows)
         org.junit.Assert.assertEquals(5, inner.fitAppRows)
-        // The cover fits five at the usual spacing; the inner screen needs the space under labels tightened to 4 dp.
+        // Both fit five at the usual spacing: at the Duo sizes the inner screen no longer needs the space
+        // under labels tightened to 4 dp (it did at Folio's old 66 dp icons).
         org.junit.Assert.assertEquals(8f, homeGeometry(475f, 751f, LayoutPreset(), true, statusHeight = 160f, appRows = 5).rowGap)
-        org.junit.Assert.assertEquals(4f, homeGeometry(932f, 704f, LayoutPreset(), true, statusHeight = 160f, appRows = 5).rowGap)
+        org.junit.Assert.assertEquals(8f, homeGeometry(932f, 704f, LayoutPreset(), true, statusHeight = 160f, appRows = 5).rowGap)
         // Four rows keep today's spacing.
         org.junit.Assert.assertEquals(8f, inner.rowGap)
         // Split screen halves and short landscape windows stay at four.
@@ -215,14 +216,28 @@ class ScreenCoverageTest {
     /** Rows picked by hand shrink icons to fit (never under 48 dp); Automatic and Rows › 4 never do, so they scroll as before. */
     @Test fun `rows picked by hand shrink icons to fit and never below 48 dp`() {
         fun bottom(g: HomeGeometry, rows: Int) = g.widgetHeight + 18f + rows * g.rowHeight
-        // Fold8 Ultra inner (estimated, upright): six fit at the usual size, seven only with smaller icons.
-        val auto = homeGeometry(859f, 954f, LayoutPreset(), true, statusHeight = 160f, appRows = 7)
-        val hand = homeGeometry(859f, 954f, LayoutPreset(), true, statusHeight = 160f, appRows = 7, shrinkIconsForRows = true)
-        org.junit.Assert.assertEquals(66f, auto.iconSize)
-        org.junit.Assert.assertTrue("icons ${hand.iconSize}", hand.iconSize < 66f && hand.iconSize >= MIN_ROWS_ICON)
-        val fitHeight = 954f - 16f - 44f - hand.dockBarHeight - 16f
+        // Fold8 Ultra inner (estimated, upright): at the re-measured Duo size seven rows do not fit at the
+        // usual size here, so hand-picked rows shrink the icons until they do. (The window stood at 954 dp
+        // while the Duo icon was read as 62; at the true 60.5 (27.b.8.4.14) the seven rows fit there on the
+        // tightened gap alone, so the case now stands at 920, where the shrink is still what makes them fit.)
+        val auto = homeGeometry(859f, 920f, LayoutPreset(), true, statusHeight = 160f, appRows = 7)
+        val hand = homeGeometry(859f, 920f, LayoutPreset(), true, statusHeight = 160f, appRows = 7, shrinkIconsForRows = true)
+        org.junit.Assert.assertEquals(60.5f, auto.iconSize)
+        // The shrunk size is struck off the height the rows are fitted against, which carries the upright
+        // dock bar: at its struck 29.3 dp past its apps (27.b.8.7.46, was 28) the bar stands 89.8 tall,
+        // the fit height is 754.2, and the seven rows' pitch lands the icons on 56.028572 (was 56.214287).
+        org.junit.Assert.assertEquals(56.028572f, hand.iconSize)
+        val fitHeight = 920f - 16f - 44f - hand.dockBarHeight - 16f
         org.junit.Assert.assertTrue("seven rows take ${bottom(hand, 7)} of $fitHeight", bottom(hand, 7) <= fitHeight + 0.5f)
         org.junit.Assert.assertTrue(bottom(auto, 7) > fitHeight)
+        // A shorter upright window of the same width: six fit at the usual size, seven only with smaller icons.
+        val autoShort = homeGeometry(859f, 880f, LayoutPreset(), true, statusHeight = 160f, appRows = 7)
+        val handShort = homeGeometry(859f, 880f, LayoutPreset(), true, statusHeight = 160f, appRows = 7, shrinkIconsForRows = true)
+        org.junit.Assert.assertEquals(60.5f, autoShort.iconSize)
+        org.junit.Assert.assertTrue("icons ${handShort.iconSize}", handShort.iconSize < autoShort.iconSize && handShort.iconSize >= MIN_ROWS_ICON)
+        val fitHeightShort = 880f - 16f - 44f - handShort.dockBarHeight - 16f
+        org.junit.Assert.assertTrue("seven rows take ${bottom(handShort, 7)} of $fitHeightShort", bottom(handShort, 7) <= fitHeightShort + 0.5f)
+        org.junit.Assert.assertTrue(bottom(autoShort, 7) > fitHeightShort)
         // Rows that already fit change nothing, with or without the switch.
         val four = homeGeometry(859f, 954f, LayoutPreset(), true, statusHeight = 160f)
         org.junit.Assert.assertEquals(four, homeGeometry(859f, 954f, LayoutPreset(), true, statusHeight = 160f, shrinkIconsForRows = true))
@@ -234,21 +249,101 @@ class ScreenCoverageTest {
 
     /** Default Space between columns, Widget size and dock spacing lay the Fold8 out as before those settings. */
     @Test fun `new spacing settings at their defaults keep the fold8 layout`() {
+        // The struck measures are the pinned ones of 27.b.8.7.46: both grids are four struck column
+        // pitches (4 × 87.7 = 350.8, the rail's own struck width no longer read into them), the widget
+        // row is two cells less 5 (2 × 87.7 − 5 = 170.4), and a closer column gap narrows the pinned
+        // cell by the same 8 (87.7 − 8 = 79.7). Before the pin the grids fell out of the window and
+        // the dock (352.3 / 341.4) and these figures stood on that derivation.
         val cover = homeGeometry(475f, 751f, LayoutPreset(), true, statusHeight = 160f)
-        org.junit.Assert.assertEquals(listOf(363f, 90.75f, 66f, 176f, 0f), listOf(cover.gridWidth, cover.cellWidth, cover.iconSize, cover.widgetHeight, cover.columnsInset))
+        org.junit.Assert.assertEquals(listOf(350.8f, 87.7f, 60f, 170.4f, 0f), listOf(cover.gridWidth, cover.cellWidth, cover.iconSize, cover.widgetHeight, cover.columnsInset))
         val inner = homeGeometry(932f, 704f, LayoutPreset(), true, statusHeight = 160f)
-        org.junit.Assert.assertEquals(listOf(348f, 87f, 66f, 169f, 0f), listOf(inner.gridWidth, inner.cellWidth, inner.iconSize, inner.widgetHeight, inner.columnsInset))
-        org.junit.Assert.assertEquals(dockIconSize(66f) + 22f, homeGeometry(704f, 932f, LayoutPreset(), true, statusHeight = 160f).dockPitch)
+        org.junit.Assert.assertEquals(listOf(350.8f, 87.7f, 60.5f, 170.4f, 0f), listOf(inner.gridWidth, inner.cellWidth, inner.iconSize, inner.widgetHeight, inner.columnsInset))
+        val upright = homeGeometry(704f, 932f, LayoutPreset(), true, statusHeight = 160f)
+        org.junit.Assert.assertEquals(dockIconSize(upright.iconSize) + 22f, upright.dockPitch)
         // Closer columns narrow the cells (the grid area stays put); wider ones shrink the icons.
         val closer = homeGeometry(475f, 751f, LayoutPreset(columnGap = 8f), true, statusHeight = 160f)
-        org.junit.Assert.assertEquals(listOf(363f, 82.75f, 66f), listOf(closer.gridWidth, closer.cellWidth, closer.iconSize))
+        org.junit.Assert.assertEquals(listOf(350.8f, 79.7f, 60f), listOf(closer.gridWidth, closer.cellWidth, closer.iconSize))
         val apart = homeGeometry(475f, 751f, LayoutPreset(columnGap = 40f), true, statusHeight = 160f)
-        org.junit.Assert.assertEquals(listOf(90.75f, 42f), listOf(apart.cellWidth, apart.iconSize))
+        org.junit.Assert.assertEquals(listOf(87.7f, 40f), listOf(apart.cellWidth, apart.iconSize))
         // Widget size scales the widget rows; dock spacing makes a free-standing dock taller.
-        org.junit.Assert.assertEquals(140.8f, homeGeometry(475f, 751f, LayoutPreset(widgetScale = .8f), true, statusHeight = 160f).widgetHeight, .01f)
+        org.junit.Assert.assertEquals(136.32f, homeGeometry(475f, 751f, LayoutPreset(widgetScale = .8f), true, statusHeight = 160f).widgetHeight, .01f)
         val loose = LayoutPreset(dockAlignToGrid = false)
         org.junit.Assert.assertTrue(homeGeometry(475f, 751f, loose.copy(dockSpacing = 12f), true, statusHeight = 160f).dockHeight >
             homeGeometry(475f, 751f, loose, true, statusHeight = 160f).dockHeight)
+    }
+
+    /** On the Fold8's three measured windows the Home grid is placed by the struck coordinates themselves. */
+    @Test fun `coordinate mode places the fold8 grids on the struck coordinates`() {
+        // The coordinate table struck on the measuring tool's slots (centre-based: every figure is a
+        // displacement from the window's own centre), with the cover's row pitch re-struck at 98.1 off
+        // the centre-nearest row (-57.6 held, the rest of the chain re-spaced from it; the whole table
+        // re-struck off the slots in 27.b.8.7.58). The widget row
+        // keeps riding the pitch (two pitches less 18), never its own pin.
+        val table = listOf(
+            floatArrayOf(475f, 751f, 98.1f, -253.2f, 87.7f, -44.1f, 147.1f),
+            floatArrayOf(704f, 932f, 116.9f, -360.1f, 105.2f, 0.6f, 61.9f),
+            floatArrayOf(932f, 704f, 98f, -249.3f, 87.7f, -41.9f, 90.1f))
+        for (row in table) {
+            val w = row[0]; val h = row[1]; val pitch = row[2]; val firstDy = row[3]; val colPitch = row[4]; val centreDx = row[5]
+            val statusTop = row[6]
+            val g = homeGeometry(w, h, LayoutPreset(), true,
+                statusHeight = if (fitsRegularHomeLayout(w, h)) 180f else 160f,
+                widgetsFillRows = true, fillSpace = true, duoSpacing = true,
+                controlsSpace = homeControlsSpace(true, 0f))
+            val tag = "${w}x$h"
+            org.junit.Assert.assertTrue("$tag coordinate mode", g.coordinateMode)
+            org.junit.Assert.assertEquals("$tag pitch", pitch, g.rowHeight, 0.01f)
+            org.junit.Assert.assertEquals("$tag cell", colPitch, g.cellWidth, 0.01f)
+            org.junit.Assert.assertEquals("$tag centre", centreDx, g.contentCenterDx, 0.01f)
+            // The rail column's placed top: the table's status top for the window, restruck in
+            // 27.b.8.7.65 off fresh scans of the Duo's captures so the ring's centre lands on
+            // the Duo's measured centre displacement.
+            org.junit.Assert.assertEquals("$tag status top", statusTop, g.statusTop, 0.01f)
+            org.junit.Assert.assertEquals("$tag widget rides the pitch", 2f * pitch - 18f, g.widgetHeight, 0.01f)
+            for (k in 0..5) {
+                // The slots are the rows' icon centres: the tool struck the icons' middles, and the
+                // tile lays the icon at its slot's top edge, an icon's half below the slot's top.
+                val dy = g.contentTop + k * g.rowHeight + g.iconSize / 2f - h / 2f
+                org.junit.Assert.assertEquals("$tag slot $k", firstDy + k * pitch, dy, 0.1f)
+            }
+        }
+        // The device never hands over the bare window: the box arrives padded by its bars and the bars
+        // come back as insets, at the label height the caller actually builds — 20 dp, the 14 dp line
+        // and its 6 dp of air at the person's text size. At that height the smaller box's own fit
+        // still clears five rows on all three windows, so the capped / upright flags stand and the
+        // coordinates fire on the device's own road too, every slot's icon centre on its struck
+        // displacement from the window's centre. (27.b.8.7.50 struck the flags out of the asking on
+        // a 26 dp label that never occurs, and let the coordinates fire on pages whose row count
+        // was not the struck four; 27.b.8.7.51 strikes the asking back.)
+        // (window w, window h, top inset, bottom inset, left inset, pitch, first row dy, status top)
+        val boxed = listOf(
+            floatArrayOf(475f, 751f, 38f, 24f, 0f, 98.1f, -253.2f, 109.1f),
+            floatArrayOf(704f, 932f, 37f, 20f, 0f, 116.9f, -360.1f, 24.9f),
+            floatArrayOf(932f, 704f, 24f, 0f, 37f, 98f, -249.3f, 66.1f))
+        for (row in boxed) {
+            val w = row[0]; val h = row[1]; val top = row[2]; val bottom = row[3]; val left = row[4]
+            val pitch = row[5]; val firstDy = row[6]; val statusTop = row[7]
+            val g = homeGeometry(w - left, h - top - bottom, LayoutPreset(), true,
+                statusHeight = if (fitsRegularHomeLayout(w, h)) 180f else 160f, labelHeight = 20f,
+                widgetsFillRows = true, fillSpace = true, duoSpacing = true,
+                controlsSpace = homeControlsSpace(true, 0f),
+                topInset = top, bottomInset = bottom, leftInset = left)
+            val tag = "boxed ${w}x$h"
+            org.junit.Assert.assertTrue("$tag coordinate mode", g.coordinateMode)
+            org.junit.Assert.assertEquals("$tag pitch", pitch, g.rowHeight, 0.01f)
+            org.junit.Assert.assertEquals("$tag status top", statusTop, g.statusTop, 0.01f)
+            for (k in 0..5) {
+                val dy = top + g.contentTop + k * g.rowHeight + g.iconSize / 2f - h / 2f
+                org.junit.Assert.assertEquals("$tag slot $k", firstDy + k * pitch, dy, 0.1f)
+            }
+        }
+        // Off the measured windows the same switches keep the fit: no coordinates, no movement.
+        val other = homeGeometry(411f, 891f, LayoutPreset(), true, statusHeight = 160f,
+            widgetsFillRows = true, fillSpace = true, duoSpacing = true)
+        org.junit.Assert.assertFalse(other.coordinateMode)
+        val noFill = homeGeometry(475f, 751f, LayoutPreset(), true, statusHeight = 160f,
+            widgetsFillRows = true, duoSpacing = true)
+        org.junit.Assert.assertFalse(noFill.coordinateMode)
     }
 
     /** Switching Rows between Automatic and 4 (or the other screen fitting fewer) never moves the dock or the apps. */

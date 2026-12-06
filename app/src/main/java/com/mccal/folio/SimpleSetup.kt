@@ -205,7 +205,7 @@ internal fun SimpleSetupApps(state: LauncherState, choices: SimpleSetupChoices) 
             val on = app.id !in choices.unchecked
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(on, role = Role.Checkbox) { choices.toggle(app.id, offered) }
                 .padding(horizontal = FolioSpace.LARGE.dp, vertical = FolioSpace.SNUG.dp).testTag("simple-setup-app"), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(app, null, Modifier.size(36.dp), shape = RoundedCornerShape(FolioRadius.CONTROL.dp), badge = false)
+                AppIcon(app, null, Modifier.size(36.dp), shape = TileIconShape, badge = false)
                 Column(Modifier.weight(1f).padding(horizontal = FolioSpace.MEDIUM.dp)) {
                     Text(app.label, color = Color.White, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.SemiBold)
                     if (app.id == roles.call) Text(stringResource(R.string.simple_setup_shows_as, callLabel), color = Color.White.copy(alpha = .7f), fontSize = FolioType.SUBHEAD.sp)
