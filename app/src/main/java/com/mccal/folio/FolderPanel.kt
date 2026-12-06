@@ -342,7 +342,10 @@ internal fun FolderPanel(
             .testTag("folder-panel-content")
             .then(if (folderLook.background == FolderBackground.CLEAR) Modifier else Modifier.folioGlassTrim(panelShape, panel = true)),
             color = when (folderLook.background) {
-                FolderBackground.GLASS -> FolderBackdrop.card(solidGlass)
+                // A glass card's fill is laid by the boxes inside now (27.b.8.7.83): the
+                // gradient frost, or the picture under its lighter veil — the Surface's own
+                // colour stands only under the solid card, opaque as it was.
+                FolderBackground.GLASS -> if (solidGlass) FolderBackdrop.card(solid = true) else Color.Transparent
                 FolderBackground.SOLID -> FolioColors.SecondaryBackground
                 FolderBackground.CLEAR -> Color.Transparent
             }, contentColor = Color.White, shape = panelShape,
@@ -376,19 +379,25 @@ internal fun FolderPanel(
             // toHome carries the card's corner into Home's frame and the root's place in its window is the
             // last shift, the conversion the launch bounds already read — so the ghosts inside the panel
             // stand where the scene behind it stands, only softer, the Duo's own inside. It fades in as it
-            // arrives; until it does, and in any session where no picture could be made, the plain fill
-            // above holds the panel. The veil stands over the picture as it stands over the field without
-            // one, so the frost measures the same with the picture as without it, and the sheen and the
-            // trim ride over both. A solid or clear card takes no picture, as it takes no sheen.
+            // arrives; until it does, and in any session where no picture could be made, the card's fill
+            // is the gradient frost (27.b.8.7.83). The two fills are kept apart: over the picture stands
+            // the light veil of FolderBackdrop.CARD_OVER_SNAPSHOT alone, where the .81 strike laid the
+            // card's whole measure over it and its colours died; a panel with no picture takes the
+            // gradient, brighter at its head, where the flat frost read dull against the Duo's. The
+            // sheen and the trim ride over both. A solid or clear card takes neither fill, as it takes
+            // no picture and no sheen.
             val snapshot = LocalFolderSnapshot.current
             val snapshotFade by androidx.compose.animation.core.animateFloatAsState(if (snapshot != null) 1f else 0f,
                 androidx.compose.animation.core.tween(160), label = "folder snapshot")
-            if (folderLook.background == FolderBackground.GLASS && !solidGlass && snapshot != null &&
-                cardBounds != androidx.compose.ui.geometry.Rect.Zero) {
-                val snapshotOrigin = toHome(cardBounds.topLeft) + drag.landing.rootInWindow
-                Box(Modifier.fillMaxSize().clip(panelShape)) {
-                    Box(Modifier.fillMaxSize().drawBehind { drawFolderSnapshot(snapshot, snapshotOrigin, snapshotFade) })
-                    Box(Modifier.fillMaxSize().background(FolderBackdrop.card(solidGlass)))
+            if (folderLook.background == FolderBackground.GLASS && !solidGlass) {
+                if (snapshot != null && cardBounds != androidx.compose.ui.geometry.Rect.Zero) {
+                    val snapshotOrigin = toHome(cardBounds.topLeft) + drag.landing.rootInWindow
+                    Box(Modifier.fillMaxSize().clip(panelShape)) {
+                        Box(Modifier.fillMaxSize().drawBehind { drawFolderSnapshot(snapshot, snapshotOrigin, snapshotFade) })
+                        Box(Modifier.fillMaxSize().background(FolderBackdrop.cardBrush(solid = false, overSnapshot = true)))
+                    }
+                } else {
+                    Box(Modifier.fillMaxSize().clip(panelShape).background(FolderBackdrop.cardBrush(solid = false)))
                 }
             }
             // The sheen over the frost (27.b.8.7.79): under the apps, over the fill, glass cards only.

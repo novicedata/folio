@@ -585,8 +585,10 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                         Modifier.fillMaxWidth().height(minOf(panelHeight, (availableHeight - 64.dp).coerceAtLeast(0.dp))).clip(RoundedCornerShape(36.dp))
                             // The folder's picture stands under the frost (27.b.8.7.81): drawn
                             // behind everything here, at the panel's seat in Home's window, with
-                            // the sheet's .27 of white over it as the veil stands over the field —
-                            // never under a solid card, which keeps its plain fill.
+                            // the light veil of FolderBackdrop.CARD_OVER_SNAPSHOT over it
+                            // (27.b.8.7.83 — the card's whole measure stood over it before and
+                            // its colours died); with no picture the fill is the gradient frost
+                            // instead, and never under a solid card, which keeps its plain fill.
                             .then(if (solidGlass) Modifier else Modifier.drawBehind {
                                 if (snapshot != null) drawFolderSnapshot(snapshot, snapshotOrigin, snapshotFade) })
                             // The shared edge light in place of the hairline (27.b.8.7.70): the
@@ -601,7 +603,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                             // takes the panels' own stronger measures the same build. The panel
                             // itself samples and records nothing — the light, and the glass,
                             // cost no recording.
-                            .background(FolderBackdrop.sheetCard(solidGlass))
+                            .background(FolderBackdrop.sheetBrush(solidGlass, overSnapshot = !solidGlass && snapshot != null))
                             .then(if (solidGlass) Modifier else Modifier.background(FolderBackdrop.cardSheen()))
                             .folioGlassTrim(RoundedCornerShape(36.dp), panel = true)
                             .onGloballyPositioned { cardBounds = it.boundsInWindow(); gridPosition = it.positionInWindow() }

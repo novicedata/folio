@@ -43,7 +43,10 @@ internal object FolioGlass {
  * read as a gray plate. The card is a white frost over the same field (27.b.8.7.76, restruck to the one measure in
  * 27.b.8.7.79): measured off the Duo's own folder, its panel stands BRIGHTER than the field behind it — .27 of white
  * over the blur, struck evenly off the panel's own readings (.25 at its foot, .29 at its head) — where Folio's card was a dark
- * tint at .55 and read inverted against it. The scene's tones show through the frost, blurred by the field standing in
+ * tint at .55 and read inverted against it. Since 27.b.8.7.83 the plain card's frost falls as a gradient — .32 of white
+ * at its head easing to .20 at its foot, about the struck measure between them — where the flat .27 read dull against
+ * the Duo's own fall, and a panel holding the picture of its scene (27.b.8.7.81) takes a lighter veil of .12 over the
+ * picture instead, the two paths kept apart. The scene's tones show through the frost, blurred by the field standing in
  * Home's window behind the folder's own, and the shared trim (.70) rides its edge — the panel itself samples and records
  * nothing, so the glass costs no recording. Home is blurred behind by the shared overlay blur, the one the app menu and
  * Spotlight stand on, with the folder counting toward it (27.b.8.7.73) — at the folder's own softer share of the radius
@@ -57,6 +60,24 @@ internal object FolderBackdrop {
     const val SCRIM_SOLID = .78f
     /** Opacity of the folder card's white frost: .27 of white over the field, the Duo's struck measure. */
     const val CARD = .27f
+    /**
+     * The plain card's frost as a fall of light (27.b.8.7.83): a card with no picture of its own no
+     * longer stands at the flat [CARD] — the owner's word is that the flat panel reads duller than
+     * the Duo's, whose panel stands brighter at its head than at its foot. The fill is a vertical
+     * gradient now, [CARD_TOP] of white at the head easing to [CARD_BOTTOM] at the foot, the two
+     * standing about the flat measure between them, so the panel's whole light is much as it was
+     * and only its evenness is gone.
+     */
+    const val CARD_TOP = .32f
+    /** The foot's share of the plain card's gradient frost, against the head's [CARD_TOP]. */
+    const val CARD_BOTTOM = .20f
+    /**
+     * The veil over the panel's own picture (27.b.8.7.83): where a picture stands inside the panel,
+     * the frost over it drops to this alone — the .81 strike laid the card's whole measure over the
+     * picture and its colours died under it, the panel reading as grey mush. A panel with no picture
+     * takes the gradient above instead; the two paths never share a fill.
+     */
+    const val CARD_OVER_SNAPSHOT = .12f
     /**
      * The white sheen laid over the card's frost (27.b.8.7.79): the Duo's panel reads a shade brighter at its head
      * than at its foot — .29 of white against .25 on the same capture the frost was struck from — so a breath of
@@ -78,26 +99,35 @@ internal object FolderBackdrop {
     /** The folder panels' boundary line's weight, against the shared 1.25 dp. */
     const val PANEL_TRIM_LINE_WIDTH_DP = 1f
     /**
-     * The panels' dark line (27.b.8.7.81), struck off the Duo's edge profile direction by direction: the
-     * line sits on the boundary itself and is not one strength all round — down the sides it reads near
-     * black (a valley at 29 and 36 against grounds of 82 and 88), so the sides take .6 of black; at the
-     * foot it barely stands (a valley at 101 against 102), so the foot takes .15; at the head there is
-     * none at all, and the corners take the sides' strength as the line wraps them.
+     * The panels' dark line (27.b.8.7.81, restruck 27.b.8.7.83), struck off the Duo's edge profile
+     * direction by direction: the line sits just inside the boundary — the Duo's valley stands
+     * inside its edge, where the .81 line centred on the boundary lost its outer half to the clip
+     * and on the device the groove barely stood at all — and is not one strength all round: down
+     * the sides it reads near black (a valley at 29 and 36 against grounds of 82 and 88), so the
+     * sides take .85 of black; at the foot it barely stands (a valley at 101 against 102), so the
+     * foot takes .3; at the head there is none at all, and the corners take the sides' strength as
+     * the line wraps them.
      */
-    const val PANEL_TRIM_LINE_SIDE_ALPHA = .6f
-    /** The foot's share of the panels' dark line, against the sides' .6 and the head's none. */
-    const val PANEL_TRIM_LINE_BOTTOM_ALPHA = .15f
+    const val PANEL_TRIM_LINE_SIDE_ALPHA = .85f
+    /** The foot's share of the panels' dark line, against the sides' .85 and the head's none. */
+    const val PANEL_TRIM_LINE_BOTTOM_ALPHA = .3f
     /**
-     * The bright line inside the panels' boundary (27.b.8.7.81): the Duo's light does not sit on the
-     * boundary but a breath inside it — a peak at 251 some 3 px in at the head, over an inside of 216 —
-     * so a band of white [PANEL_TRIM_CORE_LENGTH_DP] wide stands just inside the edge: .55 at the head,
-     * .35 at the foot (its peak 193 over 159), and nothing down the sides worth the name.
+     * The bright light inside the panels' boundary (27.b.8.7.81, restruck as a smear 27.b.8.7.83):
+     * the Duo's light does not sit on the boundary but a breath inside it — a peak at 251 some 3 px
+     * in at the head, over an inside of 216. The .81 strike stood it as a hard band a point wide and
+     * on the device it read as a plain white line, gone before the corners turned; it is a smear
+     * now — white easing from its peak at the boundary to nothing over [PANEL_TRIM_CORE_LENGTH_DP],
+     * drawn through the corner fans so the whole outline carries it unbroken: .55 at the head, .35
+     * at the foot (its peak 193 over 159), and nothing down the sides worth the name. The reach is
+     * struck off the Duo's own edge (27.b.8.7.83, the owner's re-measure): the Duo's ridge is two to
+     * three pixels thick, its peak some 3 px inside the boundary, and it rides the corner arc to its
+     * end, fading 219 to 195 along the turn, where Folio's line died before the corner turned.
      */
     const val PANEL_TRIM_CORE_ALPHA = .55f
-    /** The foot's share of the bright inside line, against the head's .55. */
+    /** The foot's share of the bright inside smear, against the head's .55. */
     const val PANEL_TRIM_CORE_BOTTOM_ALPHA = .35f
-    /** The bright inside line's width: 1 dp inside the boundary. */
-    const val PANEL_TRIM_CORE_LENGTH_DP = 1f
+    /** The bright inside smear's reach: two dp of falloff inside the boundary, the Duo's ridge. */
+    const val PANEL_TRIM_CORE_LENGTH_DP = 2f
     /** The panels' soft bottom band, shrunk under the line structure (27.b.8.7.81), against the shared .09. */
     const val PANEL_TRIM_BOTTOM_ALPHA = .10f
     /**
@@ -105,9 +135,12 @@ internal object FolderBackdrop {
      * folder takes of Home when it opens (PNL-8's machinery, see MainActivity) is shrunk to this share of
      * the side struck for the panels' picture, and in FrostBlur's making the shrink is the blur's strength
      * — so inside the panel the scene stands softer than the field behind the panel, the Duo's own step
-     * from the field to the panel's inside.
+     * from the field to the panel's inside. Restruck to .90 in 27.b.8.7.83: at .55 the shrink blurred the
+     * picture flat — the panel's inside read a standard deviation of 0.9 against the Duo's 23.8 — so the
+     * picture is shrunk barely at all now, the quarter-scale capture's own softening the only blur left,
+     * and its ghosts keep their colours, still softer than the field.
      */
-    const val SNAPSHOT_SIDE_FRACTION = .55f
+    const val SNAPSHOT_SIDE_FRACTION = .90f
     /** The longest side of the folder's picture, off the side struck for the panels' picture. */
     fun snapshotSide(panelSide: Int): Int = (panelSide * SNAPSHOT_SIDE_FRACTION).toInt().coerceAtLeast(1)
     /** How much of the shared overlay blur's radius an open folder's field takes when the folder stands alone. */
@@ -134,6 +167,25 @@ internal object FolderBackdrop {
     /** The category folder's card: the same white frost, standing on the sheet surface when solid. */
     fun sheetCard(solid: Boolean): Color =
         if (solid) FolioColors.SheetSurface.copy(alpha = cardAlpha(solid)) else Color.White.copy(alpha = CARD)
+    /**
+     * Home folder card's fill as it is laid (27.b.8.7.83): the solid card's own colour end to end;
+     * over a standing picture, the light veil of [CARD_OVER_SNAPSHOT] alone; with no picture, the
+     * gradient frost of [CARD_TOP] easing to [CARD_BOTTOM]. The two glass paths are kept apart, so
+     * a picture never takes the gradient and a plain panel never takes the picture's veil.
+     */
+    fun cardBrush(solid: Boolean, overSnapshot: Boolean = false): Brush =
+        if (solid) Brush.verticalGradient(listOf(card(solid = true), card(solid = true)))
+        else if (overSnapshot) Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = CARD_OVER_SNAPSHOT), Color.White.copy(alpha = CARD_OVER_SNAPSHOT)))
+        else Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = CARD_TOP), Color.White.copy(alpha = CARD_BOTTOM)))
+    /** The category folder's fill, the same three ways as [cardBrush] on its own surface. */
+    fun sheetBrush(solid: Boolean, overSnapshot: Boolean = false): Brush =
+        if (solid) Brush.verticalGradient(listOf(sheetCard(solid = true), sheetCard(solid = true)))
+        else if (overSnapshot) Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = CARD_OVER_SNAPSHOT), Color.White.copy(alpha = CARD_OVER_SNAPSHOT)))
+        else Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = CARD_TOP), Color.White.copy(alpha = CARD_BOTTOM)))
     /** The sheen over a folder card's frost: white at [SHEEN_TOP] at the card's head, gone by [SHEEN_END]. */
     fun cardSheen(): Brush = Brush.verticalGradient(
         colorStops = arrayOf(0f to Color.White.copy(alpha = SHEEN_TOP), SHEEN_END to Color.Transparent,
