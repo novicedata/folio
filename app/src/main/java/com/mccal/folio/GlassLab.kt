@@ -113,14 +113,15 @@ object GlassLab {
         private set
     var panelGlowStrength by mutableStateOf(BAKED_PANEL_GLOW_STRENGTH)
         private set
-    /** The foot-light diagnostic (27.b.8.7.93): a bench switch, off by default and no part of
-     *  any recipe — while it stands on, the folder panels' foot light (the soft band and the
-     *  core smear, fans and all) is drawn in flat magenta at the plain SrcOver blend instead of
-     *  white at Plus, so a capture can split the foot's silence in two: magenta standing means
-     *  the drawing reaches the foot and the blend or the compositing eats it, magenta absent
-     *  means the drawing itself never lands. Its wiring is gathered in folioGlassTrim's panel
-     *  branch and the panel light's own hands in StatusRail.kt; when the fault is found the
-     *  switch and its wiring go together. */
+    /** The foot light's blend comparison (27.b.8.7.95): a bench switch, off by default and no
+     *  part of any recipe. A folder panel's foot light (the soft band and the core smear, fans
+     *  and all) stands at the plain SrcOver blend since this build — at Plus it never stood on
+     *  the device, and 27.b.8.7.93's magenta diagnostic (the same drawing at SrcOver) stood
+     *  whole across the foot and both its corners, so the blend in the panel's own compositing
+     *  was the silence. While the switch stands on, the foot light takes the old Plus blend
+     *  back, so the two can be set side by side on the device in the one build. Its wiring is
+     *  gathered in folioGlassTrim's panel branch and the panel light's own hands in
+     *  StatusRail.kt. */
     var panelFootDiag by mutableStateOf(false)
         private set
 
