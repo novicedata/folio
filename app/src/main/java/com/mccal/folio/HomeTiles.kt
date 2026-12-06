@@ -398,28 +398,30 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             // badge here, not even the dot.
             val folderBadge = badgeShape(look.badges, dot = false)
             // The tile's plate (27.b.8.7.90, the owner's struck mockup): the Duo's folder tile is
-            // frosted glass standing on the scene behind it, so the plate strikes the shared glass
-            // recipe over the backdrop its seat hands it, under the folder panels' own white veil —
-            // a folder the owner coloured keeps its colour over the glass at the strength the flat
-            // plate stood at. The lens reads its corners off a round shape of the tile's own
-            // tangent length, the way the dock's glass reads its own, and the standing clip keeps
-            // the tile's superellipse for its silhouette; the trim is the glass's thin rim where
-            // the flat plate's plain border stood. With no backdrop in hand, or on a runtime
-            // without render effects, the tile keeps the flat plate it stood at.
-            // The tile's tint (27.b.8.7.93, the owner's word): over the veil the tile takes the
-            // rail's own tint at the rail's fixed share — DockGlassTint by luminosity, exactly
-            // the wash the rail form wears — so tile and rail stand at one colour. The veil's
-            // own .27, the trim and the glass chain stand exactly as they stood; the tint is
-            // the one measure that moves.
+            // frosted glass standing on the scene behind it, so the plate strikes the glass over
+            // the backdrop its seat hands it. The lens reads its corners off a round shape of the
+            // tile's own tangent length, the way the dock's glass reads its own, and the standing
+            // clip keeps the tile's superellipse for its silhouette; the trim is the glass's thin
+            // rim where the flat plate's plain border stood. With no backdrop in hand, or on a
+            // runtime without render effects, the tile keeps the flat plate it stood at.
+            // The tile's glass reads the rail's own measures whole (27.b.8.7.94, the owner's
+            // word): the frost is the rail's blur (FOLIO_RAIL_BLUR_DP, where the shared recipe's
+            // 1.2 stood), the band and the strength the recipe's as the rail reads them, and
+            // the surface is the rail's one wash — DockGlassTint at the rail's fixed share,
+            // drawn by luminosity. The white veil the plain tile wore since 27.b.8.7.90 (the
+            // folder panels' .27) goes: it was the milk in the tile's colour, and the rail
+            // wears no veil over its glass. A folder the owner coloured keeps its colour over
+            // the glass at the strength the flat plate stood at (.78), with the rail's tint
+            // over it as it stood since 27.b.8.7.93.
             val glassRecipe = rememberGlassRecipe()
             val rimHighlight = rememberFolioRimHighlight()
             val railTint = DockGlassTint
             val tileGlassShape = RoundedCornerShape((size * TILE_ICON_TANGENT_FRACTION).dp)
             val plate = if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { tileGlassShape },
-                effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                effects = { folioGlassEffects(FOLIO_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
                 highlight = { rimHighlight },
                 shadow = null,
-                onDrawSurface = { drawRect(tint?.copy(alpha = .78f) ?: Color.White.copy(alpha = .27f))
+                onDrawSurface = { if (tint != null) drawRect(tint.copy(alpha = .78f))
                     drawRect(railTint.copy(alpha = FOLIO_RAIL_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
                 .folioGlassTrim(TileIconShape)
             else Modifier.background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)

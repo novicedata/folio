@@ -477,8 +477,10 @@ internal fun folioPlateBakeEffect(blurPx: Float, bakeVibrancy: Boolean): RenderE
  * ground's texture standing inside the rail almost unblurred — the texture's gradient energy read
  * 1.15 of the outside's against the Duo rail's .36, and a wallpaper ridge crossing the rail
  * stepped over 1.9 pt where the Duo's takes 3.0. The ridge's width scales with this radius, so
- * the rail's surfaces — the status capsule and the dock in its rail form, and no other surface —
- * take 1.9 dp: 1.2 struck up by the measured widths' own ratio, 3.0 over 1.9. The lens band, the
+ * the rail's surfaces — the status capsule and the dock in its rail form —
+ * take 1.9 dp: 1.2 struck up by the measured widths' own ratio, 3.0 over 1.9. The folder tile
+ * reads it with them since 27.b.8.7.94, its glass struck to the rail's measures whole at the
+ * owner's word. The lens band, the
  * rim, the trim and the glow stand as they were, and the library's ground blur and the boxes' and
  * pill's lens blur keep the shared recipe. Provisional in the standing way of these knobs: the
  * next rail captures re-measure the ridge width and the texture ratio, and only this number moves
