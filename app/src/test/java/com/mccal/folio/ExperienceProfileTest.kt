@@ -24,6 +24,17 @@ class ExperienceProfileTest {
         assertEquals(mine.copy(folioPanels = false, swipeDownHome = "NOTIFICATIONS"), after)
     }
 
+    @Test fun `giving up Folio's panels leaves the rail's status standing`() {
+        // The ring answers to its own switch alone: a state that shows it keeps showing it when
+        // the panels go (the Android-style profile is the panels-off bundle), and the geometry
+        // that reserves the rail's lane reads the same switch, so Home does not move either.
+        val mine = LauncherState(verticalStatus = true)
+        val after = mine.withProfile(ExperienceProfile.ANDROID_STYLE)
+        assertEquals(false, after.folioPanels)
+        assertEquals(true, after.verticalStatus)
+        assertEquals(mine.copy(folioPanels = false, swipeDownHome = "NOTIFICATIONS"), after)
+    }
+
     @Test fun `any other mix is Custom, and Custom is never applied`() {
         val mixed = LauncherState(folioPanels = false)
         assertEquals(ExperienceProfile.CUSTOM, mixed.profile())

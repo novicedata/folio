@@ -40,6 +40,8 @@ data class DeviceStatus(
     val silent: Boolean = false,
     /** The ringer's own three states (AudioManager.RINGER_MODE_SILENT / _VIBRATE / _NORMAL): the rail's mode icon reads it. */
     val ringerMode: Int = android.media.AudioManager.RINGER_MODE_NORMAL,
+    /** Low Power Mode is on (PowerManager's power-save mode): the ring's battery colour reads it. */
+    val powerSave: Boolean = false,
 )
 
 /** A network name from [WifiInfo.getSsid] without its quotes, or null for a blank one or the placeholder Android gives when the name is hidden. */
@@ -68,6 +70,7 @@ class DeviceStatusMonitor(private val context: Context) : DefaultLifecycleObserv
     private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
     private val phone = context.getSystemService(TelephonyManager::class.java)
     private val batteryManager = context.getSystemService(BatteryManager::class.java)
+    private val powerManager = context.getSystemService(android.os.PowerManager::class.java)
     private val mutable = MutableStateFlow(DeviceStatus())
     val state = mutable.asStateFlow()
     private var networkRegistered = false
@@ -145,6 +148,7 @@ class DeviceStatusMonitor(private val context: Context) : DefaultLifecycleObserv
         val sticky = context.registerReceiver(receiver, IntentFilter().apply {
             addAction(Intent.ACTION_BATTERY_CHANGED); addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
             addAction(WifiManager.RSSI_CHANGED_ACTION); addAction(android.media.AudioManager.RINGER_MODE_CHANGED_ACTION)
+            addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
         })
         receiverRegistered = true
         if (sticky != null) {
@@ -166,7 +170,8 @@ class DeviceStatusMonitor(private val context: Context) : DefaultLifecycleObserv
         val ringer = runCatching { context.getSystemService(android.media.AudioManager::class.java).ringerMode }
             .getOrDefault(android.media.AudioManager.RINGER_MODE_NORMAL)
         val silent = ringer != android.media.AudioManager.RINGER_MODE_NORMAL
-        mutable.update { it.copy(wifiConnected = connected, wifiLevel = level, wifiName = if (connected) cachedWifiName else null, airplane = airplane, silent = silent, ringerMode = ringer) }
+        val powerSave = runCatching { powerManager?.isPowerSaveMode }.getOrNull() ?: false
+        mutable.update { it.copy(wifiConnected = connected, wifiLevel = level, wifiName = if (connected) cachedWifiName else null, airplane = airplane, silent = silent, ringerMode = ringer, powerSave = powerSave) }
     }
 
     override fun onStop(owner: LifecycleOwner) {

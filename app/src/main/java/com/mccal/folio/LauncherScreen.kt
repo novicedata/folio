@@ -1126,6 +1126,7 @@ fun LauncherScreen(
             val rightInset = homeGeometryResult.rightInset
             val geometry = homeGeometryResult.geometry
             val statusTopShown = homeGeometryResult.statusTopShown
+            val statusXOffsetShown = homeGeometryResult.statusXOffsetShown
             val dockTopShown = homeGeometryResult.dockTopShown
             val dockHeightShown = homeGeometryResult.dockHeightShown
             SideEffect { expandedWorkspace = geometry.expanded }
@@ -1306,24 +1307,6 @@ fun LauncherScreen(
                     widgetSessionSlot = StateSlot({ widgetSession }, { widgetSession = it }),
                     widgetPlacementMessageSlot = StateSlot({ widgetPlacementMessage }, { widgetPlacementMessage = it }))
             }
-            // The status rail is composed before the library (the owner's layer order, struck
-            // 2026-12-06): the library's ground covers the ring as it covers Home's pages, so
-            // the ring stands behind the library and is seen through its blur. The rail still
-            // publishes its own window position as it lays out, so the library's index strip
-            // reads where it stands without this composition passing anything down.
-            if (state.verticalStatus) StatusRail(deviceStatus,
-                Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = statusTopShown.dp)
-                    .width(preset.dockWidth.dp).onSizeChanged {
-                        // The whole rail, mode seat included: the dock goes below all of it.
-                        statusHeight = with(density) { it.height.toDp().value }
-                    },
-                compact = contentHeight < COMPACT_DOCK_MAX_HEIGHT_DP.dp, iconSize = dockIconSize(geometry.iconSize).dp,
-                focus = state.focusModes.firstOrNull { it.id == state.activeFocus },
-                // A tap opens the system's Quick Settings, always: Folio's own panels never
-                // stand in for it here, whatever their setting says (and not while Home is
-                // being edited or an icon is dragged).
-                onOpen = if (homeEdit.active || drag.active) null else ({ launcherActivity.openAndroidShade(ShadePanel.QUICK_SETTINGS) }),
-                openLabel = stringResource(R.string.control_center))
             LibraryOverlay(state = state, model = model, libraryOpen = libraryOpen,
                 homePages = homePages,
                 libraryPulling = libraryPulling,
@@ -1351,6 +1334,28 @@ fun LauncherScreen(
                 homeBackdrop = homeBackdrop, groundBackdrop = groundBackdrop,
                 entryProgressNow = entryProgressNow, liveBlurRadius = libraryLiveBlur, density = density,
                 launcherActivity = launcherActivity)
+            // The status rail is composed after the library (the owner's layer order, restruck
+            // 2026-12-06 in 27.b.8.7.65): on the Duo the ring stands over the open library
+            // exactly as it stands over Home — never covered by its ground, never seen through
+            // its blur — where the order struck earlier the same day let the ground swallow it
+            // whole. The rail still publishes its own window position as it lays out, so the
+            // library's index strip reads where it stands without this composition passing
+            // anything down. Its showing answers to the rail's own switch alone: nothing in
+            // the panels' settings stands between it and the state that asks for it.
+            if (state.verticalStatus) StatusRail(deviceStatus,
+                Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset)
+                    .offset(x = statusXOffsetShown.dp, y = statusTopShown.dp)
+                    .width(preset.dockWidth.dp).onSizeChanged {
+                        // The whole rail, mode seat included: the dock goes below all of it.
+                        statusHeight = with(density) { it.height.toDp().value }
+                    },
+                compact = contentHeight < COMPACT_DOCK_MAX_HEIGHT_DP.dp, iconSize = dockIconSize(geometry.iconSize).dp,
+                focus = state.focusModes.firstOrNull { it.id == state.activeFocus },
+                // A tap opens the system's Quick Settings, always: Folio's own panels never
+                // stand in for it here, whatever their setting says (and not while Home is
+                // being edited or an icon is dragged).
+                onOpen = if (homeEdit.active || drag.active) null else ({ launcherActivity.openAndroidShade(ShadePanel.QUICK_SETTINGS) }),
+                openLabel = stringResource(R.string.control_center))
         DragGhostOverlay(drag = drag, appsById = appsById, state = state, widgets = widgets, swappedApps = swappedApps,
             launcherActivity = launcherActivity, pager = pager, homePages = homePages, edge = edge, blockedDock = blockedDock,
             target = target, expandedWorkspace = expandedWorkspace, caseFitInset = caseFitInset)

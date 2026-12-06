@@ -138,6 +138,9 @@ internal class HomeGeometryResult(
     val rightInset: Float,
     val geometry: HomeGeometry,
     val statusTopShown: Float,
+    /** The rail column's sideways shift off its struck lane, so the ring's centre lands on the Duo's
+     *  measured centre (27.b.8.7.65); 0 wherever the coordinate table does not hold. */
+    val statusXOffsetShown: Float,
     val dockTopShown: Float,
     val dockHeightShown: Float
 )
@@ -222,6 +225,20 @@ val hingeTop = tableHinge?.let { with(density) { (it.startPx - homeBoxTop).toDp(
 val hingeBottom = tableHinge?.let { with(density) { (it.endPx - homeBoxTop).toDp().value } }
 val statusTopShown = if (hingeTop != null && geometry.statusTop + statusHeight > hingeTop - 8f)
     maxOf(16f, hingeTop - 8f - statusHeight) else geometry.statusTop
+// The ring's sideways place, struck the same way as its top: on a measured window the column
+// shifts off its lane (the 12 dp edge and the preset's width, where it has always stood) by the
+// difference between that lane's centre and the Duo's measured centre for the ring, read in the
+// box's own coordinates — the whole window's centre carried into the box by its bars, as the
+// vertical balance already reads them. Off a measured window, or with the status off, no shift.
+val statusRailCoords = if (duoSpacing && fillRows)
+    duoGridCoordinates(maxWidth.value + leftInset + rightInset, maxHeight.value + topInset + bottomInset) else null
+val statusXOffsetShown = if (statusRailCoords != null && state.verticalStatus) {
+    val targetCentre = (maxWidth.value - leftInset + rightInset) / 2f +
+        if (state.leftHanded) -statusRailCoords.statusDx else statusRailCoords.statusDx
+    val laneCentre = if (state.leftHanded) 12f + caseFitInset.value + preset.dockWidth / 2f
+        else maxWidth.value - 12f - caseFitInset.value - preset.dockWidth / 2f
+    targetCentre - laneCentre
+} else 0f
 val dockTopShown = if (hingeBottom != null && !geometry.horizontalDock && geometry.dockTop < hingeBottom + 8f)
     hingeBottom + 8f else geometry.dockTop
 val dockHeightShown = if (dockTopShown != geometry.dockTop)
@@ -243,5 +260,6 @@ LaunchedEffect(geometry.gridWidth, geometry.widgetHeight, geometry.rowHeight) { 
         boxHeightDp = boxHeightDp, preset = preset, density = density, inLibrary = inLibrary,
         shownDock = shownDock, caseFitInset = caseFitInset, windowHeightDp = windowHeightDp,
         leftInset = leftInset, rightInset = rightInset, geometry = geometry,
-        statusTopShown = statusTopShown, dockTopShown = dockTopShown, dockHeightShown = dockHeightShown)
+        statusTopShown = statusTopShown, statusXOffsetShown = statusXOffsetShown,
+        dockTopShown = dockTopShown, dockHeightShown = dockHeightShown)
 }
