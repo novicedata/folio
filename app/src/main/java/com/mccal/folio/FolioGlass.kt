@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 
 /**
  * One glass language for every Folio overlay (Control Center, Notification Center, Spotlight,
@@ -38,8 +37,9 @@ internal object FolioGlass {
 /**
  * What sits behind an open folder (Home's folder panel and the App Library's category folder). The folder's title is drawn on
  * Home itself, above the card, so the dim has to be strong enough that Home's own text behind never competes with it, and the
- * card has to be nearly opaque so icons and names do not read through it. Home is blurred behind by the same mechanism the app
- * menu uses (a [LauncherSheets] entry); Reduce Transparency, and a missing window blur, get the stronger dim and a solid card.
+ * card has to be nearly opaque so icons and names do not read through it. Home is blurred behind by the shared overlay blur,
+ * the one the app menu and Spotlight stand on, with the folder counting toward it (27.b.8.7.73); Reduce Transparency, and a
+ * missing window blur, get the stronger dim and a solid card.
  */
 internal object FolderBackdrop {
     /** Dim behind an open folder. */
@@ -49,11 +49,16 @@ internal object FolderBackdrop {
     /** Opacity of the folder's glass card. */
     const val CARD = .92f
 
-    /** Home's blur is fully in once the folder has opened this far, so it leads the card instead of arriving after it. */
+    /** The folder's field is fully in once the folder has opened this far, so it leads the card instead of arriving after it. */
     const val BLUR_FULL_AT = .6f
 
     fun scrimAlpha(solid: Boolean): Float = if (solid) SCRIM_SOLID else SCRIM
-    /** How much of Home's blurred picture shows for a folder that is [open] (0 to 1) of the way open; none without blur. */
+    /**
+     * The struck curve from a folder's openness to the level its field used to be read at: fully in by [BLUR_FULL_AT],
+     * none without blur. Until 27.b.8.7.73 the folders registered this as their level and Home's window crossfaded a
+     * blurred copy of itself by it; the field's halves are split now — the shared blur is switched by the standing and
+     * the dim is faded by the raw progress — and the curve stands as the record of the struck lead, under its tests.
+     */
     fun blurLevel(open: Float, solid: Boolean): Float = if (solid) 0f else (open / BLUR_FULL_AT).coerceIn(0f, 1f)
     fun cardAlpha(solid: Boolean): Float = if (solid) 1f else CARD
     fun scrim(solid: Boolean): Color = Color.Black.copy(alpha = scrimAlpha(solid))
@@ -92,42 +97,32 @@ internal class OpenWindows {
 }
 
 /**
- * How much of Home's blurred picture an open folder wants (0 to 1), per activity. The folder hands over a function that reads its own
- * open progress, and Home reads it while it draws, so the blur moves in the same frame as the folder's dim and card instead of one
- * frame after a state change and a spring of its own (see [FolderBackdrop.blurLevel]).
+ * How far an open folder's field stands (0 to 1), per activity: the folder hands over a function that reads its own open
+ * progress — the panel's entrance, eased by the carry fade and the exit where a folder has them — and Home's window draws
+ * the folder's field at it, the dim faded by this level in the frame it is read, so the field moves with the folder's card
+ * instead of a frame after a state change and a spring of its own. The field stands in Home's window, not the folder's
+ * (27.b.8.7.73): the folder's own window is kept out of the strips the system keeps for itself, however it is flagged,
+ * while Home's window reaches them. The blur half of the field is the shared overlay blur, switched by the folder's
+ * standing through this same level (see MainActivity); until this build the blur was a second copy of Home recorded and
+ * blurred on every draw the folder's opening moved, and the dim stood in the folder's window.
  */
 internal object FolderBlur {
     private val sources = androidx.compose.runtime.mutableStateMapOf<Any, () -> Float>()
     fun level(owner: Any?): Float = owner?.let { sources[it] }?.invoke()?.coerceIn(0f, 1f) ?: 0f
+    /** A folder is standing over this activity's Home: read in composition, so Home mounts the folder's field with it. */
+    fun isOpen(owner: Any?): Boolean = owner != null && sources.containsKey(owner)
     internal fun register(owner: Any, source: () -> Float): () -> Unit {
         sources[owner] = source
         return { if (sources[owner] === source) sources.remove(owner) }
     }
 }
 
-/** Gives the activity showing this composition [level] as the blur an open folder wants, for as long as the caller is on screen. */
+/** Gives the activity showing this composition [level] as an open folder's field progress, for as long as the caller is on screen. */
 @androidx.compose.runtime.Composable
 internal fun RegisterFolderBlur(level: () -> Float) {
     val owner = androidx.compose.ui.platform.LocalContext.current.asActivity() ?: return
     val latest = androidx.compose.runtime.rememberUpdatedState(level)
     androidx.compose.runtime.DisposableEffect(owner) { onDispose(FolderBlur.register(owner) { latest.value() }) }
-}
-
-/**
- * Draws Home's blurred picture over its sharp one by [level]: [blurred] holds a second copy of [home] with the blur on it, shown at
- * that opacity, so the blur fades in with the folder instead of switching on. The sharp picture is skipped once the blur is complete.
- */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFolderBlur(
-    home: androidx.compose.ui.graphics.layer.GraphicsLayer, blurred: androidx.compose.ui.graphics.layer.GraphicsLayer,
-    effect: androidx.compose.ui.graphics.RenderEffect, level: Float,
-) {
-    if (level < 1f) drawLayer(home)
-    if (level > 0f) {
-        blurred.renderEffect = effect
-        blurred.alpha = level
-        blurred.record(size = home.size) { drawLayer(home) }
-        drawLayer(blurred)
-    }
 }
 
 /** Open while any launcher sheet is up, so Home blurs behind it like the other overlays. */

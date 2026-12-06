@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.activity.viewModels
@@ -223,7 +224,16 @@ class MainActivity : ComponentActivity() {
                     else show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
                 }
             }
-            val overlayOpen = topPanel.value != null || spotlightVisible.value || LauncherSheets.isOpen(this@MainActivity)
+            // An open folder's field stands in this window (27.b.8.7.73): the level is the folder's own progress,
+            // watched as it moves — the entrance, the carry fade, the exit — so the shared overlay machinery below
+            // is driven by the folder's standing, and lifts while an app is carried out over a sharp Home.
+            val folderLevel by androidx.compose.runtime.produceState(0f) {
+                androidx.compose.runtime.snapshotFlow { FolderBlur.level(this@MainActivity) }.collect { value = it }
+            }
+            val folderField by androidx.compose.runtime.remember {
+                androidx.compose.runtime.derivedStateOf { folderLevel > 0f }
+            }
+            val overlayOpen = topPanel.value != null || spotlightVisible.value || LauncherSheets.isOpen(this@MainActivity) || folderField
             MotionSpeed.current = state.motionSpeed
             // The trail for bug reports: what was open, and a heartbeat while Home is showing.
             val overlayName = listOfNotNull(topPanel.value?.name, getString(R.string.spotlight).takeIf { spotlightVisible.value },
@@ -256,7 +266,6 @@ class MainActivity : ComponentActivity() {
             // the sheets keep the live blur. If the picture cannot be made, the live blur is used for that panel.
             val homeLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
             val smallLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-            val folderBlurLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
             val pictureDensity = androidx.compose.ui.platform.LocalDensity.current
             val pictureDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
             var panelSession by androidx.compose.runtime.remember { mutableStateOf(false) }
@@ -403,9 +412,11 @@ class MainActivity : ComponentActivity() {
                     // Home is recorded into a layer of its own so a panel can take its picture; the effect above sits outside it.
                     .then(if (backdropBlurPx >= 2f) androidx.compose.ui.Modifier.drawWithContent {
                         homeLayer.record { this@drawWithContent.drawContent() }
-                        // An open folder fades Home's blurred copy in over the sharp one with its own opening (FolderBlur), instead of waiting for the overlay spring.
-                        val folderBlur = if (LauncherPages.isOpen(this@MainActivity) || SettingsPeek.value != null) 0f else FolderBlur.level(this@MainActivity)
-                        if (folderBlur > 0f) drawFolderBlur(homeLayer, folderBlurLayer, backdropBlur, folderBlur) else drawLayer(homeLayer)
+                        // An open folder's blur is the shared overlay blur on the layer outside (27.b.8.7.73): until this
+                        // build a second copy of Home was recorded and blurred here on every draw the folder's opening
+                        // moved, at its own level — the recording never cached, and the folder's window above cost a
+                        // second surface besides. The picture is drawn plain now; the effect above does the work.
+                        drawLayer(homeLayer)
                     } else androidx.compose.ui.Modifier)) {
                 LauncherScreen(state, model, widgets, homeRequests.intValue, homeFromFront = homeFromFront.value,
                     onLaunch = { launchApp(it) }, onMakeDefault = ::makeDefault, onAppInfo = ::appInfo,
@@ -420,6 +431,18 @@ class MainActivity : ComponentActivity() {
                     onAppearanceClear = { cancelAppearanceLocation(); appearance.clearLocation(systemDark()) },
                     onShadeSetup = ::showShadeSetup, onShowWhatsNew = { whatsNewRequested.value = true })
                 }
+                // An open folder's dim stands here, in Home's window, not in the folder's own (27.b.8.7.73): the folder's
+                // Dialog window is kept out of the strips the system keeps for itself — the camera's at the top of the
+                // cover screen, the swipe bar's at the foot of every screen — however it is flagged (.72 gave it the
+                // flags and the swipe bar's strip still stood raw; no capture even holds that strip), while this
+                // window's layers reach them, as Spotlight's field proves every time it opens. The dim is faded by the
+                // folder's own level, read as it draws, so it arrives and leaves with the panel standing in the window
+                // above, and it takes no touches: the folder's window keeps the finger, above all while an app is
+                // carried out onto Home, whose drag runs on the shared state the folder feeds it.
+                if (FolderBlur.isOpen(this@MainActivity)) androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxSize()
+                        .graphicsLayer { alpha = FolderBlur.level(this@MainActivity) }
+                        .background(FolderBackdrop.scrim(solidGlass)))
                 // Home stays portrait on the cover screen (FoldAvoidance.kt).
                 CoverPortraitLock(false)
                 // Simple Mode: nothing appears by itself over Simple Home. Held, not marked seen, so each still shows after.

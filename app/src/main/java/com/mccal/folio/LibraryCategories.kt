@@ -422,7 +422,6 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
     val dismiss = { exit.close { latestDismiss() } }
     androidx.compose.ui.window.Dialog(onDismissRequest = dismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val solidGlass = LocalSolidGlass.current
         val appear = rememberEntrance(FolioMotion.pick(old = .82f to 600f, new = FolioMotion.Menu), scenario = PerfScenario.MENU)
         val fade = rememberReducedFade()
         // FolioDialogWindow(dim = 0f, blurRadiusDp = 24) used to blur behind this window, which does nothing where Android has window blur off
@@ -438,11 +437,12 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
         val carryHandled = remember { booleanArrayOf(false) }
         val carryFade by androidx.compose.animation.core.animateFloatAsState(if (carrying) 0f else 1f,
             FolioMotion.spring(FolioMotion.Quick), label = "category carry fade")
-        RegisterFolderBlur { FolderBackdrop.blurLevel(appear.value * fade.value * carryFade * (1f - exit.progress.value), solidGlass) }
+        RegisterFolderBlur { appear.value * fade.value * carryFade * (1f - exit.progress.value) }
         val view = androidx.compose.ui.platform.LocalView.current
-        // The same two calls FolderPanel's window takes (27.b.8.7.72): this folder's scrim stands in
-        // a Dialog window too, and without them the window is kept out of the camera's strip and the
-        // swipe bar's strip, so the dimmed field stops short of the screen's edges there as well.
+        // The same two calls FolderPanel's window takes (27.b.8.7.72): this folder stands in a Dialog
+        // window too, and without them the window is kept out of the camera's strip and the swipe
+        // bar's strip. The dim itself stands in Home's window since 27.b.8.7.73 — these calls alone
+        // left the swipe bar's strip raw — and the flags stay for the window's own ground.
         // FolioDialogWindow above is shared with the other sheets and keeps its own setup; the
         // reach is this folder's alone, so it is asked for here.
         androidx.compose.runtime.LaunchedEffect(view) {
@@ -518,7 +518,9 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
             val shift = carryDrag?.landing?.rootInWindow ?: androidx.compose.ui.geometry.Offset.Zero
             androidx.compose.ui.geometry.Rect(toHome(cell.topLeft) + shift, cell.size).toAndroidBounds()
         }
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value * fade.value * carryFade * (1f - exit.progress.value) }.background(FolderBackdrop.scrim(solidGlass)).clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = dismiss)
+        // No dim is drawn here any more (27.b.8.7.73): the dim stands in Home's window, which reaches the strips this
+        // window is kept out of; this box keeps the tap that dismisses and the ground the panel centres on.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value * fade.value * carryFade * (1f - exit.progress.value) }.clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = dismiss)
             .testTag("category-folder-scrim"))
         FoldAvoidingBox(Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing).padding(FolioSpace.XXL.dp)) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

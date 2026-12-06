@@ -112,9 +112,10 @@ internal fun FolderPanel(
     LaunchedEffect(folder.id) { snapshotFlow { appear.value }.collect { FolderOpening.progress = it } }
     val folderLook = LocalFolderLook.current
     val solidGlass = LocalSolidGlass.current
-    // Home's blur follows the folder's own opening, in the frame it draws (FolderBlur), so it arrives with the dim and the card rather than
-    // after them, and it fades out with the folder or while an app is carried out onto Home. Reduce Transparency has no blur: the stronger dim and a solid card do the work.
-    RegisterFolderBlur { FolderBackdrop.blurLevel(appear.value * carryFade, solidGlass) }
+    // Home's field follows the folder's own opening (FolderBlur): Home's window draws the dim at this level and switches
+    // its shared blur by it, so the field arrives with the card rather than after it, and it fades out with the folder or
+    // while an app is carried out onto Home. Reduce Transparency has no blur: the stronger dim and a solid card do the work.
+    RegisterFolderBlur { appear.value * carryFade }
     // Mirrors Configuration.fitsRegularHomeLayout() (SizeClass.kt): the same signal every other screen already
     // uses to tell the cover screen apart from the unfolded inner screen, so a resized folder stays hinge-safe -
     // never past the inner screen's own ceiling, and never past the cover screen's narrower one.
@@ -147,11 +148,12 @@ internal fun FolderPanel(
                 w.setDimAmount(0f)
                 // The window itself has to reach the ground the system keeps for itself — the camera's
                 // strip at the top of the cover screen, the swipe bar's strip at the foot of every
-                // screen — or the scrim, however full it stands inside the window, has no window to
-                // stand in there, and the folder's dimmed field stops short of those edges with the
-                // wallpaper standing raw beyond it (27.b.8.7.72, the owner's captures in all three
-                // postures). The windows Folio adds itself take these same two calls to paint there
-                // (EverywhereOverlay, PullStrip, FoldBridgeActivity); a Dialog's window never had them.
+                // screen — or its ground has no window to stand in there (27.b.8.7.72, the owner's
+                // captures in all three postures). The windows Folio adds itself take these same two
+                // calls to paint there (EverywhereOverlay, PullStrip, FoldBridgeActivity); a Dialog's
+                // window never had them. The dim itself stands in Home's window since 27.b.8.7.73 —
+                // these calls alone left the swipe bar's strip raw — and the flags stay for the
+                // window's own ground and the measures struck in it.
                 w.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
                 w.attributes = w.attributes.apply {
                     layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -162,7 +164,9 @@ internal fun FolderPanel(
                 }
             }
         }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) * carryFade }.background(FolderBackdrop.scrim(solidGlass))
+    // No dim is drawn here any more (27.b.8.7.73): the dim stands in Home's window, which reaches the strips this
+    // window is kept out of; this box keeps the taps that close the folder and the ground the panel centres on.
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) * carryFade }
         .clickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
@@ -171,11 +175,11 @@ internal fun FolderPanel(
         )
         .testTag("folder-panel"),
         contentAlignment = Alignment.Center) {
-        // The scrim above stays full-bleed under the island/camera; only the centered content needs to clear it -
+        // The ground above stays full-bleed under the island/camera; only the centered content needs to clear it -
         // same split TopPanels.kt uses. Without this, a short folder centers high enough to land under the island.
-        // imePadding lives here too, not on the scrim above: it was shrinking the scrim's own painted bounds on
+        // imePadding lives here too, not on the ground above: it was shrinking the ground's own painted bounds on
         // some OEM builds (Samsung's inset reporting folds the status bar into the ime-adjacent region while a
-        // text field exists in the tree, even unfocused), leaving a lighter, un-scrimmed strip at the very top.
+        // text field exists in the tree, even unfocused), leaving a lighter strip at the very top.
         BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.folioSafeTop).navigationBarsPadding().imePadding(), contentAlignment = Alignment.Center) {
         var headerHeightPx by remember { mutableFloatStateOf(0f) }
         val marginDp = FolioSpace.XL.dp
