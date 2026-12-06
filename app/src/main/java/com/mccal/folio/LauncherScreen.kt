@@ -1007,20 +1007,6 @@ fun LauncherScreen(
         if (FolioMotion.v2 && !dockReduceMotion && FolderOpening.id != null) {
             val s = FolderOpening.homeScale(FolderOpening.progress); scaleX = s; scaleY = s
         }
-        // The launch growth and the return settle (27.b.8.7.70) ride the same layer: as an app
-        // opens, Home steps back to the recipe's .85 under the icon's growing copy, and on the
-        // way back from an app Folio itself launched it lands a shade small and a shade faded,
-        // settling to full size and strength. The record is AppLaunchMotion's, struck at
-        // MainActivity's launch gate; nothing but a launch of Folio's own ever moves either.
-        if (FolioMotion.v2 && !dockReduceMotion) {
-            val growth = AppLaunchMotion.progress.value
-            if (growth > 0f) { val s = AppLaunchMotion.homeScale(growth); scaleX *= s; scaleY *= s }
-            val settle = AppLaunchMotion.settle.value
-            if (settle < 1f) {
-                val s = AppLaunchMotion.returnScale(settle); scaleX *= s; scaleY *= s
-                alpha = AppLaunchMotion.returnAlpha(settle)
-            }
-        }
     }.onSizeChanged { LiveDiscover.fullSize = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }.testTag("launcher-root").onGloballyPositioned { drag.landing.rootInWindow = it.boundsInWindow().topLeft }.homeDragInput(drag,
         enabled = sheet.isEmpty() && overlays.menu == null && !resize.active && pager.currentPage >= 0,
         page = pager.currentPage,

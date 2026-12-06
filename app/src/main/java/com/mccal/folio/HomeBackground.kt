@@ -46,18 +46,7 @@ internal fun HomeBackground(
     // the worst case is a plain surface, never a smear. Only the original drifts, and the system is what
     // moves it (DYN-11: Reduce Motion leaves it still); the copy is a picture with no spare width to slide,
     // so it stays where it is.
-    val reduceMotion = LocalReduceMotion.current
-    val backgroundMoves = !reduceMotion
-    // The launch growth (27.b.8.7.70): while an app opens, Folio's own copy of the wallpaper
-    // grows toward the window as Home steps back — the recipe's 1.3 against Home's .85. The
-    // growth is struck on the copy itself, inside the recorded layer, so what the rail, the
-    // dock and the library refract is the same grown ground the eye sees. The system's own
-    // wallpaper showing through the window is not Folio's to grow, and under Reduce Motion,
-    // or with the motion pass off, nothing here moves.
-    val copyGrowth = if (FolioMotion.v2 && !reduceMotion) Modifier.graphicsLayer {
-        val p = AppLaunchMotion.progress.value
-        if (p > 0f) { val s = AppLaunchMotion.copyScale(p); scaleX = s; scaleY = s }
-    } else Modifier
+    val backgroundMoves = !LocalReduceMotion.current
     // Floating-rail patch, step 5: the live backdrop the Side Bar's glass samples. The wallpaper and the
     // pager are recorded into separate layers and combined; the rail and the dock are never recorded, so
     // the glass cannot feed back on itself (MainActivity's homeLayer records the whole screen, rail
@@ -82,8 +71,8 @@ internal fun HomeBackground(
         if (liveBlurRadius != null) Box(Modifier.graphicsLayer {
             val radius = liveBlurRadius()
             renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Clamp) else null
-        }) { Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper().then(copyGrowth)) } }
-        else Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper().then(copyGrowth)) }
+        }) { Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) } }
+        else Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
     }
     else {
         if (backgroundMoves) SystemWallpaperParallax(nativePager)

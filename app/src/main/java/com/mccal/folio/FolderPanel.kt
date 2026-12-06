@@ -87,13 +87,12 @@ internal fun FolderPanel(
     val carryHandled = remember(folder.id) { booleanArrayOf(false) }
     val carryFade by androidx.compose.animation.core.animateFloatAsState(if (carrying) 0f else 1f,
         FolioMotion.spring(FolioMotion.Quick), label = "folder carry fade")
-    // The 0.6.9 motion pass (MO5, the Lab's "Grow from the icon"): the apps settle in one after another and leave together.
+    // The 0.6.9 motion pass (MO5, the Lab's "Grow from the icon"): the apps arrive together with the
+    // panel and leave with it — the one-after-another settle the pass first struck is gone (27.b.8.7.71).
     val pass = FolioMotion.v2
     val still = pass && LocalReduceMotion.current
-    val entrance = remember(folder.id) { mutableStateMapOf<String, androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>>() }
     val close: () -> Unit = {
         if (!closing) { closing = true; scope.launch {
-            if (pass) entrance.values.forEach { launch { it.animateTo(0f, FolioMotion.spring(FolioMotion.Firm)) } }
             appear.animateTo(0f, FolioMotion.spring(FolioMotion.Firm)); onDismiss()
         } }
     }
@@ -105,19 +104,12 @@ internal fun FolderPanel(
         onDispose { if (drag.activeSourceScope == folder.id) drag.activeSourceScope = null }
     }
     LaunchedEffect(folder.id) { appear.animateTo(1f, FolioMotion.spring(FolioMotion.Appear)) }
-    // Home reads how far this folder has opened: its tile hands over to the panel, and Home steps back (FolderOpening).
+    // Home reads how far this folder has opened: its tile hands over to the panel (FolderOpening).
     DisposableEffect(folder.id) {
         FolderOpening.id = folder.id
         onDispose { if (FolderOpening.id == folder.id) { FolderOpening.id = null; FolderOpening.progress = 0f } }
     }
     LaunchedEffect(folder.id) { snapshotFlow { appear.value }.collect { FolderOpening.progress = it } }
-    LaunchedEffect(folder.id, pass) {
-        if (!pass) return@LaunchedEffect
-        folder.appIds.forEachIndexed { i, id ->
-            val a = entrance.getOrPut(id) { androidx.compose.animation.core.Animatable(if (still) 1f else 0f) }
-            if (!still) launch { kotlinx.coroutines.delay(FolderOpening.FIRST_APP_MS + i * FolderOpening.STAGGER_MS); a.animateTo(1f, FolioMotion.spring(FolioMotion.Quick)) }
-        }
-    }
     val folderLook = LocalFolderLook.current
     val solidGlass = LocalSolidGlass.current
     // Home's blur follows the folder's own opening, in the frame it draws (FolderBlur), so it arrives with the dim and the card rather than
@@ -382,10 +374,9 @@ internal fun FolderPanel(
                         apps[appId]?.let { app ->
                           Box(Modifier.graphicsLayer {
                               if (!pass) return@graphicsLayer
-                              // Each app settles in after the panel, a moment after the one before (scale only without Reduce Motion).
-                              val q = if (still) FolderOpening.contentAlpha(appear.value) else entrance[appId]?.value ?: 1f
-                              alpha = q.coerceIn(0f, 1f)
-                              if (!still) { val s = .8f + .2f * q; scaleX = s; scaleY = s }
+                              // Every app arrives together, on the panel's own content measure — the
+                              // title's measure, and the one Reduce Motion always took (27.b.8.7.71).
+                              alpha = FolderOpening.contentAlpha(appear.value).coerceIn(0f, 1f)
                           }) {
                             val isDragging = appId == draggingAppId
                             FolderChild(app, folder.id, drag, page, homeDestinations, dockVacancies,
@@ -603,16 +594,14 @@ private val FolderSwatches = listOf(0xFFFF6B63, 0xFFFFA94D, 0xFFFFD84D, 0xFF63D9
 
 /**
  * Which folder is open and how far its panel has grown, 0 to 1, for the 0.6.9 motion pass (MO5): Home's tile for that folder
- * fades out as the panel fades in over the first [HANDOVER] of the growth, and Home steps back by [STEP_BACK]. The apps inside
- * start [FIRST_APP_MS] after the panel and [STAGGER_MS] apart. Starting values from the Lab, to tune on the phone.
+ * fades out as the panel fades in over the first [HANDOVER] of the growth. The apps inside arrive together, on the panel's
+ * own content measure — the staggered settle the pass first struck is gone (27.b.8.7.71). Starting values from the Lab,
+ * to tune on the phone.
  */
 internal object FolderOpening {
     var id by mutableStateOf<String?>(null)
     var progress by mutableFloatStateOf(0f)
     const val HANDOVER = .2f
-    const val STEP_BACK = .06f
-    const val FIRST_APP_MS = 80L
-    const val STAGGER_MS = 30L
 
     /** How visible the folder's tile on Home is while [folderId] opens: it hands over to the panel. */
     fun tileAlpha(folderId: String, openId: String?, progress: Float) =
@@ -621,8 +610,14 @@ internal object FolderOpening {
     /** The panel's title and contents come in after the panel itself has mostly grown. */
     fun contentAlpha(progress: Float) = ((progress - .35f) / .5f).coerceIn(0f, 1f)
 
-    /** How far Home has stepped back, as a scale, while a folder is open. */
-    fun homeScale(progress: Float) = 1f - STEP_BACK * progress.coerceIn(0f, 1f)
+    /**
+     * Home's scale while a folder is open: it stands still (27.b.8.7.71). The step back it used to take — six
+     * percent — shrank Home's recorded picture with it, and that picture is the one the folder's blur is struck
+     * from (FolderBlur), so a rim stood at every edge of the screen that neither the blur nor Folio's own
+     * wallpaper reached, its boundary plain against the dimmed, blurred field inside it. The Duo's folder
+     * backdrop runs blurred and dimmed to the very edge of the screen; with Home standing still, Folio's does too.
+     */
+    fun homeScale(progress: Float) = 1f
 }
 
 /**

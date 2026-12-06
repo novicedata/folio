@@ -22,9 +22,9 @@ class FolderOpeningTest {
         assertEquals(1f, FolderOpening.contentAlpha(.9f), 0f)
     }
 
-    @Test fun `Home steps back to 94 percent and no further, even when the spring overshoots`() {
+    @Test fun `Home stands still behind an open folder, however far the spring runs`() {
         assertEquals(1f, FolderOpening.homeScale(0f), 0f)
-        assertEquals(.94f, FolderOpening.homeScale(1f), .0001f)
-        assertEquals(.94f, FolderOpening.homeScale(1.05f), .0001f)
+        assertEquals(1f, FolderOpening.homeScale(1f), 0f)
+        assertEquals(1f, FolderOpening.homeScale(1.05f), 0f)
     }
 }
