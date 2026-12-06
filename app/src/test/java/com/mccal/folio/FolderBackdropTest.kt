@@ -38,7 +38,10 @@ class FolderBackdropTest {
     @Test fun scrimIsBlack() {
         val c = FolderBackdrop.scrim(solid = false)
         assertEquals(0f, c.red, 0f); assertEquals(0f, c.green, 0f); assertEquals(0f, c.blue, 0f)
-        assertEquals(FolderBackdrop.SCRIM, c.alpha, 1e-3f)
+        // A packed colour reads its alpha back in whole 255ths, so the struck tenth stands a
+        // half-step off on read-back (26/255, some .002 out) — the old .55 fell inside 1e-3 by
+        // luck (140/255), the tenth does not, so the read-back is allowed its one step.
+        assertEquals(FolderBackdrop.SCRIM, c.alpha, 1f / 255f)
     }
 
     @Test fun blurIsOutBeforeTheCardIsFullyOpen() {
