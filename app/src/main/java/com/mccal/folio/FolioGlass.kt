@@ -70,10 +70,14 @@ internal object FolderBackdrop {
      * strike stood the two about the flat measure between them; the .84 strike lowers the whole
      * fall — .22 to .12, some .17 between them — at the owner's word that the Duo's panel stands
      * more transparent than Folio's, the head still brighter than the foot as the Duo's stands.
+     * The fall itself goes in 27.b.8.7.92, at the same word that took the foot's light in
+     * 27.b.8.7.89 — the head's every value stands at the foot whole — so the foot's stop reads
+     * the head's .22 and the frost stands flat end to end; the two stops stay two, so the
+     * gradient's shape stands for the next strike to read.
      */
     const val CARD_TOP = .22f
-    /** The foot's share of the plain card's gradient frost, against the head's [CARD_TOP]. */
-    const val CARD_BOTTOM = .12f
+    /** The foot's share of the plain card's gradient frost: the head's own [CARD_TOP] since 27.b.8.7.92. */
+    const val CARD_BOTTOM = .22f
     /**
      * The white sheen laid over the card's frost (27.b.8.7.79): the Duo's panel reads a shade brighter at its head
      * than at its foot — .29 of white against .25 on the same capture the frost was struck from — so a breath of

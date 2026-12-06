@@ -45,19 +45,21 @@ class FolderBackdropTest {
         assertEquals(1f, FolderBackdrop.sheetCard(solid = true).alpha, 0f)
     }
 
-    @Test fun plainCardFrostFallsAsAGradient() {
+    @Test fun plainCardFrostStandsFlatAtTheHeadsShare() {
         // 27.b.8.7.83, the owner's word against the Duo: a flat .27 read duller than the Duo's
-        // panel, whose head stands brighter than its foot, so the plain fill falls as a gradient,
-        // brighter at its head. The whole fall stands lower since 27.b.8.7.84, at the owner's
-        // word that the Duo's panel stands more transparent: .22 at the head to .12 at the foot
-        // (some .17 between them, under the flat .27 now). The picture path the .83 build laid
-        // beside the gradient — a lighter veil over the panel's own picture — is gone with the
-        // picture in 27.b.8.7.86, and the gradient is the only glass fill again.
+        // panel, whose head stands brighter than its foot, so the plain fill fell as a gradient,
+        // brighter at its head. The whole fall stood lower since 27.b.8.7.84, at the owner's
+        // word that the Duo's panel stands more transparent: .22 at the head to .12 at the foot.
+        // The picture path the .83 build laid beside the gradient — a lighter veil over the
+        // panel's own picture — is gone with the picture in 27.b.8.7.86, and the gradient is
+        // the only glass fill again. The fall itself goes in 27.b.8.7.92, at the word that took
+        // the foot's light in 27.b.8.7.89 — the head's every value at the foot whole — so the
+        // foot's stop reads the head's .22 and the frost stands flat end to end.
         assertEquals(.22f, FolderBackdrop.CARD_TOP, 0f)
-        assertEquals(.12f, FolderBackdrop.CARD_BOTTOM, 0f)
+        assertEquals(.22f, FolderBackdrop.CARD_BOTTOM, 0f)
         assertTrue(FolderBackdrop.CARD > FolderBackdrop.CARD_TOP)
-        assertTrue(FolderBackdrop.CARD_TOP > FolderBackdrop.CARD_BOTTOM)
-        assertEquals(.17f, (FolderBackdrop.CARD_TOP + FolderBackdrop.CARD_BOTTOM) / 2f, 1f / 255f)
+        assertEquals(FolderBackdrop.CARD_TOP, FolderBackdrop.CARD_BOTTOM, 0f)
+        assertEquals(.22f, (FolderBackdrop.CARD_TOP + FolderBackdrop.CARD_BOTTOM) / 2f, 1f / 255f)
     }
 
     @Test fun panelTrimAndSheenStandAtTheirStruckMeasures() {
