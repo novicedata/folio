@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Where a badge sits on an icon, and how an app inside an open folder keeps its badge clear of the "..." button (#362). */
+/** Where a badge sits on an icon, and how an app inside an open folder keeps its badge inside its own cell (#362). */
 class BadgePlacementTest {
     // The folder's icons are Home's icons (27.b.8.7.46): the inner screen's Duo measure stands
     // for them here, where the test used to keep a 62 dp size of the folder's own.
@@ -36,20 +36,31 @@ class BadgePlacementTest {
         assertEquals(.32f * dot, p.offsetX(58f, dot), 1e-4f)
     }
 
-    @Test fun folderLimitIsTheButtonsLeftEdge() {
-        // An 84 dp cell (the grid's narrowest adaptive cell): the icon starts at 11.75, the button at 48, so 36.25 from the icon.
-        assertEquals(36.25f, FolderBadge.endLimit(84f, icon), 1e-4f)
-        // Wider cells leave more room: 120 dp puts the button at 84 and the icon at 29.75.
-        assertEquals(54.25f, FolderBadge.endLimit(120f, icon), 1e-4f)
+    @Test fun folderLimitIsTheCellsOwnEdge() {
+        // An 84 dp cell: the icon starts at 11.75 and its right edge stands at 72.25 — the icon's
+        // own edge plus the room before the cell's edge, the farthest a top-right badge may reach,
+        // measured from the icon's left. The "..." button's reserve stood here until the button
+        // went (27.b.8.7.78) and the badge took the corner (27.b.8.7.80).
+        assertEquals(72.25f, FolderBadge.endLimit(84f, icon), 1e-4f)
+        // Wider cells leave more room: 120 dp puts the icon's right edge at 90.25.
+        assertEquals(90.25f, FolderBadge.endLimit(120f, icon), 1e-4f)
     }
 
-    @Test fun aTopRightFolderBadgeNeverReachesTheButton() {
+    @Test fun folderBadgeStandsAtTheTopEnd() {
+        // The owner's word (27.b.8.7.80): a folder app's badge stands at the top right, where
+        // Home's own tiles stand theirs — it stood at the top left while the "..." button
+        // owned the top end, and the button is gone (27.b.8.7.78).
+        assertEquals(BadgeCorner.TOP_END, FolderBadge.CORNER)
+        assertEquals(BadgeCorner.TOP_END, FolderBadge.placement(96f, icon).corner)
+    }
+
+    @Test fun aTopRightFolderBadgeNeverPassesTheCellsEdge() {
         for (cell in listOf(76f, 84f, 96f, 120f, 160f)) {
-            val p = BadgePlacement(BadgeCorner.TOP_END, FolderBadge.endLimit(cell, icon))
+            val p = FolderBadge.placement(cell, icon)
             for (h in listOf(dot, count, count * 1.3f)) {
                 val iconLeft = (cell - icon) / 2f
                 val badgeRight = iconLeft + icon + p.offsetX(icon, h)
-                assertTrue("cell $cell, badge $h", badgeRight <= cell - FolderBadge.BUTTON + 1e-3f)
+                assertTrue("cell $cell, badge $h", badgeRight <= cell + 1e-3f)
             }
         }
     }

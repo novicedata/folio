@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -370,15 +374,12 @@ internal fun FolderPanel(
             if (folderLook.background == FolderBackground.GLASS && !solidGlass) {
                 Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
             }
-            Column(Modifier.padding(start = if (duoCells) gridPadH else 15.dp, end = if (duoCells) gridPadH else 15.dp,
-                top = if (duoCells) 28.4.dp else 23.dp, bottom = if (duoCells) 28.4.dp else 15.dp)) {
-                val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                LazyVerticalGrid(if (folderLook.columns > 0) FolderColumns(folderLook.columns) else if (duoCells) GridCells.Fixed(3) else GridCells.Adaptive(84.dp), Modifier.fillMaxWidth().weight(1f).edgeFade(gridState), state = gridState,
-                    contentPadding = if (duoCells) PaddingValues(0.dp) else PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(if (duoCells) 0.dp else FolioSpace.SMALL.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (duoCells) folderRowGap else FolioSpace.COMPACT.dp)) {
-                    items(order, key = { it }) { appId ->
+            // The one cell, struck once for both arrangements below: a page of the pager and a
+            // row of the scrolling grid draw the same child, the same drag struck on it.
+            @Composable
+            fun FolderCell(appId: String) {
                         apps[appId]?.let { app ->
-                          Box(Modifier.then(if (duoCells) Modifier.height(folderRowHeight) else Modifier).graphicsLayer {
+                          Box(Modifier.then(if (duoCells) Modifier.height(folderRowHeight) else Modifier).fillMaxWidth().graphicsLayer {
                               if (!pass) return@graphicsLayer
                               // Every app arrives together, on the panel's own content measure — the
                               // title's measure, and the one Reduce Motion always took (27.b.8.7.71).
@@ -470,6 +471,53 @@ internal fun FolderPanel(
 )
                           }
                         }
+            }
+            if (duoCells) {
+                // Pages, the iPhone's way (27.b.8.7.80, the owner's word): past nine the folder
+                // turns sideways — pages of the same derived 3 × 3, the margins and the rows
+                // struck above and none of them moved, sliding inside the card where the grid
+                // scrolled down. The dots standing in the foot margin's own zone, centred in
+                // it, tell the page when there is more than one. A picked-up app stills the
+                // turning, so a reorder or a carry is never raced by a page sliding away
+                // under the finger.
+                val pages = order.chunked(9)
+                val pagerState = rememberPagerState(pageCount = { pages.size })
+                Box(Modifier.fillMaxSize()) {
+                    HorizontalPager(pagerState, Modifier.fillMaxSize(),
+                        userScrollEnabled = draggingAppId == null) { pageIndex ->
+                        Column(Modifier.fillMaxSize().padding(start = gridPadH, end = gridPadH, top = 28.4.dp, bottom = 28.4.dp)) {
+                            for (row in 0 until 3) {
+                                if (row > 0) Spacer(Modifier.height(folderRowGap))
+                                Row(Modifier.fillMaxWidth().height(folderRowHeight)) {
+                                    for (col in 0 until 3) {
+                                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                                            pages.getOrNull(pageIndex)?.getOrNull(row * 3 + col)?.let { FolderCell(it) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (pages.size > 1) {
+                        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 11.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(pages.size) { index ->
+                                Box(Modifier.size(6.dp).clip(CircleShape)
+                                    .background(Color.White.copy(alpha = if (index == pagerState.currentPage) .9f else .35f)))
+                            }
+                        }
+                    }
+                }
+            } else {
+                // A card sized by hand, or a chosen column count, keeps the scrolling grid it
+                // always had — the derived 3 × 3, and its pages, belong to the Duo's own card
+                // measure alone.
+                Column(Modifier.padding(start = 15.dp, end = 15.dp, top = 23.dp, bottom = 15.dp)) {
+                    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                    LazyVerticalGrid(if (folderLook.columns > 0) FolderColumns(folderLook.columns) else GridCells.Adaptive(84.dp), Modifier.fillMaxWidth().weight(1f).edgeFade(gridState), state = gridState,
+                        contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp),
+                        verticalArrangement = Arrangement.spacedBy(FolioSpace.COMPACT.dp)) {
+                        items(order, key = { it }) { appId -> FolderCell(appId) }
                     }
                 }
             }
@@ -524,18 +572,21 @@ private fun FolderChild(
                 // No vertical padding of the child's own (27.b.8.7.76): in the panel's derived
                 // grid the cell's height is the row's own struck height, and the icon stands at its top.
                 .padding(horizontal = FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                // The badge goes where FolderBadge.CORNER says (#362); the button it used to keep
-                // clear of is gone (27.b.8.7.78), and the placement stands as struck.
+                // The badge goes where FolderBadge.CORNER says (#362): the top end now
+                // (27.b.8.7.80), the corner Home's own tiles stand theirs at.
                 AppIcon(app, null, Modifier.size(iconSize.dp), shape = TileIconShape,
                     badgePlacement = badgePlacement, dotBadges = false)
                 // The label takes Home's own label measure (27.b.8.7.79): the same LabelSize size
                 // and line as a Home tile's name, struck the way HomeTiles strikes it — and the
                 // panel's row derivation counts this very line, so the last row's foot lands
-                // where it is struck.
+                // where it is struck. Home's label shadow comes with it (27.b.8.7.80): HomeTiles
+                // strikes its names with HomeInk's shadow, and the folder's names take the same,
+                // so a name stands off the panel's frost the way it stands off the wallpaper.
                 val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
                 Text(app.label, Modifier.padding(top = FolioSpace.SNUG.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
-                    lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp)
+                    lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp,
+                    style = androidx.compose.ui.text.TextStyle(shadow = LocalHomeInk.current.labelShadow))
                 if (app.isWork || !app.available) Text(if (app.available) profileName(app) else stringResource(R.string.text_1_s_unavailable, profileName(app)),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
             }
@@ -546,21 +597,24 @@ private fun FolderChild(
 
 /**
  * An app's badge inside an open folder (#362). The app's "..." button used to own the cell's top-right
- * [BUTTON] dp square, so a badge on the icon's top-right corner had to stop short of it; the button is
- * gone (27.b.8.7.78) and the struck limits stand as they were.
+ * square, so the badge stood at the top start with a limit struck to stop short of the button; the button
+ * is gone (27.b.8.7.78), and the badge takes the top end now (27.b.8.7.80), with the cell's own edge as
+ * its limit on both sides.
  */
 internal object FolderBadge {
     /**
-     * McCal's pick (12 Oct): the top start corner, which is top-left and mirrors to top-right in right-to-left languages
-     * (Alignment and offset both follow the layout direction). TOP_END would pull the badge in clear of the button instead.
+     * The top end corner (27.b.8.7.80, the owner's word): top-right, mirroring to top-left in
+     * right-to-left languages (Alignment and offset both follow the layout direction) — the corner
+     * Home's own tiles and the folder's tile itself stand their badges at. It stood at the top start
+     * by McCal's pick (12 Oct) while the "..." button owned the top end.
      */
-    val CORNER = BadgeCorner.TOP_START
-    const val BUTTON = 36f
+    val CORNER = BadgeCorner.TOP_END
 
-    /** How far right, in dp from the icon's left edge, a badge may reach in a cell [cellWidth] dp wide (icon centered).
+    /** How far right, in dp from the icon's left edge, a badge may reach in a cell [cellWidth] dp wide (icon centered):
+     *  the icon's own right edge plus the room before the cell's edge — the mirror of [startLimit].
      *  The icon measure is the caller's — the folder's icons are Home's icons (the Duo constants), so the
      *  badge's limits are struck from the same measure the icon is drawn at, never a size of the badge's own. */
-    fun endLimit(cellWidth: Float, icon: Float, button: Float = BUTTON) = (cellWidth - button) - (cellWidth - icon) / 2f
+    fun endLimit(cellWidth: Float, icon: Float) = icon + (cellWidth - icon) / 2f
 
     /** How far left, in dp past the icon's left edge, a badge may hang in a cell [cellWidth] dp wide: the room before the cell's edge. */
     fun startLimit(cellWidth: Float, icon: Float) = (cellWidth - icon) / 2f

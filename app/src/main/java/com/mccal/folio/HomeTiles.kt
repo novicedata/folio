@@ -364,11 +364,14 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             // Like iOS: a folder's badge is the total of its apps' badges (each app counted once).
             val look = LocalIconLook.current
             val counts = LocalBadgeCounts.current
-            val dots = LocalBadgeDots.current
             val keys = folder.appIds.mapNotNull { apps[it]?.let(BadgeKey::of) }.distinct()
             val total = if (look.badges == BadgeStyle.OFF) 0 else keys.sumOf { counts[it] ?: 0 }
-            // One app with a count Folio cannot trust makes the folder's total just as unsure.
-            val folderBadge = badgeShape(look.badges, keys.any { it in dots && (counts[it] ?: 0) > 0 })
+            // The total stands as its number (27.b.8.7.80, the owner's word): an app inside whose
+            // count cannot be trusted no longer turns the folder's badge into the numberless dot —
+            // inside a folder a badge is its number or nothing (27.b.8.7.79), and the tile that
+            // opens the folder keeps the same rule. The chosen style still rules the shape: off
+            // is off, and a dot chosen as the style stays a dot.
+            val folderBadge = badgeShape(look.badges, dot = false)
             Box(Modifier.fillMaxSize().clip(TileIconShape)
                 .background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)
                 .testTag("folder-drop-${folder.id}")) {

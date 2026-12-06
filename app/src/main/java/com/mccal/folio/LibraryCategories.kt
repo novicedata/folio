@@ -708,9 +708,11 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                 // The label takes Home's own label measure (27.b.8.7.79): the
                                 // same LabelSize size and line as a Home tile's name, struck the
                                 // way HomeTiles strikes it — and the grid's row derivation
-                                // counts this very line.
+                                // counts this very line. Home's label shadow comes with it
+                                // (27.b.8.7.80), the same strike Home's folder names take.
                                 val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
                                 Text(app.label, color = Color.White, fontSize = (LocalLabelSize.current.sp * labelFactor).sp, lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(shadow = LocalHomeInk.current.labelShadow),
                                     modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
                                 // A clone sits beside its original with the same name, as in the A to Z list.
                                 if (app.kind == ProfileKind.CLONE && app.iconFrom == null) Text(profileName(app), color = Color.White.copy(alpha = .6f), style = androidx.compose.material3.MaterialTheme.typography.labelSmall,

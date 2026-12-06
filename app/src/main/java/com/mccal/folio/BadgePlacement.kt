@@ -7,9 +7,9 @@ internal enum class BadgeCorner(val alignment: Alignment) { TOP_END(Alignment.To
 
 /**
  * Where an icon's badge goes: over [corner], hanging a third of its height past the icon's edges like iOS, but never
- * reaching further right than [endLimit] dp from the icon's left edge (something else owns the space past it, like
- * the "..." button on an app inside an open folder), and never hanging further than [startLimit] dp past the icon's
- * left edge (the cell's own edge owns the space past that). Values are in dp, plain floats so the math is testable.
+ * reaching further right than [endLimit] dp from the icon's left edge (the cell's own edge owns the space past it,
+ * for a badge inside an open folder), and never hanging further than [startLimit] dp past the icon's
+ * left edge (the same edge, on the other side). Values are in dp, plain floats so the math is testable.
  */
 internal data class BadgePlacement(val corner: BadgeCorner = BadgeCorner.TOP_END, val endLimit: Float = Float.POSITIVE_INFINITY,
     val startLimit: Float = Float.POSITIVE_INFINITY) {
