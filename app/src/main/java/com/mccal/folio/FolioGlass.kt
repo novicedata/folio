@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.verticalScroll
@@ -38,8 +39,9 @@ internal object FolioGlass {
  * What sits behind an open folder (Home's folder panel and the App Library's category folder), and what the card itself is
  * made of. The dim is a light veil — a tenth, struck by hand against the Duo (27.b.8.7.74): the blurred field behind does
  * the hiding, and the veil only takes the edge off it, where until this build a .55 dim stood over the blur and the field
- * read as a gray plate. The card is a white frost over the same field (27.b.8.7.76): measured off the Duo's own folder,
- * its panel stands BRIGHTER than the field behind it — a quarter of white over the blur — where Folio's card was a dark
+ * read as a gray plate. The card is a white frost over the same field (27.b.8.7.76, restruck to the one measure in
+ * 27.b.8.7.79): measured off the Duo's own folder, its panel stands BRIGHTER than the field behind it — .27 of white
+ * over the blur, struck evenly off the panel's own readings (.25 at its foot, .29 at its head) — where Folio's card was a dark
  * tint at .55 and read inverted against it. The scene's tones show through the frost, blurred by the field standing in
  * Home's window behind the folder's own, and the shared trim (.70) rides its edge — the panel itself samples and records
  * nothing, so the glass costs no recording. Home is blurred behind by the shared overlay blur, the one the app menu and
@@ -52,8 +54,28 @@ internal object FolderBackdrop {
     const val SCRIM = .10f
     /** Dim when there is no blur to help: Reduce Transparency, or the system has window blur off. */
     const val SCRIM_SOLID = .78f
-    /** Opacity of the folder card's white frost: a quarter of white over the field, the Duo's struck measure. */
-    const val CARD = .25f
+    /** Opacity of the folder card's white frost: .27 of white over the field, the Duo's struck measure. */
+    const val CARD = .27f
+    /**
+     * The white sheen laid over the card's frost (27.b.8.7.79): the Duo's panel reads a shade brighter at its head
+     * than at its foot — .29 of white against .25 on the same capture the frost was struck from — so a breath of
+     * white stands at the card's top and is gone by [SHEEN_END] of its height, over the frost and under the apps.
+     */
+    const val SHEEN_TOP = .07f
+    /** The share of the card's height the sheen has faded over, top to nothing. */
+    const val SHEEN_END = .55f
+    /**
+     * The folder panels' own trim measures (27.b.8.7.79): the shared trim's top band stood at .14 of white over
+     * 7 dp, and the Duo's panel edge reads near white against it — its top edge's bright samples stand at 254
+     * where Folio's stood at 214 — so the panels alone take a stronger, slightly longer top band and a slightly
+     * heavier line, struck as constants the lab way: values, not structure. Every other surface keeps the
+     * shared trim as it stands.
+     */
+    const val PANEL_TRIM_TOP_ALPHA = .30f
+    /** The reach of the folder panels' top band, against the shared 7 dp. */
+    const val PANEL_TRIM_TOP_LENGTH_DP = 8f
+    /** The folder panels' boundary line, against the shared 1.25 dp. */
+    const val PANEL_TRIM_LINE_WIDTH_DP = 1.5f
     /** How much of the shared overlay blur's radius an open folder's field takes when the folder stands alone. */
     const val FIELD_BLUR_FRACTION = .6f
 
@@ -78,6 +100,10 @@ internal object FolderBackdrop {
     /** The category folder's card: the same white frost, standing on the sheet surface when solid. */
     fun sheetCard(solid: Boolean): Color =
         if (solid) FolioColors.SheetSurface.copy(alpha = cardAlpha(solid)) else Color.White.copy(alpha = CARD)
+    /** The sheen over a folder card's frost: white at [SHEEN_TOP] at the card's head, gone by [SHEEN_END]. */
+    fun cardSheen(): Brush = Brush.verticalGradient(
+        colorStops = arrayOf(0f to Color.White.copy(alpha = SHEEN_TOP), SHEEN_END to Color.Transparent,
+            1f to Color.Transparent))
 }
 
 /** Dark, iOS-like colors for Folio's sheets (settings, app options, setup). */

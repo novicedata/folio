@@ -546,9 +546,12 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                 // 27.b.8.7.78): the first icon's top stands 28.4 below the panel's top, the
                 // bottom margin takes the same measured to the last row's label foot, a row
                 // stands at its own struck height (the icon, the TINY rest under it and the
-                // label's one line at its pinned 16), and the two gaps between the three rows
+                // label's one line), and the two gaps between the three rows
                 // split what the panel's height leaves between the margins and the rows.
-                val folderRowHeight = folderIcon + (FolioSpace.TINY + 16).dp
+                // The label's line is Home's own label line (27.b.8.7.79), counted the way
+                // HomeGeometry counts it — the struck line height, turned to dp.
+                val folderLabelLine = with(LocalDensity.current) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp() }
+                val folderRowHeight = folderIcon + FolioSpace.TINY.dp + folderLabelLine
                 val folderRowGap = (panelHeight - 56.8.dp - folderRowHeight * 3) / 2
                 Column(Modifier.width(width).graphicsLayer {
                     // The exit runs the entrance's own measures backwards: the panel fades and
@@ -568,13 +571,18 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                             // The shared edge light in place of the hairline (27.b.8.7.70): the
                             // trim the boxes and the rail wear — the dark line on the boundary
                             // and the bright bands easing in off the top and bottom edges. The
-                            // fill under it is the folder's white frost now (27.b.8.7.76):
-                            // FolderBackdrop's struck quarter of white over the library's
-                            // blurred field, which stands in Home's window behind this one, so
-                            // the panel stands brighter than its field as the Duo's does, the
-                            // scene's tones showing through it. The panel itself samples and
-                            // records nothing — the light, and the glass, cost no recording.
-                            .background(FolderBackdrop.sheetCard(solidGlass)).folioGlassTrim(RoundedCornerShape(36.dp))
+                            // fill under it is the folder's white frost now (27.b.8.7.76, restruck
+                            // to .27 in 27.b.8.7.79): FolderBackdrop's struck white over the
+                            // library's blurred field, which stands in Home's window behind
+                            // this one, so the panel stands brighter than its field as the Duo's
+                            // does, the scene's tones showing through it. Over the frost a thin
+                            // white sheen stands at the panel's head (27.b.8.7.79), and the trim
+                            // takes the panels' own stronger measures the same build. The panel
+                            // itself samples and records nothing — the light, and the glass,
+                            // cost no recording.
+                            .background(FolderBackdrop.sheetCard(solidGlass))
+                            .then(if (solidGlass) Modifier else Modifier.background(FolderBackdrop.cardSheen()))
+                            .folioGlassTrim(RoundedCornerShape(36.dp), panel = true)
                             .onGloballyPositioned { cardBounds = it.boundsInWindow(); gridPosition = it.positionInWindow() }
                             .pointerInput(Unit) { detectTapGestures() }
                             .then(if (carryDrag != null) Modifier.pointerInput(Unit) {
@@ -696,10 +704,13 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                     .semantics { onLongClick(appOptionsLabel) { onActions(app); true } }
                                     else Modifier.combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app, launchBounds(app)) }),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                AppIcon(app, null, Modifier.size(folderIcon), shape = TileIconShape)
-                                // The label's line is pinned at 16 (27.b.8.7.78): the grid's row
-                                // derivation counts on exactly this height.
-                                Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                AppIcon(app, null, Modifier.size(folderIcon), shape = TileIconShape, dotBadges = false)
+                                // The label takes Home's own label measure (27.b.8.7.79): the
+                                // same LabelSize size and line as a Home tile's name, struck the
+                                // way HomeTiles strikes it — and the grid's row derivation
+                                // counts this very line.
+                                val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
+                                Text(app.label, color = Color.White, fontSize = (LocalLabelSize.current.sp * labelFactor).sp, lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
                                 // A clone sits beside its original with the same name, as in the A to Z list.
                                 if (app.kind == ProfileKind.CLONE && app.iconFrom == null) Text(profileName(app), color = Color.White.copy(alpha = .6f), style = androidx.compose.material3.MaterialTheme.typography.labelSmall,

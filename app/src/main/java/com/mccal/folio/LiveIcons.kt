@@ -203,7 +203,12 @@ private fun filterFor(look: IconLook): androidx.compose.ui.graphics.ColorFilter?
 @Composable
 internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modifier = Modifier,
     shape: androidx.compose.ui.graphics.Shape? = null, badge: Boolean = shape != null,
-    badgePlacement: BadgePlacement = BadgePlacement.DEFAULT) {
+    badgePlacement: BadgePlacement = BadgePlacement.DEFAULT,
+    /** A caller standing inside a folder passes false (27.b.8.7.79): the numberless dot — the badge
+     *  drawn when an app's notifications could not be counted (see BadgeTally), or when the chosen
+     *  badge style is the dot itself — is not drawn there, and only the number stands. Every other
+     *  surface keeps the dot it always had. */
+    dotBadges: Boolean = true) {
     val context = LocalContext.current
     val launcherLook = LocalIconLook.current
     // While Screenshot Mode swaps this app, every lookup below is the stand-in's, so none of the real app's picture,
@@ -306,7 +311,9 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
             }
         }
         val pop = rememberBadgeAppeared(badgeCount)
-        if (badgeCount > 0) {
+        // The dot stands down where the caller asked numbers only (27.b.8.7.79): badgeStyle is the
+        // dot exactly when the tally behind the count is not reliable, or the dot is the chosen style.
+        if (badgeCount > 0 && (dotBadges || badgeStyle == BadgeStyle.COUNT)) {
             val color = when {
                 look.badgeColor == BadgeColor.RED -> BadgeRed
                 look.badgeColor.fixed != null -> Color(look.badgeColor.fixed)

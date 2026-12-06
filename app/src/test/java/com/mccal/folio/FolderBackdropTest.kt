@@ -29,10 +29,12 @@ class FolderBackdropTest {
     @Test fun glassCardIsTranslucentOverTheField() {
         // The card is a white frost over the blurred field (27.b.8.7.76), struck off the Duo's
         // own folder: its panel stands brighter than the field behind it, where Folio's dark
-        // tint at .55 (27.b.8.7.74) read inverted against it. A quarter of white, no more: the
-        // scene's tones come through it, so it stands well under the generic card's fill.
+        // tint at .55 (27.b.8.7.74) read inverted against it. The one measure is .27 of white
+        // (27.b.8.7.79), struck evenly off the panel's own readings — .25 at its foot, .29 at
+        // its head: the scene's tones come through it, so it stands well under the generic
+        // card's fill.
         val a = FolderBackdrop.cardAlpha(solid = false)
-        assertEquals(.25f, a, 0f)
+        assertEquals(.27f, a, 0f)
         assertTrue(a < FolioGlass.card.alpha)
         val c = FolderBackdrop.card(solid = false)
         assertEquals(1f, c.red, 0f); assertEquals(1f, c.green, 0f); assertEquals(1f, c.blue, 0f)
@@ -41,6 +43,22 @@ class FolderBackdropTest {
         val s = FolderBackdrop.sheetCard(solid = false)
         assertEquals(1f, s.red, 0f); assertEquals(1f, s.green, 0f); assertEquals(1f, s.blue, 0f)
         assertEquals(1f, FolderBackdrop.sheetCard(solid = true).alpha, 0f)
+    }
+
+    @Test fun panelTrimAndSheenStandAtTheirStruckMeasures() {
+        // The folder panels' own edge (27.b.8.7.79): the Duo's panel edge reads near white where
+        // the shared trim's top band (.14 over 7 dp, a 1.25 dp line) left Folio's standing grey,
+        // so the panels' band stands stronger and a point longer, their line a quarter point
+        // heavier — and the sheen over the frost is a breath, there at the head and gone by half.
+        assertEquals(.30f, FolderBackdrop.PANEL_TRIM_TOP_ALPHA, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_TOP_ALPHA > .14f)
+        assertEquals(8f, FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP > 7f)
+        assertEquals(1.5f, FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP > 1.25f)
+        assertEquals(.07f, FolderBackdrop.SHEEN_TOP, 0f)
+        assertEquals(.55f, FolderBackdrop.SHEEN_END, 0f)
+        assertTrue(FolderBackdrop.SHEEN_TOP < FolderBackdrop.CARD)
     }
 
     @Test fun folderFieldBlurIsASofterShareOfTheSharedRadius() {

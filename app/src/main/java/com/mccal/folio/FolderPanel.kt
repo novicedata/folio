@@ -3,6 +3,7 @@ package com.mccal.folio
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.unit.sp
@@ -320,7 +321,11 @@ internal fun FolderPanel(
         // the rail wear — the dark line on the boundary and the bright bands easing in off the
         // top and bottom edges. The lens and the blur stay out of it: the panel samples
         // nothing, so the light costs no recording. A clear card has no fill to carry a line,
-        // so it keeps neither, as its border stood before.
+        // so it keeps neither, as its border stood before. The panel takes the trim's own
+        // stronger measures now (27.b.8.7.79, FolderBackdrop's PANEL_TRIM constants): the Duo's
+        // panel edge reads near white where the shared band stood grey. Over the glass fill a
+        // thin white sheen stands at the card's head (FolderBackdrop.cardSheen), the Duo's head
+        // reading a shade brighter than its foot; the solid and clear cards take neither.
         val panelShape = RoundedCornerShape(38.dp)
         Surface(Modifier.width(folderW.dp).height(folderH.dp)
             .onGloballyPositioned { cardBounds = it.boundsInWindow() }
@@ -330,7 +335,7 @@ internal fun FolderPanel(
                 onClick = {},
             )
             .testTag("folder-panel-content")
-            .then(if (folderLook.background == FolderBackground.CLEAR) Modifier else Modifier.folioGlassTrim(panelShape)),
+            .then(if (folderLook.background == FolderBackground.CLEAR) Modifier else Modifier.folioGlassTrim(panelShape, panel = true)),
             color = when (folderLook.background) {
                 FolderBackground.GLASS -> FolderBackdrop.card(solidGlass)
                 FolderBackground.SOLID -> FolioColors.SecondaryBackground
@@ -345,8 +350,8 @@ internal fun FolderPanel(
             // leaves between the margins and the three icons falls evenly into the two gaps.
             // Down (restruck 27.b.8.7.78): the top margin stands at the struck 28.4 and the bottom
             // margin takes the same, measured to the last row's label foot — a row stands at its
-            // own struck height (the icon, the SNUG rest under it and the label's one line at its
-            // pinned 16), and the two gaps between the three rows split what the card's height
+            // own struck height (the icon, the SNUG rest under it and the label's one line), and
+            // the two gaps between the three rows split what the card's height
             // leaves between the margins and the rows. The .76 split stood each cell at a third
             // of the whole instead, so the label floated high in its zone and the foot margin read
             // 28.4 plus whatever the zone left under the label — visibly deeper than the top.
@@ -355,8 +360,16 @@ internal fun FolderPanel(
             val duoCells = folderLook.columns <= 0 && folderW <= 400f
             val folderIconDp = if (regular) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP
             val gridPadH = (28f - (folderW - 56f - 3f * folderIconDp) / 4f).dp
-            val folderRowHeight = (folderIconDp + FolioSpace.SNUG + 16f).dp
-            val folderRowGap = ((folderH - 56.8f - 3f * (folderIconDp + FolioSpace.SNUG + 16f)) / 2f).dp
+            // The label's line is Home's own label line (27.b.8.7.79): the folder's names take the
+            // same LabelSize measure as Home's tiles, so the row counts the line the way
+            // HomeGeometry counts it — the struck line height, turned to dp.
+            val folderLabelLine = with(LocalDensity.current) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp().value }
+            val folderRowHeight = (folderIconDp + FolioSpace.SNUG + folderLabelLine).dp
+            val folderRowGap = ((folderH - 56.8f - 3f * (folderIconDp + FolioSpace.SNUG + folderLabelLine)) / 2f).dp
+            // The sheen over the frost (27.b.8.7.79): under the apps, over the fill, glass cards only.
+            if (folderLook.background == FolderBackground.GLASS && !solidGlass) {
+                Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
+            }
             Column(Modifier.padding(start = if (duoCells) gridPadH else 15.dp, end = if (duoCells) gridPadH else 15.dp,
                 top = if (duoCells) 28.4.dp else 23.dp, bottom = if (duoCells) 28.4.dp else 15.dp)) {
                 val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -514,11 +527,15 @@ private fun FolderChild(
                 // The badge goes where FolderBadge.CORNER says (#362); the button it used to keep
                 // clear of is gone (27.b.8.7.78), and the placement stands as struck.
                 AppIcon(app, null, Modifier.size(iconSize.dp), shape = TileIconShape,
-                    badgePlacement = badgePlacement)
-                // The label's line is pinned at 16 (27.b.8.7.78): the panel's row derivation
-                // counts on exactly this height, so the last row's foot lands where it is struck.
+                    badgePlacement = badgePlacement, dotBadges = false)
+                // The label takes Home's own label measure (27.b.8.7.79): the same LabelSize size
+                // and line as a Home tile's name, struck the way HomeTiles strikes it — and the
+                // panel's row derivation counts this very line, so the last row's foot lands
+                // where it is struck.
+                val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
                 Text(app.label, Modifier.padding(top = FolioSpace.SNUG.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelMedium.copy(lineHeight = 16.sp))
+                    fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
+                    lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp)
                 if (app.isWork || !app.available) Text(if (app.available) profileName(app) else stringResource(R.string.text_1_s_unavailable, profileName(app)),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
             }
