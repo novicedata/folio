@@ -374,6 +374,7 @@
     <string name="rounded_corners">圆角</string>
     <string name="draws_iphone_style_rounded_corners_over">像 iPhone Duo 一样，在两块屏幕的主屏幕上绘制 iPhone 风格的圆角。其他 App 不受影响。</string>
     <string name="text_color">文字颜色</string>
+    <string name="status_ring_color">状态环颜色</string>
     <string name="automatic">自动</string>
     <string name="choose_a_different_photo">选择其他照片…</string>
     <string name="choose_a_photo">选择照片…</string>
@@ -1373,6 +1374,7 @@
     <string name="settings_background_wallpaper">背景与墙纸</string>
     <string name="settings_keywords_background_wallpaper">墙纸 照片 沙丘 图片 背景 wallpaper photo dunes android image</string>
     <string name="settings_keywords_text_on_home">浅色 深色 文字 标签 可读性 light dark ink labels legibility</string>
+    <string name="settings_keywords_status_ring_color">状态 环 颜色 黑色 白色 电池 status ring rail colour black white ink battery</string>
     <string name="settings_big_buttons_in_every_app">在所有 App 中显示大按钮</string>
     <string name="settings_keywords_big_buttons_in_every_app">导航 按钮 返回 主屏幕 最近任务 大 无障碍 navigation buttons back home recents big large accessibility bar</string>
     <string name="settings_dock_and_status_position">程序坞和状态位置</string>

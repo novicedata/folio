@@ -280,7 +280,7 @@ class ScreenCoverageTest {
         // re-struck off the slots in 27.b.8.7.58). The widget row
         // keeps riding the pitch (two pitches less 18), never its own pin.
         val table = listOf(
-            floatArrayOf(475f, 751f, 98.1f, -253.2f, 87.7f, -44.1f, 149f),
+            floatArrayOf(475f, 751f, 98.1f, -253.2f, 87.7f, -44.1f, 147.1f),
             floatArrayOf(704f, 932f, 116.9f, -360.1f, 105.2f, 0.6f, 61.9f),
             floatArrayOf(932f, 704f, 98f, -249.3f, 87.7f, -41.9f, 90.1f))
         for (row in table) {
@@ -317,7 +317,7 @@ class ScreenCoverageTest {
         // was not the struck four; 27.b.8.7.51 strikes the asking back.)
         // (window w, window h, top inset, bottom inset, left inset, pitch, first row dy, status top)
         val boxed = listOf(
-            floatArrayOf(475f, 751f, 38f, 24f, 0f, 98.1f, -253.2f, 111f),
+            floatArrayOf(475f, 751f, 38f, 24f, 0f, 98.1f, -253.2f, 109.1f),
             floatArrayOf(704f, 932f, 37f, 20f, 0f, 116.9f, -360.1f, 24.9f),
             floatArrayOf(932f, 704f, 24f, 0f, 37f, 98f, -249.3f, 66.1f))
         for (row in boxed) {

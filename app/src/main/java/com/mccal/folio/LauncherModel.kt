@@ -233,6 +233,8 @@ data class LauncherState(
     val todaySuggestions: Boolean = true,
     /** Text drawn on the wallpaper: "AUTO" follows the wallpaper, "LIGHT" white, "DARK" dark. */
     val homeInk: String = "AUTO",
+    /** The status rail's own ink, over Home's: "AUTO" follows [homeInk], "LIGHT" white, "DARK" dark. */
+    val railInk: String = "AUTO",
     /** iOS-style tinted materials: Home's glass takes on the wallpaper's color. */
     val tintedGlass: Boolean = true,
     /** Wallpaper Tint for glass (Clear ↔ Tinted), 0–1; half is Folio's original tint. Used while [tintedGlass] is on. */
@@ -1273,6 +1275,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun setTodayUnfolded(value: String) = updateSettings(soon = false) { it.copy(todayUnfolded = value) }
     fun setUnfoldedSeamlessGap(value: Boolean) = updateSettings(soon = false) { it.copy(unfoldedSeamlessGap = value) }
     fun setHomeInk(value: String) = updateSettings(soon = false) { it.copy(homeInk = value) }
+    fun setRailInk(value: String) = updateSettings(soon = false) { it.copy(railInk = value) }
     fun setTintedGlass(value: Boolean) = updateSettings(soon = false) { it.copy(tintedGlass = value) }
     /** One slider for both: all the way to Clear turns tinting off. */
     fun setGlassTint(value: Float) = updateSettings(soon = true) { it.copy(tintedGlass = value > .01f, glassTint = if (value > .01f) value.coerceIn(0f, 1f) else it.glassTint) }
@@ -1799,7 +1802,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .put("packagedEffectId", s.packagedEffectId ?: JSONObject.NULL)
             .put("widgetGlass", s.widgetGlass.toDouble()).put("glassOutline", s.glassOutline.toDouble())
             .put("focusModes", focusModesToJson(s.focusModes))
-            .put("activeFocus", s.activeFocus ?: "").put("leftPage", s.leftPage).put("todayUnfolded", s.todayUnfolded).put("unfoldedSeamlessGap", s.unfoldedSeamlessGap).put("todaySuggestions", s.todaySuggestions).put("homeInk", s.homeInk).put("tintedGlass", s.tintedGlass).put("glassTint", s.glassTint.toDouble()).put("reduceTransparency", s.reduceTransparency)
+            .put("activeFocus", s.activeFocus ?: "").put("leftPage", s.leftPage).put("todayUnfolded", s.todayUnfolded).put("unfoldedSeamlessGap", s.unfoldedSeamlessGap).put("todaySuggestions", s.todaySuggestions).put("homeInk", s.homeInk).put("railInk", s.railInk).put("tintedGlass", s.tintedGlass).put("glassTint", s.glassTint.toDouble()).put("reduceTransparency", s.reduceTransparency)
             .put("roundedCorners", s.roundedCorners).put("cornerRadius", s.cornerRadius.toDouble())
             .put("dimWallpaperDark", s.dimWallpaperDark).put("iconTintFromWallpaper", s.iconTintFromWallpaper)
             .put("tintNotifications", s.tintNotifications).put("tintMedia", s.tintMedia).put("dockMagnify", s.dockMagnify).put("appPanels", s.appPanels).put("haptics", s.haptics)
@@ -2252,6 +2255,7 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         todayUnfolded = j.optString("todayUnfolded", "PAGE").takeIf { it in setOf("PAGE", "BESIDE", "OFF") } ?: "PAGE",
         unfoldedSeamlessGap = j.optBoolean("unfoldedSeamlessGap", true),
         homeInk = j.optString("homeInk", "AUTO").takeIf { it in setOf("AUTO", "LIGHT", "DARK") } ?: "AUTO",
+        railInk = j.optString("railInk", "AUTO").takeIf { it in setOf("AUTO", "LIGHT", "DARK") } ?: "AUTO",
         tintedGlass = j.optBoolean("tintedGlass", true),
         glassTint = j.optDouble("glassTint", .5).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: .5f,
         reduceTransparency = j.optBoolean("reduceTransparency", false),

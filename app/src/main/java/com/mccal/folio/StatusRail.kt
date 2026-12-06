@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.ui.graphics.graphicsLayer
@@ -67,6 +66,7 @@ import androidx.compose.ui.graphics.asAndroidColorFilter
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Outline
@@ -1168,9 +1168,11 @@ fun StatusRail(
     openLabel: String? = null,
 ) {
     // With the capsule gone the text sits straight on the wallpaper, so its colour follows the
-    // wallpaper's own tone alone. An explicit Light or Dark "Text on Home" still wins.
+    // wallpaper's own tone alone. An explicit Light or Dark "Text on Home" still wins — and the
+    // rail's own colour choice (27.b.8.7.67) wins over both: the rail stands on its own strip
+    // of the wallpaper, whose tone need not be the whole picture's.
     val tone = LocalWallpaperTone.current
-    val homeInk = LocalHomeInk.current.let { base ->
+    val homeInk = LocalRailInk.current ?: LocalHomeInk.current.let { base ->
         if (!base.automatic) base else {
             val wallpaperLum = tone.primary?.let { Color(it).luminance() } ?: if (tone.prefersDarkText) .75f else .25f
             HomeInk(dark = wallpaperLum.coerceIn(0f, 1f) > .5f, automatic = true)
@@ -1255,24 +1257,30 @@ fun StatusRail(
             RailWindowPosition.centerPx = railRect.center.x
         }
     }
+    // The rounded clip rides on the column, inside its rise layer — never on this box
+    // (27.b.8.7.67): seated on the box it stood fast while the drawing glided up under it, and
+    // sheared off everything that rose past the box's top edge — the mode mark and the time in
+    // every library search, the ring's crown on the cover. The rise cap itself had landed the
+    // stack's foot true, a breath above the strip; the clip was the cut the captures showed.
     BoxWithConstraints(modifier.onGloballyPositioned { railRect = Rect(it.positionInWindow(), Size(it.size.width.toFloat(), it.size.height.toFloat())) }.testTag("status-rail")
-        .then(if (onOpen != null) Modifier.clip(stackShape).clickable(interactionSource = press, indication = null, onClickLabel = openLabel, role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen) else Modifier)
+        .then(if (onOpen != null) Modifier.clickable(interactionSource = press, indication = null, onClickLabel = openLabel, role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen) else Modifier)
         .semantics(mergeDescendants = true) { contentDescription = description }) {
         val availableWidth = (maxWidth - 16.dp).coerceAtLeast(28.dp)
         val timeSize = minOf(16f, availableWidth.value / (2.5f * fontScale)).sp
         val detailSize = minOf(11f, availableWidth.value / (3.3f * fontScale)).sp
         Column(Modifier.fillMaxWidth()
             .then(if (pressShade > 0f) Modifier.background(ink.copy(alpha = pressShade), stackShape) else Modifier)
-            .graphicsLayer { translationY = risePx }, horizontalAlignment = Alignment.CenterHorizontally) {
+            .graphicsLayer { translationY = risePx }.clip(stackShape), horizontalAlignment = Alignment.CenterHorizontally) {
             focus?.let {
                 Icon(it.icon(), stringResource(R.string.focus_on_named, it.name), tint = androidx.compose.ui.graphics.Color(it.color).let { c ->
-                    if (LocalHomeInk.current.dark) c else androidx.compose.ui.graphics.lerp(c, androidx.compose.ui.graphics.Color.White, .35f) },
+                    if (homeInk.dark) c else androidx.compose.ui.graphics.lerp(c, androidx.compose.ui.graphics.Color.White, .35f) },
                     modifier = Modifier.size(16.dp).testTag("status-focus"))
                 Spacer(Modifier.height(4.dp))
             }
             // The Duo's top seat — where its location arrow stands — holds the ringer's mode
-            // icon instead, in every mode: the speaker and its waves for sound, the handset
-            // with its motion lines for vibrate, the speaker under a slash for silent. The
+            // icon instead, in every mode: the speaker and its waves for sound, the speaker
+            // under a slash for silent, the same speaker slashed with its zigzag beside it
+            // for vibrate — One UI's own three, traced off the owner's captures. The
             // seat keeps its height; the mark stands larger and bolder than the arrow's own
             // measure now (27.b.8.7.66, the owner's strike: 1.8 times the 12.5 dp it stood
             // at, its strokes thickened in RingerModeIcon), and a change of mode is never a
@@ -1294,18 +1302,19 @@ fun StatusRail(
             // The percentage under the ring, in the seat the owner struck for it, drawn up
             // close under the ring: its line is struck at the figures' own height and the
             // row rides a little over its slot, so the figures stand against the ring —
-            // and dropped a further 1.5 px (27.b.8.7.66): drawn up that close, they crowded it.
-            Row(Modifier.offset(y = (-2).dp).graphicsLayer { translationY = 1.5f }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                if (status.charging) {
-                    Icon(Icons.Rounded.Bolt, null, tint = charging, modifier = Modifier.size(10.dp))
-                }
+            // dropped 1.5 px in 27.b.8.7.66 where they crowded it, and 2 px further in
+            // 27.b.8.7.67 (3.5 in all) at the owner's strike. The figures are the charge and
+            // nothing else (27.b.8.7.67): the charging bolt that stood at their left is gone,
+            // and the number stands in Airplane Mode too — the word the seat used to show
+            // there belonged to the ring's centre glyph, never to the percentage.
+            Row(Modifier.offset(y = (-2).dp).graphicsLayer { translationY = 3.5f }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 val captionColor = batteryColor
-                if (!status.airplane && status.battery != null) {
+                if (status.battery != null) {
                     RollingNumber(status.battery, captionColor, detailSize, still, FontWeight.Medium, lineHeight = detailSize)
                     Text("%", color = captionColor, fontSize = detailSize, fontWeight = FontWeight.Medium,
                         style = TextStyle(fontFeatureSettings = "tnum", lineHeight = detailSize),
                         maxLines = 1, softWrap = false)
-                } else Text(if (status.airplane) stringResource(R.string.status_airplane) else "—",
+                } else Text("—",
                     color = captionColor,
                     fontSize = detailSize, fontWeight = FontWeight.Medium,
                     style = TextStyle(fontFeatureSettings = "tnum", lineHeight = detailSize),
@@ -1317,48 +1326,57 @@ fun StatusRail(
 }
 
 /**
- * The ringer's mode, drawn in One UI's own family — a speaker with its waves for sound, a
- * handset with motion lines at its sides for vibrate, the speaker under a slash for silent —
- * never the bell the platform's stock set reaches for. Drawn on the 24-unit grid the
- * platform's icons use, so the one drawing serves any seat. Its strokes stand about a third
- * heavier than the family's own weights (27.b.8.7.66): at the seat's new size the mark reads
- * bold, the way the owner struck it.
+ * The ringer's mode, in One UI's own family as the owner struck it off his captures
+ * (27.b.8.7.67): one speaker for all three — its body a rounded block at the left, its cone
+ * flaring in a smooth bulge to a flat right edge — with two wide waves for sound, a bold
+ * slash laid corner to corner for silent, and the same slash, ending at the cone, with the
+ * vertical zigzag standing beside it for vibrate. The outlines are traced from the
+ * captures' own silhouettes onto the 24-unit grid, so the three marks share one speaker,
+ * one ink and one measure; their strokes keep the heavier weights 27.b.8.7.66 struck.
  */
 @Composable
 private fun RingerModeIcon(mode: Int, tint: Color, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val u = size.width / 24f
         val speaker = Path().apply {
-            moveTo(4f * u, 9.5f * u)
-            lineTo(7.5f * u, 9.5f * u)
-            lineTo(12.5f * u, 5f * u)
-            lineTo(12.5f * u, 19f * u)
-            lineTo(7.5f * u, 14.5f * u)
-            lineTo(4f * u, 14.5f * u)
+            moveTo(3.5f * u, 8.75f * u)
+            lineTo(7f * u, 8.7f * u)
+            cubicTo(9.2f * u, 7.6f * u, 11.2f * u, 4.6f * u, 12.7f * u, 4.05f * u)
+            quadraticTo(13.38f * u, 4.15f * u, 13.42f * u, 5.4f * u)
+            lineTo(13.42f * u, 18.6f * u)
+            quadraticTo(13.38f * u, 19.85f * u, 12.7f * u, 19.95f * u)
+            cubicTo(11.2f * u, 19.4f * u, 9.2f * u, 16.4f * u, 7f * u, 15.3f * u)
+            lineTo(3.5f * u, 15.25f * u)
+            quadraticTo(2.6f * u, 15.05f * u, 2.6f * u, 14.1f * u)
+            lineTo(2.6f * u, 9.9f * u)
+            quadraticTo(2.6f * u, 8.95f * u, 3.5f * u, 8.75f * u)
             close()
         }
         when (mode) {
             android.media.AudioManager.RINGER_MODE_SILENT -> {
                 drawPath(speaker, tint)
-                drawLine(tint, Offset(4f * u, 4f * u), Offset(20f * u, 20f * u), strokeWidth = 2.5f * u, cap = StrokeCap.Round)
+                drawLine(tint, Offset(2.4f * u, 3.8f * u), Offset(18.4f * u, 20.1f * u), strokeWidth = 2.5f * u, cap = StrokeCap.Round)
             }
             android.media.AudioManager.RINGER_MODE_VIBRATE -> {
-                drawRoundRect(tint, Offset(9f * u, 2.5f * u), Size(6f * u, 19f * u),
-                    CornerRadius(2f * u, 2f * u), style = Stroke(2.1f * u))
-                drawLine(tint, Offset(11f * u, 18.6f * u), Offset(13f * u, 18.6f * u), strokeWidth = 1.85f * u, cap = StrokeCap.Round)
-                val c = Offset(12f * u, 12f * u)
-                for (r in listOf(8.5f, 11f)) {
-                    val rr = r * u
-                    drawArc(tint, 150f, 60f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(2.1f * u, cap = StrokeCap.Round))
-                    drawArc(tint, -30f, 60f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(2.1f * u, cap = StrokeCap.Round))
+                drawPath(speaker, tint)
+                drawLine(tint, Offset(2.4f * u, 3.8f * u), Offset(14.2f * u, 19.9f * u), strokeWidth = 2.5f * u, cap = StrokeCap.Round)
+                val zigzag = Path().apply {
+                    moveTo(17.9f * u, 4f * u)
+                    lineTo(15.9f * u, 7.6f * u)
+                    lineTo(17.5f * u, 9.3f * u)
+                    lineTo(15.8f * u, 12f * u)
+                    lineTo(17.6f * u, 14.7f * u)
+                    lineTo(15.8f * u, 17.3f * u)
+                    lineTo(17.9f * u, 20f * u)
                 }
+                drawPath(zigzag, tint, style = Stroke(2.1f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             else -> {
                 drawPath(speaker, tint)
-                val c = Offset(13.5f * u, 12f * u)
-                for (r in listOf(3.4f, 6.2f)) {
+                val c = Offset(13.2f * u, 12f * u)
+                for (r in listOf(5.6f, 9.2f)) {
                     val rr = r * u
-                    drawArc(tint, -48f, 96f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(2.25f * u, cap = StrokeCap.Round))
+                    drawArc(tint, -56f, 112f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(2.25f * u, cap = StrokeCap.Round))
                 }
             }
         }

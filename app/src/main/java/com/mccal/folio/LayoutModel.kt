@@ -75,7 +75,7 @@ internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Floa
  */
 internal fun duoGridCoordinates(windowWidth: Float, windowHeight: Float): DuoGridCoordinates? = when {
     kotlin.math.abs(windowWidth - 475f) <= 2f && kotlin.math.abs(windowHeight - 751f) <= 2f ->
-        DuoGridCoordinates(98.1f, -253.2f, 87.7f, -44.1f, -226.5f, 44.4f, statusDx = 185.2f) // the cover (the Duo at 466 x 678)
+        DuoGridCoordinates(98.1f, -253.2f, 87.7f, -44.1f, -228.4f, 44.4f, statusDx = 185.2f) // the cover (the Duo at 466 x 678); the stack raised 5 px (1.9 dp) in 27.b.8.7.67 at the owner's strike
     kotlin.math.abs(windowWidth - 704f) <= 2f && kotlin.math.abs(windowHeight - 932f) <= 2f ->
         DuoGridCoordinates(116.9f, -360.1f, 105.2f, 0.6f, -404.1f, 417.8f, statusDx = 286.8f) // the inner screen upright (the Duo at 669 x 951)
     kotlin.math.abs(windowWidth - 932f) <= 2f && kotlin.math.abs(windowHeight - 704f) <= 2f ->

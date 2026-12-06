@@ -36,6 +36,22 @@ internal fun homeInkFor(setting: String, wallpaperPrefersDarkText: Boolean) = Ho
     else -> wallpaperPrefersDarkText
 }, automatic = setting != "DARK" && setting != "LIGHT")
 
+/**
+ * The status rail's own ink choice (27.b.8.7.67), read by the rail alone: the rail stands on
+ * its own strip of the wallpaper, so its owner can strike it black or white to match that
+ * strip without turning every label on Home with it. Null stands for Automatic — the rail
+ * then follows Home's ink as it always has. The battery's state colours are not the ink and
+ * never follow this choice.
+ */
+internal val LocalRailInk = staticCompositionLocalOf<HomeInk?> { null }
+
+/** "LIGHT" (white) or "DARK" (dark) stand as chosen; anything else is Automatic (null). */
+internal fun railInkFor(setting: String): HomeInk? = when (setting) {
+    "DARK" -> HomeInk(dark = true)
+    "LIGHT" -> HomeInk(dark = false)
+    else -> null
+}
+
 internal fun WallpaperColors?.prefersDarkText(): Boolean =
     this != null && colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
 

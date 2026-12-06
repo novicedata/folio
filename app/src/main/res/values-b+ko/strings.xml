@@ -373,6 +373,7 @@
     <string name="rounded_corners">둥근 모서리</string>
     <string name="draws_iphone_style_rounded_corners_over">iPhone Duo처럼 두 화면의 홈 화면 위에 iPhone 스타일의 둥근 모서리를 표시합니다. 다른 앱에는 영향을 주지 않습니다.</string>
     <string name="text_color">텍스트 색상</string>
+    <string name="status_ring_color">상태 링 색상</string>
     <string name="automatic">자동</string>
     <string name="choose_a_different_photo">다른 사진 선택…</string>
     <string name="choose_a_photo">사진 선택…</string>
@@ -1412,6 +1413,7 @@
     <string name="settings_background_wallpaper">배경 및 배경화면</string>
     <string name="settings_keywords_background_wallpaper">배경화면 사진 그림 작품 안드로이드 Android 이미지</string>
     <string name="settings_keywords_text_on_home">밝게 어둡게 글자 이름 가독성</string>
+    <string name="settings_keywords_status_ring_color">상태 링 레일 색상 검정 하양 배터리</string>
     <string name="settings_big_buttons_in_every_app">모든 앱에서 큰 버튼 사용</string>
     <string name="settings_keywords_big_buttons_in_every_app">탐색 버튼 뒤로 홈 최근 앱 크게 접근성 막대</string>
     <string name="settings_dock_and_status_position">Dock 및 상태 막대 위치</string>

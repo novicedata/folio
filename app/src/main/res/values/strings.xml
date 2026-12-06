@@ -368,6 +368,7 @@
     <string name="rounded_corners">Rounded corners</string>
     <string name="draws_iphone_style_rounded_corners_over">Draws iPhone-style rounded corners over Home on both screens, like the iPhone Duo. Other apps aren’t changed.</string>
     <string name="text_color">Text Color</string>
+    <string name="status_ring_color">Status Ring Color</string>
     <string name="automatic">Automatic</string>
     <string name="choose_a_different_photo">Choose a Different Photo…</string>
     <string name="choose_a_photo">Choose a Photo…</string>
@@ -1434,6 +1435,7 @@
     <string name="settings_background_wallpaper">Background &amp; wallpaper</string>
     <string name="settings_keywords_background_wallpaper">wallpaper photo art android image</string>
     <string name="settings_keywords_text_on_home">light dark ink labels legibility</string>
+    <string name="settings_keywords_status_ring_color">status ring rail colour black white ink battery</string>
     <string name="settings_big_buttons_in_every_app">Big Buttons in every app</string>
     <string name="settings_keywords_big_buttons_in_every_app">navigation buttons back home recents big large accessibility bar</string>
     <string name="settings_dock_and_status_position">Dock and status position</string>
