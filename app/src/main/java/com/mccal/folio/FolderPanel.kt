@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -370,6 +371,26 @@ internal fun FolderPanel(
             val folderLabelLine = with(LocalDensity.current) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp().value }
             val folderRowHeight = (folderIconDp + FolioSpace.SNUG + folderLabelLine).dp
             val folderRowGap = ((folderH - 56.8f - 3f * (folderIconDp + FolioSpace.SNUG + folderLabelLine)) / 2f).dp
+            // The panel's own picture of the scene (27.b.8.7.81): the blurred copy of Home the activity
+            // took as this folder opened, laid inside the panel at the panel's own seat in Home's window —
+            // toHome carries the card's corner into Home's frame and the root's place in its window is the
+            // last shift, the conversion the launch bounds already read — so the ghosts inside the panel
+            // stand where the scene behind it stands, only softer, the Duo's own inside. It fades in as it
+            // arrives; until it does, and in any session where no picture could be made, the plain fill
+            // above holds the panel. The veil stands over the picture as it stands over the field without
+            // one, so the frost measures the same with the picture as without it, and the sheen and the
+            // trim ride over both. A solid or clear card takes no picture, as it takes no sheen.
+            val snapshot = LocalFolderSnapshot.current
+            val snapshotFade by androidx.compose.animation.core.animateFloatAsState(if (snapshot != null) 1f else 0f,
+                androidx.compose.animation.core.tween(160), label = "folder snapshot")
+            if (folderLook.background == FolderBackground.GLASS && !solidGlass && snapshot != null &&
+                cardBounds != androidx.compose.ui.geometry.Rect.Zero) {
+                val snapshotOrigin = toHome(cardBounds.topLeft) + drag.landing.rootInWindow
+                Box(Modifier.fillMaxSize().clip(panelShape)) {
+                    Box(Modifier.fillMaxSize().drawBehind { drawFolderSnapshot(snapshot, snapshotOrigin, snapshotFade) })
+                    Box(Modifier.fillMaxSize().background(FolderBackdrop.card(solidGlass)))
+                }
+            }
             // The sheen over the frost (27.b.8.7.79): under the apps, over the fill, glass cards only.
             if (folderLook.background == FolderBackground.GLASS && !solidGlass) {
                 Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))

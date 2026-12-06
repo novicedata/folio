@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.roundToInt
 
 /**
  * One glass language for every Folio overlay (Control Center, Notification Center, Spotlight,
@@ -65,17 +66,50 @@ internal object FolderBackdrop {
     /** The share of the card's height the sheen has faded over, top to nothing. */
     const val SHEEN_END = .55f
     /**
-     * The folder panels' own trim measures (27.b.8.7.79): the shared trim's top band stood at .14 of white over
-     * 7 dp, and the Duo's panel edge reads near white against it — its top edge's bright samples stand at 254
-     * where Folio's stood at 214 — so the panels alone take a stronger, slightly longer top band and a slightly
-     * heavier line, struck as constants the lab way: values, not structure. Every other surface keeps the
-     * shared trim as it stands.
+     * The folder panels' own trim measures (27.b.8.7.79, restruck 27.b.8.7.81): the panels alone take these,
+     * struck as constants the lab way — values, not structure — and every other surface keeps the shared
+     * trim as it stands. The .81 strike reads the Duo's edge direction by direction (see the line and core
+     * measures below), and what is left of the soft bands the .79 strike stood here stands shrunk under
+     * that structure: the head's band at .15 over 6 dp, where .30 over 8 stood, and the foot's at .10.
      */
-    const val PANEL_TRIM_TOP_ALPHA = .30f
+    const val PANEL_TRIM_TOP_ALPHA = .15f
     /** The reach of the folder panels' top band, against the shared 7 dp. */
-    const val PANEL_TRIM_TOP_LENGTH_DP = 8f
-    /** The folder panels' boundary line, against the shared 1.25 dp. */
-    const val PANEL_TRIM_LINE_WIDTH_DP = 1.5f
+    const val PANEL_TRIM_TOP_LENGTH_DP = 6f
+    /** The folder panels' boundary line's weight, against the shared 1.25 dp. */
+    const val PANEL_TRIM_LINE_WIDTH_DP = 1f
+    /**
+     * The panels' dark line (27.b.8.7.81), struck off the Duo's edge profile direction by direction: the
+     * line sits on the boundary itself and is not one strength all round — down the sides it reads near
+     * black (a valley at 29 and 36 against grounds of 82 and 88), so the sides take .6 of black; at the
+     * foot it barely stands (a valley at 101 against 102), so the foot takes .15; at the head there is
+     * none at all, and the corners take the sides' strength as the line wraps them.
+     */
+    const val PANEL_TRIM_LINE_SIDE_ALPHA = .6f
+    /** The foot's share of the panels' dark line, against the sides' .6 and the head's none. */
+    const val PANEL_TRIM_LINE_BOTTOM_ALPHA = .15f
+    /**
+     * The bright line inside the panels' boundary (27.b.8.7.81): the Duo's light does not sit on the
+     * boundary but a breath inside it — a peak at 251 some 3 px in at the head, over an inside of 216 —
+     * so a band of white [PANEL_TRIM_CORE_LENGTH_DP] wide stands just inside the edge: .55 at the head,
+     * .35 at the foot (its peak 193 over 159), and nothing down the sides worth the name.
+     */
+    const val PANEL_TRIM_CORE_ALPHA = .55f
+    /** The foot's share of the bright inside line, against the head's .55. */
+    const val PANEL_TRIM_CORE_BOTTOM_ALPHA = .35f
+    /** The bright inside line's width: 1 dp inside the boundary. */
+    const val PANEL_TRIM_CORE_LENGTH_DP = 1f
+    /** The panels' soft bottom band, shrunk under the line structure (27.b.8.7.81), against the shared .09. */
+    const val PANEL_TRIM_BOTTOM_ALPHA = .10f
+    /**
+     * How much harder the folder's own picture is blurred than the panels' (27.b.8.7.81): the picture a
+     * folder takes of Home when it opens (PNL-8's machinery, see MainActivity) is shrunk to this share of
+     * the side struck for the panels' picture, and in FrostBlur's making the shrink is the blur's strength
+     * — so inside the panel the scene stands softer than the field behind the panel, the Duo's own step
+     * from the field to the panel's inside.
+     */
+    const val SNAPSHOT_SIDE_FRACTION = .55f
+    /** The longest side of the folder's picture, off the side struck for the panels' picture. */
+    fun snapshotSide(panelSide: Int): Int = (panelSide * SNAPSHOT_SIDE_FRACTION).toInt().coerceAtLeast(1)
     /** How much of the shared overlay blur's radius an open folder's field takes when the folder stands alone. */
     const val FIELD_BLUR_FRACTION = .6f
 
@@ -164,6 +198,38 @@ internal fun RegisterFolderBlur(level: () -> Float) {
     val owner = androidx.compose.ui.platform.LocalContext.current.asActivity() ?: return
     val latest = androidx.compose.runtime.rememberUpdatedState(level)
     androidx.compose.runtime.DisposableEffect(owner) { onDispose(FolderBlur.register(owner) { latest.value() }) }
+}
+
+/**
+ * The blurred picture of Home an open folder's panel lays inside itself (27.b.8.7.81): taken once when the
+ * folder opens, by the activity, on PNL-8's machinery — Home's recorded layer at a quarter, blurred off the
+ * main thread harder than the folder's field (see [FolderBackdrop.SNAPSHOT_SIDE_FRACTION]) — and dropped
+ * when the folder has gone. Null while no picture stands: the panel's plain fill holds those frames, and
+ * the whole of a session in which the picture cannot be made.
+ */
+internal val LocalFolderSnapshot = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.ui.graphics.ImageBitmap?> { null }
+
+/**
+ * Draws this panel's slice of the folder's picture (27.b.8.7.81): the picture is the whole window at a
+ * quarter, so the slice stands at the panel's seat in Home's window — [homeTopLeft], the panel's top-left
+ * carried into Home's frame by the folder's own toHome conversion and the root's place in its window —
+ * divided by four, and is drawn back at the panel's own size, so the scene inside the panel stands where
+ * the scene behind it stands, only softer. The caller clips to the panel's shape.
+ */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFolderSnapshot(
+    picture: androidx.compose.ui.graphics.ImageBitmap,
+    homeTopLeft: androidx.compose.ui.geometry.Offset, alpha: Float) {
+    if (alpha <= 0f) return
+    val srcX = (homeTopLeft.x / 4f).roundToInt().coerceIn(0, (picture.width - 1).coerceAtLeast(0))
+    val srcY = (homeTopLeft.y / 4f).roundToInt().coerceIn(0, (picture.height - 1).coerceAtLeast(0))
+    val srcW = (size.width / 4f).roundToInt().coerceIn(1, (picture.width - srcX).coerceAtLeast(1))
+    val srcH = (size.height / 4f).roundToInt().coerceIn(1, (picture.height - srcY).coerceAtLeast(1))
+    drawImage(picture,
+        srcOffset = androidx.compose.ui.unit.IntOffset(srcX, srcY),
+        srcSize = androidx.compose.ui.unit.IntSize(srcW, srcH),
+        dstOffset = androidx.compose.ui.unit.IntOffset.Zero,
+        dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()),
+        alpha = alpha, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
 }
 
 /** Open while any launcher sheet is up, so Home blurs behind it like the other overlays. */

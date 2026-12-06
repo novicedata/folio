@@ -745,10 +745,12 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
      *  The drawing branches below are untouched by the choice: the capsule still takes the plain
      *  branch it always took, only the multipliers it reads are its own group's. */
     railKnobs: Boolean = false,
-    /** A folder panel's stronger edge (27.b.8.7.79): the panels alone take [FolderBackdrop]'s own trim
-     *  measures — a top band near twice the shared strength and a reach a point longer, and a boundary
-     *  line a quarter point heavier — where the Duo's panel edge reads near white and the shared band
-     *  left Folio's standing grey beside it. The plain branch below is the only one a panel can take,
+    /** A folder panel's own edge (27.b.8.7.79, restruck 27.b.8.7.81): the panels alone take
+     *  [FolderBackdrop]'s own trim measures, struck off the Duo's edge profile direction by direction —
+     *  a dark line on the boundary itself, strong down the sides, faint at the foot and none at the
+     *  head; a bright line a breath inside it, strong at the head and middling at the foot; and the
+     *  soft bands shrunk under that structure where the .79 strike's stronger band and heavier uniform
+     *  line read as one grey mush against it. The plain branch below is the only one a panel can take,
      *  and no other caller passes this, so every other surface's trim stands as it did. */
     panel: Boolean = false): Modifier {
     // The lab's glow knobs (27.b.8.7.15) ride in on the shared recipe: all three stand at 1 while
@@ -796,10 +798,12 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                     repeat(boxTrim.passes) {
                         drawPath(path, Color.Black, alpha = boxTrim.alpha, style = Stroke(width = 1.25.dp.toPx()))
                     }
+                } else if (panel) {
+                    // A folder panel's dark line is not one strength all round (27.b.8.7.81, see
+                    // [panel]): it is drawn edge by edge at FolderBackdrop's struck shares.
+                    drawPanelBoundaryLines(outline, FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP.dp.toPx(), path)
                 } else {
-                    // A folder panel's line stands a quarter point heavier (27.b.8.7.79, see [panel]).
-                    val lineWidth = if (panel) FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP else 1.25f
-                    drawPath(path, Color.Black, alpha = if (rail) .28f else .30f, style = Stroke(width = lineWidth.dp.toPx()))
+                    drawPath(path, Color.Black, alpha = if (rail) .28f else .30f, style = Stroke(width = 1.25.dp.toPx()))
                 }
             }
             if (rail) {
@@ -839,19 +843,75 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // from the arc and eased down the Duo's measured decay along it. No stroke rides the
                 // outline and no band edge stands inside the corner for the eye to read as a rim:
                 // the two path attempts (27.b.8.7.10, 27.b.8.7.12) died of exactly that (§15).
-                // A folder panel's top band takes its own struck strength and reach (27.b.8.7.79,
-                // see [panel]): near white at the edge, where the shared .14 over 7 dp stands grey.
+                // A folder panel's soft bands take their own struck, shrunk measures (27.b.8.7.79,
+                // restruck 27.b.8.7.81, see [panel]): they stand under the line structure below,
+                // where the shared .14 over 7 dp and .09 over 9.5 dp stand on their own elsewhere.
                 val topAlpha = if (panel) FolderBackdrop.PANEL_TRIM_TOP_ALPHA else .14f
                 val topLength = if (panel) FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP else 7f
                 folioEdgeGlowFan(alpha0 = topAlpha * glowK, lengthDp = topLength * sizeK,
                     curve = glowTopCurve(topLength * sizeK, sizeK), outline = outline, top = true,
                     taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
-                folioEdgeGlowFan(alpha0 = (if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f else .09f) * glowK,
+                // The bright line inside the panel's head (27.b.8.7.81, see FolderBackdrop's
+                // PANEL_TRIM_CORE measures): a band of white 1 dp wide just inside the boundary
+                // at .55, over the shrunk band — the Duo's head peak stands inside its edge, not
+                // on it, and nothing of it runs down the sides.
+                if (panel) folioEdgeGlowFan(alpha0 = FolderBackdrop.PANEL_TRIM_CORE_ALPHA * glowK,
+                    lengthDp = FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP,
+                    curve = FOLIO_PANEL_CORE_STOPS, outline = outline, top = true,
+                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
+                folioEdgeGlowFan(alpha0 = (if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f else if (panel) FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA else .09f) * glowK,
                     lengthDp = 9.5f * sizeK, curve = glowDistanceCurve(FOLIO_GLOW_BOTTOM_FRACTIONS, 9.5f * sizeK),
                     outline = outline, top = false, taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
+                // The foot's own inside line (27.b.8.7.81): the same 1 dp band at .35, the Duo's
+                // foot peak reading middling against its head's.
+                if (panel) folioEdgeGlowFan(alpha0 = FolderBackdrop.PANEL_TRIM_CORE_BOTTOM_ALPHA * glowK,
+                    lengthDp = FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP,
+                    curve = FOLIO_PANEL_CORE_STOPS, outline = outline, top = false,
+                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
             }
         }
     }
+}
+
+/**
+ * A folder panel's dark line, edge by edge (27.b.8.7.81): strokes seated on the boundary itself, drawn
+ * inside the caller's silhouette clip like the standing line, so the inside half of each stands. The
+ * sides take [FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA] — and the corners with them, the line wrapping
+ * as it turns — the foot takes [FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA], and the head takes none
+ * at all: the Duo's measured profile, direction by direction. An outline that is not a rounded rect
+ * keeps the standing uniform line on the caller's own path.
+ */
+private fun DrawScope.drawPanelBoundaryLines(outline: Outline, widthPx: Float, fallbackPath: Path) {
+    if (outline !is Outline.Rounded) {
+        drawPath(fallbackPath, Color.Black, alpha = .30f, style = Stroke(width = widthPx))
+        return
+    }
+    val rr = outline.roundRect
+    val l = rr.left; val t = rr.top; val r = rr.right; val b = rr.bottom
+    val side = FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA
+    val foot = FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA
+    fun stroke(alpha: Float, build: Path.() -> Unit) {
+        if (alpha > 0f) drawPath(Path().apply(build), Color.Black, alpha = alpha, style = Stroke(width = widthPx))
+    }
+    // The straight runs, between the corners' tangent points: the two sides and the foot.
+    stroke(side) { moveTo(l, b - rr.bottomLeftCornerRadius.y); lineTo(l, t + rr.topLeftCornerRadius.y) }
+    stroke(side) { moveTo(r, t + rr.topRightCornerRadius.y); lineTo(r, b - rr.bottomRightCornerRadius.y) }
+    stroke(foot) { moveTo(l + rr.bottomLeftCornerRadius.x, b); lineTo(r - rr.bottomRightCornerRadius.x, b) }
+    // The corners, at the sides' strength: the line wraps its turns, the head's included, since the
+    // head's own run is the only stretch of the boundary that stands without it.
+    fun arc(cx: Float, cy: Float, radius: androidx.compose.ui.geometry.CornerRadius, start: Float) {
+        if (radius.x <= 0f || radius.y <= 0f) return
+        val oval = Rect(cx - radius.x, cy - radius.y, cx + radius.x, cy + radius.y)
+        val rad = Math.toRadians(start.toDouble())
+        stroke(side) {
+            moveTo(cx + (radius.x * kotlin.math.cos(rad)).toFloat(), cy + (radius.y * kotlin.math.sin(rad)).toFloat())
+            arcTo(oval, start, 90f, false)
+        }
+    }
+    arc(l + rr.topLeftCornerRadius.x, t + rr.topLeftCornerRadius.y, rr.topLeftCornerRadius, 180f)
+    arc(r - rr.topRightCornerRadius.x, t + rr.topRightCornerRadius.y, rr.topRightCornerRadius, 270f)
+    arc(r - rr.bottomRightCornerRadius.x, b - rr.bottomRightCornerRadius.y, rr.bottomRightCornerRadius, 0f)
+    arc(l + rr.bottomLeftCornerRadius.x, b - rr.bottomLeftCornerRadius.y, rr.bottomLeftCornerRadius, 90f)
 }
 
 /**
@@ -862,6 +922,16 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
 private val FOLIO_GLOW_TOP_STOPS = listOf(
     0f to 1f, .75f to .75f, 1.5f to .42f, 2.3f to .29f, 3f to .18f,
     3.8f to .13f, 4.6f to .10f, 5.4f to .055f, 6.2f to .02f, 7f to 0f,
+)
+/**
+ * The folder panels' inside-line curve (27.b.8.7.81): the bright line that stands a breath inside the
+ * panels' boundary — the whole strength at the edge, most of it held through the first half point, gone
+ * at the band's own width of 1 dp, where the measured glow curve above keeps its long tail. Struck off
+ * the Duo's panel edge, whose light reads as exactly this: a peak just inside the boundary and the
+ * panel's plain inside beyond it.
+ */
+private val FOLIO_PANEL_CORE_STOPS = listOf(
+    0f to 1f, .5f to .92f, .75f to .55f, 1f to 0f,
 )
 /**
  * The bottom edges' stops, struck directly as gradient fractions (27.b.8.7.6): the fraction along

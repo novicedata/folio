@@ -310,7 +310,13 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
      *  per-screen strike (27.b.8.4.10). */
     labelGap: Dp = 9.dp) {
     val counts0 = LocalBadgeCounts.current
-    val unread = folder.appIds.mapNotNull { apps[it]?.let(BadgeKey::of) }.distinct().sumOf { counts0[it] ?: 0 }
+    val dots0 = LocalBadgeDots.current
+    // The folder's count is the sum of the numbers that can be counted (27.b.8.7.81): an app whose
+    // tally is not exact — the ones standing in the dots set — contributes nothing to it, where
+    // before it lent the total its raw notification size, so a folder of one uncountable app
+    // announced one unread over an inside with no numbered badge at all. The spoken label here
+    // and the tile's drawn badge below count this same sum, so the two never disagree.
+    val unread = folder.appIds.mapNotNull { apps[it]?.let(BadgeKey::of) }.distinct().sumOf { if (it in dots0) 0 else counts0[it] ?: 0 }
     val folderApps = pluralStringResource(R.plurals.folder_apps, folder.appIds.size, folder.title, folder.appIds.size)
     val folderLabel = if (unread > 0) pluralStringResource(R.plurals.folder_unread, unread, folderApps, unread) else folderApps
     // The whole cell takes the drop, not just the icon, so an app held near a folder's label still goes in.
@@ -364,13 +370,18 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             // Like iOS: a folder's badge is the total of its apps' badges (each app counted once).
             val look = LocalIconLook.current
             val counts = LocalBadgeCounts.current
+            val dots = LocalBadgeDots.current
             val keys = folder.appIds.mapNotNull { apps[it]?.let(BadgeKey::of) }.distinct()
-            val total = if (look.badges == BadgeStyle.OFF) 0 else keys.sumOf { counts[it] ?: 0 }
+            val total = if (look.badges == BadgeStyle.OFF) 0 else keys.sumOf { if (it in dots) 0 else counts[it] ?: 0 }
             // The total stands as its number (27.b.8.7.80, the owner's word): an app inside whose
             // count cannot be trusted no longer turns the folder's badge into the numberless dot —
             // inside a folder a badge is its number or nothing (27.b.8.7.79), and the tile that
             // opens the folder keeps the same rule. The chosen style still rules the shape: off
-            // is off, and a dot chosen as the style stays a dot.
+            // is off, and a dot chosen as the style stays a dot. And the sum counts only what can
+            // be counted (27.b.8.7.81): an untrusted app lends the total nothing at all — before,
+            // its tally stood in at its raw notification size, so the tile could show a 1 the
+            // folder's inside had no numbered badge to answer for; a total of none draws no
+            // badge here, not even the dot.
             val folderBadge = badgeShape(look.badges, dot = false)
             Box(Modifier.fillMaxSize().clip(TileIconShape)
                 .background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)

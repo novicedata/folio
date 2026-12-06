@@ -46,19 +46,46 @@ class FolderBackdropTest {
     }
 
     @Test fun panelTrimAndSheenStandAtTheirStruckMeasures() {
-        // The folder panels' own edge (27.b.8.7.79): the Duo's panel edge reads near white where
-        // the shared trim's top band (.14 over 7 dp, a 1.25 dp line) left Folio's standing grey,
-        // so the panels' band stands stronger and a point longer, their line a quarter point
-        // heavier — and the sheen over the frost is a breath, there at the head and gone by half.
-        assertEquals(.30f, FolderBackdrop.PANEL_TRIM_TOP_ALPHA, 0f)
+        // The folder panels' own edge (27.b.8.7.79, restruck 27.b.8.7.81): the soft bands stand
+        // shrunk under the line structure — the head's at .15 over 6 dp, past the shared .14 over
+        // 7 dp in strength and short of it in reach, the foot's at .10 past the shared .09 — and
+        // the boundary line is a point wide where the shared one stands at 1.25.
+        assertEquals(.15f, FolderBackdrop.PANEL_TRIM_TOP_ALPHA, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_TOP_ALPHA > .14f)
-        assertEquals(8f, FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP, 0f)
-        assertTrue(FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP > 7f)
-        assertEquals(1.5f, FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP, 0f)
-        assertTrue(FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP > 1.25f)
+        assertEquals(6f, FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP < 7f)
+        assertEquals(1f, FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP < 1.25f)
+        // The line structure (27.b.8.7.81), struck off the Duo's edge profile direction by
+        // direction: the dark line on the boundary is strong down the sides (a valley at 29
+        // against a ground of 82) and faint at the foot (101 against 102), and the bright line
+        // inside it is strong at the head (.55) and middling at the foot (.35), its band a
+        // fraction of the soft band's reach.
+        assertEquals(.6f, FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA, 0f)
+        assertEquals(.15f, FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA > FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA)
+        assertTrue(FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA > 0f)
+        assertEquals(.55f, FolderBackdrop.PANEL_TRIM_CORE_ALPHA, 0f)
+        assertEquals(.35f, FolderBackdrop.PANEL_TRIM_CORE_BOTTOM_ALPHA, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_CORE_ALPHA > FolderBackdrop.PANEL_TRIM_CORE_BOTTOM_ALPHA)
+        assertTrue(FolderBackdrop.PANEL_TRIM_CORE_ALPHA > FolderBackdrop.PANEL_TRIM_TOP_ALPHA)
+        assertEquals(1f, FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP < FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP)
+        assertEquals(.10f, FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA, 0f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA > .09f)
+        assertTrue(FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA < FolderBackdrop.PANEL_TRIM_TOP_ALPHA)
         assertEquals(.07f, FolderBackdrop.SHEEN_TOP, 0f)
         assertEquals(.55f, FolderBackdrop.SHEEN_END, 0f)
         assertTrue(FolderBackdrop.SHEEN_TOP < FolderBackdrop.CARD)
+    }
+
+    @Test fun folderSnapshotIsBlurredHarderThanThePanelsPicture() {
+        // The folder's picture is shrunk to a share of the side struck for the panels' picture,
+        // and in FrostBlur's making the shrink is the blur: a smaller side is a softer picture.
+        assertEquals(.55f, FolderBackdrop.SNAPSHOT_SIDE_FRACTION, 0f)
+        assertEquals(110, FolderBackdrop.snapshotSide(200))
+        assertTrue(FolderBackdrop.snapshotSide(200) < 200)
+        assertEquals(1, FolderBackdrop.snapshotSide(1))
     }
 
     @Test fun folderFieldBlurIsASofterShareOfTheSharedRadius() {

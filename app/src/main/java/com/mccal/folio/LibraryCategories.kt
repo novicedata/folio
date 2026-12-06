@@ -39,6 +39,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
@@ -332,7 +333,7 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                                 .clickable {
                                     val place = bigPlace[index]?.takeIf { it.isAttached }
                                     onLaunch(big[index], place?.let { bigBounds.set(it.boundsInWindow().toAndroidBounds()); bigBounds })
-                                }, shape = TileIconShape)
+                                }, shape = TileIconShape, badge = false)
                             index == 3 && rest.isNotEmpty() -> Box(Modifier.size(cell).clip(TileIconShape)
                                 .clickable(onClick = onOpen).semantics { contentDescription = showAllText },
                                 // The Duo centres the cluster in its cell (about 4 pt in
@@ -553,6 +554,20 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                 val folderLabelLine = with(LocalDensity.current) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp() }
                 val folderRowHeight = folderIcon + FolioSpace.TINY.dp + folderLabelLine
                 val folderRowGap = (panelHeight - 56.8.dp - folderRowHeight * 3) / 2
+                // The panel's own picture of the scene (27.b.8.7.81): the blurred copy of the library's
+                // scene the activity took as this folder opened, drawn behind the grid's frost below at
+                // the panel's own seat in Home's window — toHome carries the card's corner into Home's
+                // frame and the root's place in its window is the last shift, the conversion the launch
+                // bounds already read — so the ghosts inside the panel stand where the scene behind it
+                // stands, only softer. It is struck once, when the folder opens; the grid scrolling
+                // over it never retakes it, and it fades in as it arrives. Until it does, and in any
+                // session where no picture could be made, the frost stands alone, as it did.
+                val snapshot = LocalFolderSnapshot.current
+                val snapshotFade by androidx.compose.animation.core.animateFloatAsState(if (snapshot != null) 1f else 0f,
+                    androidx.compose.animation.core.tween(160), label = "category snapshot")
+                val snapshotOrigin = if (cardBounds != androidx.compose.ui.geometry.Rect.Zero)
+                    toHome(cardBounds.topLeft) + (carryDrag?.landing?.rootInWindow ?: androidx.compose.ui.geometry.Offset.Zero)
+                    else androidx.compose.ui.geometry.Offset.Zero
                 Column(Modifier.width(width).graphicsLayer {
                     // The exit runs the entrance's own measures backwards: the panel fades and
                     // shrinks toward its .9 on the shown progress, entrance less exit.
@@ -568,6 +583,12 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                         androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
                         Modifier.fillMaxWidth().height(minOf(panelHeight, (availableHeight - 64.dp).coerceAtLeast(0.dp))).clip(RoundedCornerShape(36.dp))
+                            // The folder's picture stands under the frost (27.b.8.7.81): drawn
+                            // behind everything here, at the panel's seat in Home's window, with
+                            // the sheet's .27 of white over it as the veil stands over the field —
+                            // never under a solid card, which keeps its plain fill.
+                            .then(if (solidGlass) Modifier else Modifier.drawBehind {
+                                if (snapshot != null) drawFolderSnapshot(snapshot, snapshotOrigin, snapshotFade) })
                             // The shared edge light in place of the hairline (27.b.8.7.70): the
                             // trim the boxes and the rail wear — the dark line on the boundary
                             // and the bright bands easing in off the top and bottom edges. The
@@ -704,7 +725,12 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                     .semantics { onLongClick(appOptionsLabel) { onActions(app); true } }
                                     else Modifier.combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app, launchBounds(app)) }),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                AppIcon(app, null, Modifier.size(folderIcon), shape = TileIconShape, dotBadges = false)
+                                // No badge inside the library at all (27.b.8.7.81): where
+                                // 27.b.8.7.79 took only the numberless dot out of folders, the
+                                // library's own folder now takes the number out too — the badge
+                                // switch itself is off here, so neither stands. Home's folder
+                                // keeps its numbers, as it did.
+                                AppIcon(app, null, Modifier.size(folderIcon), shape = TileIconShape, badge = false)
                                 // The label takes Home's own label measure (27.b.8.7.79): the
                                 // same LabelSize size and line as a Home tile's name, struck the
                                 // way HomeTiles strikes it — and the grid's row derivation

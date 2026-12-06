@@ -358,8 +358,12 @@ internal fun AppLibrary(
                             .then(if (drag == null) Modifier.combinedClickable(onClick = click, onLongClick = { onActions(app) })
                                 else Modifier.clickable(onClick = click).semantics { onLongClick(appOptionsLabel) { onActions(app); true } })
                             .padding(vertical = FolioSpace.SNUG.dp), verticalAlignment = Alignment.CenterVertically) {
+                            // No badge stands inside the library (27.b.8.7.81, the owner's word):
+                            // neither the number nor the dot, in this list or in the search
+                            // results that run through the same rows. Home, the dock and the
+                            // folders keep theirs; the library's boundary is where they stop.
                             AppIcon(app, null, Modifier.size(48.5.dp)
-                                .onGloballyPositioned { iconPlace[0] = it }.clip(TileIconShape))
+                                .onGloballyPositioned { iconPlace[0] = it }.clip(TileIconShape), badge = false)
                             // The label's start is the icon and its rest, struck by the slot sweep
                             // (27.b.8.7.46): 48.5 + 16.5. The new-app dot that used to stand in
                             // this row and push the label over is gone from the list (27.b.8.7.46);
