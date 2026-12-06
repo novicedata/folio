@@ -151,6 +151,12 @@ internal object FolderBackdrop {
     /** The radius the folder's field blurs at, in pixels, out of the shared overlay radius it is given. */
     fun fieldBlurPx(sharedPx: Float): Float = sharedPx * FIELD_BLUR_FRACTION
     /**
+     * The folder field's radius while the folder is leaving: its struck field radius thinned by the folder's own
+     * level, so the blur falls with the panel and is nothing in the frame the panel is (27.b.8.7.96). Rising and
+     * standing keep the struck [fieldBlurPx] whole — this is the leaving share only.
+     */
+    fun fieldBlurPxAt(level: Float, sharedPx: Float): Float = fieldBlurPx(sharedPx) * level.coerceIn(0f, 1f)
+    /**
      * The struck curve from a folder's openness to the level its field used to be read at: fully in by [BLUR_FULL_AT],
      * none without blur. Until 27.b.8.7.73 the folders registered this as their level and Home's window crossfaded a
      * blurred copy of itself by it; the field's halves are split now — the shared blur is switched by the standing and
@@ -249,6 +255,37 @@ internal fun RegisterFolderBlur(level: () -> Float) {
     val owner = androidx.compose.ui.platform.LocalContext.current.asActivity() ?: return
     val latest = androidx.compose.runtime.rememberUpdatedState(level)
     androidx.compose.runtime.DisposableEffect(owner) { onDispose(FolderBlur.register(owner) { latest.value() }) }
+}
+
+/**
+ * Which blur the folder's field stands at while its share is the only one over Home (27.b.8.7.96). Rising keeps
+ * the struck fixed effect — a constant radius is cached by the RenderThread, and the entrance has always stood
+ * at it whole. Falling is read off the folder's own level instead: the radius is the level's share of the field
+ * radius, struck per whole pixel so it is not remade for every hair of the fall, and a level that stalls in its
+ * tail — its window's frames stopped, the owner's recording holding the panel, the dim and the blur frozen
+ * together for a third of a second before the spring finished in a single frame — stalls at that share of the
+ * blur and not the whole of it. The share is nothing in the frame the level is. One drive per activity window,
+ * held by MainActivity and read where its layer is drawn, off the level itself rather than a state of it.
+ */
+internal class FolderFieldBlur {
+    private var lastLevel = 0f
+    private var fallStepPx = -1f
+    private var fallEffect: androidx.compose.ui.graphics.BlurEffect? = null
+
+    /** The folder share's effect at [level]: [fixed] while the level rises, the level's own share of the radius while it falls or stands short of whole, and nothing at no level. [sharedPx] is the shared overlay radius the field's share is struck from. */
+    fun effect(level: Float, sharedPx: Float, fixed: androidx.compose.ui.graphics.BlurEffect): androidx.compose.ui.graphics.BlurEffect? {
+        val now = level.coerceIn(0f, 1f)
+        val rising = now > lastLevel
+        lastLevel = now
+        if (now <= 0f) { fallStepPx = -1f; fallEffect = null; return null }
+        if (rising) return fixed
+        val step = kotlin.math.round(FolderBackdrop.fieldBlurPxAt(now, sharedPx))
+        if (step != fallStepPx) {
+            fallStepPx = step
+            fallEffect = if (step < .5f) null else androidx.compose.ui.graphics.BlurEffect(step, step, androidx.compose.ui.graphics.TileMode.Clamp)
+        }
+        return fallEffect
+    }
 }
 
 /** Open while any launcher sheet is up, so Home blurs behind it like the other overlays. */

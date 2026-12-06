@@ -271,6 +271,9 @@ class MainActivity : ComponentActivity() {
                 val px = FolderBackdrop.fieldBlurPx(backdropBlurPx)
                 androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
             }
+            // Which of the folder field's two blurs stands while its share is the only one over Home (27.b.8.7.96):
+            // the struck fixed effect while the level rises, the level's own share of the radius as it leaves.
+            val folderFieldBlur = androidx.compose.runtime.remember { FolderFieldBlur() }
             // Behind Notification Center and Control Center the blur is one picture: Home is captured once when the panel opens, blurred once off
             // the main thread and faded in, instead of blurring Home's live layer on every frame of the open and the close (PNL-8). Spotlight and
             // the sheets keep the live blur. If the picture cannot be made, the live blur is used for that panel.
@@ -423,13 +426,22 @@ class MainActivity : ComponentActivity() {
                     // frame). The overlay's scrim fades in over it, which hides the switch.
                     // A folder's share of the blur stands on the folder's own level, not on the spring's
                     // progress (27.b.8.7.74): the level is the folder's own entrance and exit curve, so the
-                    // field rises and falls with the panel, and the share is cut at the same .02 the
-                    // spring's share is read at — where on the spring the closed folder's field stood
-                    // until the spring settled and its snap guard fired. And while the folder's share is
-                    // the only one standing, the radius is the folder's softer one (27.b.8.7.76); the
-                    // moment the spring's share stands, the full radius is the field's, as it always was.
-                    renderEffect = if ((p > .02f || folderLevel > .02f) && backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null &&
-                        (!panelSession || panelSnapshotFailed)) (if (p > .02f) backdropBlur else folderBackdropBlur) else null
+                    // field rises and falls with the panel. And while the folder's share is the only one
+                    // standing, the radius is the folder's softer one (27.b.8.7.76); the moment the spring's
+                    // share stands, the full radius is the field's, as it always was.
+                    // As the folder leaves, its share is thinned by the level itself, read here as the layer
+                    // is drawn (27.b.8.7.96): until this build the share stood at its whole radius until the
+                    // level crossed .02 and then went at once, and the level's tail is not swift — the
+                    // owner's recording holds a close frozen in it, the panel, the dim and the whole blur
+                    // standing together for a third of a second before the spring finished in a single
+                    // frame — so Home stood fully blurred long after its panel had gone, and then cleared
+                    // in one step. The thinned share falls with the panel, is nothing in the frame the
+                    // panel is, and a level that stalls stalls at its own small share of the blur. Rising
+                    // keeps the struck fixed radius, so the entrance stands exactly as it stood.
+                    renderEffect = if (backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null &&
+                        (!panelSession || panelSnapshotFailed))
+                        (if (p > .02f) backdropBlur else folderFieldBlur.effect(FolderBlur.level(this@MainActivity), backdropBlurPx, folderBackdropBlur))
+                    else null
                 }
                     // Home is recorded into a layer of its own so a panel can take its picture; the effect above sits outside it.
                     .then(if (backdropBlurPx >= 2f) androidx.compose.ui.Modifier.drawWithContent {

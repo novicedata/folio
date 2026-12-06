@@ -128,6 +128,24 @@ class FolderBackdropTest {
         assertTrue(FolderBackdrop.fieldBlurPx(100f) < 100f)
     }
 
+    @Test fun folderFieldBlurFallsWithTheFolderLevel() {
+        // As a folder leaves, its field's radius is its struck field radius thinned by its own
+        // level (27.b.8.7.96): whole at the whole level, nothing at none, and only growing between.
+        assertEquals(FolderBackdrop.fieldBlurPx(100f), FolderBackdrop.fieldBlurPxAt(1f, 100f), 0f)
+        assertEquals(0f, FolderBackdrop.fieldBlurPxAt(0f, 100f), 0f)
+        assertEquals(FolderBackdrop.fieldBlurPx(100f) * .5f, FolderBackdrop.fieldBlurPxAt(.5f, 100f), 0f)
+        var last = -1f
+        for (i in 0..20) {
+            val radius = FolderBackdrop.fieldBlurPxAt(i / 20f, 100f)
+            assertTrue(radius in 0f..FolderBackdrop.fieldBlurPx(100f))
+            assertTrue(radius >= last)
+            last = radius
+        }
+        // Out-of-range levels clamp, as the registry's level itself clamps.
+        assertEquals(0f, FolderBackdrop.fieldBlurPxAt(-.2f, 100f), 0f)
+        assertEquals(FolderBackdrop.fieldBlurPx(100f), FolderBackdrop.fieldBlurPxAt(1.2f, 100f), 0f)
+    }
+
     @Test fun scrimIsBlack() {
         val c = FolderBackdrop.scrim(solid = false)
         assertEquals(0f, c.red, 0f); assertEquals(0f, c.green, 0f); assertEquals(0f, c.blue, 0f)
