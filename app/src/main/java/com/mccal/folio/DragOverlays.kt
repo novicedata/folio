@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -139,6 +140,53 @@ internal fun BoxScope.DragGhostOverlay(
     expandedWorkspace: Boolean,
     caseFitInset: Dp
 ) {
+    // The launch growth's clock (27.b.8.7.70): this overlay stands in Home's root at every
+    // launch, wherever the tap came from — a tile, the dock, a folder, the library — so it
+    // runs the shared record's two runs. The growth runs on the frame clock, which stops
+    // while Folio is not drawing (behind the app it just opened, most of all), so a guard on
+    // time alone lands it anyway — the entrances' own bargain (FolioSheet.kt). The return
+    // snaps the growth away first: snapping the one Animatable cancels any run of it still
+    // standing, so the two never fight over the same value.
+    LaunchedEffect(AppLaunchMotion.generation) {
+        if (AppLaunchMotion.generation <= 0) return@LaunchedEffect
+        AppLaunchMotion.settle.snapTo(1f)
+        val guard = launch {
+            delay(AppLaunchMotion.GROW_MS + 600L)
+            if (AppLaunchMotion.progress.value < 1f) AppLaunchMotion.progress.snapTo(1f)
+        }
+        AppLaunchMotion.progress.animateTo(1f, tween(AppLaunchMotion.GROW_MS, easing = FastOutSlowInEasing))
+        guard.cancel()
+    }
+    LaunchedEffect(AppLaunchMotion.returnGeneration) {
+        if (AppLaunchMotion.returnGeneration <= 0) return@LaunchedEffect
+        AppLaunchMotion.progress.snapTo(0f)
+        AppLaunchMotion.settle.snapTo(0f)
+        AppLaunchMotion.settle.animateTo(1f, tween(AppLaunchMotion.SETTLE_MS, easing = FastOutSlowInEasing))
+    }
+    // The launched icon's own copy, growing out of its seat toward the window while the
+    // system's scale-up runs from the same seat alongside (backlog 18's fake morph). It is
+    // drawn only while the growth is in flight — at rest the seat holds the real tile, and
+    // a copy standing at the growth's start or end would double it. The seat is the launch's
+    // bounds in the window, carried into this root's coordinates by the root's own place in
+    // the window, the same shift every ghost here makes.
+    val launchProgress = AppLaunchMotion.progress.value
+    if (launchProgress > 0f && launchProgress < 1f) AppLaunchMotion.app?.let { app ->
+        AppLaunchMotion.bounds?.takeUnless { it.isEmpty }?.let { bounds ->
+            val origin = drag.landing.rootInWindow
+            val windowHeight = LocalWindowInfo.current.containerSize.height
+            val factor = (windowHeight.toFloat() / bounds.height().coerceAtLeast(1)).coerceIn(1f, 16f)
+            AppIcon(app, null, Modifier
+                .offset { IntOffset((bounds.left - origin.x).roundToInt(), (bounds.top - origin.y).roundToInt()) }
+                .size(with(LocalDensity.current) { bounds.width().toDp() }, with(LocalDensity.current) { bounds.height().toDp() })
+                .graphicsLayer {
+                    val p = AppLaunchMotion.progress.value
+                    val s = AppLaunchMotion.cloneScale(p, factor); scaleX = s; scaleY = s
+                    alpha = AppLaunchMotion.cloneAlpha(p)
+                }
+                .clip(TileIconShape)
+                .testTag("launch-clone"), shape = TileIconShape)
+        }
+    }
     val landing = drag.landing
     (if (drag.active && landing.lifted) drag.source?.appId else landing.flyingId)?.let { appsById[it] }?.let { app ->
         val side = with(LocalDensity.current) { landing.size.toDp() }

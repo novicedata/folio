@@ -233,7 +233,7 @@ internal fun AppLibrary(
     // Like iOS, a category opens as an expanded folder over the library instead of replacing it.
     openCategory?.takeIf { browsing }?.let { category ->
         CategoryFolder(stringResource(category.title), categorized[category].orEmpty(), onDismiss = { openCategory = null },
-            onLaunch = { openCategory = null; onLaunchFrom(it, null) },
+            onLaunch = { app, bounds -> openCategory = null; onLaunchFrom(app, bounds) },
             // The menu opens over the still-open folder: clearing the category here would tear the
             // folder down at the very moment a hold turns into a drag out of it.
             onActions = onActions,
@@ -330,7 +330,7 @@ internal fun AppLibrary(
                         // at 40 on the cover and upright and 50 in the wide layout.
                         Row(Modifier.fillMaxWidth().padding(bottom = boxSpec.labelZoneBottom), horizontalArrangement = Arrangement.spacedBy(boxSpec.rowGap)) {
                             row.forEach { (cat, apps) ->
-                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = if (overlay) Color.White else ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, backdropBlurRadius = if (overlay) backdropBlurRadius else null, boxBackdrop = if (overlay) boxBackdrop else null, spec = boxSpec, onLaunch = { onLaunchFrom(it, null) }) { openCategory = cat }
+                                CategoryCard(stringResource(cat.title), apps, Modifier.weight(1f), labelColor = if (overlay) Color.White else ink, drag = drag, page = page, scope = dragScope, backdrop = if (overlay) backdrop else null, backdropBlurRadius = if (overlay) backdropBlurRadius else null, boxBackdrop = if (overlay) boxBackdrop else null, spec = boxSpec, onLaunch = onLaunchFrom) { openCategory = cat }
                             }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }

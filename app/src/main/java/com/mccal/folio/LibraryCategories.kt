@@ -189,7 +189,7 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     boxBackdrop: Backdrop? = null,
     /** The box's measures for the window's screen (see [LibraryBoxSpec]); the cover's by default. */
     spec: LibraryBoxSpec = libraryBoxSpec(LayoutScreen.COVER),
-    onLaunch: (AppEntry) -> Unit, onOpen: () -> Unit) {
+    onLaunch: (AppEntry, android.graphics.Rect?) -> Unit, onOpen: () -> Unit) {
     val showAllText = stringResource(R.string.show_all_apps_in, apps.size, title)
     val glassRecipe = rememberGlassRecipe()
     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
@@ -206,6 +206,12 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     // is rounded to hundredths so a hair of scroll does not restrike the box's light.
     var localLuma by remember { mutableStateOf<Float?>(null) }
     val lumaMemo = remember { LumaMemo() }
+    // Where each big icon stands, kept as it is laid out (27.b.8.7.70): a tap on one launches
+    // through these bounds, so the system's scale-up — and the growth that rides with it —
+    // starts from the icon itself, the A–Z rows' own bargain. Until this build the box
+    // launched with no bounds at all, so nothing could open out of it.
+    val bigPlace = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(4) }
+    val bigBounds = remember { android.graphics.Rect() }
     val groundRevision = SystemWallpaperCache.revision.intValue
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
@@ -321,8 +327,12 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
                         val index = row * 2 + col
                         when {
                             index < big.size -> AppIcon(big[index], spokenName(big[index]), Modifier.size(cell)
+                                .onGloballyPositioned { bigPlace[index] = it }
                                 .then(if (drag != null) Modifier.dropRegion(drag, DropTarget.Library(big[index].id), big[index].id, page, scope = scope) else Modifier)
-                                .clickable { onLaunch(big[index]) }, shape = TileIconShape)
+                                .clickable {
+                                    val place = bigPlace[index]?.takeIf { it.isAttached }
+                                    onLaunch(big[index], place?.let { bigBounds.set(it.boundsInWindow().toAndroidBounds()); bigBounds })
+                                }, shape = TileIconShape)
                             index == 3 && rest.isNotEmpty() -> Box(Modifier.size(cell).clip(TileIconShape)
                                 .clickable(onClick = onOpen).semantics { contentDescription = showAllText },
                                 // The Duo centres the cluster in its cell (about 4 pt in
@@ -394,14 +404,23 @@ internal const val LIBRARY_MENU_HOLD_MS = 400L
 /** A category opened full size: a simple icon grid with labels. */
 /** An App Library category opened like an iOS folder: big title and a rounded glass card of every app, over a dimmed background. */
 @Composable
-internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -> Unit, onLaunch: (AppEntry) -> Unit, onActions: (AppEntry) -> Unit,
+internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -> Unit, onLaunch: (AppEntry, android.graphics.Rect?) -> Unit, onActions: (AppEntry) -> Unit,
     drag: HomeDragState? = null, page: Int = 0,
     /** Carrying an app out past the card's edge, FolderPanel's bridge: this window keeps the finger and
      *  feeds Home's drag until the app is let go. Null turns the hand-over off (the pins sheet, the
      *  unfolded pane) and the folder is tap-and-menu only, as it always was. */
     onCarryStart: ((AppEntry) -> Unit)? = null, onCarryFinish: (cancelled: Boolean) -> Unit = {},
     homeRootOnScreen: () -> androidx.compose.ui.geometry.Offset = { androidx.compose.ui.geometry.Offset.Zero }) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
+    // The close runs the entrance backwards (27.b.8.7.70): the exit is remembered before the
+    // Dialog that asks for it, so a dismissal — the scrim, the Back button — plays the reverse
+    // first and the folder goes only when the run has finished. Until this build the state
+    // was simply cut, and the folder vanished in the frame it was dismissed, where its
+    // entrance takes a quarter second to arrive. A launch keeps the instant teardown: the
+    // app opening covers the cut, as it always has.
+    val exit = rememberOverlayExit()
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    val dismiss = { exit.close { latestDismiss() } }
+    androidx.compose.ui.window.Dialog(onDismissRequest = dismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val solidGlass = LocalSolidGlass.current
         val appear = rememberEntrance(FolioMotion.pick(old = .82f to 600f, new = FolioMotion.Menu), scenario = PerfScenario.MENU)
@@ -419,7 +438,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
         val carryHandled = remember { booleanArrayOf(false) }
         val carryFade by androidx.compose.animation.core.animateFloatAsState(if (carrying) 0f else 1f,
             FolioMotion.spring(FolioMotion.Quick), label = "category carry fade")
-        RegisterFolderBlur { FolderBackdrop.blurLevel(appear.value * fade.value * carryFade, solidGlass) }
+        RegisterFolderBlur { FolderBackdrop.blurLevel(appear.value * fade.value * carryFade * (1f - exit.progress.value), solidGlass) }
         val view = androidx.compose.ui.platform.LocalView.current
         val latestCarryStart by rememberUpdatedState(onCarryStart)
         val latestCarryFinish by rememberUpdatedState(onCarryFinish)
@@ -477,7 +496,16 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                     gridPosition + androidx.compose.ui.geometry.Offset(info.offset.x.toFloat(), info.offset.y.toFloat()),
                     androidx.compose.ui.geometry.Size(info.size.width.toFloat(), info.size.height.toFloat()))
             } ?: childBounds[app.id]
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value * fade.value * carryFade }.background(FolderBackdrop.scrim(solidGlass)).clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onDismiss)
+        // Where a tile stands for a launch (27.b.8.7.70): the folder's own window frame
+        // carried into Home's, the conversion the menu's lift already makes — toHome
+        // puts the cell in Home's root coordinates, and the root's place in its own window
+        // is the last shift into the frame launchApp reads. Until this build a tap here
+        // launched with no bounds at all, so nothing could open out of the tile.
+        fun launchBounds(app: AppEntry): android.graphics.Rect? = folderItemBounds(app)?.let { cell ->
+            val shift = carryDrag?.landing?.rootInWindow ?: androidx.compose.ui.geometry.Offset.Zero
+            androidx.compose.ui.geometry.Rect(toHome(cell.topLeft) + shift, cell.size).toAndroidBounds()
+        }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value * fade.value * carryFade * (1f - exit.progress.value) }.background(FolderBackdrop.scrim(solidGlass)).clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = dismiss)
             .testTag("category-folder-scrim"))
         FoldAvoidingBox(Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing).padding(FolioSpace.XXL.dp)) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -499,7 +527,10 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                 // panel's edge, as the Duo's does: padding + (cell − icon) / 2 = 28.
                 val gridPadH = if (folderScreen == LayoutScreen.COVER) 12.8.dp else 14.1.dp
                 Column(Modifier.width(width).graphicsLayer {
-                    alpha = appear.value * fade.value * carryFade; scaleX = .9f + .1f * appear.value; scaleY = scaleX
+                    // The exit runs the entrance's own measures backwards: the panel fades and
+                    // shrinks toward its .9 on the shown progress, entrance less exit.
+                    val shown = appear.value * (1f - exit.progress.value)
+                    alpha = shown * fade.value * carryFade; scaleX = .9f + .1f * shown; scaleY = scaleX
                 }) {
                     Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 25.3.dp, bottom = 32.5.dp))
@@ -507,7 +538,12 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                         androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
                         Modifier.fillMaxWidth().height(minOf(panelHeight, (availableHeight - 64.dp).coerceAtLeast(0.dp))).clip(RoundedCornerShape(36.dp))
-                            .background(FolioColors.SheetSurface.copy(alpha = .96f)).border(FolioGlass.edge, RoundedCornerShape(36.dp))
+                            // The shared edge light in place of the hairline (27.b.8.7.70): the
+                            // trim the boxes and the rail wear — the dark line on the boundary
+                            // and the bright bands easing in off the top and bottom edges. The
+                            // lens and the blur stay out of it: the panel samples nothing, so
+                            // the light costs no recording.
+                            .background(FolioColors.SheetSurface.copy(alpha = .96f)).folioGlassTrim(RoundedCornerShape(36.dp))
                             .onGloballyPositioned { cardBounds = it.boundsInWindow(); gridPosition = it.positionInWindow() }
                             .pointerInput(Unit) { detectTapGestures() }
                             .then(if (carryDrag != null) Modifier.pointerInput(Unit) {
@@ -619,9 +655,9 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                 // it, and the menu opening mid-hold is what killed carries. Without the
                                 // detector (the pins sheet, the unfolded pane) the long-press menu is the
                                 // only hold there is, as before. Switch access keeps its long-click either way.
-                                .then(if (carryDrag != null) Modifier.combinedClickable { onLaunch(app) }
+                                .then(if (carryDrag != null) Modifier.combinedClickable { onLaunch(app, launchBounds(app)) }
                                     .semantics { onLongClick(appOptionsLabel) { onActions(app); true } }
-                                    else Modifier.combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app) })
+                                    else Modifier.combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app, launchBounds(app)) })
                                 .padding(vertical = FolioSpace.TINY.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 AppIcon(app, null, Modifier.size(folderIcon), shape = TileIconShape)

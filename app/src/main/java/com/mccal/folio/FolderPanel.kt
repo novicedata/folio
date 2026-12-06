@@ -345,6 +345,12 @@ internal fun FolderPanel(
             return androidx.compose.ui.geometry.Offset((onScreen[0] - inWindow[0]).toFloat(), (onScreen[1] - inWindow[1]).toFloat()) +
                 windowPoint - latestHomeOrigin()
         }
+        // The shared edge light in place of the hairline (27.b.8.7.70): the trim the boxes and
+        // the rail wear — the dark line on the boundary and the bright bands easing in off the
+        // top and bottom edges. The lens and the blur stay out of it: the panel samples
+        // nothing, so the light costs no recording. A clear card has no fill to carry a line,
+        // so it keeps neither, as its border stood before.
+        val panelShape = RoundedCornerShape(38.dp)
         Surface(Modifier.width(folderW.dp).height(folderH.dp)
             .onGloballyPositioned { cardBounds = it.boundsInWindow() }
             .clickable(
@@ -352,13 +358,14 @@ internal fun FolderPanel(
                 indication = null,
                 onClick = {},
             )
-            .testTag("folder-panel-content"),
+            .testTag("folder-panel-content")
+            .then(if (folderLook.background == FolderBackground.CLEAR) Modifier else Modifier.folioGlassTrim(panelShape)),
             color = when (folderLook.background) {
                 FolderBackground.GLASS -> FolderBackdrop.card(solidGlass)
                 FolderBackground.SOLID -> FolioColors.SecondaryBackground
                 FolderBackground.CLEAR -> Color.Transparent
-            }, contentColor = Color.White, shape = RoundedCornerShape(38.dp),
-            border = if (folderLook.background == FolderBackground.CLEAR) null else FolioGlass.edge) {
+            }, contentColor = Color.White, shape = panelShape,
+            border = null) {
             // The card's inside is struck from the Duo's own measures (27.b.8.4.7):
             // the first icon's centre stands about 58 dp below the card's top and
             // its left edge about 28 in — 15 dp of card padding and three fixed
@@ -384,6 +391,12 @@ internal fun FolderPanel(
                             FolderChild(app, folder.id, drag, page, homeDestinations, dockVacancies,
                                 onLaunch = onLaunch, onMoveOut = onMoveOut,
                                 iconSize = if (regular) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP,
+                                // The cell's place carried into Home's window frame, the
+                                // conversion the category folder's launch makes: toHome puts
+                                // it in Home's root coordinates, and the root's place in its
+                                // window is the last shift into the frame launchApp reads.
+                                launchBounds = { childBounds[appId]?.let { cell ->
+                                    androidx.compose.ui.geometry.Rect(toHome(cell.topLeft) + drag.landing.rootInWindow, cell.size).toAndroidBounds() } },
                                 reorderModifier = Modifier
                                     .onGloballyPositioned { childBounds[appId] = it.boundsInWindow() }
                                     // The gesture is measured in the cell's own, untransformed space: if it came after the graphicsLayer below, the icon
@@ -506,6 +519,10 @@ private fun FolderChild(
     /** The folder's icons are Home's icons (27.b.8.7.46): the screen's Duo measure, passed in
      *  from the panel — the folder keeps no icon size of its own. */
     iconSize: Float,
+    /** Where this child stands for a launch (27.b.8.7.70), in the frame launchApp reads: the
+     *  panel keeps the bounds record, so the child asks for its own at the tap. Until this
+     *  build the tap launched with null, and nothing could open out of the tile. */
+    launchBounds: () -> android.graphics.Rect?,
     reorderModifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -514,7 +531,7 @@ private fun FolderChild(
         androidx.compose.foundation.layout.BoxWithConstraints {
             val badgePlacement = FolderBadge.placement(maxWidth.value, iconSize)
             Column(Modifier.fillMaxWidth().dropRegion(drag, DropTarget.Library(app.id), app.id, page,
-                folderId = folderId, scope = folderId).clickable { onLaunch(app, null) }
+                folderId = folderId, scope = folderId).clickable { onLaunch(app, launchBounds()) }
                 .padding(horizontal = FolioSpace.SNUG.dp, vertical = FolioSpace.TINY.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // The badge goes where FolderBadge.CORNER says, kept clear of the "..." button below (#362).
                 AppIcon(app, null, Modifier.size(iconSize.dp), shape = TileIconShape,

@@ -302,7 +302,7 @@ private fun GlassLabLibraryScene(state: LauncherState, modifier: Modifier = Modi
                         row.forEach { (category, apps) ->
                             CategoryCard(stringResource(category.title), apps, Modifier.weight(1f),
                                 backdrop = sceneBackdrop, backdropBlurRadius = fieldBlur, spec = spec,
-                                onLaunch = {}, onOpen = {})
+                                onLaunch = { _, _ -> }, onOpen = {})
                         }
                         repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                     }

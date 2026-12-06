@@ -62,6 +62,12 @@ class MainActivity : ComponentActivity() {
     private val homeFromFront = mutableStateOf(false)
     /** Set when Folio stops (an app is in front) and cleared once it is back in front; a Home press while it is false is a press on Home. */
     private var stoppedSinceHome = true
+    /** A launch Folio made that it has not come back from (27.b.8.7.70): [launchApp] sets the first once the start
+     *  stands, onStop — Folio going under the app it opened — arms the second, and the first onResume after that
+     *  spends it on the return settle (AppLaunchMotion). A stop no launch of Folio's stands behind — the shade,
+     *  a settings trip, a system screen — arms nothing, so the settle belongs to launches alone. */
+    private var launchAwaitingStop = false
+    private var launchReturnArmed = false
     private val searchRequests = mutableIntStateOf(0)
     /** Opened from Android Settings (Home app gear / "Additional settings in the app"). */
     private val settingsRequests = mutableIntStateOf(0)
@@ -506,6 +512,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         recordingWatch.stop(windowManager)
         stoppedSinceHome = true
+        // Folio is going under the app it launched: arm the return settle for the way back.
+        if (launchAwaitingStop) { launchAwaitingStop = false; launchReturnArmed = true }
         Diagnostics.panelClosed(topPanel.value, PanelClose.HOME_STOPPED)
         closeOverlays() // never come back to a blurred Home
         if (timeReceiverRegistered) { unregisterReceiver(timeReceiver); timeReceiverRegistered = false }
@@ -529,6 +537,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         stoppedSinceHome = false
+        // Back from an app Folio itself launched: the one return the settle belongs to.
+        if (launchReturnArmed) { launchReturnArmed = false; AppLaunchMotion.noteReturn() }
         SoftwareUpdate.afterUpdate(this)
         SoftwareUpdate.startCheckIfDue(this)
         FolioForeground.visible.value = true
@@ -732,6 +742,10 @@ class MainActivity : ComponentActivity() {
             val shortcut = app.shortcutId
             if (shortcut != null) launcherApps.startShortcut(app.packageName, shortcut, screenBounds(bounds), launchOptions(bounds), user)
             else launcherApps.startMainActivity(app.component, user, screenBounds(bounds), launchOptions(bounds))
+            // The launch stands (27.b.8.7.70): leave its record for the fake growth and the
+            // return settle. Struck only here, once the start has actually been made, so a
+            // launch that failed into the notice below leaves neither behind.
+            if (FolioMotion.v2) { AppLaunchMotion.noteLaunch(app, bounds); launchAwaitingStop = true }
         } catch (_: Exception) { FolioNotice.show(this, getString(R.string.app_is_unavailable, app.label), app.icon); model.refresh() }
     }
 
