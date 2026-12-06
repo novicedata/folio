@@ -4,10 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What sits behind an open folder: a dim strong enough for the title on Home, and a card that stays readable. */
+/** What sits behind an open folder: a light veil over the blurred field, and a glass card the field shows through. */
 class FolderBackdropTest {
-    @Test fun dimIsStrongerThanTheGenericOverlayScrim() {
-        assertTrue(FolderBackdrop.scrimAlpha(solid = false) > FolioGlass.scrim.alpha)
+    @Test fun dimIsALightVeilOverTheBlurredField() {
+        // Struck by hand against the Duo (27.b.8.7.74): a tenth over the blur, where a .55 dim
+        // used to stand — lighter now than the generic overlay scrim it once out-dimmed.
+        assertEquals(.10f, FolderBackdrop.scrimAlpha(solid = false), 0f)
+        assertTrue(FolderBackdrop.scrimAlpha(solid = false) < FolioGlass.scrim.alpha)
     }
 
     @Test fun withoutBlurTheDimIsStronger() {
@@ -23,10 +26,13 @@ class FolderBackdropTest {
         assertEquals(1f, FolderBackdrop.card(solid = true).alpha, 0f)
     }
 
-    @Test fun glassCardIsNearlyOpaque() {
+    @Test fun glassCardIsTranslucentOverTheField() {
+        // The card is a glass over the blurred field now (27.b.8.7.74), not a near-opaque
+        // plate: the scene's tones come through it, so it stands well under the generic
+        // card's fill.
         val a = FolderBackdrop.cardAlpha(solid = false)
-        assertTrue(a >= .9f && a < 1f)
-        assertTrue(a > FolioGlass.card.alpha)
+        assertTrue(a >= .4f && a <= .7f)
+        assertTrue(a < FolioGlass.card.alpha)
     }
 
     @Test fun scrimIsBlack() {

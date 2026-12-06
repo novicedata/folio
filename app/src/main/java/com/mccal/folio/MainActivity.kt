@@ -225,15 +225,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
             // An open folder's field stands in this window (27.b.8.7.73): the level is the folder's own progress,
-            // watched as it moves — the entrance, the carry fade, the exit — so the shared overlay machinery below
-            // is driven by the folder's standing, and lifts while an app is carried out over a sharp Home.
+            // watched as it moves — the entrance, the carry fade, the exit. The field's halves read it directly
+            // (the dim below, and the blur's gate), never the shared overlay spring (27.b.8.7.74): the spring is
+            // the panels' and Spotlight's clock, and a folder that had closed on its own exit kept standing in
+            // it until the spring settled — a gray field for seconds after the panel had gone. The level also
+            // lifts while an app is carried out over a sharp Home.
             val folderLevel by androidx.compose.runtime.produceState(0f) {
                 androidx.compose.runtime.snapshotFlow { FolderBlur.level(this@MainActivity) }.collect { value = it }
             }
             val folderField by androidx.compose.runtime.remember {
                 androidx.compose.runtime.derivedStateOf { folderLevel > 0f }
             }
-            val overlayOpen = topPanel.value != null || spotlightVisible.value || LauncherSheets.isOpen(this@MainActivity) || folderField
+            val overlayOpen = topPanel.value != null || spotlightVisible.value || LauncherSheets.isOpen(this@MainActivity)
             MotionSpeed.current = state.motionSpeed
             // The trail for bug reports: what was open, and a heartbeat while Home is showing.
             val overlayName = listOfNotNull(topPanel.value?.name, getString(R.string.spotlight).takeIf { spotlightVisible.value },
@@ -252,7 +255,7 @@ class MainActivity : ComponentActivity() {
             // Something of Folio's own is over Home, or still fading off it; the clock ink sample must not look at that.
             val overlayOpenNow by androidx.compose.runtime.rememberUpdatedState(overlayOpen)
             val homeCovered by androidx.compose.runtime.remember {
-                androidx.compose.runtime.derivedStateOf { overlayOpenNow || overlayProgress > .02f || LauncherPages.isOpen(this@MainActivity) }
+                androidx.compose.runtime.derivedStateOf { overlayOpenNow || overlayProgress > .02f || folderLevel > 0f || LauncherPages.isOpen(this@MainActivity) }
             }
             // A back swipe that closed Spotlight or a panel keeps its preview until the close ends; the next one starts clean (MO7).
             val overlayShowing = topPanel.value != null || spotlightVisible.value
@@ -406,7 +409,12 @@ class MainActivity : ComponentActivity() {
                     // Fixed radius while any overlay is showing: a constant blur is cached by the RenderThread,
                     // whereas animating the radius re-blurred the whole Home every frame (~14ms of GPU per
                     // frame). The overlay's scrim fades in over it, which hides the switch.
-                    renderEffect = if (p > .02f && backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null &&
+                    // A folder's share of the blur stands on the folder's own level, not on the spring's
+                    // progress (27.b.8.7.74): the level is the folder's own entrance and exit curve, so the
+                    // field rises and falls with the panel, and the share is cut at the same .02 the
+                    // spring's share is read at — where on the spring the closed folder's field stood
+                    // until the spring settled and its snap guard fired.
+                    renderEffect = if ((p > .02f || folderLevel > .02f) && backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null &&
                         (!panelSession || panelSnapshotFailed)) backdropBlur else null
                 }
                     // Home is recorded into a layer of its own so a panel can take its picture; the effect above sits outside it.
@@ -448,7 +456,7 @@ class MainActivity : ComponentActivity() {
                 // Simple Mode: nothing appears by itself over Simple Home. Held, not marked seen, so each still shows after.
                 val simpleQuiet = state.simple != null
                 // One prompt at a time: the card also waits while the gestures dialog is up, and comes back when it closes.
-                SetupReminderCard(defaultHome.value, blocked = simpleQuiet || overlayOpen || showFirstRun.value || !defaultHome.value || shadeSetupUp.value, onMakeDefault = ::makeDefault,
+                SetupReminderCard(defaultHome.value, blocked = simpleQuiet || overlayOpen || folderField || showFirstRun.value || !defaultHome.value || shadeSetupUp.value, onMakeDefault = ::makeDefault,
                     onShadeSetup = ::showShadeSetup) { SettingsLink.page = CustomizationPage.PERMISSIONS; settingsRequests.intValue++ }
                 sharedTheme.value?.let { theme ->
                     AlertDialog(onDismissRequest = { sharedTheme.value = null },

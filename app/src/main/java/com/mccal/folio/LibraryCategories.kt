@@ -423,6 +423,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
     androidx.compose.ui.window.Dialog(onDismissRequest = dismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val appear = rememberEntrance(FolioMotion.pick(old = .82f to 600f, new = FolioMotion.Menu), scenario = PerfScenario.MENU)
+        val solidGlass = LocalSolidGlass.current
         val fade = rememberReducedFade()
         // FolioDialogWindow(dim = 0f, blurRadiusDp = 24) used to blur behind this window, which does nothing where Android has window blur off
         // (battery saver, some emulators). Home's own blur works everywhere and follows Settings, and fades in with this folder (FolderBlur);
@@ -556,9 +557,12 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                             // The shared edge light in place of the hairline (27.b.8.7.70): the
                             // trim the boxes and the rail wear — the dark line on the boundary
                             // and the bright bands easing in off the top and bottom edges. The
-                            // lens and the blur stay out of it: the panel samples nothing, so
-                            // the light costs no recording.
-                            .background(FolioColors.SheetSurface.copy(alpha = .96f)).folioGlassTrim(RoundedCornerShape(36.dp))
+                            // fill under it is the folder's glass now (27.b.8.7.74): FolderBackdrop's
+                            // struck card measure over the library's blurred field, which stands
+                            // in Home's window behind this one, so the scene's tones show through
+                            // the panel as they do through Home's folder. The panel itself samples
+                            // and records nothing — the light, and the glass, cost no recording.
+                            .background(FolioColors.SheetSurface.copy(alpha = FolderBackdrop.cardAlpha(solidGlass))).folioGlassTrim(RoundedCornerShape(36.dp))
                             .onGloballyPositioned { cardBounds = it.boundsInWindow(); gridPosition = it.positionInWindow() }
                             .pointerInput(Unit) { detectTapGestures() }
                             .then(if (carryDrag != null) Modifier.pointerInput(Unit) {

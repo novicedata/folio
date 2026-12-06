@@ -35,19 +35,22 @@ internal object FolioGlass {
 }
 
 /**
- * What sits behind an open folder (Home's folder panel and the App Library's category folder). The folder's title is drawn on
- * Home itself, above the card, so the dim has to be strong enough that Home's own text behind never competes with it, and the
- * card has to be nearly opaque so icons and names do not read through it. Home is blurred behind by the shared overlay blur,
- * the one the app menu and Spotlight stand on, with the folder counting toward it (27.b.8.7.73); Reduce Transparency, and a
- * missing window blur, get the stronger dim and a solid card.
+ * What sits behind an open folder (Home's folder panel and the App Library's category folder), and what the card itself is
+ * made of. The dim is a light veil — a tenth, struck by hand against the Duo (27.b.8.7.74): the blurred field behind does
+ * the hiding, and the veil only takes the edge off it, where until this build a .55 dim stood over the blur and the field
+ * read as a gray plate. The card is a translucent glass at the struck measure over the same field: the scene's tones show
+ * through it, frosted by the blur standing in Home's window behind the folder's own, and the shared trim (.70) rides its
+ * edge — the panel itself samples and records nothing, so the glass costs no recording. Home is blurred behind by the
+ * shared overlay blur, the one the app menu and Spotlight stand on, with the folder counting toward it (27.b.8.7.73);
+ * Reduce Transparency, and a missing window blur, get the stronger dim and a solid card.
  */
 internal object FolderBackdrop {
-    /** Dim behind an open folder. */
-    const val SCRIM = .55f
+    /** Dim behind an open folder: a light veil over the blurred field. */
+    const val SCRIM = .10f
     /** Dim when there is no blur to help: Reduce Transparency, or the system has window blur off. */
     const val SCRIM_SOLID = .78f
-    /** Opacity of the folder's glass card. */
-    const val CARD = .92f
+    /** Opacity of the folder's glass card: a translucent frost over the field, not a plate. */
+    const val CARD = .55f
 
     /** The folder's field is fully in once the folder has opened this far, so it leads the card instead of arriving after it. */
     const val BLUR_FULL_AT = .6f
