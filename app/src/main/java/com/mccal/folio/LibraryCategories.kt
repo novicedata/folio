@@ -591,7 +591,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                         } else {
                             Box(Modifier.fillMaxSize().graphicsLayer {
                                 alpha = panelRecipe.panelOpacity
-                                colorFilter = panelBrightnessFilter(panelRecipe.panelBrightness)
+                                renderEffect = panelBrightnessEffect(panelRecipe.panelBrightness)
                             }) {
                                 Box(Modifier.fillMaxSize()
                                     .background(FolderBackdrop.sheetBrush(solid = false, tintK = panelRecipe.panelTint)))

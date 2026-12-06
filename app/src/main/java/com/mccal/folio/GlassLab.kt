@@ -5,6 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.asAndroidColorFilter
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.platform.LocalContext
 
 /**
@@ -228,3 +231,16 @@ internal fun rememberGlassRecipe(): GlassRecipe {
 internal fun panelBrightnessFilter(brightness: Float): androidx.compose.ui.graphics.ColorFilter? =
     if (brightness == 1f) null else androidx.compose.ui.graphics.ColorFilter.colorMatrix(
         androidx.compose.ui.graphics.ColorMatrix().apply { setToScale(brightness, brightness, brightness, 1f) })
+
+/** The same brightness struck on the stack's layer (27.b.8.7.87): a graphics layer in this
+ *  Compose takes no colour filter of its own — the panels' first strike named one and did not
+ *  build — so the filter rides the layer as a render effect instead, the very road the plate
+ *  bake lays its vibrancy down (see folioPlateBakeEffect): the framework's colour-filter effect
+ *  built off the filter above, carried back into Compose. Null at the plain 1, as the filter
+ *  is, so an untuned panel lays no effect on its layer at all. */
+internal fun panelBrightnessEffect(brightness: Float): RenderEffect? {
+    val filter = panelBrightnessFilter(brightness) ?: return null
+    return android.graphics.RenderEffect
+        .createColorFilterEffect(filter.asAndroidColorFilter())
+        .asComposeRenderEffect()
+}

@@ -395,7 +395,7 @@ private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifi
             Box(Modifier.align(Alignment.Center).size(296.9.dp, 353.5.dp)) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = recipe.panelOpacity
-                    colorFilter = panelBrightnessFilter(recipe.panelBrightness)
+                    renderEffect = panelBrightnessEffect(recipe.panelBrightness)
                 }) {
                     Box(Modifier.fillMaxSize().clip(panelShape)
                         .background(FolderBackdrop.cardBrush(solid = false, tintK = recipe.panelTint)))

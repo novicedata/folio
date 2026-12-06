@@ -386,7 +386,7 @@ internal fun FolderPanel(
             if (folderLook.background == FolderBackground.GLASS && !solidGlass) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = panelRecipe.panelOpacity
-                    colorFilter = panelBrightnessFilter(panelRecipe.panelBrightness)
+                    renderEffect = panelBrightnessEffect(panelRecipe.panelBrightness)
                 }) {
                     Box(Modifier.fillMaxSize().clip(panelShape)
                         .background(FolderBackdrop.cardBrush(solid = false, tintK = panelRecipe.panelTint)))
