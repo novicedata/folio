@@ -42,13 +42,14 @@ object GlassLab {
      *  corner fans at 38, the head's peak at 21 and the foot's at 54, and the fill's three
      *  multipliers (the veil's tint, the background stack's master alpha, its brightness) at
      *  90, 49 and 133. The knobs stay in the lab, so the owner can move them again; with the
-     *  lab off these struck values are what the panels stand at. */
+     *  lab off these struck values are what the panels stand at. The foot's own peak is gone
+     *  since 27.b.8.7.89: the foot reads the head's peak, at the owner's word that the foot's
+     *  light never stood at its own values on the device. */
     const val BAKED_PANEL_TINT = .9f
     const val BAKED_PANEL_OPACITY = .49f
     const val BAKED_PANEL_BRIGHTNESS = 1.33f
     const val BAKED_PANEL_FAN_STRENGTH = .38f
     const val BAKED_PANEL_TOP_LIGHT = .21f
-    const val BAKED_PANEL_BOTTOM_LIGHT = .54f
     const val BAKED_PANEL_GLOW_STRENGTH = 1.5f
 
     private const val PREFS = "glass_lab"
@@ -93,12 +94,13 @@ object GlassLab {
      *  so the two mechanisms can be compared without disturbing the settled fan values. */
     var fanMode by mutableStateOf(true)
         private set
-    /** The folder panels' seven (27.b.8.7.86): three multipliers on the fill — the frost veil's
-     *  own alpha, the whole background stack's alpha over it, and the stack's brightness — and
-     *  four on the edge light: the corner fans' strength, the head's and the foot's straight
-     *  peaks, and the glow strength the peaks are read through, the library recipe's own word
-     *  for the light's press, apart from its brightness. All seven stand at their baked values
-     *  until the lab says otherwise, exactly as the groups above do. */
+    /** The folder panels' six (27.b.8.7.86, one fewer since 27.b.8.7.89): three multipliers
+     *  on the fill — the frost veil's own alpha, the whole background stack's alpha over it,
+     *  and the stack's brightness — and three on the edge light: the corner fans' strength,
+     *  the one straight peak the head and the foot share, and the glow strength the peak is
+     *  read through, the library recipe's own word for the light's press, apart from its
+     *  brightness. All six stand at their baked values until the lab says otherwise, exactly
+     *  as the groups above do. */
     var panelTint by mutableStateOf(BAKED_PANEL_TINT)
         private set
     var panelOpacity by mutableStateOf(BAKED_PANEL_OPACITY)
@@ -108,8 +110,6 @@ object GlassLab {
     var panelFanStrength by mutableStateOf(BAKED_PANEL_FAN_STRENGTH)
         private set
     var panelTopLight by mutableStateOf(BAKED_PANEL_TOP_LIGHT)
-        private set
-    var panelBottomLight by mutableStateOf(BAKED_PANEL_BOTTOM_LIGHT)
         private set
     var panelGlowStrength by mutableStateOf(BAKED_PANEL_GLOW_STRENGTH)
         private set
@@ -136,7 +136,6 @@ object GlassLab {
         panelBrightness = prefs.getFloat("panel_brightness", BAKED_PANEL_BRIGHTNESS)
         panelFanStrength = prefs.getFloat("panel_fan", BAKED_PANEL_FAN_STRENGTH)
         panelTopLight = prefs.getFloat("panel_top_light", BAKED_PANEL_TOP_LIGHT)
-        panelBottomLight = prefs.getFloat("panel_bottom_light", BAKED_PANEL_BOTTOM_LIGHT)
         panelGlowStrength = prefs.getFloat("panel_glow_strength", BAKED_PANEL_GLOW_STRENGTH)
     }
 
@@ -167,7 +166,6 @@ object GlassLab {
     fun applyPanelBrightness(value: Float) { panelBrightness = value; save("panel_brightness", value) }
     fun applyPanelFan(value: Float) { panelFanStrength = value; save("panel_fan", value) }
     fun applyPanelTopLight(value: Float) { panelTopLight = value; save("panel_top_light", value) }
-    fun applyPanelBottomLight(value: Float) { panelBottomLight = value; save("panel_bottom_light", value) }
     fun applyPanelGlowStrength(value: Float) { panelGlowStrength = value; save("panel_glow_strength", value) }
 
     fun reset() {
@@ -188,7 +186,6 @@ object GlassLab {
         applyPanelBrightness(BAKED_PANEL_BRIGHTNESS)
         applyPanelFan(BAKED_PANEL_FAN_STRENGTH)
         applyPanelTopLight(BAKED_PANEL_TOP_LIGHT)
-        applyPanelBottomLight(BAKED_PANEL_BOTTOM_LIGHT)
         applyPanelGlowStrength(BAKED_PANEL_GLOW_STRENGTH)
     }
 }
@@ -203,14 +200,14 @@ internal class GlassRecipe(val blurDp: Float, val bandDp: Float, val strengthDp:
     val fanStrength: Float = GlassLab.BAKED_FAN_STRENGTH, val glowStrength: Float = GlassLab.BAKED_GLOW_STRENGTH,
     val glowSize: Float = GlassLab.BAKED_GLOW_SIZE, val railFanStrength: Float = GlassLab.BAKED_RAIL_FAN_STRENGTH,
     val railGlowStrength: Float = GlassLab.BAKED_RAIL_GLOW_STRENGTH, val railGlowSize: Float = GlassLab.BAKED_RAIL_GLOW_SIZE,
-    /** The folder panels' own seven (27.b.8.7.86), riding beside the two groups above: a surface
-     *  of the panels reads these, never the groups'. They stand at their baked values whenever
-     *  the lab is off, exactly as the groups' do. */
+    /** The folder panels' own six (27.b.8.7.86, one fewer since 27.b.8.7.89), riding beside
+     *  the two groups above: a surface of the panels reads these, never the groups'. They
+     *  stand at their baked values whenever the lab is off, exactly as the groups' do. The
+     *  one peak serves both edges: the panel's foot reads [panelTopLight] since 27.b.8.7.89. */
     val panelTint: Float = GlassLab.BAKED_PANEL_TINT, val panelOpacity: Float = GlassLab.BAKED_PANEL_OPACITY,
     val panelBrightness: Float = GlassLab.BAKED_PANEL_BRIGHTNESS,
     val panelFanStrength: Float = GlassLab.BAKED_PANEL_FAN_STRENGTH,
     val panelTopLight: Float = GlassLab.BAKED_PANEL_TOP_LIGHT,
-    val panelBottomLight: Float = GlassLab.BAKED_PANEL_BOTTOM_LIGHT,
     val panelGlowStrength: Float = GlassLab.BAKED_PANEL_GLOW_STRENGTH)
 
 @Composable
@@ -220,7 +217,7 @@ internal fun rememberGlassRecipe(): GlassRecipe {
         if (GlassLab.fanMode) GlassLab.fanStrength else 0f, GlassLab.glowStrength, GlassLab.glowSize,
         if (GlassLab.fanMode) GlassLab.railFanStrength else 0f, GlassLab.railGlowStrength, GlassLab.railGlowSize,
         GlassLab.panelTint, GlassLab.panelOpacity, GlassLab.panelBrightness, GlassLab.panelFanStrength,
-        GlassLab.panelTopLight, GlassLab.panelBottomLight, GlassLab.panelGlowStrength)
+        GlassLab.panelTopLight, GlassLab.panelGlowStrength)
     else GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
 }
 

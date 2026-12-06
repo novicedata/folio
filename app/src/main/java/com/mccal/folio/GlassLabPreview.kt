@@ -121,7 +121,7 @@ import kotlinx.coroutines.withContext
  *
  * The panel scene (27.b.8.7.86) is a stand-in of the same kind: a folder panel itself — its
  * fill stack and its trim, struck through the panels' own code — centred on the stage over
- * the recorded wallpaper, answering the panels' seven knobs. A real folder's pager and drag
+ * the recorded wallpaper, answering the panels' six knobs. A real folder's pager and drag
  * are absent, as the rail's are, and neither moves the fill or the light.
  */
 
@@ -189,8 +189,9 @@ private fun LabHalfLabel(text: String, modifier: Modifier = Modifier) {
 /** The bench's control band: a panel that fills the lower thirty percent of the screen and
  *  stops at a ruled edge, so nothing of it stands on the comparison above. The target switch,
  *  the mechanism switch and Done share its head row, and the chosen target's knobs stand under
- *  it, each on one compact row — three for the library and the rail, seven for the panels
- *  (27.b.8.7.86), whose set scrolls inside the band where the others stand whole. */
+ *  it, each on one compact row — three for the library and the rail, six for the panels
+ *  (27.b.8.7.86, one fewer since 27.b.8.7.89), whose set scrolls inside the band where the
+ *  others stand whole. */
 @Composable
 private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.background(Color.Black.copy(alpha = .55f))) {
@@ -225,7 +226,6 @@ private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, on
                     LabKnob(stringResource(R.string.glass_panel_brightness), "${(GlassLab.panelBrightness * 100).toInt()}%", GlassLab.panelBrightness, 0f..2f) { GlassLab.applyPanelBrightness(it) }
                     LabKnob(stringResource(R.string.glass_panel_fan), "${(GlassLab.panelFanStrength * 100).toInt()}%", GlassLab.panelFanStrength, 0f..1.5f) { GlassLab.applyPanelFan(it) }
                     LabKnob(stringResource(R.string.glass_panel_top_light), "${(GlassLab.panelTopLight * 100).toInt()}%", GlassLab.panelTopLight, 0f..0.6f) { GlassLab.applyPanelTopLight(it) }
-                    LabKnob(stringResource(R.string.glass_panel_bottom_light), "${(GlassLab.panelBottomLight * 100).toInt()}%", GlassLab.panelBottomLight, 0f..0.6f) { GlassLab.applyPanelBottomLight(it) }
                     LabKnob(stringResource(R.string.glass_panel_glow_strength), "${(GlassLab.panelGlowStrength * 100).toInt()}%", GlassLab.panelGlowStrength, 0.5f..1.5f) { GlassLab.applyPanelGlowStrength(it) }
                 }
             }
@@ -384,7 +384,7 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
  *  whole) and the trim with the panel branch, at the cover folder's own struck size and corner,
  *  centred on the stage over the recorded wallpaper. The field a real folder stands on is the
  *  library's blurred ground, which the bench does not rebuild; the panel's own fill and light
- *  are what the seven knobs settle, and those stand here exactly as they stand in a folder. */
+ *  are what the six knobs settle, and those stand here exactly as they stand in a folder. */
 @Composable
 private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifier) {
     val recipe = rememberGlassRecipe()

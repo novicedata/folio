@@ -865,15 +865,28 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // panel glow strength), where constants of the panels' own stood before.
                 if (panel) drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
                     outline = outline, top = true, fanK = recipe.panelFanStrength)
-                folioEdgeGlowFan(alpha0 = (if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f else if (panel) FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA else .09f) * glowK,
-                    lengthDp = 9.5f * sizeK, curve = glowDistanceCurve(FOLIO_GLOW_BOTTOM_FRACTIONS, 9.5f * sizeK),
-                    outline = outline, top = false, taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
-                // The foot's own inside smear (27.b.8.7.81, restruck 27.b.8.7.83): the same
-                // falloff at its own peak — the lab's panel knob since 27.b.8.7.86, struck at
-                // the boxes' own .14 like the head's — and the head's own pooled run and corner
-                // fans since 27.b.8.7.85, the foot's corners fanned by the same hand: all four
-                // corners take the fan, driven by the one fan knob.
-                if (panel) drawPanelCoreSmear(alpha0 = recipe.panelBottomLight * recipe.panelGlowStrength,
+                // A folder panel's foot band stands at its head's own measures since
+                // 27.b.8.7.89 — the owner's word: at the foot's own struck values (its band at
+                // .10 over the shared bottom's long 9.5 dp reach) the foot's light never stood
+                // on the device, so the panel's foot reads the head's alpha, reach and curve
+                // whole, the distance curve being the same table either edge reads. The box
+                // and every other surface keep the shared bottom measures exactly as they
+                // stood: the box's own ground-struck alpha over the bottom fractions.
+                val bottomAlpha = if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f
+                    else if (panel) FolderBackdrop.PANEL_TRIM_TOP_ALPHA else .09f
+                val bottomLength = if (panel) FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP else 9.5f
+                val bottomCurve = if (panel) glowTopCurve(bottomLength * sizeK, sizeK)
+                    else glowDistanceCurve(FOLIO_GLOW_BOTTOM_FRACTIONS, bottomLength * sizeK)
+                folioEdgeGlowFan(alpha0 = bottomAlpha * glowK, lengthDp = bottomLength * sizeK,
+                    curve = bottomCurve, outline = outline, top = false,
+                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
+                // The foot's inside smear (27.b.8.7.81, restruck 27.b.8.7.83): the same falloff
+                // as the head's — and the head's own peak since 27.b.8.7.89, the foot's own
+                // struck peak gone at the owner's word, so the one knob drives both edges —
+                // and the head's own pooled run and corner fans since 27.b.8.7.85, the foot's
+                // corners fanned by the same hand: all four corners take the fan, driven by
+                // the one fan knob.
+                if (panel) drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
                     outline = outline, top = false, fanK = recipe.panelFanStrength)
             }
         }
@@ -1257,8 +1270,9 @@ private fun DrawScope.drawGlowBand(top: Boolean, length: Float, stops: Array<Pai
  * light, brought to the panels — at [fanK], the share the run fades to at its ends, so the dead
  * end and the fan meet at the tangent with no step and no second peak, and the fan eases away
  * along the arc on the smear's own taper. All four corners take the fan, the head's and the
- * foot's alike — this hand is called for both edges, each with its own peak, and [fanK] drives
- * every corner of the four. The fans are struck by the panel's own hand since 27.b.8.7.88
+ * foot's alike — this hand is called for both edges at the one peak (the foot's own peak is
+ * gone since 27.b.8.7.89, the foot reading the head's), and [fanK] drives every corner of
+ * the four. The fans are struck by the panel's own hand since 27.b.8.7.88
  * ([drawPanelCornerFan]): the shared fan's arc-built sectors never stood at the foot.
  * An outline whose corners the fan cannot follow keeps the plain band, as the glow's
  * other readers do.

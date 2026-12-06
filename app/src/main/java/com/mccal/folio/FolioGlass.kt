@@ -87,7 +87,8 @@ internal object FolderBackdrop {
      * struck as constants the lab way — values, not structure — and every other surface keeps the shared
      * trim as it stands. The .81 strike reads the Duo's edge direction by direction (see the line and core
      * measures below), and what is left of the soft bands the .79 strike stood here stands shrunk under
-     * that structure: the head's band at .15 over 6 dp, where .30 over 8 stood, and the foot's at .10.
+     * that structure: the head's band at .15 over 6 dp, where .30 over 8 stood — and the foot's
+     * band stands at the head's own measure since 27.b.8.7.89, its own .10 gone with it.
      */
     const val PANEL_TRIM_TOP_ALPHA = .15f
     /** The reach of the folder panels' top band, against the shared 7 dp. */
@@ -130,12 +131,12 @@ internal object FolderBackdrop {
      * panel knobs, struck at the library recipe's baked values — the boxes' own .14 peaks, the
      * library fan's share, the library glow's .88 — where the panels' own .55/.35/.35 stood as
      * constants here until this build. The owner tunes them on the bench from that start; what
-     * stands here is only the smear's reach, its own struck geometry.
+     * stands here is only the smear's reach, its own struck geometry. The two peaks are one
+     * since 27.b.8.7.89: the foot reads the head's knob, at the owner's word that the foot's
+     * light never stood at its own values.
      */
     /** The bright inside smear's reach: two dp of falloff inside the boundary (27.b.8.7.83), widened to three in 27.b.8.7.84 and back to two in 27.b.8.7.85 — at three the pooled light stood on the panel as a cap. */
     const val PANEL_TRIM_CORE_LENGTH_DP = 2f
-    /** The panels' soft bottom band, shrunk under the line structure (27.b.8.7.81), against the shared .09. */
-    const val PANEL_TRIM_BOTTOM_ALPHA = .10f
     /** How much of the shared overlay blur's radius an open folder's field takes when the folder stands alone. */
     const val FIELD_BLUR_FRACTION = .6f
 

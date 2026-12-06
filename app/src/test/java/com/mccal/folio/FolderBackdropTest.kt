@@ -63,8 +63,9 @@ class FolderBackdropTest {
     @Test fun panelTrimAndSheenStandAtTheirStruckMeasures() {
         // The folder panels' own edge (27.b.8.7.79, restruck 27.b.8.7.81): the soft bands stand
         // shrunk under the line structure — the head's at .15 over 6 dp, past the shared .14 over
-        // 7 dp in strength and short of it in reach, the foot's at .10 past the shared .09 — and
-        // the boundary line is a point wide where the shared one stands at 1.25.
+        // 7 dp in strength and short of it in reach — and the boundary line is a point wide where
+        // the shared one stands at 1.25. The foot's band has no measure of its own since
+        // 27.b.8.7.89: it stands at the head's, so there is no foot band constant to pin here.
         assertEquals(.15f, FolderBackdrop.PANEL_TRIM_TOP_ALPHA, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_TOP_ALPHA > .14f)
         assertEquals(6f, FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP, 0f)
@@ -83,9 +84,6 @@ class FolderBackdropTest {
         assertTrue(FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA > 0f)
         assertEquals(2f, FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP < FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP)
-        assertEquals(.10f, FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA, 0f)
-        assertTrue(FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA > .09f)
-        assertTrue(FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA < FolderBackdrop.PANEL_TRIM_TOP_ALPHA)
         assertEquals(.07f, FolderBackdrop.SHEEN_TOP, 0f)
         assertEquals(.55f, FolderBackdrop.SHEEN_END, 0f)
         assertTrue(FolderBackdrop.SHEEN_TOP < FolderBackdrop.CARD)
@@ -98,9 +96,10 @@ class FolderBackdropTest {
         // strength at its full 150, the corner fans at 38, the head's peak at 21 and the
         // foot's at 54, the veil's tint at 90, the fill's transparency at 49 and its
         // brightness at 133. They are the panels' own values now, not the library group's:
-        // the fan and the glow strength no longer stand at the boxes' shares.
+        // the fan and the glow strength no longer stand at the boxes' shares. The foot's
+        // peak is gone since 27.b.8.7.89 — the foot reads the head's one peak, so there is
+        // no foot value to pin: the recipe carries the head's alone.
         assertEquals(.21f, GlassLab.BAKED_PANEL_TOP_LIGHT, 0f)
-        assertEquals(.54f, GlassLab.BAKED_PANEL_BOTTOM_LIGHT, 0f)
         assertEquals(.38f, GlassLab.BAKED_PANEL_FAN_STRENGTH, 0f)
         assertEquals(1.5f, GlassLab.BAKED_PANEL_GLOW_STRENGTH, 0f)
         assertEquals(.9f, GlassLab.BAKED_PANEL_TINT, 0f)
@@ -110,7 +109,6 @@ class FolderBackdropTest {
         // baked panel values whole.
         val recipe = GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
         assertEquals(GlassLab.BAKED_PANEL_TOP_LIGHT, recipe.panelTopLight, 0f)
-        assertEquals(GlassLab.BAKED_PANEL_BOTTOM_LIGHT, recipe.panelBottomLight, 0f)
         assertEquals(GlassLab.BAKED_PANEL_FAN_STRENGTH, recipe.panelFanStrength, 0f)
         assertEquals(GlassLab.BAKED_PANEL_GLOW_STRENGTH, recipe.panelGlowStrength, 0f)
         assertEquals(GlassLab.BAKED_PANEL_TINT, recipe.panelTint, 0f)
