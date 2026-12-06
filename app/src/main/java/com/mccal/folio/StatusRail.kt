@@ -913,9 +913,33 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // and the head's own pooled run and corner fans since 27.b.8.7.85, the foot's
                 // corners fanned by the same hand: all four corners take the fan, driven by
                 // the one fan knob.
-                if (panel) drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
-                    outline = outline, top = false, fanK = recipe.panelFanStrength,
-                    blendMode = panelFootBlend)
+                // The foot's smear is drawn by the head's own call in a flipped frame since
+                // 27.b.8.7.97: through every mirroring — .89's values, .91's walked band fans,
+                // .95's plain blend — the head's bright ridge stood on the device and the
+                // foot's never did, though the two calls audit as exact mirrors in every
+                // value, stop, brush coordinate and corner between them; the one road the two
+                // never shared was the mirrored construction itself, the foot's gradient
+                // struck running the other way and its corners struck off the foot's own
+                // angles. So where the outline's head and foot corners stand alike, the
+                // foot's smear is the head's call turned over the panel's middle — the same
+                // stops running the same way, the same fans off the same angles, landing on
+                // the foot by the turn, at the foot's own blend as it stood. An outline
+                // whose corners differ head from foot keeps the mirrored call it had.
+                if (panel) {
+                    val rr = (outline as? Outline.Rounded)?.roundRect
+                    if (rr != null && rr.topLeftCornerRadius == rr.bottomLeftCornerRadius &&
+                        rr.topRightCornerRadius == rr.bottomRightCornerRadius) {
+                        withTransform({ scale(1f, -1f, Offset(0f, size.height / 2f)) }) {
+                            drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
+                                outline = outline, top = true, fanK = recipe.panelFanStrength,
+                                blendMode = panelFootBlend)
+                        }
+                    } else {
+                        drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
+                            outline = outline, top = false, fanK = recipe.panelFanStrength,
+                            blendMode = panelFootBlend)
+                    }
+                }
             }
         }
     }

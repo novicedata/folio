@@ -271,8 +271,9 @@ class MainActivity : ComponentActivity() {
                 val px = FolderBackdrop.fieldBlurPx(backdropBlurPx)
                 androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
             }
-            // Which of the folder field's two blurs stands while its share is the only one over Home (27.b.8.7.96):
-            // the struck fixed effect while the level rises, the level's own share of the radius as it leaves.
+            // Which of the folder field's blurs stands while its share is the only one over Home: the level's own
+            // share of the radius as it rises (27.b.8.7.97) and as it leaves (27.b.8.7.96), the struck fixed
+            // effect itself once the share stands whole.
             val folderFieldBlur = androidx.compose.runtime.remember { FolderFieldBlur() }
             // Behind Notification Center and Control Center the blur is one picture: Home is captured once when the panel opens, blurred once off
             // the main thread and faded in, instead of blurring Home's live layer on every frame of the open and the close (PNL-8). Spotlight and
@@ -436,8 +437,11 @@ class MainActivity : ComponentActivity() {
                     // standing together for a third of a second before the spring finished in a single
                     // frame — so Home stood fully blurred long after its panel had gone, and then cleared
                     // in one step. The thinned share falls with the panel, is nothing in the frame the
-                    // panel is, and a level that stalls stalls at its own small share of the blur. Rising
-                    // keeps the struck fixed radius, so the entrance stands exactly as it stood.
+                    // panel is, and a level that stalls stalls at its own small share of the blur. The
+                    // rise reads the same share since 27.b.8.7.97: until then the level's first tick
+                    // stood the whole radius in a single frame, ahead of the panel still growing and
+                    // of the dim that fades by the level, so the entrance snapped its blur on; the
+                    // radius climbs with the level now and stands whole only as the folder does.
                     renderEffect = if (backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null &&
                         (!panelSession || panelSnapshotFailed))
                         (if (p > .02f) backdropBlur else folderFieldBlur.effect(FolderBlur.level(this@MainActivity), backdropBlurPx, folderBackdropBlur))

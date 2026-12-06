@@ -151,9 +151,11 @@ internal object FolderBackdrop {
     /** The radius the folder's field blurs at, in pixels, out of the shared overlay radius it is given. */
     fun fieldBlurPx(sharedPx: Float): Float = sharedPx * FIELD_BLUR_FRACTION
     /**
-     * The folder field's radius while the folder is leaving: its struck field radius thinned by the folder's own
-     * level, so the blur falls with the panel and is nothing in the frame the panel is (27.b.8.7.96). Rising and
-     * standing keep the struck [fieldBlurPx] whole — this is the leaving share only.
+     * The folder field's radius at a folder's own level, whichever way the level is travelling: its struck field
+     * radius thinned by the level, so the blur falls with the panel as it leaves and is nothing in the frame the
+     * panel is (27.b.8.7.96), and rises with the panel as it enters instead of standing whole from the first
+     * frame (27.b.8.7.97). At the whole level the share is [fieldBlurPx] itself, so a standing folder's field
+     * stands exactly as it stood.
      */
     fun fieldBlurPxAt(level: Float, sharedPx: Float): Float = fieldBlurPx(sharedPx) * level.coerceIn(0f, 1f)
     /**
@@ -258,33 +260,35 @@ internal fun RegisterFolderBlur(level: () -> Float) {
 }
 
 /**
- * Which blur the folder's field stands at while its share is the only one over Home (27.b.8.7.96). Rising keeps
- * the struck fixed effect — a constant radius is cached by the RenderThread, and the entrance has always stood
- * at it whole. Falling is read off the folder's own level instead: the radius is the level's share of the field
- * radius, struck per whole pixel so it is not remade for every hair of the fall, and a level that stalls in its
- * tail — its window's frames stopped, the owner's recording holding the panel, the dim and the blur frozen
- * together for a third of a second before the spring finished in a single frame — stalls at that share of the
- * blur and not the whole of it. The share is nothing in the frame the level is. One drive per activity window,
- * held by MainActivity and read where its layer is drawn, off the level itself rather than a state of it.
+ * Which blur the folder's field stands at while its share is the only one over Home. The radius is the folder's
+ * own level's share of the field radius in both directions (the fall since 27.b.8.7.96, the rise since
+ * 27.b.8.7.97), struck per whole pixel so the effect is not remade for every hair of the travel, and nothing at
+ * no level. Until this build the rise kept the struck fixed effect whole: the level's first tick stood the
+ * field's whole blur in a single frame while the panel was still growing and the dim — which fades by the level
+ * as it is drawn — had barely begun, so the entrance snapped its blur on ahead of everything it belongs with.
+ * The fall had the same shape before .96: the share stood at its whole radius until the level crossed .02 and
+ * then went at once, and a level that stalls in its tail — its window's frames stopped, the owner's recording
+ * holding the panel, the dim and the blur frozen together for a third of a second before the spring finished
+ * in a single frame — stalled at the whole blur, where it now stalls at its own share of it. At the whole level
+ * the struck [fixed] effect itself stands, so a folder standing open blurs exactly as it always did. One drive
+ * per activity window, held by MainActivity and read where its layer is drawn, off the level itself rather
+ * than a state of it.
  */
 internal class FolderFieldBlur {
-    private var lastLevel = 0f
-    private var fallStepPx = -1f
-    private var fallEffect: androidx.compose.ui.graphics.BlurEffect? = null
+    private var stepPx = -1f
+    private var stepEffect: androidx.compose.ui.graphics.BlurEffect? = null
 
-    /** The folder share's effect at [level]: [fixed] while the level rises, the level's own share of the radius while it falls or stands short of whole, and nothing at no level. [sharedPx] is the shared overlay radius the field's share is struck from. */
+    /** The folder share's effect at [level]: the level's own share of the field radius, [fixed] itself once the share stands whole, and nothing at no level. [sharedPx] is the shared overlay radius the field's share is struck from. */
     fun effect(level: Float, sharedPx: Float, fixed: androidx.compose.ui.graphics.BlurEffect): androidx.compose.ui.graphics.BlurEffect? {
         val now = level.coerceIn(0f, 1f)
-        val rising = now > lastLevel
-        lastLevel = now
-        if (now <= 0f) { fallStepPx = -1f; fallEffect = null; return null }
-        if (rising) return fixed
+        if (now <= 0f) { stepPx = -1f; stepEffect = null; return null }
         val step = kotlin.math.round(FolderBackdrop.fieldBlurPxAt(now, sharedPx))
-        if (step != fallStepPx) {
-            fallStepPx = step
-            fallEffect = if (step < .5f) null else androidx.compose.ui.graphics.BlurEffect(step, step, androidx.compose.ui.graphics.TileMode.Clamp)
+        if (step >= kotlin.math.round(FolderBackdrop.fieldBlurPx(sharedPx))) return fixed
+        if (step != stepPx) {
+            stepPx = step
+            stepEffect = if (step < .5f) null else androidx.compose.ui.graphics.BlurEffect(step, step, androidx.compose.ui.graphics.TileMode.Clamp)
         }
-        return fallEffect
+        return stepEffect
     }
 }
 
