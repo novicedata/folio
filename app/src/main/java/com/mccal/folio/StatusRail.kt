@@ -15,6 +15,8 @@ import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.ui.graphics.graphicsLayer
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.BackdropEffectScope
@@ -27,6 +29,12 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
@@ -154,7 +162,9 @@ enum class StatusGlyph(@androidx.annotation.StringRes val label: Int) {
 
 /**
  * How far each half of the Duo ring is filled, in degrees, for a battery level from 0 to 1. The left half fills
- * first, from the top down, so half a charge is the left half dark; the right then fills from the bottom up.
+ * first, climbing from the break's left end up to the top, so half a charge is the left half dark; the right
+ * then fills from the top down to the break's right end — the fill runs from the one end of the break around
+ * to the other, so a falling charge empties the ring from its right end first (27.b.8.7.66).
  */
 internal fun gaugeSweeps(level: Float, side: Float = duoRing().side): Pair<Float, Float> {
     val halves = level.coerceIn(0f, 1f) * 2f
@@ -182,11 +192,10 @@ internal data class GaugeRing(val topGap: Float, val side: Float, val leftStart:
 internal val DUO_RING_DIAMETER = 41.dp
 internal const val DUO_RING_STROKE_DP = 3.3f
 /**
- * The box the connection mark inside is drawn in, as a share of the circle: 62%. The mark's own ink
- * spans less — the Wi-Fi fan's ink measures 46% of the circle across — because the fan is struck on
- * radii about its apex inside the box, so the box that lands its ink on the Duo's measure stands
- * wider than the ink (restruck off the Duo's captures in 27.b.8.7.65, where the box had stood at
- * the ink's own 46% and the fan came out a quarter small).
+ * The box the connection mark inside stands in, as a share of the circle: 62% (restruck off the
+ * Duo's captures in 27.b.8.7.65, where the box had stood at 46% and the mark came out a quarter
+ * small). The seat is unchanged in 27.b.8.7.66; only the mark inside it changed, to the control
+ * centre's own Wi-Fi and cellular marks.
  */
 internal const val DUO_RING_GLYPH_FRACTION = .62f
 /** The four dots' places on the track inside the bottom break, left to right: the outer dots ride higher, as the circle carries them. */
@@ -1131,6 +1140,8 @@ internal fun normalizeGlowStops(stops: List<Pair<Float, Color>>): Array<Pair<Flo
 internal object RailWindowPosition {
     var bottomPx: Float by mutableFloatStateOf(0f)
     var centerPx: Float by mutableFloatStateOf(0f)
+    /** The library index strip's top in the window's frame, published by the library while it stands: the rising stack caps itself against it (27.b.8.7.66). Zero while no strip stands. */
+    var stripTopPx: Float by mutableFloatStateOf(0f)
 }
 
 /**
@@ -1227,9 +1238,16 @@ fun StatusRail(
     // bottom follows the drawing (the layout slot itself stays, so nothing that hangs off the
     // rail's measured height — the dock above all — is disturbed).
     var railRect by remember { mutableStateOf(Rect.Zero) }
-    val riseTarget = if (LibrarySearchSignal.active && railRect != Rect.Zero)
-        (-(railRect.top - with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() })).coerceAtMost(0f)
-    else 0f
+    // The rise is capped by the library's index strip (27.b.8.7.66): the stack climbs only until
+    // its foot stands a breath (8 px) above the strip's published top, never the whole way to
+    // the window's top — that full climb carried the stack off the screen and left its
+    // percentage peeking at the edge. The old bound, the stack's top held 10 dp off the
+    // window's top, stands as the outer limit the cap can never pass.
+    val riseTarget = if (LibrarySearchSignal.active && railRect != Rect.Zero) {
+        val topBound = (-(railRect.top - with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() })).coerceAtMost(0f)
+        val stripTop = RailWindowPosition.stripTopPx
+        if (stripTop > 0f) maxOf(topBound, stripTop - 8f - railRect.bottom).coerceAtMost(0f) else topBound
+    } else 0f
     val risePx by animateFloatAsState(riseTarget, FolioMotion.spring(FolioMotion.Settle), label = "rail rise")
     LaunchedEffect(railRect, risePx) {
         if (railRect != Rect.Zero) {
@@ -1255,9 +1273,15 @@ fun StatusRail(
             // The Duo's top seat — where its location arrow stands — holds the ringer's mode
             // icon instead, in every mode: the speaker and its waves for sound, the handset
             // with its motion lines for vibrate, the speaker under a slash for silent. The
-            // seat keeps its height; the mark itself stands at the arrow's own measure.
+            // seat keeps its height; the mark stands larger and bolder than the arrow's own
+            // measure now (27.b.8.7.66, the owner's strike: 1.8 times the 12.5 dp it stood
+            // at, its strokes thickened in RingerModeIcon), and a change of mode is never a
+            // hard swap — the old mark fades and shrinks as the new one grows in.
             Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
-                RingerModeIcon(status.ringerMode, ink, Modifier.size(12.5.dp))
+                AnimatedContent(targetState = status.ringerMode, transitionSpec = { statusGlyphTransition(still) },
+                    contentAlignment = Alignment.Center, label = "ringer mode") { mode -> // english-only
+                    RingerModeIcon(mode, ink, Modifier.size(22.5.dp))
+                }
             }
             Spacer(Modifier.height(3.dp))
             Text(now.format(timeFormatter), color = ink, fontSize = timeSize, fontWeight = FontWeight.SemiBold,
@@ -1269,8 +1293,9 @@ fun StatusRail(
             Spacer(Modifier.height(0.5.dp))
             // The percentage under the ring, in the seat the owner struck for it, drawn up
             // close under the ring: its line is struck at the figures' own height and the
-            // row rides a little over its slot, so the figures stand against the ring.
-            Row(Modifier.offset(y = (-2).dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            // row rides a little over its slot, so the figures stand against the ring —
+            // and dropped a further 1.5 px (27.b.8.7.66): drawn up that close, they crowded it.
+            Row(Modifier.offset(y = (-2).dp).graphicsLayer { translationY = 1.5f }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 if (status.charging) {
                     Icon(Icons.Rounded.Bolt, null, tint = charging, modifier = Modifier.size(10.dp))
                 }
@@ -1295,7 +1320,9 @@ fun StatusRail(
  * The ringer's mode, drawn in One UI's own family — a speaker with its waves for sound, a
  * handset with motion lines at its sides for vibrate, the speaker under a slash for silent —
  * never the bell the platform's stock set reaches for. Drawn on the 24-unit grid the
- * platform's icons use, so the one drawing serves any seat.
+ * platform's icons use, so the one drawing serves any seat. Its strokes stand about a third
+ * heavier than the family's own weights (27.b.8.7.66): at the seat's new size the mark reads
+ * bold, the way the owner struck it.
  */
 @Composable
 private fun RingerModeIcon(mode: Int, tint: Color, modifier: Modifier = Modifier) {
@@ -1313,17 +1340,17 @@ private fun RingerModeIcon(mode: Int, tint: Color, modifier: Modifier = Modifier
         when (mode) {
             android.media.AudioManager.RINGER_MODE_SILENT -> {
                 drawPath(speaker, tint)
-                drawLine(tint, Offset(4f * u, 4f * u), Offset(20f * u, 20f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+                drawLine(tint, Offset(4f * u, 4f * u), Offset(20f * u, 20f * u), strokeWidth = 2.5f * u, cap = StrokeCap.Round)
             }
             android.media.AudioManager.RINGER_MODE_VIBRATE -> {
                 drawRoundRect(tint, Offset(9f * u, 2.5f * u), Size(6f * u, 19f * u),
-                    CornerRadius(2f * u, 2f * u), style = Stroke(1.6f * u))
-                drawLine(tint, Offset(11f * u, 18.6f * u), Offset(13f * u, 18.6f * u), strokeWidth = 1.4f * u, cap = StrokeCap.Round)
+                    CornerRadius(2f * u, 2f * u), style = Stroke(2.1f * u))
+                drawLine(tint, Offset(11f * u, 18.6f * u), Offset(13f * u, 18.6f * u), strokeWidth = 1.85f * u, cap = StrokeCap.Round)
                 val c = Offset(12f * u, 12f * u)
                 for (r in listOf(8.5f, 11f)) {
                     val rr = r * u
-                    drawArc(tint, 150f, 60f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(1.6f * u, cap = StrokeCap.Round))
-                    drawArc(tint, -30f, 60f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(1.6f * u, cap = StrokeCap.Round))
+                    drawArc(tint, 150f, 60f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(2.1f * u, cap = StrokeCap.Round))
+                    drawArc(tint, -30f, 60f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(2.1f * u, cap = StrokeCap.Round))
                 }
             }
             else -> {
@@ -1331,7 +1358,7 @@ private fun RingerModeIcon(mode: Int, tint: Color, modifier: Modifier = Modifier
                 val c = Offset(13.5f * u, 12f * u)
                 for (r in listOf(3.4f, 6.2f)) {
                     val rr = r * u
-                    drawArc(tint, -48f, 96f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(1.7f * u, cap = StrokeCap.Round))
+                    drawArc(tint, -48f, 96f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(2.25f * u, cap = StrokeCap.Round))
                 }
             }
         }
@@ -1340,9 +1367,10 @@ private fun RingerModeIcon(mode: Int, tint: Color, modifier: Modifier = Modifier
 
 /**
  * The Duo's ring: a 41 pt circle closed over the top and broken only at the bottom, where four
- * dots ride the track and read the cellular strength. The battery fills it from the top, the
- * left half first; inside stands the connection at SF's own measures — the Wi-Fi fan, or the
- * cellular bars when there is no Wi-Fi — in a box at 62% of the circle. Charging wears no light
+ * dots ride the track and read the cellular strength. The battery fills it from the break's
+ * left end, up the left half and down the right, so a falling charge empties it from the right
+ * end; inside stands the connection — the control centre's own Wi-Fi and cellular marks, or
+ * the airplane while Airplane Mode is on — in a box at 62% of the circle. Charging wears no light
  * of its own now (27.b.8.7.65): no comet rides the fill and nothing swells — the fill stands in
  * its plain colour, and the colour itself says the charge. The slow breath under a tenth
  * stands: it is a low battery's pulse, not a charge effect, and it never runs on the cable.
@@ -1373,6 +1401,17 @@ private fun DuoRing(
         .animateFloat(0f, 1f, infiniteRepeatable(tween(2_400, easing = LinearEasing)), label = "sweep") else null // english-only
     val showsDots = !status.airplane && cellularVisual is CellularSignalVisual.Available
     val litDots = (status.cellularLevel ?: 0).coerceIn(0, 4)
+    // The connection the ring's centre carries, in the owner's order (27.b.8.7.66): the
+    // airplane over everything while Airplane Mode is on — before, a rejoined Wi-Fi hid it —
+    // then Wi-Fi, then the cellular mark, then the searching fan while there is no
+    // connection at all.
+    val glyph = when {
+        status.airplane -> RingGlyph.Airplane
+        wifiVisual is WifiSignalVisual.Connected -> RingGlyph.Wifi
+        cellularVisual is CellularSignalVisual.Available -> RingGlyph.Cellular
+        searching -> RingGlyph.Searching
+        else -> RingGlyph.None
+    }
     Box(Modifier.size(DUO_RING_DIAMETER), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
@@ -1388,20 +1427,14 @@ private fun DuoRing(
             if (status.battery != null) {
                 val (left, right) = gaugeSweeps(level, ring.side)
                 val breathAlpha = breath?.value ?: 1f
-                // Both halves fill towards the top: the left from the top down, the right from the
-                // bottom up, so the ring closes as the battery fills.
-                if (left > 0f) drawArc(arcColor.copy(alpha = breathAlpha), ring.leftStart + ring.side, -left, false, corner, box, style = stroke)
-                if (right > 0f) drawArc(arcColor.copy(alpha = breathAlpha), ring.rightStart + ring.side, -right, false, corner, box, style = stroke)
-            }
-            // The connection inside, in its box at 62% of the circle: Wi-Fi when joined, otherwise the
-            // cellular bars, an airplane in Airplane Mode (drawn over the top), or the searching
-            // fan while there is no connection at all.
-            val glyphBox = w * DUO_RING_GLYPH_FRACTION
-            when {
-                wifiVisual is WifiSignalVisual.Connected -> drawDuoWifiFan(glyphBox, center, wifiVisual, ink, onLight)
-                cellularVisual is CellularSignalVisual.Available -> drawDuoCellBars(glyphBox, center, litDots, ink)
-                searching -> drawDuoSearchingFan(glyphBox, center, sweep?.value ?: -1f, ink, onLight)
-                else -> Unit
+                // The fill runs from the break's left end around to its right: the left half
+                // climbs from its start at the break up to the top, the right half descends
+                // from the top to its own end — so as the charge falls the ring empties from
+                // the right end first, never from the middle where the halves meet
+                // (27.b.8.7.66; both halves were anchored at the top before, and the top
+                // emptied first, which read as the middle going bare).
+                if (left > 0f) drawArc(arcColor.copy(alpha = breathAlpha), ring.leftStart, left, false, corner, box, style = stroke)
+                if (right > 0f) drawArc(arcColor.copy(alpha = breathAlpha), ring.rightStart, right, false, corner, box, style = stroke)
             }
             // Cellular strength as four dots on the track, in the break at the bottom.
             if (showsDots) {
@@ -1413,26 +1446,41 @@ private fun DuoRing(
                 }
             }
         }
-        if (status.airplane && !status.wifiConnected)
-            Icon(Icons.Rounded.AirplanemodeActive, null, tint = ink, modifier = Modifier.size(DUO_RING_DIAMETER * .38f))
+        // The mark itself, in its box at 62% of the circle: the control centre's own Wi-Fi
+        // and cellular marks (27.b.8.7.66 — the hand-drawn fan and bars read as the other
+        // platform's beside them), the airplane at the seat it always held, and the drawn
+        // searching fan while there is no connection. A change of mark crossfades: the old
+        // one shrinks away as the new one grows in, never a hard swap.
+        AnimatedContent(targetState = glyph, transitionSpec = { statusGlyphTransition(still) },
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(DUO_RING_DIAMETER * DUO_RING_GLYPH_FRACTION), label = "ring glyph") { kind -> // english-only
+            when (kind) {
+                RingGlyph.Airplane -> Icon(Icons.Rounded.AirplanemodeActive, null, tint = ink,
+                    modifier = Modifier.size(DUO_RING_DIAMETER * .38f))
+                RingGlyph.Wifi -> Icon(Icons.Rounded.Wifi, null, tint = ink, modifier = Modifier.fillMaxSize())
+                RingGlyph.Cellular -> Icon(Icons.Rounded.SignalCellularAlt, null,
+                    tint = ink.copy(alpha = if (litDots > 0) 1f else .3f), modifier = Modifier.fillMaxSize())
+                RingGlyph.Searching -> Canvas(Modifier.fillMaxSize()) {
+                    drawDuoSearchingFan(size.width, center, sweep?.value ?: -1f, ink, onLight)
+                }
+                RingGlyph.None -> Box(Modifier.fillMaxSize())
+            }
+        }
     }
 }
 
+/** The connection mark the ring's centre carries; a change of mark crossfades (27.b.8.7.66). */
+private enum class RingGlyph { Wifi, Cellular, Airplane, Searching, None }
+
 /**
- * SF's Wi-Fi fan at the original's own measures: an apex dot and three arcs on the one centre,
- * the radii near-even and widening a little as they go out, the whole mark [box] wide. Signal
- * lights the elements from the apex up; an unlit arc stands at .30, as the original's does.
+ * A status mark's change (27.b.8.7.66): never a hard swap — the old mark fades and shrinks
+ * away as the new one fades and grows into its place, briefly and softly. A plain crossfade
+ * at once when motion is reduced.
  */
-private fun DrawScope.drawDuoWifiFan(box: Float, center: Offset, wifiVisual: WifiSignalVisual.Connected, ink: Color, onLight: Boolean) {
-    val stroke = box * .088f
-    val apex = Offset(center.x, center.y + box * .22f)
-    for ((i, fraction) in listOf(.16f, .293f, .445f).withIndex()) {
-        val r = box * fraction
-        drawArc(ink.copy(alpha = signalAlpha(wifiVisual.elements[i + 1], onLight)), 225f, 90f, false,
-            Offset(apex.x - r, apex.y - r), Size(r * 2, r * 2), style = Stroke(stroke, cap = StrokeCap.Round))
-    }
-    drawCircle(ink.copy(alpha = signalAlpha(wifiVisual.elements[0], onLight)), box * .05f, apex)
-}
+private fun statusGlyphTransition(still: Boolean): ContentTransform =
+    if (still) fadeIn(snap()) togetherWith fadeOut(snap())
+    else (fadeIn(tween(160)) + scaleIn(initialScale = .72f, animationSpec = tween(160))) togetherWith
+        (fadeOut(tween(110)) + scaleOut(targetScale = .72f, animationSpec = tween(110)))
 
 /** The battery's state colours, in the system's own values: charging green, Low Power Mode orange, low red. */
 private val BatteryCharging = FolioColors.GreenLight
@@ -1453,26 +1501,6 @@ private val BatteryLow = FolioColors.RedLight
 private val BatteryChargingOnLight = FolioColors.GreenLight
 private val BatteryLowOnLight = FolioColors.RedLight
 
-/**
- * SF's cellular bars at the original's own measures: four bars on one baseline, their heights
- * climbing in even steps from about a third of the tallest to the tallest, the bars a little
- * wider than the gaps between them and their corners eased at 30% of a bar's width — not the
- * capsules the old drawing wore. Signal lights them from the left; an unlit bar stands at .30.
- */
-private fun DrawScope.drawDuoCellBars(box: Float, center: Offset, lit: Int, ink: Color) {
-    val bar = box * .158f
-    val gap = box * .122f
-    val tallest = box * .58f
-    val left = center.x - box / 2
-    val baseline = center.y + tallest / 2
-    for ((i, fraction) in listOf(.345f, .563f, .782f, 1f).withIndex()) {
-        val h = tallest * fraction
-        drawRoundRect(ink.copy(alpha = if (i < lit) 1f else .3f),
-            Offset(left + i * (bar + gap), baseline - h), Size(bar, h),
-            CornerRadius(bar * .3f, bar * .3f))
-    }
-}
-
 /** No connection: the fan's arcs light one after another, like it's looking; with a slash when still ([phase] < 0). */
 private fun DrawScope.drawDuoSearchingFan(box: Float, center: Offset, phase: Float, ink: Color, onLight: Boolean) {
     val apex = Offset(center.x, center.y + box * .22f)
@@ -1484,12 +1512,6 @@ private fun DrawScope.drawDuoSearchingFan(box: Float, center: Offset, phase: Flo
     }
     drawCircle(ink.copy(alpha = .3f), box * .05f, apex)
     if (phase < 0f) drawLine(ink.copy(alpha = .7f), Offset(apex.x - box * .27f, apex.y - box * .44f), Offset(apex.x + box * .27f, apex.y + box * .03f), box * .08f, StrokeCap.Round)
-}
-
-private fun signalAlpha(emphasis: SignalElementEmphasis, onLight: Boolean = false): Float = when (emphasis) {
-    SignalElementEmphasis.DIM -> .3f
-    SignalElementEmphasis.NEUTRAL -> if (onLight) .75f else .62f
-    SignalElementEmphasis.LIT -> 1f
 }
 
 /**

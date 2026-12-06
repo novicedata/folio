@@ -440,19 +440,36 @@ internal fun AppLibrary(
                 coverPosture -> (-3.8).dp
                 else -> 52.dp
             }
-            // While the search is focused the rail rises to the top of the window, as the
-            // Duo's ring does; the rail reads this signal itself, and the strip follows its
-            // published position (27.b.8.4.3).
-            LaunchedEffect(searchMode) { LibrarySearchSignal.active = searchMode }
-            DisposableEffect(Unit) { onDispose { LibrarySearchSignal.active = false } }
-            val stripTop = if (railPosture && !state.leftHanded && state.verticalStatus && RailWindowPosition.bottomPx > 0f)
+            // While the search is focused the rail rises, as the Duo's ring does; the rail
+            // reads this signal itself, and the strip follows its published position
+            // (27.b.8.4.3). The signal stands on the rail postures alone (27.b.8.7.66):
+            // upright there is no rail to rise, and the stack over the bottom bar stands
+            // still while the search stands, exactly as it stands on Home.
+            LaunchedEffect(searchMode, railPosture) { LibrarySearchSignal.active = searchMode && railPosture }
+            DisposableEffect(Unit) { onDispose { LibrarySearchSignal.active = false; RailWindowPosition.stripTopPx = 0f } }
+            // While the search stands, the strip hangs from the header alone, never chasing
+            // the rail's foot (27.b.8.7.66): its top is then a fixed mark in the window, the
+            // one the rising stack caps itself against. Browsing keeps the struck seat
+            // under the ring, as it was.
+            val stripTop = if (railPosture && !state.leftHanded && !searchMode && RailWindowPosition.bottomPx > 0f)
                 maxOf(headerHeight + headerGap, with(density) { RailWindowPosition.bottomPx.toDp() } - with(density) { bodyRect.top.toDp() } + 8.dp)
             else headerHeight + headerGap
+            // The strip's top in the window's own frame, published for the rail: while the
+            // search stands, the rising stack caps itself a breath above this mark
+            // (27.b.8.7.66). Struck from the strip's own seat — its top padding in the body,
+            // the 6 dp the strip's placement adds under stripTop.
+            LaunchedEffect(bodyRect, stripTop) {
+                RailWindowPosition.stripTopPx =
+                    if (bodyRect != androidx.compose.ui.geometry.Rect.Zero)
+                        bodyRect.top + with(density) { (stripTop + 6.dp).toPx() } else 0f
+            }
             // On the rail postures the strip hangs in the rail's own column, centred under
             // the ring, not at the list's edge (27.b.8.4.3): the shift is the distance from
-            // where the strip would sit at the body's right edge to the ring's centre.
+            // where the strip would sit at the body's right edge to the ring's centre. The
+            // shift runs either way (27.b.8.7.66): it was held at zero or more, which left
+            // the strip off the ring's centre whenever that centre stood inside its seat.
             val stripShiftPx = if (railPosture && RailWindowPosition.centerPx > 0f && bodyRect != androidx.compose.ui.geometry.Rect.Zero)
-                (RailWindowPosition.centerPx - (bodyRect.right - with(density) { 15.dp.toPx() })).coerceAtLeast(0f)
+                (RailWindowPosition.centerPx - (bodyRect.right - with(density) { 15.dp.toPx() }))
             // Upright there is no rail column to hang in; the Duo's strip stands
             // 24.5 dp nearer the window's edge than this body's right edge puts it
             // (the re-audit's centre measure, 27.b.8.4.7), so it shifts out by that.

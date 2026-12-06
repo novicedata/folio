@@ -152,7 +152,7 @@ internal fun BoxScope.JiggleBar(
     // Folded, the Side Bar carries Add and Done in edit mode, but only where its column has the room under the dock for two round
     // controls: a short window (a phone held sideways) has none, and the controls then sat on the dock's last apps, so the bar
     // at the top carries them there as it does unfolded. Judged from where the dock ends, not from a size class.
-    val editControlsOnRail = state.verticalStatus && !geometry.expanded &&
+    val editControlsOnRail = !geometry.expanded &&
         windowHeightDp - (geometry.dockTop + geometry.dockHeight) >= 2 * (dockIconSize(geometry.iconSize).coerceAtLeast(FolioTouch.MIN.toFloat()) + FolioSpace.SMALL) + 24f
     val barStripDp = if (barBoxTopPx < 0f) JIGGLE_BAR_LIFT else with(density) { barBoxTopPx.toDp() } + 6.dp
     SideEffect { homeEdit.barLift = barStripDp.coerceIn(0.dp, JIGGLE_BAR_LIFT) }
@@ -174,7 +174,7 @@ internal fun BoxScope.JiggleBar(
             .testTag("jiggle-bar")
         run {
             val editPage = pager.currentPage.coerceIn(0, homePages - 1)
-            // Folded, the Side Bar carries Add and Done in edit mode (whenever the status rail is on), so the bar keeps only Edit
+            // Folded, the Side Bar carries Add and Done in edit mode (the status rail stands in every state), so the bar keeps only Edit
             // rather than showing each of them twice. Unfolded the rail is tall with the dock and its drag handle, so Add and Done
             // join Edit in the bar at the top and the rail keeps nothing at its foot to overlap.
             val railHasControls = editControlsOnRail

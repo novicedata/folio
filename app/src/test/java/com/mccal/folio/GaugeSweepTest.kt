@@ -3,7 +3,7 @@ package com.mccal.folio
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The Gauge's ring: the left half fills first, from the top down, then the right half from the bottom up. */
+/** The Gauge's ring: the left half fills first, climbing from the break's left end up to the top, then the right half from the top down to the break's right end — so a falling charge empties it from the right end. */
 class GaugeSweepTest {
     private val side = gaugeSweeps(1f).first  // one half's full sweep, whatever the angle is set to
 

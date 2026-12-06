@@ -120,7 +120,7 @@ internal fun BoxScope.HomePageStrip(
     val stripDockRoom by animateDpAsState(if (dockUnderControls && !dockAwayForToday) (geometry.dockBarHeight + 29f).dp else 0.dp, label = "strip dock room")
     // On a window with a Side Bar the strip centres over the app grid rather than the whole window (step 5):
     // the rail's lane (the same dockWidth + 28 the App Library keeps) comes off the strip's width.
-    val stripRailLane = if (!geometry.horizontalDock && state.verticalStatus) (preset.dockWidth + 28f).dp else 0.dp
+    val stripRailLane = if (!geometry.horizontalDock) (preset.dockWidth + 28f).dp else 0.dp
     // The strip shares the grid's axis, not its own box's centre: a railed window's pane grid sits
     // 16 dp in from the leading edge and an unfolded grid sits in the spread at the panel's origin,
     // so the strip's centre — besideHome in from the start of a lane-shortened box — lands off the
@@ -130,8 +130,8 @@ internal fun BoxScope.HomePageStrip(
         geometry.expanded -> panelWidth.value + 16f + geometry.gridWidth / 2f -
             (besideHome.value + (pagerWidth.value - stripRailLane.value - besideHome.value) / 2f)
         geometry.horizontalDock -> 0f
-        state.verticalStatus -> 16f + geometry.gridWidth / 2f - (pagerWidth.value - stripRailLane.value) / 2f
-        else -> 0f
+        // Every other window carries the rail beside its grid, in every state (27.b.8.7.66).
+        else -> 16f + geometry.gridWidth / 2f - (pagerWidth.value - stripRailLane.value) / 2f
     }
     Column(Modifier.align(if (state.leftHanded) Alignment.BottomEnd else Alignment.BottomStart).width(pagerWidth - stripRailLane)
         .offset(x = screenCenterShift + (if (state.leftHanded) -stripAxisDelta else stripAxisDelta).dp)

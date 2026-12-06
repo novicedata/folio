@@ -1340,9 +1340,13 @@ fun LauncherScreen(
             // its blur — where the order struck earlier the same day let the ground swallow it
             // whole. The rail still publishes its own window position as it lays out, so the
             // library's index strip reads where it stands without this composition passing
-            // anything down. Its showing answers to the rail's own switch alone: nothing in
-            // the panels' settings stands between it and the state that asks for it.
-            if (state.verticalStatus) StatusRail(deviceStatus,
+            // anything down. Its showing answers to no switch at all (27.b.8.7.66): the stack
+            // stands on Home exactly as it stands here whatever the status switch says — the
+            // switch keeps only the window's status mode (onStatusMode above), the swipe it
+            // holds back for the system's shade — so turning it off to let a swipe down reach
+            // the shade at once no longer takes the stack, or the lane Home reserves for it,
+            // away with it.
+            StatusRail(deviceStatus,
                 Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset)
                     .offset(x = statusXOffsetShown.dp, y = statusTopShown.dp)
                     .width(preset.dockWidth.dp).onSizeChanged {

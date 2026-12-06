@@ -202,8 +202,10 @@ val leftInset = with(density) { maxOf(safeDrawing.getLeft(density, layoutDirecti
 val rightInset = with(density) { maxOf(safeDrawing.getRight(density, layoutDirection), cameraInsets.getRight(density, layoutDirection)).toDp().value }
 // Liquid glass: the status Side Bar floats over the page — the pager runs the whole width
 // under it, while the app grid keeps its own lane clear of the bar (see homeGeometry's gridWidth).
+// The bar stands in every state (27.b.8.7.66), so its height is always counted here: the switch
+// that used to zero it keeps the window's status mode only, never the layout.
 val geometry = homeGeometry(maxWidth.value, maxHeight.value, preset, state.labels, dockSlots = shownDock.size,
-    statusHeight = if (state.verticalStatus) statusHeight + 22f else 0f,
+    statusHeight = statusHeight + 22f,
     labelHeight = with(density) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp().value } + 6f, inLibrary = inLibrary,
     homeBottomSpace = if (isDefaultHome) 44f else 88f,
     // What the controls really take: a window whose four rows would end under them is laid out again for it.
@@ -225,20 +227,13 @@ val hingeTop = tableHinge?.let { with(density) { (it.startPx - homeBoxTop).toDp(
 val hingeBottom = tableHinge?.let { with(density) { (it.endPx - homeBoxTop).toDp().value } }
 val statusTopShown = if (hingeTop != null && geometry.statusTop + statusHeight > hingeTop - 8f)
     maxOf(16f, hingeTop - 8f - statusHeight) else geometry.statusTop
-// The ring's sideways place, struck the same way as its top: on a measured window the column
-// shifts off its lane (the 12 dp edge and the preset's width, where it has always stood) by the
-// difference between that lane's centre and the Duo's measured centre for the ring, read in the
-// box's own coordinates — the whole window's centre carried into the box by its bars, as the
-// vertical balance already reads them. Off a measured window, or with the status off, no shift.
-val statusRailCoords = if (duoSpacing && fillRows)
-    duoGridCoordinates(maxWidth.value + leftInset + rightInset, maxHeight.value + topInset + bottomInset) else null
-val statusXOffsetShown = if (statusRailCoords != null && state.verticalStatus) {
-    val targetCentre = (maxWidth.value - leftInset + rightInset) / 2f +
-        if (state.leftHanded) -statusRailCoords.statusDx else statusRailCoords.statusDx
-    val laneCentre = if (state.leftHanded) 12f + caseFitInset.value + preset.dockWidth / 2f
-        else maxWidth.value - 12f - caseFitInset.value - preset.dockWidth / 2f
-    targetCentre - laneCentre
-} else 0f
+// The ring's sideways place: the column stands in its lane — the 12 dp edge and the preset's
+// width, the very seat the dock's rail stands in below it — and centres on that lane, with no
+// sideways shift at all (27.b.8.7.66). The measured sideways centre the coordinate table
+// carried for the ring stood off the rail's own centre on the device, and the owner's strike
+// settles it the other way: the ring centres on the rail, so the shift is struck at zero and
+// the table's sideways figure for the stack goes unread.
+val statusXOffsetShown = 0f
 val dockTopShown = if (hingeBottom != null && !geometry.horizontalDock && geometry.dockTop < hingeBottom + 8f)
     hingeBottom + 8f else geometry.dockTop
 val dockHeightShown = if (dockTopShown != geometry.dockTop)

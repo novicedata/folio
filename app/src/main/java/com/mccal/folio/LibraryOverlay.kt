@@ -502,7 +502,7 @@ internal fun LibraryOverlay(
                     // Unfolded with the rail down the end edge, the column also stops short of
                     // the rail's lane (its dock width plus the edge gap — together with the
                     // margin above, libraryEdges' own rail measure), so no card slides under it.
-                    .then(if (geometry.expanded && state.verticalStatus && !state.leftHanded)
+                    .then(if (geometry.expanded && !state.leftHanded)
                         Modifier.padding(end = (preset.dockWidth + 12f).dp) else Modifier)
                     // Portrait: inside the insets and the edge margins, the body is exactly as
                     // wide as Home's four app columns (four column pitches). The search field,
