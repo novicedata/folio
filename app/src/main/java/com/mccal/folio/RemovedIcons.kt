@@ -122,11 +122,11 @@ private fun RemovedIconView(icon: RemovedIcon, origin: Offset, onDone: () -> Uni
             Box(Modifier.fillMaxSize().clip(TileIconShape)
                 .background(folder.tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f))
                 .border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)) {
-                // The tile's minis as they stand since 27.b.8.7.90: three by three at the same
+                // The tile's minis as they stand since 27.b.8.7.91: three by three at the same
                 // shares of the tile, so the copy is the tile that was there.
                 val mini = icon.size * .21f
-                val inset = icon.size * .095f
-                val gap = (icon.size - inset * 2f - mini * 3f) / 2f
+                val gap = icon.size * .04f
+                val inset = (icon.size - mini * 3f - gap * 2f) / 2f
                 Column(Modifier.fillMaxSize().padding(inset), verticalArrangement = Arrangement.spacedBy(gap)) {
                     for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                         for (column in 0 until 3) {

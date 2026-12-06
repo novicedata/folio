@@ -417,13 +417,14 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             else Modifier.background(tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)
             Box(Modifier.fillMaxSize().clip(TileIconShape).then(plate)
                 .testTag("folder-drop-${folder.id}")) {
-            // The minis (27.b.8.7.90): the folder's first nine apps in a three-by-three, at the
-            // Duo tile's own shares of the tile — a mini .21 of the tile, the rest between the
-            // minis and the edge .095, and what is left split evenly between the two gaps
-            // (.09 each) — where four large minis stood in a two-by-two before.
+            // The minis (27.b.8.7.90, drawn together 27.b.8.7.91): the folder's first nine
+            // apps in a three-by-three — a mini .21 of the tile, the gaps between the minis
+            // narrowed to .04 at the owner's word (the nine stood too far apart), and the
+            // inset taking what is left (.145), so the nine cluster toward the tile's middle
+            // — where four large minis stood in a two-by-two before.
             val mini = size * .21f
-            val inset = size * .095f
-            val gap = (size - inset * 2f - mini * 3f) / 2f
+            val gap = size * .04f
+            val inset = (size - mini * 3f - gap * 2f) / 2f
             Column(Modifier.fillMaxSize().padding(inset.dp), verticalArrangement = Arrangement.spacedBy(gap.dp)) {
                 for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
                     for (column in 0 until 3) {

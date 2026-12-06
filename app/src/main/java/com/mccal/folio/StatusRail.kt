@@ -851,7 +851,7 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 val topLength = if (panel) FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP else 7f
                 folioEdgeGlowFan(alpha0 = topAlpha * glowK, lengthDp = topLength * sizeK,
                     curve = glowTopCurve(topLength * sizeK, sizeK), outline = outline, top = true,
-                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
+                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK, walkedFan = panel)
                 // The bright smear inside the panel's head (27.b.8.7.81, restruck 27.b.8.7.83,
                 // see FolderBackdrop's PANEL_TRIM_CORE measures): white easing from its peak at the
                 // boundary to nothing over two points inside it, over the shrunk band — the Duo's
@@ -872,6 +872,12 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // whole, the distance curve being the same table either edge reads. The box
                 // and every other surface keep the shared bottom measures exactly as they
                 // stood: the box's own ground-struck alpha over the bottom fractions.
+                // 27.b.8.7.91: the audit the owner ordered next found the values whole but one
+                // road still split — the bands' corner fans above and below both read the
+                // shared fan's arc-struck sectors, the construction the panel's own smear
+                // fans left in 27.b.8.7.88 for the foot's sake. The panel's bands walk their
+                // corner sectors by hand now (walkedFan), both edges the same hand, so no
+                // road on the panel's light runs one way at the head and another at the foot.
                 val bottomAlpha = if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f
                     else if (panel) FolderBackdrop.PANEL_TRIM_TOP_ALPHA else .09f
                 val bottomLength = if (panel) FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP else 9.5f
@@ -879,7 +885,7 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                     else glowDistanceCurve(FOLIO_GLOW_BOTTOM_FRACTIONS, bottomLength * sizeK)
                 folioEdgeGlowFan(alpha0 = bottomAlpha * glowK, lengthDp = bottomLength * sizeK,
                     curve = bottomCurve, outline = outline, top = false,
-                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
+                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK, walkedFan = panel)
                 // The foot's inside smear (27.b.8.7.81, restruck 27.b.8.7.83): the same falloff
                 // as the head's — and the head's own peak since 27.b.8.7.89, the foot's own
                 // struck peak gone at the owner's word, so the one knob drives both edges —
@@ -1169,7 +1175,13 @@ private fun glowCorners(outline: Outline, top: Boolean): Pair<GlowCorner?, GlowC
  * and 1 the band's share of the corner hands over to the fan; past 1 the fan stands stronger.
  */
 private fun DrawScope.folioEdgeGlowFan(alpha0: Float, lengthDp: Float, curve: List<Pair<Float, Float>>,
-    outline: Outline, top: Boolean, taper: List<Pair<Float, Float>>, fanK: Float) {
+    outline: Outline, top: Boolean, taper: List<Pair<Float, Float>>, fanK: Float,
+    /** A folder panel's bands (27.b.8.7.91): their corner fans are walked point by point along
+     *  the arc, the construction the panel's own smear fans took in 27.b.8.7.88 — the shared
+     *  fan's arc-struck sectors are the one road the panel's foot corners were still read
+     *  through, and the foot's light stood the fainter for it on the device however the values
+     *  above were mirrored. Every other caller keeps the shared fan exactly as it stood. */
+    walkedFan: Boolean = false) {
     if (alpha0 <= 0f) return
     val length = lengthDp.dp.toPx()
     // The band's gradient stops off the distance curve: the top's gradient runs from the edge
@@ -1191,7 +1203,46 @@ private fun DrawScope.folioEdgeGlowFan(alpha0: Float, lengthDp: Float, curve: Li
         if (fanK < 1f) drawGlowBand(top = top, length = length,
             stops = normalizeGlowStops(bandStops.map { (f, c) -> f to c.copy(alpha = c.alpha * (1f - fanK)) }),
             fromX = corner.quarter.left, toX = corner.quarter.right)
-        drawCornerFan(corner, curve, alpha0, taper, fanK)
+        if (walkedFan) drawCornerFanWalked(corner, curve, alpha0, taper, fanK)
+        else drawCornerFan(corner, curve, alpha0, taper, fanK)
+    }
+}
+
+/**
+ * One corner's fan with its sectors walked by hand (27.b.8.7.91): the same radial light as
+ * [drawCornerFan] — the same sectors, the same stop curve read by radial distance, the same
+ * easing along the arc — but each sector is a polygon walked point by point along the arc
+ * where the shared hand builds its slices with the path's own arc stroke, the construction
+ * [drawPanelCornerFan] was struck for in 27.b.8.7.88. A walked polygon stands by construction
+ * the same at every corner, whichever way its arc turns. Only the folder panels' bands read
+ * this hand; the boxes and the rail keep the shared fan exactly as they stood.
+ */
+private fun DrawScope.drawCornerFanWalked(corner: GlowCorner, curve: List<Pair<Float, Float>>, alpha0: Float,
+    taper: List<Pair<Float, Float>>, fanK: Float) {
+    val sectors = 12
+    val c = corner.center
+    val r = corner.radiusPx
+    for (j in 0 until sectors) {
+        val a0 = corner.startAngle + (corner.endAngle - corner.startAngle) * j / sectors
+        val a1 = corner.startAngle + (corner.endAngle - corner.startAngle) * (j + 1) / sectors
+        val sDp = (r * abs((a0 + a1) / 2f - corner.startAngle) * (Math.PI / 180.0).toFloat()) / density
+        val mult = fanK * glowTableAt(taper, sDp)
+        if (mult <= 0f) continue
+        val sector = Path().apply {
+            moveTo(c.x, c.y)
+            val steps = 3
+            for (k in 0..steps) {
+                val rad = (a0 + (a1 - a0) * k / steps) * (Math.PI / 180.0)
+                lineTo(c.x + (r * kotlin.math.cos(rad)).toFloat(),
+                    c.y + (r * kotlin.math.sin(rad)).toFloat())
+            }
+            close()
+        }
+        clipPath(sector) {
+            drawRect(glowFanBrush(curve, r, c, alpha0, mult),
+                topLeft = Offset(corner.quarter.left, corner.quarter.top),
+                size = Size(corner.quarter.width, corner.quarter.height), blendMode = BlendMode.Plus)
+        }
     }
 }
 
