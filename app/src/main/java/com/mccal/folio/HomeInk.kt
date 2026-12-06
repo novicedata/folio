@@ -25,6 +25,16 @@ internal data class HomeInk(val dark: Boolean, /** Chosen from the wallpaper (Au
     /** Soft shadow for labels: dark under white text, light under dark text. */
     val labelShadow get() = if (dark) Shadow(Color.White.copy(alpha = .55f), Offset(0f, 2f), 30f)
         else Shadow(Color.Black.copy(alpha = .65f), Offset(0f, 2f), 30f)
+    /** The folder labels' own tighter shadow (27.b.8.7.88): the label shadow above blurred
+     *  thirty wide is a halo on the wallpaper, but on a panel's flat frost a long name's
+     *  silhouette merges into one grey band standing behind the text — a highlight the eye
+     *  reads, not a shadow. Inside a folder the shadow hugs the glyphs instead: the same
+     *  colour at three fifths of its alpha, a point of offset and six of blur. Home's labels
+     *  keep the wide shadow as they stood. */
+    val folderLabelShadow: Shadow get() {
+        val base = labelShadow
+        return Shadow(base.color.copy(alpha = base.color.alpha * .6f), Offset(0f, 1f), 6f)
+    }
 }
 
 internal val LocalHomeInk = staticCompositionLocalOf { HomeInk(dark = false) }

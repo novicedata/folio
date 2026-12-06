@@ -35,20 +35,21 @@ object GlassLab {
     const val BAKED_RAIL_GLOW_SIZE = 1.5f
 
     /** The folder panels' own knobs (27.b.8.7.86): the panels' light and fill, tuned apart from
-     *  both groups above. Their baked values are not the panels' own struck measures — at the
-     *  owner's word the panel starts from the library group's settled recipe, the values the
-     *  boxes were approved at: the edge light's peaks at the boxes' own .14, its corner fans at
-     *  the library fan's share and its strength at the library glow's, where the panels' own
-     *  .55/.35/.35 stood before and are struck from the record as the starting point. The three
-     *  fill multipliers (the veil's tint, the background stack's master alpha, its brightness)
-     *  start at 1, the plain state of the fill as it stands. */
-    const val BAKED_PANEL_TINT = 1f
-    const val BAKED_PANEL_OPACITY = 1f
-    const val BAKED_PANEL_BRIGHTNESS = 1f
-    const val BAKED_PANEL_FAN_STRENGTH = BAKED_FAN_STRENGTH
-    const val BAKED_PANEL_TOP_LIGHT = .14f
-    const val BAKED_PANEL_BOTTOM_LIGHT = .14f
-    const val BAKED_PANEL_GLOW_STRENGTH = BAKED_GLOW_STRENGTH
+     *  both groups above. They started from the library group's settled recipe — the edge
+     *  light's peaks at the boxes' own .14, its corner fans at the library fan's share and its
+     *  strength at the library glow's — and stand since 27.b.8.7.88 at the values the owner
+     *  settled on the device itself, slider by slider: the glow strength at its full 150, the
+     *  corner fans at 38, the head's peak at 21 and the foot's at 54, and the fill's three
+     *  multipliers (the veil's tint, the background stack's master alpha, its brightness) at
+     *  90, 49 and 133. The knobs stay in the lab, so the owner can move them again; with the
+     *  lab off these struck values are what the panels stand at. */
+    const val BAKED_PANEL_TINT = .9f
+    const val BAKED_PANEL_OPACITY = .49f
+    const val BAKED_PANEL_BRIGHTNESS = 1.33f
+    const val BAKED_PANEL_FAN_STRENGTH = .38f
+    const val BAKED_PANEL_TOP_LIGHT = .21f
+    const val BAKED_PANEL_BOTTOM_LIGHT = .54f
+    const val BAKED_PANEL_GLOW_STRENGTH = 1.5f
 
     private const val PREFS = "glass_lab"
     private var loaded = false

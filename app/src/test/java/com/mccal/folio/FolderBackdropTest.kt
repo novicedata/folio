@@ -76,7 +76,7 @@ class FolderBackdropTest {
         // (a valley at 29 against a ground of 82, its width the Duo's own ~1 px on both — the
         // depth is the difference) and middling at the foot (101 against 102). The bright light
         // inside it keeps only its reach here — its strengths are the lab's panel knobs since
-        // 27.b.8.7.86, pinned in panelLightStandsAtTheLibraryRecipe below.
+        // 27.b.8.7.86, pinned in panelLightStandsAtTheOwnersStruckRecipe below.
         assertEquals(.85f, FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA, 0f)
         assertEquals(.3f, FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA > FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA)
@@ -91,29 +91,31 @@ class FolderBackdropTest {
         assertTrue(FolderBackdrop.SHEEN_TOP < FolderBackdrop.CARD)
     }
 
-    @Test fun panelLightStandsAtTheLibraryRecipe() {
-        // 27.b.8.7.86, the owner's word: the panels' light and fill are the Glass Lab's panel
-        // knobs, and their baked start is the library group's settled recipe — not the panels'
-        // own struck values, the .55 head and .35 foot and .35 fan that stood as constants
-        // until this build. The peaks stand at the boxes' own .14, the corner fan at the
-        // library fan's share, the glow strength the peaks are read through at the library
-        // glow's, and the fill's three multipliers at their plain 1.
-        assertEquals(.14f, GlassLab.BAKED_PANEL_TOP_LIGHT, 0f)
-        assertEquals(.14f, GlassLab.BAKED_PANEL_BOTTOM_LIGHT, 0f)
-        assertEquals(GlassLab.BAKED_FAN_STRENGTH, GlassLab.BAKED_PANEL_FAN_STRENGTH, 0f)
-        assertEquals(GlassLab.BAKED_GLOW_STRENGTH, GlassLab.BAKED_PANEL_GLOW_STRENGTH, 0f)
-        assertEquals(1f, GlassLab.BAKED_PANEL_TINT, 0f)
-        assertEquals(1f, GlassLab.BAKED_PANEL_OPACITY, 0f)
-        assertEquals(1f, GlassLab.BAKED_PANEL_BRIGHTNESS, 0f)
+    @Test fun panelLightStandsAtTheOwnersStruckRecipe() {
+        // The panels' light and fill are the Glass Lab's panel knobs (27.b.8.7.86), and their
+        // baked stand is the recipe the owner settled on the device in 27.b.8.7.87 and had
+        // struck in 27.b.8.7.88 — the values the sliders read as they stood: the glow
+        // strength at its full 150, the corner fans at 38, the head's peak at 21 and the
+        // foot's at 54, the veil's tint at 90, the fill's transparency at 49 and its
+        // brightness at 133. They are the panels' own values now, not the library group's:
+        // the fan and the glow strength no longer stand at the boxes' shares.
+        assertEquals(.21f, GlassLab.BAKED_PANEL_TOP_LIGHT, 0f)
+        assertEquals(.54f, GlassLab.BAKED_PANEL_BOTTOM_LIGHT, 0f)
+        assertEquals(.38f, GlassLab.BAKED_PANEL_FAN_STRENGTH, 0f)
+        assertEquals(1.5f, GlassLab.BAKED_PANEL_GLOW_STRENGTH, 0f)
+        assertEquals(.9f, GlassLab.BAKED_PANEL_TINT, 0f)
+        assertEquals(.49f, GlassLab.BAKED_PANEL_OPACITY, 0f)
+        assertEquals(1.33f, GlassLab.BAKED_PANEL_BRIGHTNESS, 0f)
         // A recipe struck with the lab off — the state every surface stands in — carries the
-        // baked panel values whole, the peaks through the glow strength standing well under
-        // the panels' old constants.
+        // baked panel values whole.
         val recipe = GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
         assertEquals(GlassLab.BAKED_PANEL_TOP_LIGHT, recipe.panelTopLight, 0f)
         assertEquals(GlassLab.BAKED_PANEL_BOTTOM_LIGHT, recipe.panelBottomLight, 0f)
         assertEquals(GlassLab.BAKED_PANEL_FAN_STRENGTH, recipe.panelFanStrength, 0f)
         assertEquals(GlassLab.BAKED_PANEL_GLOW_STRENGTH, recipe.panelGlowStrength, 0f)
-        assertTrue(recipe.panelTopLight * recipe.panelGlowStrength < .55f)
+        assertEquals(GlassLab.BAKED_PANEL_TINT, recipe.panelTint, 0f)
+        assertEquals(GlassLab.BAKED_PANEL_OPACITY, recipe.panelOpacity, 0f)
+        assertEquals(GlassLab.BAKED_PANEL_BRIGHTNESS, recipe.panelBrightness, 0f)
     }
 
     @Test fun folderFieldBlurIsASofterShareOfTheSharedRadius() {

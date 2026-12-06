@@ -1258,8 +1258,10 @@ private fun DrawScope.drawGlowBand(top: Boolean, length: Float, stops: Array<Pai
  * end and the fan meet at the tangent with no step and no second peak, and the fan eases away
  * along the arc on the smear's own taper. All four corners take the fan, the head's and the
  * foot's alike — this hand is called for both edges, each with its own peak, and [fanK] drives
- * every corner of the four. An outline whose
- * corners the fan cannot follow keeps the plain band, as the glow's other readers do.
+ * every corner of the four. The fans are struck by the panel's own hand since 27.b.8.7.88
+ * ([drawPanelCornerFan]): the shared fan's arc-built sectors never stood at the foot.
+ * An outline whose corners the fan cannot follow keeps the plain band, as the glow's
+ * other readers do.
  */
 private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: Boolean, fanK: Float) {
     if (alpha0 <= 0f) return
@@ -1299,7 +1301,50 @@ private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: B
         }
     }
     for (corner in listOfNotNull(left, right)) {
-        drawCornerFan(corner, curve, alpha0, FOLIO_PANEL_CORE_ARC_TAPER, fanK)
+        drawPanelCornerFan(corner, alpha0, fanK)
+    }
+}
+
+/**
+ * A folder panel's own corner fan (27.b.8.7.88): the same radial light off the arc's centre as
+ * the shared [drawCornerFan] — the smear's own stop curve read by radial distance, eased along
+ * the arc by the smear's own taper — but its sectors are struck by hand, each a polygon walked
+ * point by point along the arc, where the shared hand builds its slices with the path's own
+ * arc stroke. That stroke is where the foot's fans died: the calls and the corners stand
+ * symmetric in the code, head and foot alike, yet on the device the foot's two corners stood
+ * dark at every strength the owner gave them (27.b.8.7.85, and again at the struck values of
+ * 27.b.8.7.87, the foot's fan at a peak past the head's), while the panel's own boundary lines
+ * — whose arcs are walked point by point in this same file — wrap all four corners whole. A
+ * walked polygon stands by construction the same at every corner, whichever way its arc turns,
+ * so the foot takes the fan the head takes. The boxes and the rail keep the shared hand and
+ * its fans exactly as they stood.
+ */
+private fun DrawScope.drawPanelCornerFan(corner: GlowCorner, alpha0: Float, fanK: Float) {
+    val sectors = 12
+    val c = corner.center
+    val r = corner.radiusPx
+    val curve = FOLIO_PANEL_CORE_STOPS
+    for (j in 0 until sectors) {
+        val a0 = corner.startAngle + (corner.endAngle - corner.startAngle) * j / sectors
+        val a1 = corner.startAngle + (corner.endAngle - corner.startAngle) * (j + 1) / sectors
+        val sDp = (r * abs((a0 + a1) / 2f - corner.startAngle) * (Math.PI / 180.0).toFloat()) / density
+        val mult = fanK * glowTableAt(FOLIO_PANEL_CORE_ARC_TAPER, sDp)
+        if (mult <= 0f) continue
+        val sector = Path().apply {
+            moveTo(c.x, c.y)
+            val steps = 3
+            for (k in 0..steps) {
+                val rad = (a0 + (a1 - a0) * k / steps) * (Math.PI / 180.0)
+                lineTo(c.x + (r * kotlin.math.cos(rad)).toFloat(),
+                    c.y + (r * kotlin.math.sin(rad)).toFloat())
+            }
+            close()
+        }
+        clipPath(sector) {
+            drawRect(glowFanBrush(curve, r, c, alpha0, mult),
+                topLeft = Offset(corner.quarter.left, corner.quarter.top),
+                size = Size(corner.quarter.width, corner.quarter.height), blendMode = BlendMode.Plus)
+        }
     }
 }
 

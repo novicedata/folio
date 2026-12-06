@@ -599,14 +599,16 @@ private fun FolderChild(
                 // The label takes Home's own label measure (27.b.8.7.79): the same LabelSize size
                 // and line as a Home tile's name, struck the way HomeTiles strikes it — and the
                 // panel's row derivation counts this very line, so the last row's foot lands
-                // where it is struck. Home's label shadow comes with it (27.b.8.7.80): HomeTiles
-                // strikes its names with HomeInk's shadow, and the folder's names take the same,
-                // so a name stands off the panel's frost the way it stands off the wallpaper.
+                // where it is struck. Home's label shadow came with it in 27.b.8.7.80, but its
+                // thirty-wide blur merges behind a long name into a grey band on the panel's
+                // flat frost (the owner's reading, 27.b.8.7.87), so the folder's names take
+                // the tighter folder shadow instead (27.b.8.7.88) — the same colour, hugging
+                // the glyphs. Home's own names keep the wide shadow as they stood.
                 val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
                 Text(app.label, Modifier.padding(top = FolioSpace.SNUG.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
                     lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp,
-                    style = androidx.compose.ui.text.TextStyle(shadow = LocalHomeInk.current.labelShadow))
+                    style = androidx.compose.ui.text.TextStyle(shadow = LocalHomeInk.current.folderLabelShadow))
                 if (app.isWork || !app.available) Text(if (app.available) profileName(app) else stringResource(R.string.text_1_s_unavailable, profileName(app)),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
             }
