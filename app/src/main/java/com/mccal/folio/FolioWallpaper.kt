@@ -30,6 +30,14 @@ import kotlin.math.roundToInt
 /** The largest side of a baked copy, in pixels — the measure the standing copy's own reads are capped at. */
 private const val FOLIO_WALLPAPER_MAX_SIDE = 2048
 
+/**
+ * Where down a too-tall picture the fill crop's window sits, as a share of the height the crop gives back:
+ * 0.5 centres it, 1.0 puts the window's foot on the picture's own. Galaxy's own fill, as the owner reads it
+ * on his device, frames from the picture's bottom rather than its middle, and the owner settled the window
+ * at the very bottom — everything the crop gives back comes off the top. Across, the crop stays centred.
+ */
+private const val FOLIO_WALLPAPER_CROP_ANCHOR_Y = 1.0f
+
 private const val FOLIO_WALLPAPER_ORIGINAL_COVER_FILE = "folio-wallpaper-original-cover"
 private const val FOLIO_WALLPAPER_ORIGINAL_INNER_PORTRAIT_FILE = "folio-wallpaper-original-inner-portrait"
 private const val FOLIO_WALLPAPER_ORIGINAL_INNER_LANDSCAPE_FILE = "folio-wallpaper-original-inner-landscape"
@@ -66,9 +74,10 @@ internal fun folioPictureInfo(context: Context, key: WallpaperCopyKey): FolioPic
 }
 
 /**
- * The centred crop that fills a window of [aspect] (width over height) out of a picture of
- * [sourceWidth] × [sourceHeight]: the whole of the side the window is relatively longer in, and the middle
- * of the other — the crop the system's own editor settles on before any dragging. Returned as
+ * The crop that fills a window of [aspect] (width over height) out of a picture of
+ * [sourceWidth] × [sourceHeight]: the whole of the side the window is relatively longer in, and a window of
+ * the other — centred across, and down the height seated at [FOLIO_WALLPAPER_CROP_ANCHOR_Y] of what is given
+ * back, at the picture's very bottom, the framing Galaxy's own fill settles on. Returned as
  * [left, top, width, height] in the picture's own pixels. A picture already at the aspect, or a degenerate
  * source or aspect, keeps the whole picture.
  */
@@ -82,7 +91,9 @@ internal fun folioCoverCrop(sourceWidth: Int, sourceHeight: Int, aspect: Float):
         intArrayOf((sourceWidth - width) / 2, 0, width, sourceHeight)
     } else {
         val height = (sourceWidth / aspect).toInt().coerceIn(1, sourceHeight)
-        intArrayOf(0, (sourceHeight - height) / 2, sourceWidth, height)
+        val top = ((sourceHeight - height) * FOLIO_WALLPAPER_CROP_ANCHOR_Y).toInt()
+            .coerceIn(0, sourceHeight - height)
+        intArrayOf(0, top, sourceWidth, height)
     }
 }
 

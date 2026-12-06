@@ -7,8 +7,9 @@ import org.junit.Test
 
 /**
  * The bake's crop (FolioWallpaper.kt) is the one piece of arithmetic between a chosen picture and the copy
- * the glass samples: it must fill the window's aspect out of the picture's middle, the crop the system's own
- * editor settles on, and never reach outside the picture.
+ * the glass samples: it must fill the window's aspect out of the picture — centred across, and down the
+ * height anchored at the picture's very bottom, the framing Galaxy's own fill settles on — and never
+ * reach outside the picture.
  */
 class FolioWallpaperCropTest {
 
@@ -16,8 +17,17 @@ class FolioWallpaperCropTest {
         assertArrayEquals(intArrayOf(500, 0, 1000, 1000), folioCoverCrop(2000, 1000, 1f))
     }
 
-    @Test fun `a taller picture is cropped top and bottom, centred`() {
-        assertArrayEquals(intArrayOf(0, 500, 1000, 1000), folioCoverCrop(1000, 2000, 1f))
+    @Test fun `a taller picture is cropped at the top only, its foot on the picture's bottom`() {
+        assertArrayEquals(intArrayOf(0, 1000, 1000, 1000), folioCoverCrop(1000, 2000, 1f))
+    }
+
+    @Test fun `the vertical anchor takes everything from the top and nothing from the bottom`() {
+        val crop = folioCoverCrop(1000, 2000, 1f)
+        val croppedFromTop = crop[1]
+        val croppedFromBottom = 2000 - (crop[1] + crop[3])
+        assertTrue(croppedFromTop > croppedFromBottom)
+        assertEquals(1000, croppedFromTop)
+        assertEquals(0, croppedFromBottom)
     }
 
     @Test fun `a picture already at the aspect is kept whole`() {
