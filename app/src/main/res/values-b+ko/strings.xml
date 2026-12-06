@@ -28,7 +28,6 @@
     <string name="undo_last_layout_change">마지막 레이아웃 변경 실행 취소</string>
     <string name="background">배경</string>
     <string name="folder_background">폴더 배경</string>
-    <string name="folder_plate_snapshot">폴더 배경 스냅샷</string>
     <string name="status_bar_background">상태 표시줄 배경</string>
     <string name="settings_keywords_folder_background">폴더 배경 유리 블러 모양</string>
     <string name="text_on_home">홈 화면 텍스트</string>
@@ -2880,6 +2879,14 @@
     <string name="glass_rail_fan">레일 부채 빛</string>
     <string name="glass_rail_glow_strength">레일 빛 세기</string>
     <string name="glass_rail_glow_size">레일 빛 크기</string>
+    <string name="glass_group_panel">폴더 판</string>
+    <string name="glass_panel_tint">판 틴트</string>
+    <string name="glass_panel_opacity">판 투명도</string>
+    <string name="glass_panel_brightness">판 밝기</string>
+    <string name="glass_panel_fan">판 부채 빛</string>
+    <string name="glass_panel_top_light">판 윗변 빛</string>
+    <string name="glass_panel_bottom_light">판 아랫변 빛</string>
+    <string name="glass_panel_glow_strength">판 빛 세기</string>
     <string name="glass_lab_duo_library">듀오 — 보관함</string>
     <string name="glass_lab_duo_home">듀오 — 홈</string>
     <string name="glass_lab_folio">폴리오 — 실시간</string>

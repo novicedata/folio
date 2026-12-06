@@ -3,6 +3,8 @@ package com.mccal.folio
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -115,10 +118,15 @@ import kotlinx.coroutines.withContext
  * on their own row height and its apps at the geometry's own dock icon size. The glass the
  * knobs tune is identical; only the tiles' drag and launch are absent, and neither moves
  * the light.
+ *
+ * The panel scene (27.b.8.7.86) is a stand-in of the same kind: a folder panel itself — its
+ * fill stack and its trim, struck through the panels' own code — centred on the stage over
+ * the recorded wallpaper, answering the panels' seven knobs. A real folder's pager and drag
+ * are absent, as the rail's are, and neither moves the fill or the light.
  */
 
-/** Which family of glass the bench is settling: the library's boxes and pill, or the rail's. */
-private enum class LabTarget { LIBRARY, RAIL }
+/** Which family of glass the bench is settling: the library's boxes and pill, the rail's, or the folder panels'. */
+private enum class LabTarget { LIBRARY, RAIL, PANEL }
 
 /** The cover screen's own measures: the stage both live scenes are drawn on, whole, at the
  *  size the cover itself wears them, before the projection shrinks the stage into its half. */
@@ -158,6 +166,7 @@ internal fun GlassLabCompare(state: LauncherState, onDone: () -> Unit) {
                     when (target) {
                         LabTarget.LIBRARY -> GlassLabLibraryScene(state, Modifier.fillMaxSize())
                         LabTarget.RAIL -> GlassLabRailScene(state, Modifier.fillMaxSize())
+                        LabTarget.PANEL -> GlassLabPanelScene(state, Modifier.fillMaxSize())
                     }
                     LabHalfLabel(stringResource(R.string.glass_lab_folio), Modifier.align(Alignment.TopStart))
                 }
@@ -179,8 +188,9 @@ private fun LabHalfLabel(text: String, modifier: Modifier = Modifier) {
 
 /** The bench's control band: a panel that fills the lower thirty percent of the screen and
  *  stops at a ruled edge, so nothing of it stands on the comparison above. The target switch,
- *  the mechanism switch and Done share its head row, and the chosen target's three knobs stand
- *  under it, each on one compact row — the whole set inside the band in every posture. */
+ *  the mechanism switch and Done share its head row, and the chosen target's knobs stand under
+ *  it, each on one compact row — three for the library and the rail, seven for the panels
+ *  (27.b.8.7.86), whose set scrolls inside the band where the others stand whole. */
 @Composable
 private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.background(Color.Black.copy(alpha = .55f))) {
@@ -188,7 +198,8 @@ private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, on
         Column(Modifier.fillMaxSize().padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.SNUG.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IosSegmented(listOf(LabTarget.LIBRARY to stringResource(R.string.glass_group_library),
-                    LabTarget.RAIL to stringResource(R.string.glass_group_rail)), target, onTarget,
+                    LabTarget.RAIL to stringResource(R.string.glass_group_rail),
+                    LabTarget.PANEL to stringResource(R.string.glass_group_panel)), target, onTarget,
                     Modifier.weight(1f), tag = "glass-lab-target")
                 Text(stringResource(R.string.glass_fan_mode), color = Color.White, fontSize = FolioType.BODY.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -196,6 +207,7 @@ private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, on
                 IosSwitch(GlassLab.fanMode, { GlassLab.applyFanMode(it) }, Modifier.testTag("glass-fan-mode-switch"))
                 TextButton(onClick = onDone) { Text(stringResource(R.string.done), color = Color.White) }
             }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             when (target) {
                 LabTarget.LIBRARY -> {
                     LabKnob(stringResource(R.string.glass_fan), "${(GlassLab.fanStrength * 100).toInt()}%", GlassLab.fanStrength, 0f..1.5f) { GlassLab.applyFan(it) }
@@ -207,6 +219,16 @@ private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, on
                     LabKnob(stringResource(R.string.glass_rail_glow_strength), "${(GlassLab.railGlowStrength * 100).toInt()}%", GlassLab.railGlowStrength, 0.5f..1.5f) { GlassLab.applyRailGlowStrength(it) }
                     LabKnob(stringResource(R.string.glass_rail_glow_size), "${(GlassLab.railGlowSize * 100).toInt()}%", GlassLab.railGlowSize, 0.5f..1.5f) { GlassLab.applyRailGlowSize(it) }
                 }
+                LabTarget.PANEL -> {
+                    LabKnob(stringResource(R.string.glass_panel_tint), "${(GlassLab.panelTint * 100).toInt()}%", GlassLab.panelTint, 0f..2f) { GlassLab.applyPanelTint(it) }
+                    LabKnob(stringResource(R.string.glass_panel_opacity), "${(GlassLab.panelOpacity * 100).toInt()}%", GlassLab.panelOpacity, 0f..2f) { GlassLab.applyPanelOpacity(it) }
+                    LabKnob(stringResource(R.string.glass_panel_brightness), "${(GlassLab.panelBrightness * 100).toInt()}%", GlassLab.panelBrightness, 0f..2f) { GlassLab.applyPanelBrightness(it) }
+                    LabKnob(stringResource(R.string.glass_panel_fan), "${(GlassLab.panelFanStrength * 100).toInt()}%", GlassLab.panelFanStrength, 0f..1.5f) { GlassLab.applyPanelFan(it) }
+                    LabKnob(stringResource(R.string.glass_panel_top_light), "${(GlassLab.panelTopLight * 100).toInt()}%", GlassLab.panelTopLight, 0f..0.6f) { GlassLab.applyPanelTopLight(it) }
+                    LabKnob(stringResource(R.string.glass_panel_bottom_light), "${(GlassLab.panelBottomLight * 100).toInt()}%", GlassLab.panelBottomLight, 0f..0.6f) { GlassLab.applyPanelBottomLight(it) }
+                    LabKnob(stringResource(R.string.glass_panel_glow_strength), "${(GlassLab.panelGlowStrength * 100).toInt()}%", GlassLab.panelGlowStrength, 0.5f..1.5f) { GlassLab.applyPanelGlowStrength(it) }
+                }
+            }
             }
         }
     }
@@ -349,6 +371,37 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
             Box(Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp)
                 .offset(y = geometry.dockTop.dp)) {
                 GlassLabRail(state, preset, geometry, sceneBackdrop, dockApps)
+            }
+        }
+    }
+}
+
+/** The folder panels' half of the bench, live (27.b.8.7.86): a stand-in, as the rail's scene is —
+ *  a real folder is a dialog of its own, with its pager and its drag machinery, and none of that
+ *  moves the panel's fill or its light. What stands here is the panel itself, struck through the
+ *  very code the panels run: FolderBackdrop's fill stack (the gradient frost and the sheen, in
+ *  the one layer the panels wrap them in, so the stack's alpha and brightness knobs read it
+ *  whole) and the trim with the panel branch, at the cover folder's own struck size and corner,
+ *  centred on the stage over the recorded wallpaper. The field a real folder stands on is the
+ *  library's blurred ground, which the bench does not rebuild; the panel's own fill and light
+ *  are what the seven knobs settle, and those stand here exactly as they stand in a folder. */
+@Composable
+private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifier) {
+    val recipe = rememberGlassRecipe()
+    val panelShape = RoundedCornerShape(38.dp)
+    LabProjectedStage(modifier) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.matchParentSize()) { DuneWallpaper(Modifier.fillMaxSize()) }
+            Box(Modifier.align(Alignment.Center).size(296.9.dp, 353.5.dp)) {
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    alpha = recipe.panelOpacity
+                    colorFilter = panelBrightnessFilter(recipe.panelBrightness)
+                }) {
+                    Box(Modifier.fillMaxSize().clip(panelShape)
+                        .background(FolderBackdrop.cardBrush(solid = false, tintK = recipe.panelTint)))
+                    Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
+                }
+                Box(Modifier.fillMaxSize().folioGlassTrim(panelShape, panel = true))
             }
         }
     }

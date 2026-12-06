@@ -853,23 +853,28 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                     curve = glowTopCurve(topLength * sizeK, sizeK), outline = outline, top = true,
                     taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
                 // The bright smear inside the panel's head (27.b.8.7.81, restruck 27.b.8.7.83,
-                // see FolderBackdrop's PANEL_TRIM_CORE measures): white easing from .55 at the
+                // see FolderBackdrop's PANEL_TRIM_CORE measures): white easing from its peak at the
                 // boundary to nothing over two points inside it, over the shrunk band — the Duo's
                 // head peak stands inside its edge, not on it. It is drawn by its own hand since
                 // 27.b.8.7.85 (drawPanelCoreSmear): along the straight run the light pools at the
                 // edge's middle and fades toward its ends, where the even band stood on the panel
                 // as a cap, and each corner takes its own radial fan at the faded end's strength,
                 // the boxes' corner light brought to the panels; nothing of it runs down the sides.
-                if (panel) drawPanelCoreSmear(alpha0 = FolderBackdrop.PANEL_TRIM_CORE_ALPHA * glowK,
-                    outline = outline, top = true)
+                // Its peak and its fans are the lab's panel knobs since 27.b.8.7.86, struck at the
+                // library recipe's values (the head's peak at the boxes' own .14, read through the
+                // panel glow strength), where constants of the panels' own stood before.
+                if (panel) drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
+                    outline = outline, top = true, fanK = recipe.panelFanStrength)
                 folioEdgeGlowFan(alpha0 = (if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f else if (panel) FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA else .09f) * glowK,
                     lengthDp = 9.5f * sizeK, curve = glowDistanceCurve(FOLIO_GLOW_BOTTOM_FRACTIONS, 9.5f * sizeK),
                     outline = outline, top = false, taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK)
                 // The foot's own inside smear (27.b.8.7.81, restruck 27.b.8.7.83): the same
-                // falloff at .35, the Duo's foot peak reading middling against its head's — and
-                // the head's own pooled run and corner fans since 27.b.8.7.85.
-                if (panel) drawPanelCoreSmear(alpha0 = FolderBackdrop.PANEL_TRIM_CORE_BOTTOM_ALPHA * glowK,
-                    outline = outline, top = false)
+                // falloff at its own peak — the lab's panel knob since 27.b.8.7.86, struck at
+                // the boxes' own .14 like the head's — and the head's own pooled run and corner
+                // fans since 27.b.8.7.85, the foot's corners fanned by the same hand: all four
+                // corners take the fan, driven by the one fan knob.
+                if (panel) drawPanelCoreSmear(alpha0 = recipe.panelBottomLight * recipe.panelGlowStrength,
+                    outline = outline, top = false, fanK = recipe.panelFanStrength)
             }
         }
     }
@@ -1249,12 +1254,14 @@ private fun DrawScope.drawGlowBand(top: Boolean, length: Float, stops: Array<Pai
  * smear's own curve as it stood — the run is cut into slices so the profile can ride it, each
  * slice the band at its own place's share. The corners are not the band stretched around the
  * turn: each takes its own radial fan off its arc's centre — the boxes' and the rail's corner
- * light, brought to the panels — at [FolderBackdrop.PANEL_TRIM_CORE_FAN_STRENGTH], the share the
- * run fades to at its ends, so the dead end and the fan meet at the tangent with no step and no
- * second peak, and the fan eases away along the arc on the smear's own taper. An outline whose
+ * light, brought to the panels — at [fanK], the share the run fades to at its ends, so the dead
+ * end and the fan meet at the tangent with no step and no second peak, and the fan eases away
+ * along the arc on the smear's own taper. All four corners take the fan, the head's and the
+ * foot's alike — this hand is called for both edges, each with its own peak, and [fanK] drives
+ * every corner of the four. An outline whose
  * corners the fan cannot follow keeps the plain band, as the glow's other readers do.
  */
-private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: Boolean) {
+private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: Boolean, fanK: Float) {
     if (alpha0 <= 0f) return
     val lengthDp = FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP
     val length = lengthDp.dp.toPx()
@@ -1278,25 +1285,30 @@ private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: B
         for (i in 0 until slices) {
             val x0 = fromX + (toX - fromX) * i / slices
             val x1 = fromX + (toX - fromX) * (i + 1) / slices
-            val share = glowTableAt(FOLIO_PANEL_EDGE_PROFILE,
+            // The table was struck with its faded end at the fan's own share (.35 then); the end
+            // rides the fan knob now (27.b.8.7.86), so the table's fall is re-based onto it —
+            // the middle keeps the whole of the peak, the tangent lands exactly on fanK, and the
+            // shape between them is the struck one. At the struck share the re-base is identity.
+            val tableShare = glowTableAt(FOLIO_PANEL_EDGE_PROFILE,
                 (abs((x0 + x1) / 2f - midX) / half).coerceIn(0f, 1f))
+            val share = fanK + (1f - fanK) * ((tableShare - .35f) / .65f)
             if (share <= 0f) continue
             drawGlowBand(top = top, length = length,
-                stops = normalizeGlowStops(bandStops.map { (f, c) -> f to c.copy(alpha = c.alpha * share) }),
+                stops = normalizeGlowStops(bandStops.map { (f, c) -> f to c.copy(alpha = (c.alpha * share).coerceIn(0f, 1f)) }),
                 fromX = x0, toX = x1)
         }
     }
     for (corner in listOfNotNull(left, right)) {
-        drawCornerFan(corner, curve, alpha0, FOLIO_PANEL_CORE_ARC_TAPER,
-            FolderBackdrop.PANEL_TRIM_CORE_FAN_STRENGTH)
+        drawCornerFan(corner, curve, alpha0, FOLIO_PANEL_CORE_ARC_TAPER, fanK)
     }
 }
 
 /**
  * How a folder panel's inside light stands along its edge's straight run (27.b.8.7.85): the share
  * of the edge's peak at each share of the half-run out from the middle — the whole of it at the
- * middle, easing away to the faded end ([FolderBackdrop.PANEL_TRIM_CORE_FAN_STRENGTH]'s own share)
- * that the corner fan meets at the tangent.
+ * middle, easing away to the faded end (.35 as struck) that the corner fan meets at the tangent.
+ * The end is re-based onto the lab's fan knob where the run is drawn (27.b.8.7.86); the table
+ * itself keeps the struck shape.
  */
 private val FOLIO_PANEL_EDGE_PROFILE = listOf(
     0f to 1f, .35f to .97f, .55f to .88f, .7f to .74f, .82f to .58f, .92f to .44f, 1f to .35f,

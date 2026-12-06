@@ -24,7 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -374,35 +373,26 @@ internal fun FolderPanel(
             val folderLabelLine = with(LocalDensity.current) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp().value }
             val folderRowHeight = (folderIconDp + FolioSpace.SNUG + folderLabelLine).dp
             val folderRowGap = ((folderH - 56.8f - 3f * (folderIconDp + FolioSpace.SNUG + folderLabelLine)) / 2f).dp
-            // The panel's own picture of the scene (27.b.8.7.81): the blurred copy of Home the activity
-            // took as this folder opened, laid inside the panel at the panel's own seat in Home's window —
-            // toHome carries the card's corner into Home's frame and the root's place in its window is the
-            // last shift, the conversion the launch bounds already read — so the ghosts inside the panel
-            // stand where the scene behind it stands, only softer, the Duo's own inside. It fades in as it
-            // arrives; until it does, and in any session where no picture could be made, the card's fill
-            // is the gradient frost (27.b.8.7.83). The two fills are kept apart: over the picture stands
-            // the light veil of FolderBackdrop.CARD_OVER_SNAPSHOT alone, where the .81 strike laid the
-            // card's whole measure over it and its colours died; a panel with no picture takes the
-            // gradient, brighter at its head, where the flat frost read dull against the Duo's. The
-            // sheen and the trim ride over both. A solid or clear card takes neither fill, as it takes
-            // no picture and no sheen.
-            val snapshot = LocalFolderSnapshot.current
-            val snapshotFade by androidx.compose.animation.core.animateFloatAsState(if (snapshot != null) 1f else 0f,
-                androidx.compose.animation.core.tween(160), label = "folder snapshot")
+            // The card's fill (27.b.8.7.86): the gradient frost and the sheen over it, one stack.
+            // The picture of the scene the panel laid inside itself from 27.b.8.7.81 is gone, at
+            // the owner's word — the fill is the plain state the panels kept before the picture
+            // came, the gradient struck in 27.b.8.7.84 (.22 of white at the head easing to .12 at
+            // the foot), and the sheen rides over it as it did. The stack stands in one layer so
+            // the lab's panel knobs read it whole: the stack's master alpha (how far the field
+            // behind shows through) and its brightness ride the layer, and the veil's own tint
+            // multiplier rides the brush — three knobs at three places, none of them touching the
+            // apps above the fill. A solid or clear card takes neither fill, as it takes no sheen.
+            val panelRecipe = rememberGlassRecipe()
             if (folderLook.background == FolderBackground.GLASS && !solidGlass) {
-                if (snapshot != null && cardBounds != androidx.compose.ui.geometry.Rect.Zero) {
-                    val snapshotOrigin = toHome(cardBounds.topLeft) + drag.landing.rootInWindow
-                    Box(Modifier.fillMaxSize().clip(panelShape)) {
-                        Box(Modifier.fillMaxSize().drawBehind { drawFolderSnapshot(snapshot, snapshotOrigin, snapshotFade) })
-                        Box(Modifier.fillMaxSize().background(FolderBackdrop.cardBrush(solid = false, overSnapshot = true)))
-                    }
-                } else {
-                    Box(Modifier.fillMaxSize().clip(panelShape).background(FolderBackdrop.cardBrush(solid = false)))
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    alpha = panelRecipe.panelOpacity
+                    colorFilter = panelBrightnessFilter(panelRecipe.panelBrightness)
+                }) {
+                    Box(Modifier.fillMaxSize().clip(panelShape)
+                        .background(FolderBackdrop.cardBrush(solid = false, tintK = panelRecipe.panelTint)))
+                    // The sheen over the frost (27.b.8.7.79): under the apps, over the fill, glass cards only.
+                    Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
                 }
-            }
-            // The sheen over the frost (27.b.8.7.79): under the apps, over the fill, glass cards only.
-            if (folderLook.background == FolderBackground.GLASS && !solidGlass) {
-                Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
             }
             // The one cell, struck once for both arrangements below: a page of the pager and a
             // row of the scrolling grid draw the same child, the same drag struck on it.

@@ -1,7 +1,5 @@
 package com.mccal.folio
 
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,20 +45,18 @@ class FolderBackdropTest {
         assertEquals(1f, FolderBackdrop.sheetCard(solid = true).alpha, 0f)
     }
 
-    @Test fun plainCardFrostFallsAsAGradientAndThePictureTakesALighterVeil() {
+    @Test fun plainCardFrostFallsAsAGradient() {
         // 27.b.8.7.83, the owner's word against the Duo: a flat .27 read duller than the Duo's
         // panel, whose head stands brighter than its foot, so the plain fill falls as a gradient,
-        // brighter at its head; over a picture the frost drops to a light veil alone, where the
-        // card's whole measure killed the picture's colours. The whole fall stands lower since
-        // 27.b.8.7.84, at the owner's word that the Duo's panel stands more transparent: .22 at
-        // the head to .12 at the foot (some .17 between them, under the flat .27 now), and .06
-        // over a picture.
+        // brighter at its head. The whole fall stands lower since 27.b.8.7.84, at the owner's
+        // word that the Duo's panel stands more transparent: .22 at the head to .12 at the foot
+        // (some .17 between them, under the flat .27 now). The picture path the .83 build laid
+        // beside the gradient — a lighter veil over the panel's own picture — is gone with the
+        // picture in 27.b.8.7.86, and the gradient is the only glass fill again.
         assertEquals(.22f, FolderBackdrop.CARD_TOP, 0f)
         assertEquals(.12f, FolderBackdrop.CARD_BOTTOM, 0f)
-        assertEquals(.06f, FolderBackdrop.CARD_OVER_SNAPSHOT, 0f)
         assertTrue(FolderBackdrop.CARD > FolderBackdrop.CARD_TOP)
         assertTrue(FolderBackdrop.CARD_TOP > FolderBackdrop.CARD_BOTTOM)
-        assertTrue(FolderBackdrop.CARD_OVER_SNAPSHOT < FolderBackdrop.CARD_BOTTOM)
         assertEquals(.17f, (FolderBackdrop.CARD_TOP + FolderBackdrop.CARD_BOTTOM) / 2f, 1f / 255f)
     }
 
@@ -78,25 +74,15 @@ class FolderBackdropTest {
         // The line structure (27.b.8.7.81, restruck 27.b.8.7.83), struck off the Duo's edge profile
         // direction by direction: the dark line just inside the boundary is strong down the sides
         // (a valley at 29 against a ground of 82, its width the Duo's own ~1 px on both — the
-        // depth is the difference) and middling at the foot (101 against 102), and the bright
-        // light inside it is strong at the head (.55) and middling at the foot (.35), its smear
-        // a fraction of the soft band's reach, riding the corners to their end.
+        // depth is the difference) and middling at the foot (101 against 102). The bright light
+        // inside it keeps only its reach here — its strengths are the lab's panel knobs since
+        // 27.b.8.7.86, pinned in panelLightStandsAtTheLibraryRecipe below.
         assertEquals(.85f, FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA, 0f)
         assertEquals(.3f, FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA > FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA)
         assertTrue(FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA > 0f)
-        assertEquals(.55f, FolderBackdrop.PANEL_TRIM_CORE_ALPHA, 0f)
-        assertEquals(.35f, FolderBackdrop.PANEL_TRIM_CORE_BOTTOM_ALPHA, 0f)
-        assertTrue(FolderBackdrop.PANEL_TRIM_CORE_ALPHA > FolderBackdrop.PANEL_TRIM_CORE_BOTTOM_ALPHA)
-        assertTrue(FolderBackdrop.PANEL_TRIM_CORE_ALPHA > FolderBackdrop.PANEL_TRIM_TOP_ALPHA)
         assertEquals(2f, FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP < FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP)
-        // The corners take their own radial fans since 27.b.8.7.85, at the share the straight
-        // run fades to at its ends, so the two meet at the tangent with no step: the lab's
-        // shared fan knob (baked at .09) throttled them to a few hundredths in 27.b.8.7.83,
-        // and the whole strength in 27.b.8.7.84 stood them as a bright cap of their own.
-        assertEquals(.35f, FolderBackdrop.PANEL_TRIM_CORE_FAN_STRENGTH, 0f)
-        assertTrue(FolderBackdrop.PANEL_TRIM_CORE_FAN_STRENGTH < FolderBackdrop.PANEL_TRIM_CORE_ALPHA)
         assertEquals(.10f, FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA > .09f)
         assertTrue(FolderBackdrop.PANEL_TRIM_BOTTOM_ALPHA < FolderBackdrop.PANEL_TRIM_TOP_ALPHA)
@@ -105,41 +91,29 @@ class FolderBackdropTest {
         assertTrue(FolderBackdrop.SHEEN_TOP < FolderBackdrop.CARD)
     }
 
-    @Test fun folderSnapshotSideIsAShareOfTheQuarterCapture() {
-        // The folder's picture is struck at a share of the quarter-scale capture's own long
-        // side, and in FrostBlur's making the side is the blur: a smaller side is a softer
-        // picture. The share is .90 since 27.b.8.7.83 — at .55 the picture came out flat, its
-        // inside a standard deviation of 0.9 against the Duo's 23.8 — and the base is the
-        // capture itself since 27.b.8.7.84: the shade panels' formula it borrowed before
-        // (360 − 240 at the struck blur) capped the side at 108, a picture stretched some
-        // ninefold to the panel. Off the cover capture's long side (1933 / 4 = 483) the share
-        // makes 434.
-        assertEquals(.90f, FolderBackdrop.SNAPSHOT_SIDE_FRACTION, 0f)
-        assertEquals(434, FolderBackdrop.snapshotSide(483))
-        assertTrue(FolderBackdrop.snapshotSide(483) < 483)
-        assertEquals(1, FolderBackdrop.snapshotSide(1))
-    }
-
-    @Test fun folderSnapshotSliceReadsThePictureAgainstItsCapture() {
-        // The slice a panel draws is read off the picture's own size against the size of the
-        // layer it was taken from (27.b.8.7.85): struck at .90 of the cover capture's long side
-        // the picture stands at 280 by 434 off a capture of 1248 by 1933, and a panel seated at
-        // (300, 600) standing 780 by 920 in the window takes the slice at that scale — where
-        // the struck quarter it replaced read the seat divided by four, too far out and too
-        // large, and the scene inside stood shifted and stretched.
-        val (off, size) = folderSnapshotSlice(280, 434, 1248, 1933, 300f, 600f, 780f, 920f)
-        assertEquals(IntOffset(67, 135), off)
-        assertEquals(IntSize(175, 207), size)
-        // A picture standing at the capture's own quarter takes the quarter's slice, as it did.
-        val (off2, size2) = folderSnapshotSlice(312, 483, 1248, 1933, 400f, 800f, 800f, 900f)
-        assertEquals(IntOffset(100, 200), off2)
-        assertEquals(IntSize(200, 225), size2)
-        // A seat past the picture's far edge clamps inside it, and the slice keeps a pixel.
-        val (off3, size3) = folderSnapshotSlice(280, 434, 1248, 1933, 2000f, 3000f, 780f, 920f)
-        assertTrue(off3.x in 0 until 280)
-        assertTrue(off3.y in 0 until 434)
-        assertTrue(size3.width >= 1 && off3.x + size3.width <= 280)
-        assertTrue(size3.height >= 1 && off3.y + size3.height <= 434)
+    @Test fun panelLightStandsAtTheLibraryRecipe() {
+        // 27.b.8.7.86, the owner's word: the panels' light and fill are the Glass Lab's panel
+        // knobs, and their baked start is the library group's settled recipe — not the panels'
+        // own struck values, the .55 head and .35 foot and .35 fan that stood as constants
+        // until this build. The peaks stand at the boxes' own .14, the corner fan at the
+        // library fan's share, the glow strength the peaks are read through at the library
+        // glow's, and the fill's three multipliers at their plain 1.
+        assertEquals(.14f, GlassLab.BAKED_PANEL_TOP_LIGHT, 0f)
+        assertEquals(.14f, GlassLab.BAKED_PANEL_BOTTOM_LIGHT, 0f)
+        assertEquals(GlassLab.BAKED_FAN_STRENGTH, GlassLab.BAKED_PANEL_FAN_STRENGTH, 0f)
+        assertEquals(GlassLab.BAKED_GLOW_STRENGTH, GlassLab.BAKED_PANEL_GLOW_STRENGTH, 0f)
+        assertEquals(1f, GlassLab.BAKED_PANEL_TINT, 0f)
+        assertEquals(1f, GlassLab.BAKED_PANEL_OPACITY, 0f)
+        assertEquals(1f, GlassLab.BAKED_PANEL_BRIGHTNESS, 0f)
+        // A recipe struck with the lab off — the state every surface stands in — carries the
+        // baked panel values whole, the peaks through the glow strength standing well under
+        // the panels' old constants.
+        val recipe = GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
+        assertEquals(GlassLab.BAKED_PANEL_TOP_LIGHT, recipe.panelTopLight, 0f)
+        assertEquals(GlassLab.BAKED_PANEL_BOTTOM_LIGHT, recipe.panelBottomLight, 0f)
+        assertEquals(GlassLab.BAKED_PANEL_FAN_STRENGTH, recipe.panelFanStrength, 0f)
+        assertEquals(GlassLab.BAKED_PANEL_GLOW_STRENGTH, recipe.panelGlowStrength, 0f)
+        assertTrue(recipe.panelTopLight * recipe.panelGlowStrength < .55f)
     }
 
     @Test fun folderFieldBlurIsASofterShareOfTheSharedRadius() {

@@ -23,7 +23,6 @@
     <string name="undo_last_layout_change">Undo last layout change</string>
     <string name="background">Background</string>
     <string name="folder_background">Folder background</string>
-    <string name="folder_plate_snapshot">Folder backdrop snapshot</string>
     <string name="status_bar_background">Status bar background</string>
     <string name="settings_keywords_folder_background">folder background glass blur look dim</string>
     <string name="text_on_home">Text on Home</string>
@@ -2933,6 +2932,14 @@
     <string name="glass_rail_fan">Rail fan light</string>
     <string name="glass_rail_glow_strength">Rail glow strength</string>
     <string name="glass_rail_glow_size">Rail glow size</string>
+    <string name="glass_group_panel">Folder Panel</string>
+    <string name="glass_panel_tint">Panel tint</string>
+    <string name="glass_panel_opacity">Panel transparency</string>
+    <string name="glass_panel_brightness">Panel brightness</string>
+    <string name="glass_panel_fan">Panel fan light</string>
+    <string name="glass_panel_top_light">Panel top light</string>
+    <string name="glass_panel_bottom_light">Panel bottom light</string>
+    <string name="glass_panel_glow_strength">Panel glow strength</string>
     <string name="glass_lab_duo_library">Duo — App Library</string>
     <string name="glass_lab_duo_home">Duo — Home</string>
     <string name="glass_lab_folio">Folio — live</string>

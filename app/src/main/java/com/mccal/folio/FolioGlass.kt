@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
-import kotlin.math.roundToInt
 
 /**
  * One glass language for every Folio overlay (Control Center, Notification Center, Spotlight,
@@ -43,11 +42,13 @@ internal object FolioGlass {
  * read as a gray plate. The card is a white frost over the same field (27.b.8.7.76, restruck to the one measure in
  * 27.b.8.7.79): measured off the Duo's own folder, its panel stands BRIGHTER than the field behind it — .27 of white
  * over the blur, struck evenly off the panel's own readings (.25 at its foot, .29 at its head) — where Folio's card was a dark
- * tint at .55 and read inverted against it. Since 27.b.8.7.83 the plain card's frost falls as a gradient — white
+ * tint at .55 and read inverted against it. Since 27.b.8.7.83 the card's frost falls as a gradient — white
  * at its head easing to less at its foot, about the struck measure between them — where the flat .27 read dull against
- * the Duo's own fall, and a panel holding the picture of its scene (27.b.8.7.81) takes a lighter veil over the
- * picture instead, the two paths kept apart. Both falls stand lower since 27.b.8.7.84, at the owner's word that
- * the Duo's panel stands more transparent than Folio's: the gradient at .22 easing to .12, the picture's veil at .06. The scene's tones show through the frost, blurred by the field standing in
+ * the Duo's own fall. The fall stands lower since 27.b.8.7.84, at the owner's word that
+ * the Duo's panel stands more transparent than Folio's: the gradient at .22 easing to .12. (A panel once held a
+ * picture of its scene inside itself, 27.b.8.7.81, under a lighter veil of its own; the picture and its veil are
+ * gone in 27.b.8.7.86, at the owner's word — the gradient frost is the panels' only fill again, as it was before
+ * the picture came.) The scene's tones show through the frost, blurred by the field standing in
  * Home's window behind the folder's own, and the shared trim (.70) rides its edge — the panel itself samples and records
  * nothing, so the glass costs no recording. Home is blurred behind by the shared overlay blur, the one the app menu and
  * Spotlight stand on, with the folder counting toward it (27.b.8.7.73) — at the folder's own softer share of the radius
@@ -73,13 +74,6 @@ internal object FolderBackdrop {
     const val CARD_TOP = .22f
     /** The foot's share of the plain card's gradient frost, against the head's [CARD_TOP]. */
     const val CARD_BOTTOM = .12f
-    /**
-     * The veil over the panel's own picture (27.b.8.7.83, lowered 27.b.8.7.84): where a picture stands inside the panel,
-     * the frost over it drops to this alone — the .81 strike laid the card's whole measure over the
-     * picture and its colours died under it, the panel reading as grey mush. A panel with no picture
-     * takes the gradient above instead; the two paths never share a fill.
-     */
-    const val CARD_OVER_SNAPSHOT = .06f
     /**
      * The white sheen laid over the card's frost (27.b.8.7.79): the Duo's panel reads a shade brighter at its head
      * than at its foot — .29 of white against .25 on the same capture the frost was struck from — so a breath of
@@ -121,52 +115,27 @@ internal object FolderBackdrop {
      * in at the head, over an inside of 216. The .81 strike stood it as a hard band a point wide and
      * on the device it read as a plain white line, gone before the corners turned; it is a smear
      * now — white easing from its peak at the boundary to nothing over [PANEL_TRIM_CORE_LENGTH_DP],
-     * drawn through the corner fans so the whole outline carries it unbroken: .55 at the head, .35
-     * at the foot (its peak 193 over 159), and nothing down the sides worth the name. The reach is
+     * drawn through the corner fans so the whole outline carries it unbroken, and nothing down the
+     * sides worth the name. The reach is
      * struck off the Duo's own edge (27.b.8.7.83, the owner's re-measure): the Duo's ridge is two to
      * three pixels thick, its peak some 3 px inside the boundary, and it rides the corner arc to its
      * end, fading 219 to 195 along the turn, where Folio's line died before the corner turned. Two
      * restrikes since, both at the owner's word on the device: the reach widened to three points in
      * 27.b.8.7.84 and stands at two again in 27.b.8.7.85, and the light no longer runs even along
      * the edge — an even band stood on the panel as a cap, so along the straight run it pools at
-     * the edge's middle and fades toward its ends, and the corners take their own radial fan at
-     * the faded end's own strength ([PANEL_TRIM_CORE_FAN_STRENGTH]), the two meeting at the
-     * tangent with no step.
+     * the edge's middle and fades toward its ends, and the corners take their own radial fan off
+     * their arc's centre, the two meeting at the tangent with no step.
+     * The smear's strengths are the lab's now (27.b.8.7.86): the head's and the foot's peaks, the
+     * corner fans' strength and the glow strength the peaks are read through are the Glass Lab's
+     * panel knobs, struck at the library recipe's baked values — the boxes' own .14 peaks, the
+     * library fan's share, the library glow's .88 — where the panels' own .55/.35/.35 stood as
+     * constants here until this build. The owner tunes them on the bench from that start; what
+     * stands here is only the smear's reach, its own struck geometry.
      */
-    const val PANEL_TRIM_CORE_ALPHA = .55f
-    /** The foot's share of the bright inside smear, against the head's .55. */
-    const val PANEL_TRIM_CORE_BOTTOM_ALPHA = .35f
     /** The bright inside smear's reach: two dp of falloff inside the boundary (27.b.8.7.83), widened to three in 27.b.8.7.84 and back to two in 27.b.8.7.85 — at three the pooled light stood on the panel as a cap. */
     const val PANEL_TRIM_CORE_LENGTH_DP = 2f
-    /**
-     * The strength of the panels' own corner fans (27.b.8.7.85): the corners are not the straight
-     * band stretched around the turn — each takes its own radial fan off its arc's centre, the
-     * boxes' and the rail's corner light brought to the panels and eased along the arc by the
-     * smear's own taper. The strength is struck at the share the straight run fades to at its
-     * ends, so the band's dead end and the fan meet at the tangent with no step and no second
-     * peak. Twice struck wrong before: the lab's shared fan knob (.09 baked) left the corners at
-     * a few hundredths in 27.b.8.7.83, and the whole strength in 27.b.8.7.84 stood them as a
-     * bright cap of their own, its peak bumping where the fan took over.
-     */
-    const val PANEL_TRIM_CORE_FAN_STRENGTH = .35f
     /** The panels' soft bottom band, shrunk under the line structure (27.b.8.7.81), against the shared .09. */
     const val PANEL_TRIM_BOTTOM_ALPHA = .10f
-    /**
-     * How much of its capture the folder's own picture keeps (27.b.8.7.81): the picture a folder
-     * takes of Home when it opens (PNL-8's machinery, see MainActivity) is struck at this share of
-     * the quarter-scale capture's own long side, and in FrostBlur's making the side is the blur's
-     * strength — so inside the panel the scene stands softer than the field behind the panel, the
-     * Duo's own step from the field to the panel's inside. Restruck to .90 in 27.b.8.7.83: at .55
-     * the shrink blurred the picture flat — the panel's inside read a standard deviation of 0.9
-     * against the Duo's 23.8. The base itself is restruck in 27.b.8.7.84, the audit's finding: the
-     * .83 side was struck off the shade panels' formula (360 − 240 × panelBlur, 120 at the struck
-     * blur), so the picture was made at 108 px and stretched some ninefold to the panel — the
-     * fraction never had the chance to show. Off the capture's own long side (483 px on the cover)
-     * the share makes some 435 px, and the panel's inside stands at the Duo's own softness.
-     */
-    const val SNAPSHOT_SIDE_FRACTION = .90f
-    /** The longest side of the folder's picture, off the long side of the quarter-scale capture it is made from. */
-    fun snapshotSide(captureSide: Int): Int = (captureSide * SNAPSHOT_SIDE_FRACTION).toInt().coerceAtLeast(1)
     /** How much of the shared overlay blur's radius an open folder's field takes when the folder stands alone. */
     const val FIELD_BLUR_FRACTION = .6f
 
@@ -193,23 +162,24 @@ internal object FolderBackdrop {
         if (solid) FolioColors.SheetSurface.copy(alpha = cardAlpha(solid)) else Color.White.copy(alpha = CARD)
     /**
      * Home folder card's fill as it is laid (27.b.8.7.83): the solid card's own colour end to end;
-     * over a standing picture, the light veil of [CARD_OVER_SNAPSHOT] alone; with no picture, the
-     * gradient frost of [CARD_TOP] easing to [CARD_BOTTOM]. The two glass paths are kept apart, so
-     * a picture never takes the gradient and a plain panel never takes the picture's veil.
+     * in glass, the gradient frost of [CARD_TOP] easing to [CARD_BOTTOM]. (27.b.8.7.81 laid a
+     * second glass path under a picture of the scene the panel held, at a lighter veil of its own;
+     * the picture and its veil are gone in 27.b.8.7.86, and the gradient is the only glass fill
+     * again.) The gradient alone takes [tintK], the lab's tint multiplier over the veil
+     * (27.b.8.7.86): 1 leaves the struck fall as it stands — the stack's own alpha and brightness
+     * are separate knobs, read at their own places.
      */
-    fun cardBrush(solid: Boolean, overSnapshot: Boolean = false): Brush =
+    fun cardBrush(solid: Boolean, tintK: Float = 1f): Brush =
         if (solid) Brush.verticalGradient(listOf(card(solid = true), card(solid = true)))
-        else if (overSnapshot) Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = CARD_OVER_SNAPSHOT), Color.White.copy(alpha = CARD_OVER_SNAPSHOT)))
         else Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = CARD_TOP), Color.White.copy(alpha = CARD_BOTTOM)))
-    /** The category folder's fill, the same three ways as [cardBrush] on its own surface. */
-    fun sheetBrush(solid: Boolean, overSnapshot: Boolean = false): Brush =
+            listOf(Color.White.copy(alpha = (CARD_TOP * tintK).coerceIn(0f, 1f)),
+                Color.White.copy(alpha = (CARD_BOTTOM * tintK).coerceIn(0f, 1f))))
+    /** The category folder's fill, the same two ways as [cardBrush] on its own surface. */
+    fun sheetBrush(solid: Boolean, tintK: Float = 1f): Brush =
         if (solid) Brush.verticalGradient(listOf(sheetCard(solid = true), sheetCard(solid = true)))
-        else if (overSnapshot) Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = CARD_OVER_SNAPSHOT), Color.White.copy(alpha = CARD_OVER_SNAPSHOT)))
         else Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = CARD_TOP), Color.White.copy(alpha = CARD_BOTTOM)))
+            listOf(Color.White.copy(alpha = (CARD_TOP * tintK).coerceIn(0f, 1f)),
+                Color.White.copy(alpha = (CARD_BOTTOM * tintK).coerceIn(0f, 1f))))
     /** The sheen over a folder card's frost: white at [SHEEN_TOP] at the card's head, gone by [SHEEN_END]. */
     fun cardSheen(): Brush = Brush.verticalGradient(
         colorStops = arrayOf(0f to Color.White.copy(alpha = SHEEN_TOP), SHEEN_END to Color.Transparent,
@@ -274,68 +244,6 @@ internal fun RegisterFolderBlur(level: () -> Float) {
     val owner = androidx.compose.ui.platform.LocalContext.current.asActivity() ?: return
     val latest = androidx.compose.runtime.rememberUpdatedState(level)
     androidx.compose.runtime.DisposableEffect(owner) { onDispose(FolderBlur.register(owner) { latest.value() }) }
-}
-
-/**
- * A folder panel's picture of Home, with the size of the layer it was taken from (27.b.8.7.85): the
- * picture is struck at its own size off the capture (see [FolderBackdrop.snapshotSide]), so the slice
- * a panel draws is read off the picture's size against the capture's — never off a struck share of
- * the window the picture no longer stands at.
- */
-internal class FolderSnapshotPicture(
-    val image: androidx.compose.ui.graphics.ImageBitmap,
-    val captureSize: androidx.compose.ui.unit.IntSize)
-
-/**
- * The blurred picture of Home an open folder's panel lays inside itself (27.b.8.7.81): taken once when the
- * folder opens, by the activity, on PNL-8's machinery — Home's recorded layer at a quarter, blurred off the
- * main thread harder than the folder's field (see [FolderBackdrop.SNAPSHOT_SIDE_FRACTION]) — and dropped
- * when the folder has gone. Null while no picture stands: the panel's plain fill holds those frames, and
- * the whole of a session in which the picture cannot be made.
- */
-internal val LocalFolderSnapshot = androidx.compose.runtime.staticCompositionLocalOf<FolderSnapshotPicture?> { null }
-
-/**
- * The slice of the folder's picture that stands inside a panel (27.b.8.7.85): the picture's own size
- * against the size of the layer it was taken from gives the scale, axis by axis, and the panel's seat
- * and size in the window read through it. Until this build the slice was struck divided by four —
- * true while the picture stood at the capture's own quarter size, and wrong once 27.b.8.7.84 struck
- * the picture at .90 of the capture's long side instead: the slice was read too large and too far
- * out, and the scene inside the panel stood shifted and stretched against the scene behind it.
- * Pure, so the unit tests can hold it.
- */
-internal fun folderSnapshotSlice(pictureW: Int, pictureH: Int, captureW: Int, captureH: Int,
-    originX: Float, originY: Float, panelW: Float, panelH: Float):
-    Pair<androidx.compose.ui.unit.IntOffset, androidx.compose.ui.unit.IntSize> {
-    val scaleX = if (captureW > 0) pictureW.toFloat() / captureW else 0f
-    val scaleY = if (captureH > 0) pictureH.toFloat() / captureH else 0f
-    val srcX = (originX * scaleX).roundToInt().coerceIn(0, (pictureW - 1).coerceAtLeast(0))
-    val srcY = (originY * scaleY).roundToInt().coerceIn(0, (pictureH - 1).coerceAtLeast(0))
-    val srcW = (panelW * scaleX).roundToInt().coerceIn(1, (pictureW - srcX).coerceAtLeast(1))
-    val srcH = (panelH * scaleY).roundToInt().coerceIn(1, (pictureH - srcY).coerceAtLeast(1))
-    return androidx.compose.ui.unit.IntOffset(srcX, srcY) to androidx.compose.ui.unit.IntSize(srcW, srcH)
-}
-
-/**
- * Draws this panel's slice of the folder's picture: the slice stands at the panel's seat in Home's
- * window — [homeTopLeft], the panel's top-left carried into Home's frame by the folder's own toHome
- * conversion and the root's place in its window — read off the picture against its capture by
- * [folderSnapshotSlice], and is drawn back at the panel's own size, so the scene inside the panel
- * stands where the scene behind it stands, only softer. The caller clips to the panel's shape.
- */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFolderSnapshot(
-    picture: FolderSnapshotPicture,
-    homeTopLeft: androidx.compose.ui.geometry.Offset, alpha: Float) {
-    if (alpha <= 0f) return
-    val (srcOffset, srcSize) = folderSnapshotSlice(picture.image.width, picture.image.height,
-        picture.captureSize.width, picture.captureSize.height,
-        homeTopLeft.x, homeTopLeft.y, size.width, size.height)
-    drawImage(picture.image,
-        srcOffset = srcOffset,
-        srcSize = srcSize,
-        dstOffset = androidx.compose.ui.unit.IntOffset.Zero,
-        dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()),
-        alpha = alpha, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
 }
 
 /** Open while any launcher sheet is up, so Home blurs behind it like the other overlays. */

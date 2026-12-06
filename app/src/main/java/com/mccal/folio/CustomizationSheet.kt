@@ -503,7 +503,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     SettingsCard(stringResource(R.string.folders)) {
                         IosMenuRow(stringResource(R.string.columns), listOf(0 to stringResource(R.string.automatic), 3 to "3", 4 to "4"), state.folderColumns, model::setFolderColumns, tag = "folder-columns")
                         IosMenuRow(stringResource(R.string.folder_background), FolderBackground.entries.map { it to stringResource(it.label) }, state.folderBackground, model::setFolderBackground, tag = "folder-background")
-                        SettingsSwitch(stringResource(R.string.folder_plate_snapshot), state.folderPlateSnapshot, model::setFolderPlateSnapshot, "folder-plate-snapshot-switch")
                     }
                     RecentDotsCard(state, model)
                 }
@@ -1550,7 +1549,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.columns to CustomizationPage.HOME,
     R.string.dock to CustomizationPage.HOME,
     R.string.folder_background to CustomizationPage.HOME,
-    R.string.folder_plate_snapshot to CustomizationPage.HOME,
     R.string.labels to CustomizationPage.HOME,
     R.string.status to CustomizationPage.HOME,
     R.string.side_rail to CustomizationPage.STATUS,

@@ -39,7 +39,6 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
@@ -554,20 +553,13 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                 val folderLabelLine = with(LocalDensity.current) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp() }
                 val folderRowHeight = folderIcon + FolioSpace.TINY.dp + folderLabelLine
                 val folderRowGap = (panelHeight - 56.8.dp - folderRowHeight * 3) / 2
-                // The panel's own picture of the scene (27.b.8.7.81): the blurred copy of the library's
-                // scene the activity took as this folder opened, drawn behind the grid's frost below at
-                // the panel's own seat in Home's window — toHome carries the card's corner into Home's
-                // frame and the root's place in its window is the last shift, the conversion the launch
-                // bounds already read — so the ghosts inside the panel stand where the scene behind it
-                // stands, only softer. It is struck once, when the folder opens; the grid scrolling
-                // over it never retakes it, and it fades in as it arrives. Until it does, and in any
-                // session where no picture could be made, the frost stands alone, as it did.
-                val snapshot = LocalFolderSnapshot.current
-                val snapshotFade by androidx.compose.animation.core.animateFloatAsState(if (snapshot != null) 1f else 0f,
-                    androidx.compose.animation.core.tween(160), label = "category snapshot")
-                val snapshotOrigin = if (cardBounds != androidx.compose.ui.geometry.Rect.Zero)
-                    toHome(cardBounds.topLeft) + (carryDrag?.landing?.rootInWindow ?: androidx.compose.ui.geometry.Offset.Zero)
-                    else androidx.compose.ui.geometry.Offset.Zero
+                // The panel's fill (27.b.8.7.86): the picture of the scene the panel laid inside
+                // itself from 27.b.8.7.81 is gone, at the owner's word — the fill is the gradient
+                // frost alone again, as it stood before the picture came. It stands in its own box
+                // behind the grid below, so the lab's panel knobs read the fill stack whole — its
+                // master alpha and its brightness on the stack's layer, the veil's tint on the
+                // brush — without the layer ever touching the apps the grid draws above it.
+                val panelRecipe = rememberGlassRecipe()
                 Column(Modifier.width(width).graphicsLayer {
                     // The exit runs the entrance's own measures backwards: the panel fades and
                     // shrinks toward its .9 on the shown progress, entrance less exit.
@@ -579,32 +571,42 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                     // 35 sp stands the same height, as Home's folder title now takes.
                     Text(title, color = Color.White, fontSize = 35.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 25.3.dp, bottom = 32.5.dp))
+                    Box {
+                    // The panel's fill, standing behind the grid in its own box (27.b.8.7.86):
+                    // the folder's white frost (27.b.8.7.76, restruck to .27 in 27.b.8.7.79) —
+                    // FolderBackdrop's struck white over the library's blurred field, which
+                    // stands in Home's window behind this one, so the panel stands brighter
+                    // than its field as the Duo's does, the scene's tones showing through it —
+                    // with the thin white sheen at the panel's head over it (27.b.8.7.79). It
+                    // stood as backgrounds on the grid itself until this build; it stands apart
+                    // now so the lab's panel knobs read the stack whole — its master alpha and
+                    // its brightness on the stack's layer, the veil's tint on the brush — and
+                    // the layer never touches the apps above it. A solid card keeps its plain
+                    // fill, apart from the layer as it was apart from the sheen. The panel
+                    // itself samples and records nothing — the light, and the glass, cost no
+                    // recording.
+                    Box(Modifier.matchParentSize().clip(RoundedCornerShape(36.dp))) {
+                        if (solidGlass) {
+                            Box(Modifier.fillMaxSize().background(FolderBackdrop.sheetBrush(solid = true)))
+                        } else {
+                            Box(Modifier.fillMaxSize().graphicsLayer {
+                                alpha = panelRecipe.panelOpacity
+                                colorFilter = panelBrightnessFilter(panelRecipe.panelBrightness)
+                            }) {
+                                Box(Modifier.fillMaxSize()
+                                    .background(FolderBackdrop.sheetBrush(solid = false, tintK = panelRecipe.panelTint)))
+                                Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
+                            }
+                        }
+                    }
                     // Lazy, so a category with dozens of apps only builds the rows on screen as it opens.
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                         androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
                         Modifier.fillMaxWidth().height(minOf(panelHeight, (availableHeight - 64.dp).coerceAtLeast(0.dp))).clip(RoundedCornerShape(36.dp))
-                            // The folder's picture stands under the frost (27.b.8.7.81): drawn
-                            // behind everything here, at the panel's seat in Home's window, with
-                            // the light veil of FolderBackdrop.CARD_OVER_SNAPSHOT over it
-                            // (27.b.8.7.83 — the card's whole measure stood over it before and
-                            // its colours died); with no picture the fill is the gradient frost
-                            // instead, and never under a solid card, which keeps its plain fill.
-                            .then(if (solidGlass) Modifier else Modifier.drawBehind {
-                                if (snapshot != null) drawFolderSnapshot(snapshot, snapshotOrigin, snapshotFade) })
                             // The shared edge light in place of the hairline (27.b.8.7.70): the
                             // trim the boxes and the rail wear — the dark line on the boundary
-                            // and the bright bands easing in off the top and bottom edges. The
-                            // fill under it is the folder's white frost now (27.b.8.7.76, restruck
-                            // to .27 in 27.b.8.7.79): FolderBackdrop's struck white over the
-                            // library's blurred field, which stands in Home's window behind
-                            // this one, so the panel stands brighter than its field as the Duo's
-                            // does, the scene's tones showing through it. Over the frost a thin
-                            // white sheen stands at the panel's head (27.b.8.7.79), and the trim
-                            // takes the panels' own stronger measures the same build. The panel
-                            // itself samples and records nothing — the light, and the glass,
-                            // cost no recording.
-                            .background(FolderBackdrop.sheetBrush(solidGlass, overSnapshot = !solidGlass && snapshot != null))
-                            .then(if (solidGlass) Modifier else Modifier.background(FolderBackdrop.cardSheen()))
+                            // and the bright bands easing in off the top and bottom edges, over
+                            // the fill standing behind the grid in its own box.
                             .folioGlassTrim(RoundedCornerShape(36.dp), panel = true)
                             .onGloballyPositioned { cardBounds = it.boundsInWindow(); gridPosition = it.positionInWindow() }
                             .pointerInput(Unit) { detectTapGestures() }
@@ -747,6 +749,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                     maxLines = 1, modifier = Modifier.testTag("category-profile-${app.id}"))
                             }
                         }
+                    }
                     }
                 }
             }

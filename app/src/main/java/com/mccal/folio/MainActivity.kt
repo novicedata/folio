@@ -324,63 +324,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            // A folder's panel takes a picture of its own (27.b.8.7.81): the same one-off capture the panels
-            // make above — Home's recorded layer at a quarter, blurred once off the main thread — struck when
-            // a folder opens, and blurred harder than the folder's field (FolderBackdrop's snapshot side), so
-            // the panel can lay the scene inside itself at no per-frame cost. Taken once per opening: never
-            // while the folder stands, and paging inside the folder never retakes it; a fold under an open
-            // folder retakes it for the new posture, the picture's only other occasion. If the picture cannot
-            // be made, the panel keeps its plain fill for that session, as a panel does.
-            var folderSession by androidx.compose.runtime.remember { mutableStateOf(false) }
-            val folderBackdropHolder = androidx.compose.runtime.remember { PanelBackdropHolder() }
-            val folderSnapshot = folderBackdropHolder.image
-            var folderSnapshotFailed by androidx.compose.runtime.remember { mutableStateOf(false) }
-            val folderOpen = FolderBlur.isOpen(this@MainActivity)
-            val folderPosture = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp to it.screenHeightDp }
-            androidx.compose.runtime.LaunchedEffect(folderOpen, folderPosture, state.folderPlateSnapshot) {
-                // The owner's switch (Settings › Home › Folders): off, no picture is taken at all and the
-                // panels keep the plain fill they stood on before the picture came (27.b.8.7.82).
-                if (!state.folderPlateSnapshot) return@LaunchedEffect
-                if (!folderOpen) return@LaunchedEffect
-                folderSession = true; folderSnapshotFailed = false
-                // The same early exits as the panels' picture: with Android's own wallpaper showing through,
-                // a picture of Home's layer would hold no background; Safe Mode takes no pictures at all.
-                if (!copyInHand && this@MainActivity.showsWallpaper) { folderSnapshotFailed = true; return@LaunchedEffect }
-                if (SafeMode.active) { folderSnapshotFailed = true; return@LaunchedEffect }
-                if (!panelBackdropSnapshotWanted(backdropBlurPx, LauncherPages.isOpen(this@MainActivity), SettingsPeek.value != null, SafeMode.active)) return@LaunchedEffect
-                try {
-                    // Two frames in, so the layer holds the posture the folder opened on — and on a fold
-                    // under an open folder, the posture it has landed on.
-                    androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }
-                    if (!FolderBlur.isOpen(this@MainActivity)) return@LaunchedEffect
-                    val full = homeLayer.size
-                    val quarter = androidx.compose.ui.unit.IntSize((full.width / 4).coerceAtLeast(1), (full.height / 4).coerceAtLeast(1))
-                    smallLayer.record(pictureDensity, pictureDirection, quarter) {
-                        scale(.25f, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(homeLayer) }
-                    }
-                    val shot = smallLayer.toImageBitmap()
-                    // The folder picture's side is struck off the capture itself since 27.b.8.7.84:
-                    // its share of the quarter capture's long side, where the shade panels' formula
-                    // it borrowed before capped the picture at a tenth of the panel's own size.
-                    val side = FolderBackdrop.snapshotSide(maxOf(quarter.width, quarter.height))
-                    val blurred = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        PanelBackdrop.blurAndRelease(shot.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)) { FrostBlur.blurred(it, maxSide = side) }
-                    }
-                    folderBackdropHolder.put(blurred, full)
-                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { folderSnapshotFailed = true }
-            }
-            // Gone when the folder has gone: the registration is the folder's own life, so the picture stands
-            // through the close and through a carry out — whose fade the panel itself reads, the picture
-            // inside it fading with the panel — and drops here, its memory given back two frames later.
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                snapshotFlow { !FolderBlur.isOpen(this@MainActivity) }.collect { settled ->
-                    if (settled && folderSession) {
-                        folderSession = false; folderBackdropHolder.drop()
-                        androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }
-                        folderBackdropHolder.recycleRetired()
-                    }
-                }
-            }
+            // The folder panels took a picture of their own here from 27.b.8.7.81 to 27.b.8.7.85 — the
+            // same one-off capture the panels make above, struck when a folder opened and laid inside
+            // the panel — and it is gone in 27.b.8.7.86, at the owner's word: the panels keep their
+            // plain gradient fill, and no picture is taken for them. The panels' own picture above
+            // (the shade's, PNL-8) is untouched by the removal, as is its holder.
             DuoTheme(appearance.state.dark) { val notificationItems = IslandListenerService.notifications.collectAsStateWithLifecycle().value
             // Progress ticks for every install session on the phone. Kept as a State that nothing here reads, so a tick
             // reaches only the icons that are installing (see LocalInstallProgress) instead of recomposing all of Home.
@@ -460,9 +408,7 @@ class MainActivity : ComponentActivity() {
                 LocalIconsAreDark provides iconsAreDark,
                 LocalRecentPackages provides recentPackages,
                 LocalSwappedApps provides androidx.compose.runtime.remember(state.apps) { swappedByPackage(state.apps) },
-                LocalBadgeCounts provides badgeCounts, LocalBadgeDots provides badgeDots, LocalInstallProgress provides installProgress, LocalNewApps provides newApps, LocalFolderColors provides state.folderColors, LocalFolderSnapshot provides if (state.folderPlateSnapshot && folderSession && !folderSnapshotFailed)
-                    folderSnapshot?.let { shot -> folderBackdropHolder.captureSize?.let { cap -> FolderSnapshotPicture(shot, cap) } }
-                    else null) { FoldTransitionHost(FeatureScopes.on(state.featureScopes, DUET_ID, state.foldEffect,
+                LocalBadgeCounts provides badgeCounts, LocalBadgeDots provides badgeDots, LocalInstallProgress provides installProgress, LocalNewApps provides newApps, LocalFolderColors provides state.folderColors) { FoldTransitionHost(FeatureScopes.on(state.featureScopes, DUET_ID, state.foldEffect,
                     screenFor(androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout())), state.foldIntensity, state.stayAwakeOnFold,
                     // Reduce Motion: a plain shade, no frost, tilt, shrink or picture moving (DYN-11: motion becomes a fade).
                     state.foldSnapshot && !reduceMotion, state.haptics,
