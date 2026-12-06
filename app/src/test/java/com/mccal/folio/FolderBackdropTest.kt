@@ -27,12 +27,28 @@ class FolderBackdropTest {
     }
 
     @Test fun glassCardIsTranslucentOverTheField() {
-        // The card is a glass over the blurred field now (27.b.8.7.74), not a near-opaque
-        // plate: the scene's tones come through it, so it stands well under the generic
-        // card's fill.
+        // The card is a white frost over the blurred field (27.b.8.7.76), struck off the Duo's
+        // own folder: its panel stands brighter than the field behind it, where Folio's dark
+        // tint at .55 (27.b.8.7.74) read inverted against it. A quarter of white, no more: the
+        // scene's tones come through it, so it stands well under the generic card's fill.
         val a = FolderBackdrop.cardAlpha(solid = false)
-        assertTrue(a >= .4f && a <= .7f)
+        assertEquals(.25f, a, 0f)
         assertTrue(a < FolioGlass.card.alpha)
+        val c = FolderBackdrop.card(solid = false)
+        assertEquals(1f, c.red, 0f); assertEquals(1f, c.green, 0f); assertEquals(1f, c.blue, 0f)
+        assertEquals(FolderBackdrop.CARD, c.alpha, 1f / 255f)
+        // The category folder's card is the same frost, on its own surface when solid.
+        val s = FolderBackdrop.sheetCard(solid = false)
+        assertEquals(1f, s.red, 0f); assertEquals(1f, s.green, 0f); assertEquals(1f, s.blue, 0f)
+        assertEquals(1f, FolderBackdrop.sheetCard(solid = true).alpha, 0f)
+    }
+
+    @Test fun folderFieldBlurIsASofterShareOfTheSharedRadius() {
+        // A folder standing alone takes six tenths of the shared overlay radius for its field
+        // (27.b.8.7.76); Spotlight and the panels keep the whole of it where they read it.
+        assertEquals(.6f, FolderBackdrop.FIELD_BLUR_FRACTION, 0f)
+        assertEquals(60f, FolderBackdrop.fieldBlurPx(100f), 0f)
+        assertTrue(FolderBackdrop.fieldBlurPx(100f) < 100f)
     }
 
     @Test fun scrimIsBlack() {

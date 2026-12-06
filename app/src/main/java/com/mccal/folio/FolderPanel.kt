@@ -373,21 +373,29 @@ internal fun FolderPanel(
                 FolderBackground.CLEAR -> Color.Transparent
             }, contentColor = Color.White, shape = panelShape,
             border = null) {
-            // The card's inside is struck from the Duo's own measures (27.b.8.4.7):
-            // the first icon's centre stands about 58 dp below the card's top and
-            // its left edge about 28 in — 15 dp of card padding and three fixed
-            // columns make the icon pitch the Duo's ~87.7 with the Duo's own icons
-            // centred in their cells. A card dragged wider than the Duo's keeps
-            // the adaptive grid it always had.
-            Column(Modifier.padding(start = 15.dp, end = 15.dp, top = 23.dp, bottom = 15.dp)) {
+            // The card's inside is derived from the Duo's own folder measures (27.b.8.7.76, restruck
+            // from the owner's Duo captures; the .4.7 strike stood near these and never exact):
+            // the first icon's left edge stands 28 in from the card's edge, and its top 28.4 below
+            // the card's top. Across: the side padding is struck so the icon, centred in its cell,
+            // lands at the 28 — padding = 28 − (width − 56 − 3 icons) / 4 — and what the width
+            // leaves between the margins and the three icons falls evenly into the two gaps.
+            // Down: the top margin stands at the struck 28.4 and the bottom margin takes the
+            // same, and the three rows (icon and its label together) split what is left evenly,
+            // each cell standing at that row's height. A card dragged wider than the Duo's, or a
+            // chosen column count, keeps the adaptive grid it always had.
+            val duoCells = folderLook.columns <= 0 && folderW <= 400f
+            val folderIconDp = if (regular) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP
+            val gridPadH = (28f - (folderW - 56f - 3f * folderIconDp) / 4f).dp
+            val folderRowZone = ((folderH - 56.8f) / 3f).dp
+            Column(Modifier.padding(start = if (duoCells) gridPadH else 15.dp, end = if (duoCells) gridPadH else 15.dp,
+                top = if (duoCells) 28.4.dp else 23.dp, bottom = if (duoCells) 28.4.dp else 15.dp)) {
                 val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                val duoCells = folderLook.columns <= 0 && folderW <= 400f
                 LazyVerticalGrid(if (folderLook.columns > 0) FolderColumns(folderLook.columns) else if (duoCells) GridCells.Fixed(3) else GridCells.Adaptive(84.dp), Modifier.fillMaxWidth().weight(1f).edgeFade(gridState), state = gridState,
-                    contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(if (duoCells) 0.dp else FolioSpace.SMALL.dp),
+                    contentPadding = if (duoCells) PaddingValues(0.dp) else PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(if (duoCells) 0.dp else FolioSpace.SMALL.dp),
                     verticalArrangement = Arrangement.spacedBy(if (duoCells) 0.dp else FolioSpace.COMPACT.dp)) {
                     items(order, key = { it }) { appId ->
                         apps[appId]?.let { app ->
-                          Box(Modifier.graphicsLayer {
+                          Box(Modifier.then(if (duoCells) Modifier.height(folderRowZone) else Modifier).graphicsLayer {
                               if (!pass) return@graphicsLayer
                               // Every app arrives together, on the panel's own content measure — the
                               // title's measure, and the one Reduce Motion always took (27.b.8.7.71).
@@ -396,7 +404,7 @@ internal fun FolderPanel(
                             val isDragging = appId == draggingAppId
                             FolderChild(app, folder.id, drag, page, homeDestinations, dockVacancies,
                                 onLaunch = onLaunch, onMoveOut = onMoveOut,
-                                iconSize = if (regular) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP,
+                                iconSize = folderIconDp,
                                 // The cell's place carried into Home's window frame, the
                                 // conversion the category folder's launch makes: toHome puts
                                 // it in Home's root coordinates, and the root's place in its
@@ -538,7 +546,9 @@ private fun FolderChild(
             val badgePlacement = FolderBadge.placement(maxWidth.value, iconSize)
             Column(Modifier.fillMaxWidth().dropRegion(drag, DropTarget.Library(app.id), app.id, page,
                 folderId = folderId, scope = folderId).clickable { onLaunch(app, launchBounds()) }
-                .padding(horizontal = FolioSpace.SNUG.dp, vertical = FolioSpace.TINY.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // No vertical padding of the child's own (27.b.8.7.76): in the panel's derived
+                // grid the cell's height is the row's whole zone, and the icon stands at its top.
+                .padding(horizontal = FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // The badge goes where FolderBadge.CORNER says, kept clear of the "..." button below (#362).
                 AppIcon(app, null, Modifier.size(iconSize.dp), shape = TileIconShape,
                     badgePlacement = badgePlacement)

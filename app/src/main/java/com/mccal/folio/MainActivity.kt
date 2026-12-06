@@ -264,6 +264,13 @@ class MainActivity : ComponentActivity() {
             val backdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
                 androidx.compose.ui.graphics.BlurEffect(backdropBlurPx, backdropBlurPx, androidx.compose.ui.graphics.TileMode.Clamp)
             }
+            // A folder standing alone blurs its field softer than the overlays do (27.b.8.7.76): the Duo's folder
+            // field is the lighter blur, struck at six tenths of the shared radius. Spotlight and the panels keep
+            // the whole radius — the choice is made where the effect is read below, on which share is standing.
+            val folderBackdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
+                val px = FolderBackdrop.fieldBlurPx(backdropBlurPx)
+                androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
+            }
             // Behind Notification Center and Control Center the blur is one picture: Home is captured once when the panel opens, blurred once off
             // the main thread and faded in, instead of blurring Home's live layer on every frame of the open and the close (PNL-8). Spotlight and
             // the sheets keep the live blur. If the picture cannot be made, the live blur is used for that panel.
@@ -413,9 +420,11 @@ class MainActivity : ComponentActivity() {
                     // progress (27.b.8.7.74): the level is the folder's own entrance and exit curve, so the
                     // field rises and falls with the panel, and the share is cut at the same .02 the
                     // spring's share is read at — where on the spring the closed folder's field stood
-                    // until the spring settled and its snap guard fired.
+                    // until the spring settled and its snap guard fired. And while the folder's share is
+                    // the only one standing, the radius is the folder's softer one (27.b.8.7.76); the
+                    // moment the spring's share stands, the full radius is the field's, as it always was.
                     renderEffect = if ((p > .02f || folderLevel > .02f) && backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null &&
-                        (!panelSession || panelSnapshotFailed)) backdropBlur else null
+                        (!panelSession || panelSnapshotFailed)) (if (p > .02f) backdropBlur else folderBackdropBlur) else null
                 }
                     // Home is recorded into a layer of its own so a panel can take its picture; the effect above sits outside it.
                     .then(if (backdropBlurPx >= 2f) androidx.compose.ui.Modifier.drawWithContent {

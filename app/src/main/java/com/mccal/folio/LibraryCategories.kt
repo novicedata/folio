@@ -542,6 +542,10 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                 // The grid's side padding, struck so the first icon stands 28 pt in from the
                 // panel's edge, as the Duo's does: padding + (cell − icon) / 2 = 28.
                 val gridPadH = if (folderScreen == LayoutScreen.COVER) 12.8.dp else 14.1.dp
+                // The rows take the same derived split as Home's folder (27.b.8.7.76): the first
+                // icon's top stands 28.4 below the panel's top, the bottom margin takes the
+                // same, and the three rows (icon and label together) split what is left evenly.
+                val folderRowZone = (panelHeight - 56.8.dp) / 3
                 Column(Modifier.width(width).graphicsLayer {
                     // The exit runs the entrance's own measures backwards: the panel fades and
                     // shrinks toward its .9 on the shown progress, entrance less exit.
@@ -557,12 +561,13 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                             // The shared edge light in place of the hairline (27.b.8.7.70): the
                             // trim the boxes and the rail wear — the dark line on the boundary
                             // and the bright bands easing in off the top and bottom edges. The
-                            // fill under it is the folder's glass now (27.b.8.7.74): FolderBackdrop's
-                            // struck card measure over the library's blurred field, which stands
-                            // in Home's window behind this one, so the scene's tones show through
-                            // the panel as they do through Home's folder. The panel itself samples
-                            // and records nothing — the light, and the glass, cost no recording.
-                            .background(FolioColors.SheetSurface.copy(alpha = FolderBackdrop.cardAlpha(solidGlass))).folioGlassTrim(RoundedCornerShape(36.dp))
+                            // fill under it is the folder's white frost now (27.b.8.7.76):
+                            // FolderBackdrop's struck quarter of white over the library's
+                            // blurred field, which stands in Home's window behind this one, so
+                            // the panel stands brighter than its field as the Duo's does, the
+                            // scene's tones showing through it. The panel itself samples and
+                            // records nothing — the light, and the glass, cost no recording.
+                            .background(FolderBackdrop.sheetCard(solidGlass)).folioGlassTrim(RoundedCornerShape(36.dp))
                             .onGloballyPositioned { cardBounds = it.boundsInWindow(); gridPosition = it.positionInWindow() }
                             .pointerInput(Unit) { detectTapGestures() }
                             .then(if (carryDrag != null) Modifier.pointerInput(Unit) {
@@ -653,11 +658,14 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                 }
                             } else Modifier)
                             .edgeFade(gridState).testTag("category-folder"),
-                        state = gridState, userScrollEnabled = !gridScrollLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(start = gridPadH, end = gridPadH, top = 20.dp, bottom = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
+                        state = gridState, userScrollEnabled = !gridScrollLock, contentPadding = androidx.compose.foundation.layout.PaddingValues(start = gridPadH, end = gridPadH, top = 28.4.dp, bottom = 28.4.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         items(apps.size, key = { apps[it].id }) { index ->
                             val app = apps[index]
                             Column(Modifier
+                                // The cell stands at its row's derived height (27.b.8.7.76), the
+                                // icon at the zone's top: no vertical padding of its own.
+                                .height(folderRowZone)
                                 .onGloballyPositioned { childBounds[app.id] = it.boundsInWindow() }
                                 .graphicsLayer {
                                     if (draggingAppId == app.id && !carrying) {
@@ -676,8 +684,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                 // only hold there is, as before. Switch access keeps its long-click either way.
                                 .then(if (carryDrag != null) Modifier.combinedClickable { onLaunch(app, launchBounds(app)) }
                                     .semantics { onLongClick(appOptionsLabel) { onActions(app); true } }
-                                    else Modifier.combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app, launchBounds(app)) })
-                                .padding(vertical = FolioSpace.TINY.dp),
+                                    else Modifier.combinedClickable(onLongClick = { onActions(app) }) { onLaunch(app, launchBounds(app)) }),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 AppIcon(app, null, Modifier.size(folderIcon), shape = TileIconShape)
                                 Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,

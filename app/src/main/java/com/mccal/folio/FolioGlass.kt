@@ -38,24 +38,31 @@ internal object FolioGlass {
  * What sits behind an open folder (Home's folder panel and the App Library's category folder), and what the card itself is
  * made of. The dim is a light veil — a tenth, struck by hand against the Duo (27.b.8.7.74): the blurred field behind does
  * the hiding, and the veil only takes the edge off it, where until this build a .55 dim stood over the blur and the field
- * read as a gray plate. The card is a translucent glass at the struck measure over the same field: the scene's tones show
- * through it, frosted by the blur standing in Home's window behind the folder's own, and the shared trim (.70) rides its
- * edge — the panel itself samples and records nothing, so the glass costs no recording. Home is blurred behind by the
- * shared overlay blur, the one the app menu and Spotlight stand on, with the folder counting toward it (27.b.8.7.73);
- * Reduce Transparency, and a missing window blur, get the stronger dim and a solid card.
+ * read as a gray plate. The card is a white frost over the same field (27.b.8.7.76): measured off the Duo's own folder,
+ * its panel stands BRIGHTER than the field behind it — a quarter of white over the blur — where Folio's card was a dark
+ * tint at .55 and read inverted against it. The scene's tones show through the frost, blurred by the field standing in
+ * Home's window behind the folder's own, and the shared trim (.70) rides its edge — the panel itself samples and records
+ * nothing, so the glass costs no recording. Home is blurred behind by the shared overlay blur, the one the app menu and
+ * Spotlight stand on, with the folder counting toward it (27.b.8.7.73) — at the folder's own softer share of the radius
+ * when the folder stands alone (see [FIELD_BLUR_FRACTION]). Reduce Transparency, and a missing window blur, get the
+ * stronger dim and a solid card.
  */
 internal object FolderBackdrop {
     /** Dim behind an open folder: a light veil over the blurred field. */
     const val SCRIM = .10f
     /** Dim when there is no blur to help: Reduce Transparency, or the system has window blur off. */
     const val SCRIM_SOLID = .78f
-    /** Opacity of the folder's glass card: a translucent frost over the field, not a plate. */
-    const val CARD = .55f
+    /** Opacity of the folder card's white frost: a quarter of white over the field, the Duo's struck measure. */
+    const val CARD = .25f
+    /** How much of the shared overlay blur's radius an open folder's field takes when the folder stands alone. */
+    const val FIELD_BLUR_FRACTION = .6f
 
     /** The folder's field is fully in once the folder has opened this far, so it leads the card instead of arriving after it. */
     const val BLUR_FULL_AT = .6f
 
     fun scrimAlpha(solid: Boolean): Float = if (solid) SCRIM_SOLID else SCRIM
+    /** The radius the folder's field blurs at, in pixels, out of the shared overlay radius it is given. */
+    fun fieldBlurPx(sharedPx: Float): Float = sharedPx * FIELD_BLUR_FRACTION
     /**
      * The struck curve from a folder's openness to the level its field used to be read at: fully in by [BLUR_FULL_AT],
      * none without blur. Until 27.b.8.7.73 the folders registered this as their level and Home's window crossfaded a
@@ -65,7 +72,12 @@ internal object FolderBackdrop {
     fun blurLevel(open: Float, solid: Boolean): Float = if (solid) 0f else (open / BLUR_FULL_AT).coerceIn(0f, 1f)
     fun cardAlpha(solid: Boolean): Float = if (solid) 1f else CARD
     fun scrim(solid: Boolean): Color = Color.Black.copy(alpha = scrimAlpha(solid))
-    fun card(solid: Boolean): Color = FolioColors.SurfaceCard.copy(alpha = cardAlpha(solid))
+    /** Home's folder card: the white frost over the field, or the solid card colour when there is no blur to frost. */
+    fun card(solid: Boolean): Color =
+        if (solid) FolioColors.SurfaceCard.copy(alpha = cardAlpha(solid)) else Color.White.copy(alpha = CARD)
+    /** The category folder's card: the same white frost, standing on the sheet surface when solid. */
+    fun sheetCard(solid: Boolean): Color =
+        if (solid) FolioColors.SheetSurface.copy(alpha = cardAlpha(solid)) else Color.White.copy(alpha = CARD)
 }
 
 /** Dark, iOS-like colors for Folio's sheets (settings, app options, setup). */
