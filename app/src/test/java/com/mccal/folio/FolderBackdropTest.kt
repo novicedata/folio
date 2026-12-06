@@ -47,7 +47,9 @@ class FolderBackdropTest {
         // A folder standing alone takes six tenths of the shared overlay radius for its field
         // (27.b.8.7.76); Spotlight and the panels keep the whole of it where they read it.
         assertEquals(.6f, FolderBackdrop.FIELD_BLUR_FRACTION, 0f)
-        assertEquals(60f, FolderBackdrop.fieldBlurPx(100f), 0f)
+        // .6f is not exact in binary, so the product lands a hair off 60f on read-back — the
+        // same float read-back step the packed-colour alpha allows above (1f / 255f).
+        assertEquals(60f, FolderBackdrop.fieldBlurPx(100f), 1f / 255f)
         assertTrue(FolderBackdrop.fieldBlurPx(100f) < 100f)
     }
 
