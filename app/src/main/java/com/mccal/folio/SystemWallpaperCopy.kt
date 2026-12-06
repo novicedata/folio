@@ -349,7 +349,7 @@ internal fun systemWallpaperCopyFile(context: Context, key: WallpaperCopyKey) = 
 private fun legacySystemWallpaperCopyFile(context: Context) = File(context.filesDir, SYSTEM_WALLPAPER_COPY_FILE)
 
 /** What a file on disk currently is, so a stale decode is never mistaken for the copy now kept. */
-private fun systemWallpaperCopyToken(file: File): String? {
+internal fun systemWallpaperCopyToken(file: File): String? {
     if (!file.isFile) return null
     return "${file.lastModified()}-${file.length()}"
 }
@@ -392,6 +392,17 @@ private val copyWriteLock = Any()
  * a refresh failed. Off the main thread: [loadPhoneWallpaper] is a binder call and a decode.
  */
 internal fun refreshSystemWallpaperCopy(context: Context, key: WallpaperCopyKey): Bitmap? = synchronized(copyWriteLock) {
+    // A screen with a picture of Folio's own set for it (FolioWallpaper.kt) is never read back from the
+    // system: the refresh rebakes its copy from Folio's kept original instead. This head branch is the
+    // whole guard — every trigger that reaches a refresh (the colors listener, a return to Home, a fold
+    // or a turn landing on the screen) passes through here, so no path remains by which a system read can
+    // take a set picture's copy back, and every backdrop the glass samples keeps standing on the set
+    // picture. A bake that fails keeps the copy already in hand rather than falling back to a system read.
+    if (folioWallpaperDesignated(context, key)) {
+        val baked = bakeFolioWallpaperCopy(context, key, folioBakeAspect(context, key))
+        if (baked != null) return@synchronized baked.also { SystemWallpaperCopyStatus.update(context, key) }
+        return@synchronized SystemWallpaperCache.bitmapFor(key).also { SystemWallpaperCopyStatus.update(context, key) }
+    }
     // An inner copy is asked for as the original picture the system keeps (see loadWallpaperOriginal
     // in PhoneWallpaperCopy.kt): the original names no posture, so it serves both of the inner
     // screen's. Where the system does not hand the file over — on the device, everywhere — the
@@ -410,7 +421,7 @@ internal fun refreshSystemWallpaperCopy(context: Context, key: WallpaperCopyKey)
 }
 
 /** Writes the copy beside its final name and moves it over, so a reader never meets a half-written file. */
-private fun storeSystemWallpaperCopy(context: Context, bitmap: Bitmap, key: WallpaperCopyKey): Boolean {
+internal fun storeSystemWallpaperCopy(context: Context, bitmap: Bitmap, key: WallpaperCopyKey): Boolean {
     val target = systemWallpaperCopyFile(context, key)
     val temporary = File(target.parentFile, "${target.name}.tmp")
     val written = runCatching {

@@ -1797,6 +1797,16 @@
     <string name="wallpaper_copy_status_no_access">사용 안 됨. 모든 파일 접근 허용이 필요합니다. 행을 누르면 설정이 열립니다.</string>
     <string name="wallpaper_copy_status_live">사용 안 됨. 라이브 배경화면은 복사할 그림이 없습니다.</string>
     <string name="wallpaper_copy_status_failed">사용 안 됨. 배경화면을 읽지 못했습니다.</string>
+    <string name="folio_wallpaper_note">여기서 고른 사진은 그 화면의 Folio 전용 배경입니다. 화면을 빈틈없이 채우도록 잘려 그 화면의 복제본으로 보관되므로, 시스템 배경화면이 무엇이든 홈과 글래스가 그 사진을 그립니다. 시스템 자체 화면은 시스템 배경화면을 그대로 씁니다.</string>
+    <string name="folio_wallpaper_cover">커버 화면</string>
+    <string name="folio_wallpaper_portrait">내부 화면 (세로)</string>
+    <string name="folio_wallpaper_landscape">내부 화면 (가로)</string>
+    <string name="folio_wallpaper_status_on">Folio 사진이 이 화면의 복제본입니다 (%1$d × %2$d).</string>
+    <string name="folio_wallpaper_status_off">이 화면은 시스템 배경화면을 따릅니다.</string>
+    <string name="folio_wallpaper_pick_cover">커버 화면 사진 고르기</string>
+    <string name="folio_wallpaper_pick_portrait">내부 화면 (세로) 사진 고르기</string>
+    <string name="folio_wallpaper_pick_landscape">내부 화면 (가로) 사진 고르기</string>
+    <string name="folio_wallpaper_use_system">이 화면은 시스템 배경화면 쓰기</string>
     <string name="wallpaper_by_artist">%1$s, %2$s 작품</string>
     <string name="wallpaper_preview">배경화면 미리보기</string>
     <string name="wallpaper_tweak_everything">전체</string>

@@ -1896,6 +1896,16 @@
     <string name="wallpaper_copy_status_no_access">Not in use. All files access is needed: tap the row to open Settings.</string>
     <string name="wallpaper_copy_status_live">Not in use. A live wallpaper has no picture to copy.</string>
     <string name="wallpaper_copy_status_failed">Not in use. The wallpaper could not be read.</string>
+    <string name="folio_wallpaper_note">A picture chosen here is Folio\'s own for that screen: it is cropped to fill the screen and kept as the screen\'s copy, so Home and its glass draw it whatever the system wallpaper is. The system\'s own screens keep the system wallpaper.</string>
+    <string name="folio_wallpaper_cover">Cover screen</string>
+    <string name="folio_wallpaper_portrait">Inner screen (upright)</string>
+    <string name="folio_wallpaper_landscape">Inner screen (sideways)</string>
+    <string name="folio_wallpaper_status_on">Folio\'s picture is this screen\'s copy (%1$d × %2$d).</string>
+    <string name="folio_wallpaper_status_off">This screen follows the system wallpaper.</string>
+    <string name="folio_wallpaper_pick_cover">Choose a picture for the cover screen</string>
+    <string name="folio_wallpaper_pick_portrait">Choose a picture for the inner screen (upright)</string>
+    <string name="folio_wallpaper_pick_landscape">Choose a picture for the inner screen (sideways)</string>
+    <string name="folio_wallpaper_use_system">Use the system wallpaper for this screen</string>
     <plurals name="show_all_widgets">
         <item quantity="one">Show all %d</item>
         <item quantity="other">Show all %d</item>

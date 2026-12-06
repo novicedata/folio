@@ -13,6 +13,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -344,10 +347,33 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                 CustomizationPage.WHAT_TO_TEST -> WhatToTestPage(onOpenSetup = { onClose(); onShowWelcome() })
                 CustomizationPage.WALLPAPER -> {
                     val wallpaperContext = androidx.compose.ui.platform.LocalContext.current
-                    // Folio keeps no picture of its own any more: Home's background is a standing copy of Android's
-                    // wallpaper (SystemWallpaperCopy.kt), read and refreshed on its own, so there is nothing here
-                    // to pick or switch. What remains on this page is the copy's status, then the look drawn over
+                    // Home's background is a standing copy of Android's wallpaper (SystemWallpaperCopy.kt), read
+                    // and refreshed on its own — unless a screen has a picture of Folio's own set for it in the
+                    // card below (FolioWallpaper.kt), which that screen's copy then stands on instead. What
+                    // remains on this page is the copy's status and those settings, then the look drawn over
                     // the wallpaper: themes, the colors, the text, the glass and the screen's corners.
+                    val folioScope = rememberCoroutineScope()
+                    var folioPendingKey by remember { mutableStateOf<WallpaperCopyKey?>(null) }
+                    val folioPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                        val key = folioPendingKey
+                        folioPendingKey = null
+                        if (uri != null && key != null) folioScope.launch {
+                            val kept = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                storeFolioWallpaperOriginal(wallpaperContext, key, uri)
+                            }
+                            // The refresh bakes the set picture into the screen's copy, under the copy lock
+                            // and at the screen's own measure (see refreshSystemWallpaperCopy).
+                            if (kept) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                refreshSystemWallpaperCopy(wallpaperContext, key)
+                                FolioWallpaperState.bump()
+                            }
+                        }
+                    }
+                    val folioPictures by produceState<List<FolioPictureInfo>>(emptyList(), FolioWallpaperState.revision.intValue) {
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            WallpaperCopyKey.values().map { folioPictureInfo(wallpaperContext, it) }
+                        }
+                    }
                     // A standing report, not a control: the copy of Android's wallpaper is kept on its own
                     // (SystemWallpaperCopy.kt), and this only says whether it is working, and why not when it
                     // isn't — each read names its ending in brackets (the original file's read apart from
@@ -377,6 +403,71 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             SettingsSwitch(stringResource(R.string.wallpaper_copy), copyState == WallpaperCopyState.ACTIVE, {}, "wallpaper-copy-status", enabled = false)
                         }
                         CardNote(copyNote)
+                        // A picture of Folio's own, per screen (FolioWallpaper.kt): chosen here, kept whole in
+                        // Folio's files, and baked into that screen's copy cropped to fill it, so the copy —
+                        // and every backdrop sampled from it — stands on the chosen picture until it is stood
+                        // down again. The status above keeps reporting the copy itself, Folio bake included.
+                        CardNote(stringResource(R.string.folio_wallpaper_note))
+                        val coverPicture = folioPictures.firstOrNull { it.key == WallpaperCopyKey.COVER }
+                        CardNote(stringResource(R.string.folio_wallpaper_cover))
+                        if (coverPicture?.designated == true) {
+                            CardNote(stringResource(R.string.folio_wallpaper_status_on, coverPicture.width, coverPicture.height))
+                        } else {
+                            CardNote(stringResource(R.string.folio_wallpaper_status_off))
+                        }
+                        IosActionRow(stringResource(R.string.folio_wallpaper_pick_cover), "folio-wallpaper-pick-cover") {
+                            folioPendingKey = WallpaperCopyKey.COVER
+                            folioPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                        if (coverPicture?.designated == true) {
+                            IosActionRow(stringResource(R.string.folio_wallpaper_use_system), "folio-wallpaper-clear-cover") {
+                                folioScope.launch {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        clearFolioWallpaper(wallpaperContext, WallpaperCopyKey.COVER)
+                                    }
+                                }
+                            }
+                        }
+                        val portraitPicture = folioPictures.firstOrNull { it.key == WallpaperCopyKey.INNER_PORTRAIT }
+                        CardNote(stringResource(R.string.folio_wallpaper_portrait))
+                        if (portraitPicture?.designated == true) {
+                            CardNote(stringResource(R.string.folio_wallpaper_status_on, portraitPicture.width, portraitPicture.height))
+                        } else {
+                            CardNote(stringResource(R.string.folio_wallpaper_status_off))
+                        }
+                        IosActionRow(stringResource(R.string.folio_wallpaper_pick_portrait), "folio-wallpaper-pick-portrait") {
+                            folioPendingKey = WallpaperCopyKey.INNER_PORTRAIT
+                            folioPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                        if (portraitPicture?.designated == true) {
+                            IosActionRow(stringResource(R.string.folio_wallpaper_use_system), "folio-wallpaper-clear-portrait") {
+                                folioScope.launch {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        clearFolioWallpaper(wallpaperContext, WallpaperCopyKey.INNER_PORTRAIT)
+                                    }
+                                }
+                            }
+                        }
+                        val landscapePicture = folioPictures.firstOrNull { it.key == WallpaperCopyKey.INNER_LANDSCAPE }
+                        CardNote(stringResource(R.string.folio_wallpaper_landscape))
+                        if (landscapePicture?.designated == true) {
+                            CardNote(stringResource(R.string.folio_wallpaper_status_on, landscapePicture.width, landscapePicture.height))
+                        } else {
+                            CardNote(stringResource(R.string.folio_wallpaper_status_off))
+                        }
+                        IosActionRow(stringResource(R.string.folio_wallpaper_pick_landscape), "folio-wallpaper-pick-landscape") {
+                            folioPendingKey = WallpaperCopyKey.INNER_LANDSCAPE
+                            folioPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                        if (landscapePicture?.designated == true) {
+                            IosActionRow(stringResource(R.string.folio_wallpaper_use_system), "folio-wallpaper-clear-landscape") {
+                                folioScope.launch {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        clearFolioWallpaper(wallpaperContext, WallpaperCopyKey.INNER_LANDSCAPE)
+                                    }
+                                }
+                            }
+                        }
                     }
                     // Themes change the look as a set (wallpaper, accent, icons), so they open here, just before the colors.
                     SheetGroup {
@@ -1430,6 +1521,10 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.stay_awake_on_the_cover_screen to CustomizationPage.FOLD,
     R.string.text_color to CustomizationPage.WALLPAPER,
     R.string.wallpaper_copy to CustomizationPage.WALLPAPER,
+    R.string.folio_wallpaper_pick_cover to CustomizationPage.WALLPAPER,
+    R.string.folio_wallpaper_pick_portrait to CustomizationPage.WALLPAPER,
+    R.string.folio_wallpaper_pick_landscape to CustomizationPage.WALLPAPER,
+    R.string.folio_wallpaper_use_system to CustomizationPage.WALLPAPER,
     R.string.reduce_transparency to CustomizationPage.ACCESSIBILITY,
     R.string.position to CustomizationPage.HOME,
     R.string.placement to CustomizationPage.HOME,

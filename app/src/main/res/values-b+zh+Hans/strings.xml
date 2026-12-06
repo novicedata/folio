@@ -1793,6 +1793,16 @@
     <string name="wallpaper_copy_status_no_access">未使用。需要所有文件访问权限，点按该行可打开设置。</string>
     <string name="wallpaper_copy_status_live">未使用。动态壁纸没有可复制的图片。</string>
     <string name="wallpaper_copy_status_failed">未使用。无法读取壁纸。</string>
+    <string name="folio_wallpaper_note">在此选择的图片是该屏幕专属的 Folio 壁纸：它会被裁剪以铺满屏幕，并作为该屏幕的副本保存，因此无论系统壁纸是什么，主屏幕及其玻璃效果都会绘制它。系统自身的界面仍使用系统壁纸。</string>
+    <string name="folio_wallpaper_cover">外屏</string>
+    <string name="folio_wallpaper_portrait">内屏（竖向）</string>
+    <string name="folio_wallpaper_landscape">内屏（横向）</string>
+    <string name="folio_wallpaper_status_on">Folio 图片是此屏幕的副本（%1$d × %2$d）。</string>
+    <string name="folio_wallpaper_status_off">此屏幕跟随系统壁纸。</string>
+    <string name="folio_wallpaper_pick_cover">为外屏选择图片</string>
+    <string name="folio_wallpaper_pick_portrait">为内屏（竖向）选择图片</string>
+    <string name="folio_wallpaper_pick_landscape">为内屏（横向）选择图片</string>
+    <string name="folio_wallpaper_use_system">此屏幕改用系统壁纸</string>
     <plurals name="show_all_widgets">
         <item quantity="other">显示全部 %d 个</item>
     </plurals>

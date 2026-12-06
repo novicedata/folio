@@ -103,8 +103,19 @@ internal fun rememberPhoneWallpaper(use: Boolean): ImageBitmap? {
         if (use && manager != null) runCatching { manager.addOnColorsChangedListener(listener, android.os.Handler(android.os.Looper.getMainLooper())) }
         onDispose { if (manager != null) runCatching { manager.removeOnColorsChangedListener(listener) } }
     }
-    val image by produceState<ImageBitmap?>(null, use, access, version) {
-        value = if (!use || !access) null else withContext(Dispatchers.IO) { loadPhoneWallpaper(context) }
+    // The copy's revision is a key too: a rebake of the standing copy (a picture set in Folio, a system
+    // read landing) is a new picture for the fold as much as a wallpaper change is.
+    val copyRevision = SystemWallpaperCache.revision.intValue
+    val image by produceState<ImageBitmap?>(null, use, access, version, copyRevision) {
+        value = if (!use) null else withContext(Dispatchers.IO) {
+            // A screen with a picture of Folio's own set for it (FolioWallpaper.kt) folds over that
+            // picture: the standing copy is already Folio's file, so no system read is made for it and
+            // no access is needed — the fold's half wears the same picture Home does, never the system's.
+            val key = wallpaperCopyKeyFor(context.resources.configuration)
+            if (folioWallpaperDesignated(context, key)) loadSystemWallpaperCopy(context, key)?.asImageBitmap()
+            else if (!access) null
+            else loadPhoneWallpaper(context)
+        }
     }
     return image
 }
