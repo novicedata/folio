@@ -299,7 +299,7 @@ internal fun FolderPanel(
                     // the gate already replays under a live transform.
                     val q = growPathStart + (1f - growPathStart) * p
                     val tileShare = if (tile != null && panelBounds.width > 0f)
-                        (tile.width / panelBounds.width).coerceIn(0f, 1f) else .2f
+                        (tile.width().toFloat() / panelBounds.width).coerceIn(0f, 1f) else .2f
                     val s = tileShare + (1f - tileShare) * q; scaleX = s; scaleY = s
                     if (tile != null && panelBounds.width > 0f) {
                         translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - q)
