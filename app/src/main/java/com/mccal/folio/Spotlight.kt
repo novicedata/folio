@@ -161,7 +161,9 @@ internal fun SpotlightOverlay(visible: Boolean, progress: () -> Float, state: La
     val lift = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
     // Reduce Motion: the card only fades (the Lab's "Spotlight summon"), no lift and no scale; the back swipe does not preview either.
     val still = LocalReduceMotion.current
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress() }.background(FolioGlass.scrim)
+    // No scrim and no blur of Home behind (27.b.8.9.0): the Duo's search stands on the sharp Home, its
+    // panel a frosted card of its own, so this layer only takes the tap that closes and the fade.
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress() }
         .then(if (visible) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onClose) else Modifier))
     Box(Modifier.fillMaxSize().graphicsLayer {
         val p = progress()
@@ -296,29 +298,34 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
     // re-layout a single time instead of on each frame of the keyboard sliding in.
     // Half folded, Spotlight moves off the hinge like iPhone Duo's system panels.
     FoldAvoidingBox(contentAlignment = Alignment.TopCenter) {
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.folioSafeTop).windowInsetsPadding(WindowInsets.imeAnimationTarget).padding(horizontal = FolioSpace.LARGE.dp).padding(top = if (tight) FolioSpace.SMALL.dp else 18.dp),
+    // The Duo's frame (27.b.8.9.0), struck off the owner's Duo captures (search-duo-frame-survey):
+    // a black capsule at the very top and one frosted panel under it in the same column. This one
+    // surface is measured from the top, at the owner's word — search comes down from the top, so it
+    // sits on the phone's head — where every other Folio measure hangs from the centre. The column
+    // leaves the rail's zone alone on the cover screen (12 in from the left, 92 short of the width)
+    // and stands at a fixed 470 in the middle of the inner screens. The panel's fill is the folder
+    // panels' frost for now; the glass detail is a later pass.
+    val cover = !configuration.fitsRegularHomeLayout()
+    val solidGlass = LocalSolidGlass.current
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.imeAnimationTarget),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        // A readable column on big screens (iPad Spotlight floats at about this width) rather than stretching edge to edge.
-        Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().testTag("spotlight"),
-            verticalArrangement = Arrangement.spacedBy(if (tight) FolioSpace.SMALL.dp else FolioSpace.COMFY.dp)) {
-            // Search field
+        Column(Modifier.weight(1f).testTag("spotlight")
+            .then(if (cover) Modifier.fillMaxWidth().padding(start = 12.dp, end = 92.dp) else Modifier.width(470.dp))
+            .padding(top = if (cover) 24.dp else 14.dp)) {
+            // The search capsule: the query and its cursor at the left, the microphone's seat at the
+            // right while nothing is typed, and the top hit's icon there once it is.
             val fieldScope = rememberCoroutineScope()
-            // iOS: the search capsule with Cancel beside it.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(SpotGlass)
-                .border(FolioGlass.edge, RoundedCornerShape(18.dp))
+            Row(Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .9f))
+                .border(FolioGlass.edge, RoundedCornerShape(50))
                 // The whole capsule is the tap target, not just the text line.
                 .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
-                // Fixed height: the capsule doesn't grow or jump when the clear button appears.
-                .heightIn(min = if (tight) FolioTouch.MIN.dp else 52.dp).padding(start = FolioSpace.COMFY.dp, end = FolioSpace.TINY.dp),
+                .padding(start = FolioSpace.XXL.dp, end = FolioSpace.SMALL.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Search, null, tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text(stringResource(R.string.search), color = Color.White.copy(alpha = .55f), fontSize = 18.sp)
+                    if (query.isEmpty()) Text(stringResource(R.string.search), color = Color.White.copy(alpha = .55f), fontSize = 20.sp)
                     BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus)
                         .onFocusChanged { fieldFocused = it.isFocused }.testTag("spotlight-field"),
-                        singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 18.sp), cursorBrush = SolidColor(Color.White),
+                        singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 20.sp), cursorBrush = SolidColor(Color.White),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = {
                             when {
@@ -330,90 +337,121 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                             }
                         }))
                 }
-                // With almost no room above the keyboard (a cover screen with a tall keyboard) not even a compact result row fits,
-                // so the top hit rides in the field: its icon opens it, the same thing the keyboard's search key does.
-                if (inlineHit) appHits.firstOrNull()?.let { top ->
-                    Box(Modifier.size(FolioTouch.MIN.dp).clip(CircleShape).clickable(onClickLabel = top.label) { launch(top) }.testTag("spotlight-inline-hit"),
-                        contentAlignment = Alignment.Center) {
-                        AppIcon(top, top.label, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
+                val topHit = appHits.firstOrNull()
+                // The run chip beside the words, the Duo's own form ("사진 — 열기"): the top hit's name and Open.
+                if (query.isNotEmpty() && topHit != null) {
+                    val openLabel = stringResource(R.string.open)
+                    Row(Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .16f))
+                        .clickable { launch(topHit) }.padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.SNUG.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("${topHit.label} — $openLabel", color = Color.White, fontSize = FolioType.COMPACT.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    Spacer(Modifier.width(FolioSpace.SMALL.dp))
                 }
                 if (query.isNotEmpty()) Box(Modifier.minimumInteractiveComponentSize().size(44.dp).clip(CircleShape).clickable { query = "" }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Cancel, stringResource(R.string.clear_text), tint = Color.White.copy(alpha = .6f), modifier = Modifier.size(20.dp))
                 }
-            }
-            Text(stringResource(R.string.cancel), color = Color.White, fontSize = FolioType.BODY.sp,
-                modifier = Modifier.padding(start = FolioSpace.HAIR.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(FolioRadius.CONTROL.dp))
-                    .clickable { focusManager.clearFocus(force = true); keyboard?.hide(); onClose() }
-                    .padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.COMFY.dp).testTag("spotlight-cancel"))
-            }
-
-            val resultsState = androidx.compose.foundation.lazy.rememberLazyListState()
-            // The keyboard leaves only the field in that state, so nothing below it is drawn to be cut in half.
-            if (!inlineHit) LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).edgeFade(resultsState), state = resultsState, verticalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)) {
-                if (q.isEmpty()) {
-                    if (shows(SpotlightSection.SUGGESTIONS) && recent.isNotEmpty()) when (suggestionsShape(aboveKeyboard.value)) {
-                        SuggestionsShape.FULL -> item("suggestions") {
-                            Section(stringResource(R.string.suggestions)) { AppGrid(recent, launch, fullRows = true) }
-                        }
-                        SuggestionsShape.STRIP -> item("suggestions-strip") { SuggestionStrip(recent, launch) }
-                        SuggestionsShape.NONE -> Unit
+                if (query.isNotEmpty() && topHit != null) {
+                    // The top hit rides at the capsule's right end; with almost no room above the keyboard
+                    // (the inline hit) it is the only result drawn, and the panel below is not drawn at all.
+                    Box(Modifier.size(FolioTouch.MIN.dp).clip(CircleShape).clickable(onClickLabel = topHit.label) { launch(topHit) }
+                        .then(if (inlineHit) Modifier.testTag("spotlight-inline-hit") else Modifier),
+                        contentAlignment = Alignment.Center) {
+                        AppIcon(topHit, topHit.label, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
                     }
                 } else {
-                    math?.takeIf { shows(SpotlightSection.CALCULATOR) }?.let { result -> item("math") {
-                        Section(stringResource(R.string.calculator)) {
-                            ResultRow(Icons.Rounded.Calculate, "= $result", q) {
-                                val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-                                clip.setPrimaryClip(android.content.ClipData.newPlainText("Result", result))
+                    // The microphone's seat, at the capsule's right end while nothing is typed.
+                    Box(Modifier.size(FolioTouch.MIN.dp), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Mic, null, tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(24.dp))
+                    }
+                }
+            }
+
+            // The one frosted panel under the capsule, as tall as its content and never past the
+            // keyboard (the ime inset above sees to that). Its fill is the folder panels' own frost
+            // and sheen for now, over the sharp Home the Duo's panel frosts for itself.
+            val panelShape = RoundedCornerShape(28.dp)
+            val showPanel = if (q.isEmpty()) shows(SpotlightSection.SUGGESTIONS) && recent.isNotEmpty() &&
+                suggestionsShape(aboveKeyboard.value) != SuggestionsShape.NONE else !inlineHit
+            if (showPanel) {
+                Spacer(Modifier.height(14.dp))
+                Box(Modifier.fillMaxWidth().weight(1f, fill = false).clip(panelShape)
+                    .background(FolderBackdrop.cardBrush(solidGlass)).border(FolioGlass.edge, panelShape)) {
+                    if (!solidGlass) Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
+                    val resultsState = androidx.compose.foundation.lazy.rememberLazyListState()
+                    LazyColumn(Modifier.fillMaxWidth().edgeFade(resultsState), state = resultsState,
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
+                        if (q.isEmpty()) {
+                            when (suggestionsShape(aboveKeyboard.value)) {
+                                SuggestionsShape.FULL -> item("suggestions") { SuggestionRow(recent.take(4), launch) }
+                                SuggestionsShape.STRIP -> item("suggestions-strip") { SuggestionStrip(recent, launch) }
+                                SuggestionsShape.NONE -> Unit
+                            }
+                        } else {
+                            appHits.firstOrNull()?.let { top -> item("top") {
+                                TopResultRow(top, homeOffer(state.layout, top.id),
+                                    if (shows(SpotlightSection.WEB)) WebSearchTarget.chips(state.searchEngine) else emptyList(),
+                                    onAdd = { onAddToHome(top) }, onLaunch = { launch(top) },
+                                    onWeb = { target -> onClose(); openWebSearch(context, target, q) })
+                            } }
+                            math?.takeIf { shows(SpotlightSection.CALCULATOR) }?.let { result -> item("math") {
+                                PanelSection(stringResource(R.string.calculator)) {
+                                    ResultRow(Icons.Rounded.Calculate, "= $result", q) {
+                                        val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                                        clip.setPrimaryClip(android.content.ClipData.newPlainText("Result", result))
+                                    }
+                                }
+                            } }
+                            if (appHits.size > 1) item("apps") {
+                                PanelSection(stringResource(R.string.apps)) {
+                                    appHits.drop(1).take(8).forEachIndexed { index, app ->
+                                        if (index > 0) PanelDivider()
+                                        AppResultRow(app) { launch(app) }
+                                    }
+                                }
+                            }
+                            if (folioHits.isNotEmpty()) item("folio-settings") {
+                                PanelSection(stringResource(R.string.folio_settings)) {
+                                    folioHits.take(FOLIO_SETTING_ROWS).forEach { hit ->
+                                        ResultRow(Icons.Rounded.Tune, hit.title, hit.where ?: stringResource(R.string.settings)) { onClose(); onOpenFolioSetting(hit.page, hit.focus) }
+                                    }
+                                    if (folioHits.size > FOLIO_SETTING_ROWS) Text(stringResource(R.string.more_in_settings, folioHits.size - FOLIO_SETTING_ROWS),
+                                        color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp, modifier = Modifier.padding(horizontal = FolioSpace.SMALL.dp, vertical = FolioSpace.TINY.dp))
+                                }
+                            }
+                            if (settingHits.isNotEmpty()) item("settings") {
+                                PanelSection(stringResource(R.string.phone_settings)) { settingHits.forEach { setting ->
+                                    ResultRow(Icons.Rounded.Settings, setting.title, stringResource(R.string.phone_settings)) { openSetting(setting) }
+                                } }
+                            }
+                            if (shows(SpotlightSection.CONTACTS) && contacts.isNotEmpty()) item("contacts") {
+                                PanelSection(stringResource(R.string.contacts)) { contacts.forEach { c ->
+                                    ResultRow(Icons.Rounded.Person, c.name, c.address, trailing = c.address?.let { address -> {
+                                        // iPhone-style quick actions: message (default texting app or OpenBubbles) and call.
+                                        if (!address.contains('@')) SpotlightRoundAction(Icons.Rounded.Call, "Call ${c.name}") {
+                                            start(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null)))
+                                        }
+                                        SpotlightRoundAction(Icons.Rounded.ChatBubble, "Message ${c.name}") {
+                                            Messaging.conversationIntent(context, state.messagesApp, address)?.let(start)
+                                        }
+                                    } }) { start(Intent(Intent.ACTION_VIEW, c.uri)) }
+                                } }
+                            } else if (shows(SpotlightSection.CONTACTS) && !contactsGranted && q.length >= 2) item("contacts-permission") {
+                                PanelSection(stringResource(R.string.contacts)) { ResultRow(Icons.Rounded.PersonSearch, stringResource(R.string.search_your_contacts), stringResource(R.string.allow_contacts_access)) {
+                                    contactsPermission.launch(Manifest.permission.READ_CONTACTS)
+                                } }
+                            }
+                            if (shows(SpotlightSection.WEB)) item("web") {
+                                PanelSection(stringResource(R.string.search_the_web_ask_ai)) {
+                                    WebSearchChips(WebSearchTarget.chips(state.searchEngine)) { target -> onClose(); openWebSearch(context, target, q) }
+                                }
+                            }
+                            if (math == null && appHits.isEmpty() && contacts.isEmpty() && settingHits.isEmpty()) item("none") {
+                                Text(stringResource(R.string.no_results_on_this_phone), color = Color.White.copy(alpha = .6f), fontSize = FolioType.FOOTNOTE.sp,
+                                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                             }
                         }
-                    } }
-                    appHits.firstOrNull()?.let { top -> item("top") {
-                        Section(if (tight) null else stringResource(R.string.top_hit)) {
-                            TopHit(top, homeOffer(state.layout, top.id), compact = tight, onAdd = { onAddToHome(top) }) { launch(top) }
-                        }
-                    } }
-                    if (appHits.size > 1) item("apps") { Section(stringResource(R.string.apps)) { AppGrid(appHits.drop(1).take(8), launch) } }
-                    if (folioHits.isNotEmpty()) item("folio-settings") {
-                        Section(stringResource(R.string.folio_settings)) {
-                            folioHits.take(FOLIO_SETTING_ROWS).forEach { hit ->
-                                ResultRow(Icons.Rounded.Tune, hit.title, hit.where ?: stringResource(R.string.settings)) { onClose(); onOpenFolioSetting(hit.page, hit.focus) }
-                            }
-                            if (folioHits.size > FOLIO_SETTING_ROWS) Text(stringResource(R.string.more_in_settings, folioHits.size - FOLIO_SETTING_ROWS),
-                                color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp, modifier = Modifier.padding(horizontal = FolioSpace.SMALL.dp, vertical = FolioSpace.TINY.dp))
-                        }
-                    }
-                    if (settingHits.isNotEmpty()) item("settings") {
-                        Section(stringResource(R.string.phone_settings)) { settingHits.forEach { setting ->
-                            ResultRow(Icons.Rounded.Settings, setting.title, stringResource(R.string.phone_settings)) { openSetting(setting) }
-                        } }
-                    }
-                    if (shows(SpotlightSection.CONTACTS) && contacts.isNotEmpty()) item("contacts") {
-                        Section(stringResource(R.string.contacts)) { contacts.forEach { c ->
-                            ResultRow(Icons.Rounded.Person, c.name, c.address, trailing = c.address?.let { address -> {
-                                // iPhone-style quick actions: message (default texting app or OpenBubbles) and call.
-                                if (!address.contains('@')) SpotlightRoundAction(Icons.Rounded.Call, "Call ${c.name}") {
-                                    start(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null)))
-                                }
-                                SpotlightRoundAction(Icons.Rounded.ChatBubble, "Message ${c.name}") {
-                                    Messaging.conversationIntent(context, state.messagesApp, address)?.let(start)
-                                }
-                            } }) { start(Intent(Intent.ACTION_VIEW, c.uri)) }
-                        } }
-                    } else if (shows(SpotlightSection.CONTACTS) && !contactsGranted && q.length >= 2) item("contacts-permission") {
-                        Section(stringResource(R.string.contacts)) { ResultRow(Icons.Rounded.PersonSearch, stringResource(R.string.search_your_contacts), stringResource(R.string.allow_contacts_access)) {
-                            contactsPermission.launch(Manifest.permission.READ_CONTACTS)
-                        } }
-                    }
-                    if (shows(SpotlightSection.WEB)) item("web") {
-                        Section(stringResource(R.string.search_the_web_ask_ai)) {
-                            WebSearchChips(WebSearchTarget.chips(state.searchEngine)) { target -> onClose(); openWebSearch(context, target, q) }
-                        }
-                    }
-                    if (math == null && appHits.isEmpty() && contacts.isEmpty() && settingHits.isEmpty()) item("none") {
-                        Text(stringResource(R.string.no_results_on_this_phone), color = Color.White.copy(alpha = .6f), fontSize = FolioType.FOOTNOTE.sp,
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -422,21 +460,104 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
     }
 }
 
+/**
+ * A section inside the one panel (27.b.8.9.0): a small heading with its hairline, then the rows
+ * standing on the panel's own frost — where until this build every section was a card of its own
+ * standing on the blurred Home.
+ */
 @Composable
-private fun Section(title: String?, content: @Composable ColumnScope.() -> Unit) {
+private fun PanelSection(title: String?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-        if (title != null) Text(title, color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.SemiBold,
+        if (title != null) PanelHeader(title)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FolioSpace.HAIR.dp), content = content)
+    }
+}
+
+@Composable
+private fun PanelHeader(title: String) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(title, color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = FolioSpace.TINY.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(FolioRadius.GROUPED_CARD.dp)).background(SpotGlass)
-            .border(FolioGlass.edge, RoundedCornerShape(FolioRadius.GROUPED_CARD.dp)).padding(FolioSpace.COMPACT.dp),
-            verticalArrangement = Arrangement.spacedBy(FolioSpace.HAIR.dp), content = content)
+        Spacer(Modifier.height(FolioSpace.SMALL.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .12f)))
+    }
+}
+
+/** The hairline between two app rows, starting where the row's name starts (past its icon). */
+@Composable
+private fun PanelDivider() {
+    Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .12f)))
+}
+
+/** One app result in the panel: a 44 icon and its name on a 53 row, the Duo's struck measures. */
+@Composable
+private fun AppResultRow(app: AppEntry, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(53.dp).clip(RoundedCornerShape(FolioRadius.ROW.dp)).clickable(onClickLabel = app.label, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically) {
+        AppIcon(app, app.label, Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)))
+        Spacer(Modifier.width(12.dp))
+        Text(app.label, color = Color.White, fontSize = FolioType.CALLOUT.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The empty search's one row: four suggested apps, icon and name, the Duo's suggestion strip. */
+@Composable
+private fun SuggestionRow(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) {
+    Row(Modifier.fillMaxWidth()) {
+        apps.forEach { app ->
+            val view = androidx.compose.ui.platform.LocalView.current
+            val ctx = LocalContext.current
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(FolioRadius.CARD.dp))
+                .combinedClickable(onClick = { onLaunch(app) }, onLongClick = {
+                    // Long-press to drag into split screen beside the app that's open.
+                    startSplitDrag(view, ctx, app.component, app.user, app.label, app.icon)
+                }).padding(vertical = FolioSpace.SNUG.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                AppIcon(app, app.label, Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)))
+                Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
+            }
+        }
+        repeat(4 - apps.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
 /**
- * The chips under a search, in as many lines as the window needs. A single scrolling line cut the last chip off at the edge with
- * nothing to say it scrolled ("Ask ChatGPT" read "Ask ChatGF", 27 Oct sweep F07), and a scrolling row hides the other chips behind a swipe.
+ * The typed search's head row (27.b.8.9.0): the top hit as a big icon with its name under it, then
+ * round grey action chips with their names under them — the add-to-Home offer when the hit is not
+ * on Home yet, and the web targets, the actions Folio has to offer a search.
  */
+@Composable
+private fun TopResultRow(top: AppEntry, offer: HomeOffer, webTargets: List<WebSearchTarget>,
+    onAdd: () -> Unit, onLaunch: () -> Unit, onWeb: (WebSearchTarget) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FolioSpace.LARGE.dp)) {
+        Column(Modifier.width(76.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)).clickable(onClickLabel = top.label, onClick = onLaunch)
+            .padding(vertical = FolioSpace.TINY.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            AppIcon(top, top.label, Modifier.size(56.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)))
+            Text(top.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
+        }
+        if (offer == HomeOffer.Add) SpotlightAction(Icons.Rounded.Add, stringResource(R.string.add_to_home), onAdd)
+        webTargets.take(if (offer == HomeOffer.Add) 2 else 3).forEach { target ->
+            SpotlightAction(if (target.ai) Icons.Rounded.AutoAwesome else Icons.Rounded.Public, target.label) { onWeb(target) }
+        }
+    }
+}
+
+/** One round action in the head row: a grey circle and its name under it. */
+@Composable
+private fun SpotlightAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Column(Modifier.width(76.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)).clickable(onClickLabel = label, onClick = onClick)
+        .padding(vertical = FolioSpace.TINY.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
+        }
+        Text(label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
+    }
+}
+
 @Composable
 internal fun WebSearchChips(targets: List<WebSearchTarget>, onPick: (WebSearchTarget) -> Unit) {
     FlowRow(Modifier.fillMaxWidth().testTag("web-search-chips"), horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp),
@@ -467,74 +588,6 @@ private fun SuggestionStrip(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) 
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AppGrid(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit, fullRows: Boolean = false) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // As many ~84dp app cells as fit (four on a phone, up to eight on a wide column).
-        val columns = evenColumnsOnHinge((maxWidth / 84.dp).toInt().coerceIn(4, 8), 4)
-        // Suggestions show whole rows only, like iOS, so a wide column doesn't end in a lonely pair.
-        val shown = if (fullRows && apps.size > columns) apps.take(apps.size / columns * columns) else apps
-        Column(verticalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-            shown.chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { app ->
-                        val view = androidx.compose.ui.platform.LocalView.current
-                        val ctx = LocalContext.current
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(FolioRadius.CARD.dp))
-                            .combinedClickable(onClick = { onLaunch(app) }, onLongClick = {
-                                // Long-press to drag into split screen beside the app that's open.
-                                startSplitDrag(view, ctx, app.component, app.user, app.label, app.icon)
-                            }).padding(vertical = FolioSpace.SNUG.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            AppIcon(app, app.label, Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)))
-                            Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
-                        }
-                    }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TopHit(app: AppEntry, offer: HomeOffer, compact: Boolean = false, onAdd: () -> Unit, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(FolioRadius.CARD.dp)).clickable(onClick = onClick).padding(if (compact) FolioSpace.TINY.dp else FolioSpace.SMALL.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        AppIcon(app, null, Modifier.size(if (compact) 44.dp else 56.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(app.label, color = Color.White, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.SemiBold)
-            val kind = if (app.profileLabel == stringResource(R.string.personal)) stringResource(R.string.application) else stringResource(R.string.profile_app, app.profileLabel)
-            // Where the app already is, in words, instead of a button that could do nothing.
-            val where = when (offer) {
-                HomeOffer.Add -> null
-                HomeOffer.OnHome -> stringResource(R.string.on_home)
-                is HomeOffer.InFolder -> stringResource(R.string.in_folder_name, offer.title)
-            }
-            // The words fade into each other when the app lands on Home, and the + leaves with a fade and a shrink (a fade alone with
-            // Reduce Motion), so the row settles instead of jumping when Open takes its place.
-            androidx.compose.animation.AnimatedContent(if (where == null) kind else "$kind · $where", label = "top hit where",
-                transitionSpec = { androidx.compose.animation.ContentTransform(
-                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(FolioMotion.FADE_MS)),
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(FolioMotion.FADE_MS))) }) { text ->
-                Text(text, color = Color.White.copy(alpha = .6f), fontSize = FolioType.FOOTNOTE.sp)
-            }
-        }
-        val reduce = LocalReduceMotion.current
-        androidx.compose.animation.AnimatedVisibility(offer == HomeOffer.Add,
-            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(FolioMotion.FADE_MS)) +
-                (if (reduce) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandHorizontally(FolioMotion.spring(FolioMotion.Quick))),
-            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(FolioMotion.FADE_MS)) +
-                (if (reduce) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkHorizontally(FolioMotion.spring(FolioMotion.Quick)))) {
-            SpotlightRoundAction(Icons.Rounded.Add, stringResource(R.string.add_to_home), onAdd)
-        }
-        Text(stringResource(R.string.open), color = Color.White, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .18f)).padding(horizontal = FolioSpace.COMFY.dp, vertical = FolioSpace.SNUG.dp))
     }
 }
 

@@ -250,7 +250,15 @@ class MainActivity : ComponentActivity() {
                     while (true) { kotlinx.coroutines.delay(30_000); Diagnostics.checkpoint(this@MainActivity, visible = true) }
                 }
             }
-            val overlayProgress by rememberSettlingProgress(if (overlayOpen) 1f else 0f,
+            // Spotlight no longer stands in the blur's share (27.b.8.9.0): the Duo's search stands on
+            // the sharp Home, its panel frosting the scene for itself, so only the panels and the
+            // sheets raise the shared blur now. Spotlight keeps a clock of its own on the same spring
+            // for its fade and its back-swipe preview; everything else that reads overlayOpen — the
+            // covered-Home reckoning, the setup card's wait — keeps counting Spotlight as it did.
+            val blurOpen = topPanel.value != null || LauncherSheets.isOpen(this@MainActivity)
+            val overlayProgress by rememberSettlingProgress(if (blurOpen) 1f else 0f,
+                MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
+            val spotlightProgress by rememberSettlingProgress(if (spotlightVisible.value) 1f else 0f,
                 MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
             // Something of Folio's own is over Home, or still fading off it; the clock ink sample must not look at that.
             val overlayOpenNow by androidx.compose.runtime.rememberUpdatedState(overlayOpen)
@@ -265,7 +273,7 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.ui.graphics.BlurEffect(backdropBlurPx, backdropBlurPx, androidx.compose.ui.graphics.TileMode.Clamp)
             }
             // A folder standing alone blurs its field softer than the overlays do (27.b.8.7.76): the Duo's folder
-            // field is the lighter blur, struck at six tenths of the shared radius. Spotlight and the panels keep
+            // field is the lighter blur, struck at six tenths of the shared radius. The panels keep
             // the whole radius — the choice is made where the effect is read below, on which share is standing.
             val folderBackdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
                 val px = FolderBackdrop.fieldBlurPx(backdropBlurPx)
@@ -418,7 +426,8 @@ class MainActivity : ComponentActivity() {
                     state.foldSnapshot && !reduceMotion, state.haptics,
                     if (reduceMotion) com.mccal.folio.duet.DuetStyles.reducedMotion(state.duet.resolved()) else state.duet.resolved(), state.duet.plays,
                     reduceMotion = reduceMotion) {
-                // The launcher blurs behind every overlay with the same spring the overlay uses.
+                // The launcher blurs behind the panels and the sheets with the same spring they use;
+                // Spotlight stands outside the share since 27.b.8.9.0 (see blurOpen above).
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
                     .graphicsLayer {
                     val p = overlayProgress
@@ -527,7 +536,7 @@ class MainActivity : ComponentActivity() {
                     ccSize = state.ccSize, ccCentered = state.ccCentered, ccLeft = state.ccLeft, ccLook = state.ccLook, ccOptions = state.ccOptions,
                     focusModes = state.focusModes, activeFocus = state.activeFocus, onFocus = model::setFocus)
                 }
-                SpotlightOverlay(spotlightVisible.value, { OverlayBack.shown(overlayProgress, OverlayBack.swipe.value) }, state, onClose = { spotlightVisible.value = false },
+                SpotlightOverlay(spotlightVisible.value, { OverlayBack.shown(spotlightProgress, OverlayBack.swipe.value) }, state, onClose = { spotlightVisible.value = false },
                     onLaunch = { launchApp(it) },
                     // A Folio setting found in Spotlight: Settings opens on its page and scrolls to the row, as a result in Settings search does.
                     onOpenFolioSetting = { page, row -> SettingsFocus.label = row; SettingsLink.page = page; settingsRequests.intValue++ },
