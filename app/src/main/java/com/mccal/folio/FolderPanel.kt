@@ -461,8 +461,11 @@ internal fun FolderPanel(
                 if (groundBackdrop != null && isRenderEffectSupported()) {
                     val glassShape = remember { SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp) }
                     // The panel's own tint (27.b.8.10.8), struck for this panel alone and
-                    // read at no other surface; read here, the draw lambda cannot.
+                    // read at no other surface; read here, the draw lambda cannot. Its
+                    // strength is the lab's folder word since 27.b.8.10.11, read the
+                    // same way off the recipe the panel already holds.
                     val glassTint = FOLDER_PANEL_TINT
+                    val glassTintAlpha = panelRecipe.folderPanelTintAlpha
                     val glassBlurDp = FOLDER_PANEL_BLUR_DP
                     // The glass gate (27.b.8.10.4): the movement is never gated — this column's
                     // layer reads the live progress every frame and the panel glides at the
@@ -498,7 +501,7 @@ internal fun FolderPanel(
                                 panelRecipe.strengthDp * PANEL_GLASS_REFRACTION_BOOST,
                                 exponent = TILE_ICON_EXPONENT) },
                             highlight = null, shadow = null,
-                            onDrawSurface = { drawRect(glassTint.copy(alpha = FOLDER_PANEL_TINT_ALPHA),
+                            onDrawSurface = { drawRect(glassTint.copy(alpha = glassTintAlpha),
                                 blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
                         .clip(glassShape))
                 } else {
@@ -514,16 +517,21 @@ internal fun FolderPanel(
                 }
             }
             // The one cell, struck once for both arrangements below: a page of the pager and a
-            // row of the scrolling grid draw the same child, the same drag struck on it.
+            // row of the scrolling grid draw the same child, the same drag struck on it. The
+            // apps ride the panel's own grow since 27.b.8.10.11, at the owner's word: they
+            // stood in the transformed column all along, but their own late fade — the
+            // panel's content measure, struck in 27.b.8.7.71 — held them at nothing until
+            // the panel had mostly grown, so they arrived at their full size where they
+            // stood instead of growing out of the tile's own direction with it. The fade is
+            // gone from the cells: an app is small where the panel is small and large
+            // where it is large, on the one measure, and leaves the same way — no layer,
+            // spring or backdrop record added for it, the cells drawn live under the
+            // column's transform as they already were. The title above the card keeps its
+            // own fade, as it stood.
             @Composable
             fun FolderCell(appId: String) {
                         apps[appId]?.let { app ->
-                          Box(Modifier.then(if (duoCells) Modifier.height(folderRowHeight) else Modifier).fillMaxWidth().graphicsLayer {
-                              if (!pass) return@graphicsLayer
-                              // Every app arrives together, on the panel's own content measure — the
-                              // title's measure, and the one Reduce Motion always took (27.b.8.7.71).
-                              alpha = FolderOpening.contentAlpha(appear.value).coerceIn(0f, 1f)
-                          }) {
+                          Box(Modifier.then(if (duoCells) Modifier.height(folderRowHeight) else Modifier).fillMaxWidth()) {
                             val isDragging = appId == draggingAppId
                             FolderChild(app, folder.id, drag, page,
                                 onLaunch = onLaunch,

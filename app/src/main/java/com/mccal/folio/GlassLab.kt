@@ -44,12 +44,19 @@ object GlassLab {
      *  90, 49 and 133. The knobs stay in the lab, so the owner can move them again; with the
      *  lab off these struck values are what the panels stand at. The foot's own peak is gone
      *  since 27.b.8.7.89: the foot reads the head's peak, at the owner's word that the foot's
-     *  light never stood at its own values on the device. */
+     *  light never stood at its own values on the device. Two of the six move in
+     *  27.b.8.10.11, at the owner's device read that the panel's light stands near
+     *  absent beside the Duo's: the head's peak rises 21 to 35 and the corner fans 38
+     *  to 55 — the owner's captures read the Duo's ridge at an effective .39–.70 of
+     *  white over its inside, a plateau some five pixels broad, where the panel's
+     *  struck peak stood at .315 (the 21 peak read through the 150 strength) — so the
+     *  peak product stands at .525 now, inside the Duo's measured band, while the
+     *  glow strength keeps its 150, the cap of its own slider. */
     const val BAKED_PANEL_TINT = .9f
     const val BAKED_PANEL_OPACITY = .49f
     const val BAKED_PANEL_BRIGHTNESS = 1.33f
-    const val BAKED_PANEL_FAN_STRENGTH = .38f
-    const val BAKED_PANEL_TOP_LIGHT = .21f
+    const val BAKED_PANEL_FAN_STRENGTH = .55f
+    const val BAKED_PANEL_TOP_LIGHT = .35f
     const val BAKED_PANEL_GLOW_STRENGTH = 1.5f
 
     /** The folder grow's path start, struck in 27.b.8.10.8: the share of the grow's own
@@ -63,8 +70,27 @@ object GlassLab {
      *  the knob named the grow's starting scale itself (27.b.8.10.7), which mixed the
      *  two motions the road keeps apart: a deep setting stood a near-whole panel on its
      *  tile and let it slide, and at an edge tile the panel began past the screen's
-     *  edge, as the owner saw it on device. */
-    const val BAKED_FOLDER_GROW_PATH_START = 0f
+     *  edge, as the owner saw it on device. The step-in stands at 97 in 27.b.8.10.11,
+     *  the owner's own device pick: below it the grow reads as a struck picture
+     *  swelling — the plate is one recorded frame, and a long travel stretches it —
+     *  where at 97 the panel steps in near whole and only settles the road's last
+     *  stretch. */
+    const val BAKED_FOLDER_GROW_PATH_START = .97f
+
+    /** The folder panel's own tint strength, a lab word since 27.b.8.10.11 (the colour
+     *  it lays is [FOLDER_PANEL_TINT] in FolioGlass.kt): the panel's tint has been its
+     *  own since 27.b.8.10.8, struck apart from the palette and the recipe both, but it
+     *  stood as a constant at .05 there — which the owner read on the device as too
+     *  clear, the panel wanting some of its old brightness back. It is a knob now,
+     *  driving the real panel the way the grow's word does, and its baked stand is
+     *  struck off the 27.b.8.10.8 survey's model — the panel's inside at (1 − a)·L +
+     *  a·Lt of its ground's luminance L, the tint's own luminance at 128: at .18 the
+     *  inside reads ≈1.15 of the ground at the dark band's middle (L 70), ≈1.21 at
+     *  its dark end (L 59) and ≈1.10 at its light end (L 81), where the .05 it
+     *  replaces read ≈1.04 and the palette stack the panel left read 1.48. The
+     *  slider's span covers both: nothing stands at the Duo's own 1.03, and its head
+     *  (.6) reads ≈1.50 at the band's middle, the old stack's measure. */
+    const val BAKED_FOLDER_PANEL_TINT_ALPHA = .18f
 
     private const val PREFS = "glass_lab"
     private var loaded = false
@@ -132,6 +158,10 @@ object GlassLab {
      *  six do. */
     var folderGrowPathStart by mutableStateOf(BAKED_FOLDER_GROW_PATH_START)
         private set
+    /** The folder panel's own tint strength (27.b.8.10.11): stands at its baked
+     *  measure until the lab says otherwise, exactly as the grow's word does. */
+    var folderPanelTintAlpha by mutableStateOf(BAKED_FOLDER_PANEL_TINT_ALPHA)
+        private set
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -156,6 +186,7 @@ object GlassLab {
         panelTopLight = prefs.getFloat("panel_top_light", BAKED_PANEL_TOP_LIGHT)
         panelGlowStrength = prefs.getFloat("panel_glow_strength", BAKED_PANEL_GLOW_STRENGTH)
         folderGrowPathStart = prefs.getFloat("folder_grow_path", BAKED_FOLDER_GROW_PATH_START)
+        folderPanelTintAlpha = prefs.getFloat("folder_panel_tint_alpha", BAKED_FOLDER_PANEL_TINT_ALPHA)
     }
 
     private fun save(key: String, value: Any) {
@@ -187,6 +218,7 @@ object GlassLab {
     fun applyPanelTopLight(value: Float) { panelTopLight = value; save("panel_top_light", value) }
     fun applyPanelGlowStrength(value: Float) { panelGlowStrength = value; save("panel_glow_strength", value) }
     fun applyFolderGrowPathStart(value: Float) { folderGrowPathStart = value; save("folder_grow_path", value) }
+    fun applyFolderPanelTintAlpha(value: Float) { folderPanelTintAlpha = value; save("folder_panel_tint_alpha", value) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -208,6 +240,7 @@ object GlassLab {
         applyPanelTopLight(BAKED_PANEL_TOP_LIGHT)
         applyPanelGlowStrength(BAKED_PANEL_GLOW_STRENGTH)
         applyFolderGrowPathStart(BAKED_FOLDER_GROW_PATH_START)
+        applyFolderPanelTintAlpha(BAKED_FOLDER_PANEL_TINT_ALPHA)
     }
 }
 
@@ -234,7 +267,12 @@ internal class GlassRecipe(val blurDp: Float, val bandDp: Float, val strengthDp:
      *  riding beside the panels' six: the lab's while the lab is on, its baked measure
      *  otherwise. The grow's starting scale is no longer a word of its own — it is the
      *  road's measure read at this start, the tile's own share at the road's head. */
-    val folderGrowPathStart: Float = GlassLab.BAKED_FOLDER_GROW_PATH_START)
+    val folderGrowPathStart: Float = GlassLab.BAKED_FOLDER_GROW_PATH_START,
+    /** The home folder panel's own tint strength (27.b.8.10.11), riding beside the
+     *  grow's word: the lab's while the lab is on, its baked measure otherwise. The
+     *  panel's glass lays it at its own surface alone — no other surface reads it,
+     *  and the palette and the recipe keep theirs. */
+    val folderPanelTintAlpha: Float = GlassLab.BAKED_FOLDER_PANEL_TINT_ALPHA)
 
 @Composable
 internal fun rememberGlassRecipe(): GlassRecipe {
@@ -243,7 +281,8 @@ internal fun rememberGlassRecipe(): GlassRecipe {
         if (GlassLab.fanMode) GlassLab.fanStrength else 0f, GlassLab.glowStrength, GlassLab.glowSize,
         if (GlassLab.fanMode) GlassLab.railFanStrength else 0f, GlassLab.railGlowStrength, GlassLab.railGlowSize,
         GlassLab.panelTint, GlassLab.panelOpacity, GlassLab.panelBrightness, GlassLab.panelFanStrength,
-        GlassLab.panelTopLight, GlassLab.panelGlowStrength, folderGrowPathStart = GlassLab.folderGrowPathStart)
+        GlassLab.panelTopLight, GlassLab.panelGlowStrength, folderGrowPathStart = GlassLab.folderGrowPathStart,
+        folderPanelTintAlpha = GlassLab.folderPanelTintAlpha)
     else GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
 }
 

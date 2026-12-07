@@ -2887,6 +2887,7 @@
     <string name="glass_panel_top_light">판 윗변 빛</string>
     <string name="glass_panel_glow_strength">판 빛 세기</string>
     <string name="glass_folder_grow">폴더 커지기 경로 시작</string>
+    <string name="glass_folder_panel_tint">폴더 판 틴트</string>
     <string name="glass_lab_duo_library">듀오 — 보관함</string>
     <string name="glass_lab_duo_home">듀오 — 홈</string>
     <string name="glass_lab_folio">폴리오 — 실시간</string>

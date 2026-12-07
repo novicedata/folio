@@ -109,8 +109,13 @@ internal object FolderBackdrop {
     const val PANEL_TRIM_TOP_ALPHA = .15f
     /** The reach of the folder panels' top band, against the shared 7 dp. */
     const val PANEL_TRIM_TOP_LENGTH_DP = 6f
-    /** The folder panels' boundary line's weight, against the shared 1.25 dp. */
-    const val PANEL_TRIM_LINE_WIDTH_DP = 1f
+    /** The folder panels' boundary line's weight, against the shared 1.25 dp. Halved in
+     *  27.b.8.10.11 at the owner's word: the struck point rendered a dark core near two
+     *  pixels wide (≈.76 dp on the owner's captures) where the Duo's own groove reads a
+     *  single pixel (≈.37 pt), so the weight stands at half a point now and the core at
+     *  the Duo's measure; the line's shares — the sides' .85, the foot's .3, the head's
+     *  none — do not move. */
+    const val PANEL_TRIM_LINE_WIDTH_DP = .5f
     /**
      * The panels' dark line (27.b.8.7.81, restruck 27.b.8.7.83), struck off the Duo's edge profile
      * direction by direction: the line sits just inside the boundary — the Duo's valley stands
@@ -417,12 +422,12 @@ internal const val FOLDER_PANEL_BLUR_DP = 17f
  * ≈1.03–1.06 of the ground across the dark band the survey measured (L 59–81), ≈1.04
  * at its middle: the Duo's own measure. Every other surface keeps the palette tint
  * exactly as it stood, and no veil or second layer is laid to compensate — the word
- * itself is what changed.
+ * itself is what changed. The alpha is the lab's folder word since 27.b.8.10.11
+ * (GlassLab's BAKED_FOLDER_PANEL_TINT_ALPHA, read through the recipe): the .05 struck
+ * here read too clear on the device, and the strength is the owner's to settle now,
+ * at its baked .18 until the lab says otherwise.
  */
 internal val FOLDER_PANEL_TINT = Color(0xFF808080)
-
-/** The folder panel's own tint alpha (27.b.8.10.8): see [FOLDER_PANEL_TINT]. */
-internal const val FOLDER_PANEL_TINT_ALPHA = .05f
 
 /**
  * The ground a panel reads for its true glass, posted by the screen that records it

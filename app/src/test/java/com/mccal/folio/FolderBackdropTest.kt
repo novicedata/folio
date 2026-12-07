@@ -65,19 +65,22 @@ class FolderBackdropTest {
     @Test fun panelTrimAndSheenStandAtTheirStruckMeasures() {
         // The folder panels' own edge (27.b.8.7.79, restruck 27.b.8.7.81): the soft bands stand
         // shrunk under the line structure — the head's at .15 over 6 dp, past the shared .14 over
-        // 7 dp in strength and short of it in reach — and the boundary line is a point wide where
-        // the shared one stands at 1.25. The foot's band has no measure of its own since
+        // 7 dp in strength and short of it in reach — and the boundary line is half a point
+        // wide where the shared one stands at 1.25 (a point until 27.b.8.10.11, halved at
+        // the owner's word: its rendered core read two pixels against the Duo's one). The
+        // foot's band has no measure of its own since
         // 27.b.8.7.89: it stands at the head's, so there is no foot band constant to pin here.
         assertEquals(.15f, FolderBackdrop.PANEL_TRIM_TOP_ALPHA, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_TOP_ALPHA > .14f)
         assertEquals(6f, FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP < 7f)
-        assertEquals(1f, FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP, 0f)
+        assertEquals(.5f, FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP, 0f)
         assertTrue(FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP < 1.25f)
         // The line structure (27.b.8.7.81, restruck 27.b.8.7.83), struck off the Duo's edge profile
         // direction by direction: the dark line just inside the boundary is strong down the sides
-        // (a valley at 29 against a ground of 82, its width the Duo's own ~1 px on both — the
-        // depth is the difference) and middling at the foot (101 against 102). The bright light
+        // (a valley at 29 against a ground of 82) and middling at the foot (101 against 102).
+        // The width was a difference after all, read on the owner's 27.b.8.10.11 captures:
+        // Folio's core at two pixels, the Duo's at one. The bright light
         // inside it keeps only its reach here — its strengths are the lab's panel knobs since
         // 27.b.8.7.86, pinned in panelLightStandsAtTheOwnersStruckRecipe below.
         assertEquals(.85f, FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA, 0f)
@@ -100,9 +103,13 @@ class FolderBackdropTest {
         // brightness at 133. They are the panels' own values now, not the library group's:
         // the fan and the glow strength no longer stand at the boxes' shares. The foot's
         // peak is gone since 27.b.8.7.89 — the foot reads the head's one peak, so there is
-        // no foot value to pin: the recipe carries the head's alone.
-        assertEquals(.21f, GlassLab.BAKED_PANEL_TOP_LIGHT, 0f)
-        assertEquals(.38f, GlassLab.BAKED_PANEL_FAN_STRENGTH, 0f)
+        // no foot value to pin: the recipe carries the head's alone. Two of the values are
+        // restruck in 27.b.8.10.11 at the owner's device read — the panel's light standing
+        // near absent beside the Duo's, whose ridge the captures read at an effective
+        // .39–.70 of white over its inside: the head's peak stands at 35 now and the
+        // corner fans at 55, for a peak product of .525 through the strength's 150.
+        assertEquals(.35f, GlassLab.BAKED_PANEL_TOP_LIGHT, 0f)
+        assertEquals(.55f, GlassLab.BAKED_PANEL_FAN_STRENGTH, 0f)
         assertEquals(1.5f, GlassLab.BAKED_PANEL_GLOW_STRENGTH, 0f)
         assertEquals(.9f, GlassLab.BAKED_PANEL_TINT, 0f)
         assertEquals(.49f, GlassLab.BAKED_PANEL_OPACITY, 0f)
