@@ -113,14 +113,6 @@ object GlassLab {
         private set
     var panelGlowStrength by mutableStateOf(BAKED_PANEL_GLOW_STRENGTH)
         private set
-    /** The foot corners' fan diagnostic (27.b.8.7.99): while it stands on, folioGlassTrim's
-     *  panel branch strikes the foot's two corner fans once more in magenta at a diagnostic
-     *  strength over the standing light — the smear's fan and the band's fan on their own
-     *  curves, so a capture can tell whether either hand reaches the canvas at the foot's
-     *  corners, and which. It changes nothing of the standing light. */
-    var panelCornerDiag by mutableStateOf(false)
-        private set
-
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -144,7 +136,6 @@ object GlassLab {
         panelFanStrength = prefs.getFloat("panel_fan", BAKED_PANEL_FAN_STRENGTH)
         panelTopLight = prefs.getFloat("panel_top_light", BAKED_PANEL_TOP_LIGHT)
         panelGlowStrength = prefs.getFloat("panel_glow_strength", BAKED_PANEL_GLOW_STRENGTH)
-        panelCornerDiag = prefs.getBoolean("panel_corner_diag", false)
     }
 
     private fun save(key: String, value: Any) {
@@ -175,7 +166,6 @@ object GlassLab {
     fun applyPanelFan(value: Float) { panelFanStrength = value; save("panel_fan", value) }
     fun applyPanelTopLight(value: Float) { panelTopLight = value; save("panel_top_light", value) }
     fun applyPanelGlowStrength(value: Float) { panelGlowStrength = value; save("panel_glow_strength", value) }
-    fun applyPanelCornerDiag(on: Boolean) { panelCornerDiag = on; save("panel_corner_diag", on) }
 
     fun reset() {
         applyEnabled(enabled)

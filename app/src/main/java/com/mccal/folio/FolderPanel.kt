@@ -96,7 +96,10 @@ internal fun FolderPanel(
         drag.activeSourceScope = folder.id
         onDispose { if (drag.activeSourceScope == folder.id) drag.activeSourceScope = null }
     }
-    LaunchedEffect(folder.id) { appear.animateTo(1f, FolioMotion.spring(FolioMotion.Appear)) }
+    // The folder's own opening runs at full damping (27.b.8.8.3, the owner's word): the shared
+    // Appear token's .78 overshot the panel's standing size by a percent or two at the end of
+    // the grow, so the panel swelled once more before it settled. Appear's stiffness, no bounce.
+    LaunchedEffect(folder.id) { appear.animateTo(1f, FolioMotion.spring(1f to 400f)) }
     // Home reads how far this folder has opened: its tile hands over to the panel (FolderOpening).
     DisposableEffect(folder.id) {
         FolderOpening.id = folder.id
@@ -133,8 +136,9 @@ internal fun FolderPanel(
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnBackPress = false)) {
         // Predictive back: the folder shrinks toward its icon as you swipe, and closes (or springs back) when you let go.
         // Inside the Dialog, on its own window's dispatcher: Back goes to the folder's window while it is open.
+        // The spring back runs at full damping too (27.b.8.8.3): Quick's .8 bounced the panel past its size on the way back.
         DialogPredictiveBack(enabled = !closing, onProgress = { p -> scope.launch { appear.snapTo(1f - .35f * p) } },
-            onCancel = { scope.launch { appear.animateTo(1f, FolioMotion.spring(FolioMotion.Quick)) } }, onBack = close)
+            onCancel = { scope.launch { appear.animateTo(1f, FolioMotion.spring(1f to 700f)) } }, onBack = close)
         val view = LocalView.current
         LaunchedEffect(view) {
             (view.parent as? DialogWindowProvider)?.window?.let { w ->

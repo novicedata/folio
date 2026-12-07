@@ -972,21 +972,6 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                             outline = outline, top = false, fanK = recipe.panelFanStrength)
                     }
                 }
-                // The foot corners' own diagnostic (27.b.8.7.99, the bench's corner switch):
-                // while it stands on, the foot's two corner fans are struck once more in
-                // magenta at a diagnostic strength over the standing light — the smear's fan
-                // on its own two-point curve and the band's on its longer one, so a capture
-                // reads not only whether a fan reaches the canvas at the foot's corners but
-                // which of the two hands reached, by the ring's reach. Nothing of the
-                // standing light moves under it.
-                if (panel && seCorners != null && GlassLab.panelCornerDiag) {
-                    for (corner in listOf(seCorners[3], seCorners[2])) {
-                        drawSuperellipseFan(corner, FOLIO_PANEL_CORE_STOPS, .85f,
-                            FOLIO_PANEL_CORE_ARC_TAPER, 1f, BlendMode.SrcOver, Color.Magenta)
-                        drawSuperellipseFan(corner, bottomCurve, .85f,
-                            FOLIO_GLOW_ARC_TAPER, 1f, BlendMode.SrcOver, Color.Magenta)
-                    }
-                }
             }
         }
     }

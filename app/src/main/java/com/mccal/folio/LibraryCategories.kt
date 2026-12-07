@@ -421,7 +421,10 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
     val dismiss = { exit.close { latestDismiss() } }
     androidx.compose.ui.window.Dialog(onDismissRequest = dismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val appear = rememberEntrance(FolioMotion.pick(old = .82f to 600f, new = FolioMotion.Menu), scenario = PerfScenario.MENU)
+        // The folder's entrance runs at full damping in both branches (27.b.8.8.3, the owner's
+        // word): the old .82 and Menu's .78 both overshot the panel's standing size at the end
+        // of the grow. Each branch keeps its own stiffness; the damping alone goes to 1.
+        val appear = rememberEntrance(FolioMotion.pick(old = 1f to 600f, new = 1f to 650f), scenario = PerfScenario.MENU)
         val solidGlass = LocalSolidGlass.current
         val fade = rememberReducedFade()
         // FolioDialogWindow(dim = 0f, blurRadiusDp = 24) used to blur behind this window, which does nothing where Android has window blur off
