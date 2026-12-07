@@ -550,9 +550,11 @@ private fun spotlightPillTint(): Brush = Brush.verticalGradient(
  * At 27.b.8.9.6 the tone lightens to .48: with the blur now carrying the panel's murk, the .74
  * tone over it sealed the panel into a flat card and Home stood through it not at all, where
  * the Duo's panel keeps its ground a smudge behind the grey — so the grey now only clothes
- * the frost and the blurring does the hiding.
+ * the frost and the blurring does the hiding. At 27.b.8.9.7 the tone lightens again to .35 on
+ * the owner's word: the panel may stand more transparent yet, the ground showing through the
+ * frost a touch plainer while the grey still clothes it.
  */
-private fun spotlightPanelTint(): Brush = SolidColor(FolioColors.SpotlightPanel.copy(alpha = .48f))
+private fun spotlightPanelTint(): Brush = SolidColor(FolioColors.SpotlightPanel.copy(alpha = .35f))
 
 /**
  * A section inside the one panel (27.b.8.9.0): a small heading with its hairline, then the rows
