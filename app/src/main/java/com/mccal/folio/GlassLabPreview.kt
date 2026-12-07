@@ -384,22 +384,39 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
  *  whole) and the trim with the panel branch, at the cover folder's own struck size and corner,
  *  centred on the stage over the recorded wallpaper. The field a real folder stands on is the
  *  library's blurred ground, which the bench does not rebuild; the panel's own fill and light
- *  are what the six knobs settle, and those stand here exactly as they stand in a folder. */
+ *  are what the six knobs settle, and those stand here exactly as they stand in a folder.
+ *
+ *  Since 27.b.8.8.5 the panel stands here the way a settled home folder's panel stands on the
+ *  device: as the split glass — the true chain over the stage's recorded wallpaper, struck at the
+ *  folder field's own radius with the recipe's blur over it, the veil and the sheen over the
+ *  glass, and the stack's alpha and brightness over the whole, the very stack PanelGlassLayer
+ *  lays in Home's window — so the six knobs settle the face the device shows. The bench has no
+ *  gate: the panel stands settled here by construction, as it stands nowhere else. */
 @Composable
 private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifier) {
     val recipe = rememberGlassRecipe()
     val panelShape = SuperellipsePanelShape(TILE_ICON_EXPONENT, 38.dp)
+    val sceneBackdrop = rememberLayerBackdrop()
     LabProjectedStage(modifier) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.matchParentSize()) { DuneWallpaper(Modifier.fillMaxSize()) }
+            Box(Modifier.matchParentSize().layerBackdrop(sceneBackdrop)) { DuneWallpaper(Modifier.fillMaxSize()) }
             Box(Modifier.align(Alignment.Center).size(296.9.dp, 353.5.dp)) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = recipe.panelOpacity
                     renderEffect = panelBrightnessEffect(recipe.panelBrightness)
                 }) {
-                    Box(Modifier.fillMaxSize().clip(panelShape)
-                        .background(FolderBackdrop.cardBrush(solid = false, tintK = recipe.panelTint)))
-                    Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
+                    Box(Modifier.fillMaxSize()
+                        .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(sceneBackdrop, shape = { panelShape },
+                            effects = { folioGlassEffects(
+                                state.panelBlur * 32f * FolderBackdrop.FIELD_BLUR_FRACTION + recipe.blurDp,
+                                recipe.bandDp, recipe.strengthDp, exponent = TILE_ICON_EXPONENT) },
+                            highlight = null, shadow = null)
+                        else Modifier)
+                        .clip(panelShape)) {
+                        Box(Modifier.fillMaxSize().clip(panelShape)
+                            .background(FolderBackdrop.cardBrush(solid = false, tintK = recipe.panelTint)))
+                        Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
+                    }
                 }
                 Box(Modifier.fillMaxSize().folioGlassTrim(panelShape, panel = true))
             }

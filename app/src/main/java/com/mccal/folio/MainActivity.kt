@@ -481,6 +481,13 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.ui.Modifier.fillMaxSize()
                         .graphicsLayer { alpha = FolderBlur.level(this@MainActivity) }
                         .background(FolderBackdrop.scrim(solidGlass)))
+                // A settled home folder's true glass stands here (27.b.8.8.5), over the dim and under the
+                // panels: the folder's panel stands in its own Dialog window, where no backdrop can be
+                // sampled, so its fill alone is laid in this window — the glass chain over the ground
+                // Home records, at the panel's standing place, only while the panel stands settled (see
+                // PanelGlass in FolioGlass.kt). The panel and its edge light stand in the window above,
+                // over this glass, and the layer takes no touches, as the dim beside it takes none.
+                PanelGlassLayer(this@MainActivity, backdropBlurPx)
                 // Home stays portrait on the cover screen (FoldAvoidance.kt).
                 CoverPortraitLock(false)
                 // Simple Mode: nothing appears by itself over Simple Home. Held, not marked seen, so each still shows after.

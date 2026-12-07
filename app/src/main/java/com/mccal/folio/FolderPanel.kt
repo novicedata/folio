@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -40,6 +41,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.kyant.backdrop.isRenderEffectSupported
 import kotlinx.coroutines.launch
 
 @Composable
@@ -75,6 +77,15 @@ internal fun FolderPanel(
     // True from the moment an app is carried past the card's edge: the panel is drawn at zero opacity but stays, because
     // it is the window that has the finger and has to keep receiving it until the app is let go.
     var carrying by remember(folder.id) { mutableStateOf(false) }
+    // A predictive-back swipe is on the panel (27.b.8.8.5): DialogPredictiveBack hands its caller no
+    // standing of its own, so the folder keeps the flag itself — the split glass's gate reads it, since a
+    // finger holding the panel short of its seat (the swipe's snapTo leaves the entrance not running,
+    // only short) must keep the glass down exactly as the travel does.
+    var backGesture by remember(folder.id) { mutableStateOf(false) }
+    // The split glass's gate (27.b.8.8.5), struck per frame where the card's bounds stand below: the
+    // panel stands settled — its grow done and its seat still — and Home's window may lay the true glass
+    // under it. The panel's own fill reads it too, lifting off the glass as it stands.
+    var panelGlassSettled by remember(folder.id) { mutableStateOf(false) }
     // Home has been told the carried app was let go. A drag that ends can still be followed by its own cancel callback when the
     // panel is torn down, and Home must hear about the end once, not twice.
     val carryHandled = remember(folder.id) { booleanArrayOf(false) }
@@ -108,6 +119,10 @@ internal fun FolderPanel(
     LaunchedEffect(folder.id) { snapshotFlow { appear.value }.collect { FolderOpening.progress = it } }
     val folderLook = LocalFolderLook.current
     val solidGlass = LocalSolidGlass.current
+    // The activity the split glass's postings are keyed by (27.b.8.8.5): the same owner the folder's
+    // field is registered under (RegisterFolderBlur reads it the same way), so Home's window finds this
+    // panel's entry under the key it reads its field by.
+    val glassOwner = LocalContext.current.asActivity()
     // Home's field follows the folder's own opening (FolderBlur): Home's window draws the dim at this level and switches
     // its shared blur by it, so the field arrives with the card rather than after it, and it fades out with the folder or
     // while an app is carried out onto Home. Reduce Transparency has no blur: the stronger dim and a solid card do the work.
@@ -137,8 +152,9 @@ internal fun FolderPanel(
         // Predictive back: the folder shrinks toward its icon as you swipe, and closes (or springs back) when you let go.
         // Inside the Dialog, on its own window's dispatcher: Back goes to the folder's window while it is open.
         // The spring back runs at full damping too (27.b.8.8.3): Quick's .8 bounced the panel past its size on the way back.
-        DialogPredictiveBack(enabled = !closing, onProgress = { p -> scope.launch { appear.snapTo(1f - .35f * p) } },
-            onCancel = { scope.launch { appear.animateTo(1f, FolioMotion.spring(1f to 700f)) } }, onBack = close)
+        DialogPredictiveBack(enabled = !closing, onProgress = { p -> backGesture = true; scope.launch { appear.snapTo(1f - .35f * p) } },
+            onCancel = { backGesture = false; scope.launch { appear.animateTo(1f, FolioMotion.spring(1f to 700f)) } },
+            onBack = { backGesture = false; close() })
         val view = LocalView.current
         LaunchedEffect(view) {
             (view.parent as? DialogWindowProvider)?.window?.let { w ->
@@ -304,6 +320,44 @@ internal fun FolderPanel(
         var dragStart by remember(folder.id) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         var pulledOut by remember(folder.id) { mutableStateOf(false) }
         var cardBounds by remember(folder.id) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+        // The split glass's gate and posting (27.b.8.8.5, panel-split-glass-design.md): this panel stands
+        // in its own window, where no backdrop can be sampled, so while it stands settled its fill alone
+        // is laid in Home's window as true glass (PanelGlassLayer), struck off the ground Home records,
+        // and this panel's own fill lifts off it (the fill stack below). The gate is struck per frame:
+        // the entrance finished and standing at its exact seat (the spring's own running and its value —
+        // at full damping since 27.b.8.8.3 the value never passes its seat, so the two together are the
+        // one still moment), no carry standing and its fade whole, no back swipe on the panel, the card's
+        // seat still for two frames (a fold carrying the panel keeps the glass down until it rests), a
+        // glass card with the blur standing, and the ground in hand in Home's window. While any of it
+        // fails, the panel keeps the fill it always kept — the grow, the shrink, the carry and the swipe
+        // never pay for the glass, and the glass never chases the panel. The posting carries the card's
+        // own bounds (never the title's column) in screen coordinates, struck with the same window delta
+        // toHome converts by below; an unsettled posting carries no rectangle.
+        DisposableEffect(glassOwner, folder.id) { onDispose { glassOwner?.let { PanelGlass.clear(it) } } }
+        LaunchedEffect(glassOwner, folder.id) {
+            var lastRect = androidx.compose.ui.geometry.Rect.Zero
+            var stillFrames = 0
+            var posted: PanelGlass.Entry? = null
+            while (true) {
+                androidx.compose.runtime.withFrameNanos { }
+                val rect = cardBounds
+                stillFrames = if (rect == lastRect && rect != androidx.compose.ui.geometry.Rect.Zero) stillFrames + 1 else 0
+                lastRect = rect
+                val settled = !closing && !appear.isRunning && appear.value == 1f && !carrying && carryFade == 1f &&
+                    !backGesture && stillFrames >= 2 &&
+                    folderLook.background == FolderBackground.GLASS && !solidGlass &&
+                    isRenderEffectSupported() && PanelGlass.backdrop(glassOwner, PanelGlass.Kind.HOME) != null
+                if (settled != panelGlassSettled) panelGlassSettled = settled
+                val want = if (settled) {
+                    val onScreen = IntArray(2); val inWindow = IntArray(2)
+                    view.getLocationOnScreen(onScreen); view.getLocationInWindow(inWindow)
+                    val delta = androidx.compose.ui.geometry.Offset(
+                        (onScreen[0] - inWindow[0]).toFloat(), (onScreen[1] - inWindow[1]).toFloat())
+                    PanelGlass.Entry(PanelGlass.Kind.HOME, rect.translate(delta), 38f, true)
+                } else PanelGlass.Entry(PanelGlass.Kind.HOME, androidx.compose.ui.geometry.Rect.Zero, 38f, false)
+                if (want != posted) { posted = want; glassOwner?.let { PanelGlass.post(it, want) } }
+            }
+        }
         val childBounds = remember(folder.id) { mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
         LaunchedEffect(folder.appIds) { if (draggingAppId == null) { order.clear(); order.addAll(folder.appIds) } }
         val haptic = LocalHapticFeedback.current
@@ -389,9 +443,19 @@ internal fun FolderPanel(
             // multiplier rides the brush — three knobs at three places, none of them touching the
             // apps above the fill. A solid or clear card takes neither fill, as it takes no sheen.
             val panelRecipe = rememberGlassRecipe()
+            // The split glass's handover (27.b.8.8.5): once the true glass stands in Home's window under
+            // this panel, the panel's own fill lifts off it over the struck fade, so the standing glass
+            // is what the panel's light stands on; the moment the gate falls — a close, a carry, a back
+            // swipe, a fold — the fill is back whole in the same frame, under the motion that covers
+            // the step. Until the gate first stands, the fill is the panel's face exactly as it was.
+            val glassLift by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (panelGlassSettled) 0f else 1f,
+                animationSpec = if (panelGlassSettled) androidx.compose.animation.core.tween(PANEL_GLASS_FADE_MS)
+                    else androidx.compose.animation.core.snap(),
+                label = "panel glass lift") // english-only
             if (folderLook.background == FolderBackground.GLASS && !solidGlass) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
-                    alpha = panelRecipe.panelOpacity
+                    alpha = panelRecipe.panelOpacity * glassLift
                     renderEffect = panelBrightnessEffect(panelRecipe.panelBrightness)
                 }) {
                     Box(Modifier.fillMaxSize().clip(panelShape)

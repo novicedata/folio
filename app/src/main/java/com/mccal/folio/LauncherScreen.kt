@@ -1091,6 +1091,12 @@ fun LauncherScreen(
         // FolioRec counters while they stand (FolioRec.kt).
         val dockBackdrop = rememberLayerBackdrop(onDraw = FolioRecDockOnDraw)
         val groundBackdrop = rememberCombinedBackdrop(homeBackdrop, dockBackdrop)
+        // The split panel glass (27.b.8.8.5): a settled home folder's true glass stands in the activity's
+        // window (PanelGlassLayer, in MainActivity), and the ground it samples is the one struck here —
+        // Home and the dock in one recording, the very ground the library stands on. Posted for as long
+        // as this screen stands; the folder's own entry says when and where the glass stands.
+        androidx.compose.runtime.SideEffect { PanelGlass.postBackdrop(launcherActivity, PanelGlass.Kind.HOME, groundBackdrop) }
+        androidx.compose.runtime.DisposableEffect(launcherActivity) { onDispose { PanelGlass.clearBackdrop(launcherActivity) } }
         // Home never moves for the keyboard: including IME insets here re-measured the whole grid on every
         // frame of the keyboard animation (Spotlight/search jank). Sheets that need it use imePadding themselves.
         var homeBoxTop by remember { mutableFloatStateOf(0f) }
