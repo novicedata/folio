@@ -487,7 +487,7 @@ class MainActivity : ComponentActivity() {
                 // Home records, at the panel's standing place, only while the panel stands settled (see
                 // PanelGlass in FolioGlass.kt). The panel and its edge light stand in the window above,
                 // over this glass, and the layer takes no touches, as the dim beside it takes none.
-                PanelGlassLayer(this@MainActivity, backdropBlurPx)
+                PanelGlassLayer(this@MainActivity)
                 // Home stays portrait on the cover screen (FoldAvoidance.kt).
                 CoverPortraitLock(false)
                 // Simple Mode: nothing appears by itself over Simple Home. Held, not marked seen, so each still shows after.

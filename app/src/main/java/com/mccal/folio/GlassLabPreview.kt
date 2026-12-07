@@ -386,17 +386,16 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
  *  it stands in a folder.
  *
  *  Since 27.b.8.8.5 the panel stands here the way a settled home folder's panel stands on the
- *  device: as the split glass — the true chain over the stage's recorded wallpaper, struck at the
- *  folder field's own radius with the recipe's blur over it, the very stack PanelGlassLayer lays
- *  in Home's window. Since 27.b.8.8.8 that stack is the library box's face — the shared chain and
- *  the palette tint at the recipe's alpha, with no veil, sheen or stack measures of the panels'
- *  over it — so the bench settles the face the device shows. The bench has no gate: the panel
+ *  device: as the split glass — the true chain over the stage's recorded wallpaper, the very stack
+ *  PanelGlassLayer lays in Home's window. Since 27.b.8.8.9 that stack is the folder tile's face —
+ *  the rail's fixed blur with the shared chain's band and strength, and the rail's one wash over
+ *  the surface — so the bench settles the face the device shows. The bench has no gate: the panel
  *  stands settled here by construction, as it stands nowhere else. */
 @Composable
 private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifier) {
     val recipe = rememberGlassRecipe()
-    // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
-    val glassTint = Glass
+    // The tile's wash, read here as the tile reads it; the draw lambda cannot.
+    val railTint = DockGlassTint
     val panelShape = SuperellipsePanelShape(TILE_ICON_EXPONENT, 38.dp)
     // The lens over the stage takes the panel's corner-based twin (27.b.8.8.7), as
     // PanelGlassLayer's lens does; the clips and the trim keep the plain shape, whose
@@ -409,11 +408,10 @@ private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifi
             Box(Modifier.align(Alignment.Center).size(296.9.dp, 353.5.dp)) {
                 Box(Modifier.fillMaxSize()
                     .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(sceneBackdrop, shape = { panelGlassShape },
-                        effects = { folioGlassEffects(
-                            state.panelBlur * 32f * FolderBackdrop.FIELD_BLUR_FRACTION + recipe.blurDp,
+                        effects = { folioGlassEffects(FOLIO_RAIL_BLUR_DP,
                             recipe.bandDp, recipe.strengthDp, exponent = TILE_ICON_EXPONENT) },
                         highlight = null, shadow = null,
-                        onDrawSurface = { drawRect(glassTint.copy(alpha = recipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA),
+                        onDrawSurface = { drawRect(railTint.copy(alpha = FOLIO_RAIL_TINT_ALPHA),
                             blendMode = BlendMode.Luminosity) })
                     else Modifier)
                     .clip(panelShape))

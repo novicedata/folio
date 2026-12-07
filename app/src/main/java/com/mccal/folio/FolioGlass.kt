@@ -348,22 +348,22 @@ internal object PanelGlass {
 
 /**
  * The home folder's true glass, drawn in Home's window at the settled panel's own place (27.b.8.8.5): the
- * glass chain over the recorded ground. Since 27.b.8.8.8 the standing glass wears the library box's own
- * face, not the panels': no veil, no sheen and none of the panels' stack measures stand here — the chain
- * reads the shared recipe as a box reads it and the palette tint is laid over the surface in Luminosity
- * at the recipe's tint alpha, the box's own two moves, so the settled panel's inside is struck exactly
- * as a box's inside is struck. The panels' own values keep only the face they still own — the Dialog
- * fill the panel grows with. The ground the chain reads is the sharp scene
- * Home's layers record — the folder's field blur stands on this window's layer outside that recording —
- * so the chain strikes the field's own radius itself, with the recipe's blur over it, the way the design
- * struck it (the field's share at the shared radius, plus the recipe's 1.2 at the struck defaults). The
- * panel's edge light is not here: it is plain drawing, and it stands in the panel's own window over this
- * glass, so no light is drawn twice. Nothing is drawn while no panel stands settled, and the layer takes
- * no touches — the panel's window keeps the finger, as it keeps it over the dim beside this layer.
- * [sharedBlurPx] is the shared overlay radius in pixels, the one the folder's field is struck from.
+ * glass chain over the recorded ground. No veil, no sheen and none of the panels' stack measures stand
+ * here — the panels' own values keep only the face they still own, the Dialog fill the panel grows
+ * with. The inside's measures are the folder tile's (27.b.8.8.9, the owner's word): the tile is this
+ * glass's kin, a small glass standing on a sharp recorded ground of Home's own striking, and it reads
+ * the rail's fixed blur (FOLIO_RAIL_BLUR_DP) with the shared recipe's band and strength, and wears the
+ * rail's one wash over its surface — the dock tint at its fixed share, laid in Luminosity. The box's
+ * face this glass wore for one build (27.b.8.8.8) goes: the palette tint at the recipe's alpha, and
+ * with it the field's struck radius the chain carried to match the box's frost over the library's
+ * already-blurred ground — a ground this glass does not stand on, and a compensation the tile never
+ * needed. The panel's edge light is not here: it is plain drawing, and it stands in the panel's own
+ * window over this glass, so no light is drawn twice. Nothing is drawn while no panel stands settled,
+ * and the layer takes no touches — the panel's window keeps the finger, as it keeps it over the dim
+ * beside this layer.
  */
 @androidx.compose.runtime.Composable
-internal fun PanelGlassLayer(owner: Any?, sharedBlurPx: Float) {
+internal fun PanelGlassLayer(owner: Any?) {
     val entry = PanelGlass.entry(owner) ?: return
     if (!entry.settled) return
     val backdrop = PanelGlass.backdrop(owner, entry.kind) ?: return
@@ -384,19 +384,18 @@ internal fun PanelGlassLayer(owner: Any?, sharedBlurPx: Float) {
     val shape = androidx.compose.runtime.remember(entry.cornerDp) {
         SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, entry.cornerDp.dp)
     }
-    val blurDp = FolderBackdrop.fieldBlurPx(sharedBlurPx) / density.density + recipe.blurDp
-    // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
-    val glassTint = Glass
+    // The tile's wash, read here as the tile reads it; the draw lambda cannot.
+    val railTint = DockGlassTint
     Box(Modifier.offset(x = with(density) { rect.left.toDp() }, y = with(density) { rect.top.toDp() })
         .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })) {
         Box(Modifier.fillMaxSize()
             .drawBackdrop(backdrop, shape = { shape },
-                effects = { folioGlassEffects(blurDp, recipe.bandDp, recipe.strengthDp,
+                effects = { folioGlassEffects(FOLIO_RAIL_BLUR_DP, recipe.bandDp, recipe.strengthDp,
                     exponent = TILE_ICON_EXPONENT) },
                 highlight = null, shadow = null,
-                // The box's own surface laid as the box lays it (27.b.8.8.8): the palette
-                // tint in Luminosity at the recipe's alpha, nothing of the panels' over it.
-                onDrawSurface = { drawRect(glassTint.copy(alpha = recipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA),
+                // The tile's own surface laid as the tile lays it (27.b.8.8.9): the rail's
+                // one wash — the dock tint at its fixed share, in Luminosity.
+                onDrawSurface = { drawRect(railTint.copy(alpha = FOLIO_RAIL_TINT_ALPHA),
                     blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
             .clip(shape))
     }
