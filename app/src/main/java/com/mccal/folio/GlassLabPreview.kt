@@ -377,31 +377,32 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
 }
 
 /** The folder panels' half of the bench, live (27.b.8.7.86): a stand-in, as the rail's scene is —
- *  a real folder is a dialog of its own, with its pager and its drag machinery, and none of that
+ *  a real folder carries its pager and its drag machinery with it, and none of that
  *  moves the panel's fill or its light. What stands here is the panel itself, struck through the
- *  very code the panels run: the split glass below and the trim with the panel branch, at the
+ *  very code the panels run: the true glass below and the trim with the panel branch, at the
  *  cover folder's own struck size and corner, centred on the stage over the recorded wallpaper.
  *  The field a real folder stands on is the library's blurred ground, which the bench does not
  *  rebuild; the panel's own light is what the panel knobs settle here, and it stands exactly as
  *  it stands in a folder.
  *
  *  Since 27.b.8.8.5 the panel stands here the way a settled home folder's panel stands on the
- *  device: as the split glass — the true chain over the stage's recorded wallpaper, struck at the
- *  folder field's own radius with the recipe's blur over it, the very stack PanelGlassLayer lays
- *  in Home's window. Since 27.b.8.8.8 that stack is the library box's face — the shared chain and
- *  the palette tint at the recipe's alpha, with no veil, sheen or stack measures of the panels'
- *  over it — so the bench settles the face the device shows. The bench strikes the panel's own
- *  harder refraction too (27.b.8.8.10, PANEL_GLASS_REFRACTION_BOOST), as the layer does. The
- *  bench has no gate: the panel
- *  stands settled here by construction, as it stands nowhere else. */
+ *  device: as the true glass — the chain over the stage's recorded wallpaper, struck at the
+ *  folder field's own radius with the recipe's blur over it, the very stack the split layer
+ *  laid in Home's window while the panel stood in its own. Since 27.b.8.8.8 that stack is the
+ *  library box's face — the shared chain and the palette tint at the recipe's alpha, with no
+ *  veil, sheen or stack measures of the panels' over it — so the bench settles the face the
+ *  device shows. The bench strikes the panel's own harder refraction too (27.b.8.8.10,
+ *  PANEL_GLASS_REFRACTION_BOOST), as the panel's own call does since 27.b.8.10.0, when the
+ *  panel came into Home's window and began laying this glass itself. The bench has no gate:
+ *  the panel stands settled here by construction, as it stands nowhere else. */
 @Composable
 private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifier) {
     val recipe = rememberGlassRecipe()
     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
     val glassTint = Glass
     val panelShape = SuperellipsePanelShape(TILE_ICON_EXPONENT, 38.dp)
-    // The lens over the stage takes the panel's corner-based twin (27.b.8.8.7), as
-    // PanelGlassLayer's lens does; the clips and the trim keep the plain shape, whose
+    // The lens over the stage takes the panel's corner-based twin (27.b.8.8.7), as the
+    // panel's own lens does; the clips and the trim keep the plain shape, whose
     // outline is the same curve point for point.
     val panelGlassShape = SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp)
     val sceneBackdrop = rememberLayerBackdrop()

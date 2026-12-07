@@ -184,7 +184,8 @@ internal fun PageOverviewOverlay(
     }
 }
 
-/** Turning to a newly made folder's page, the new-folder dialog and the folder panel. */
+/** Turning to a newly made folder's page and the new-folder dialog. The folder panel itself
+ *  stands in the activity's stack since 27.b.8.10.0 (see [HomeFolderOverlay]). */
 @Composable
 internal fun FolderOverlays(
     revealFolderPageSlot: StateSlot<Int?>,
@@ -197,17 +198,7 @@ internal fun FolderOverlays(
     expandedWorkspace: Boolean,
     lastHomePage: () -> Int,
     homeAppRows: Int,
-    newFolderTitle: String,
-    drag: HomeDragState,
-    folderEditing: Boolean,
-    focusLock: FocusLock?,
-    focus: FocusManager,
-    keyboard: SoftwareKeyboardController?,
-    haptic: HapticFeedback,
-    homeEdit: HomeEditMode,
-    homeView: android.view.View,
-    onLaunchFrom: (AppEntry, android.graphics.Rect?) -> Unit,
-    onFinishDrag: (Boolean) -> Unit
+    newFolderTitle: String
 ) {
     var revealFolderPage by revealFolderPageSlot
     revealFolderPage?.let { page ->
@@ -252,15 +243,46 @@ internal fun FolderOverlays(
                 }
             } }, confirmButton = { TextButton(onClick = { overlays.newFolder = null }) { Text(stringResource(R.string.cancel)) } })
     }
+}
+
+/**
+ * The open folder's panel, standing in the activity's own stack since 27.b.8.10.0 — over the
+ * folder's dim, where the split glass layer stood until this build. The panel stood inside the
+ * Home screen's composition before, in its own Dialog window over it; in the activity's stack it
+ * samples the ground Home posts itself, the way Spotlight does, and its glass stands from the
+ * first frame of the grow. What it read from the screen that held it is published instead: the
+ * pager's page, the workspace's standing and the screen's shown rows come through
+ * [FolderOpening], struck by the screen that owns the pager, and a carry's drop finishes
+ * through the same bridge. [sharedBlurPx] is
+ * the shared overlay radius in pixels, the one the folder's field is struck from.
+ */
+@Composable
+internal fun HomeFolderOverlay(
+    overlays: HomeOverlays,
+    appsById: Map<String, AppEntry>,
+    state: LauncherState,
+    model: LauncherModel,
+    homePages: Int,
+    drag: HomeDragState,
+    folderEditing: Boolean,
+    focusLock: FocusLock?,
+    focus: FocusManager,
+    keyboard: SoftwareKeyboardController?,
+    haptic: HapticFeedback,
+    homeEdit: HomeEditMode,
+    homeView: android.view.View,
+    sharedBlurPx: Float,
+    onLaunchFrom: (AppEntry, android.graphics.Rect?) -> Unit
+) {
     overlays.folder?.let { id ->
         state.folders.firstOrNull { it.id == id }?.let { folder ->
             val blocked = state.widgetPlacements.flatMapTo(mutableSetOf()) { it.coveredIndices() }
-            val destinationPages = (if (expandedWorkspace) listOf(-1) else emptyList()) + (0 until homePages)
+            val destinationPages = (if (FolderOpening.expanded) listOf(-1) else emptyList()) + (0 until homePages)
             val homeDestinations = destinationPages.mapNotNull { destinationPage ->
                 (0 until HOME_CELLS).map { homeCellIndex(destinationPage, it) }
-                    .firstOrNull { it !in blocked && homeCellShown(it, homeAppRows) && state.layout.slotAt(it) == null }
+                    .firstOrNull { it !in blocked && homeCellShown(it, FolderOpening.homeRows) && state.layout.slotAt(it) == null }
             }
-            FolderPanel(folder, appsById, drag, pager.currentPage, homeDestinations,
+            FolderPanel(folder, appsById, drag, FolderOpening.page, homeDestinations,
                 dockVacancies = state.dock.indices.filter { state.dock[it] == null },
                 onDismiss = { overlays.folder = null }, onRename = { model.renameFolder(id, it) },
                 color = state.folderColors[id], onColor = { model.setFolderColor(id, it) },
@@ -272,13 +294,14 @@ internal fun FolderOverlays(
                     focus.clearFocus(); keyboard?.hide(); haptic.perform(FolioHaptic.PickedUp)
                     homeEdit.start()
                 }} else null,
-                onCarryFinish = { cancelled -> onFinishDrag(cancelled); overlays.folder = null },
+                onCarryFinish = { cancelled -> FolderOpening.carryFinish?.invoke(cancelled); overlays.folder = null },
                 homeRootOnScreen = { val at = IntArray(2); homeView.getLocationOnScreen(at); androidx.compose.ui.geometry.Offset(at[0].toFloat(), at[1].toFloat()) },
                 // A Focus that hides Home pages locks editing, so there is nothing for Add Apps to do then.
                 onLaunch = onLaunchFrom, onAddApps = if (focusLock == null) {{ overlays.addToFolder = id }} else null,
                 onMoveOut = { appId, destination ->
                     if (model.removeAppFromFolder(id, appId, destination)) overlays.folder = model.folder(id)?.id
-                })
+                },
+                sharedBlurPx = sharedBlurPx)
         } ?: LaunchedEffect(id) { overlays.folder = null }
     }
 }

@@ -158,6 +158,12 @@ fun LauncherScreen(
     onAppearanceClear: () -> Unit = {},
     onShadeSetup: () -> Unit = {},
     onShowWhatsNew: () -> Unit = {},
+    // The drag, the overlay stands and the edit mode are the activity's since 27.b.8.10.0: the
+    // folder panel stands in the activity's stack now, outside this screen, and reads the same
+    // three lives the screen works by — the activity holds them and hands them down.
+    drag: HomeDragState,
+    overlays: HomeOverlays,
+    homeEdit: HomeEditMode,
 ) {
     if (simpleHomeShown(state, model, homeRequests, onLaunch)) return // Simple Mode draws its own Home (SimpleHome.kt)
     val cancelLabel = stringResource(R.string.cancel)
@@ -184,7 +190,6 @@ fun LauncherScreen(
     val folderEditing = rememberGateOpen(FeatureGate.FOLDER_EDITING)
     val newFolderTitle = stringResource(R.string.new_folder_name) // in the phone's language, not always English
     val clockCustomize = rememberGateOpen(FeatureGate.CLOCK_CUSTOMIZE)
-    val overlays = rememberHomeOverlays()
     var customizationPage by rememberSaveable { mutableStateOf(CustomizationPage.OVERVIEW) }
     LaunchedEffect(sheet) {
         if (sheet != "widgets") { picker.stackSlot = null; picker.toToday = false }
@@ -263,14 +268,12 @@ fun LauncherScreen(
         onDispose { if (active) LiveDiscover.setExternalResultPending(launcherActivity, "main", "widget-picker", false) }
     }
     val appsById = remember(state.apps) { state.apps.associateBy { it.id } }
-    val drag = remember { HomeDragState() }
     val folderOwnsInput = overlays.folder != null || drag.source?.folderId != null
     DisposableEffect(folderOwnsInput) {
         if (folderOwnsInput) LiveDiscover.setExternalResultPending(launcherActivity, "main", "folder-panel", true)
         onDispose { if (folderOwnsInput) LiveDiscover.setExternalResultPending(launcherActivity, "main", "folder-panel", false) }
     }
     val haptic = LocalHapticFeedback.current
-    val homeEdit = remember { HomeEditMode() }
     homeEdit.onRemove = { target -> if (target is DropTarget.Widget) widgets.remove(target.index) else model.removePlacement(target) }
     // While a Focus limits Home's pages, editing is locked; trying explains why instead. Pages the person hid are not a lock:
     // editing shows them again (FocusPages.revealHidden) so every cell being edited is a real one.
@@ -694,7 +697,11 @@ fun LauncherScreen(
     // giveaway on device — and the settle fold below finished the close. The shortcut is
     // deleted outright (Yeonwoo's call): Back at the root now only ever drops the focus, and
     // nothing in this handler scrolls the pager at all.
-    BackHandler(enabled = sheet.isEmpty() && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null) { if (resize.active) resize.stop() else if (drag.active) {
+    // The folder stands in the activity's stack since 27.b.8.10.0, in this same window: its own
+    // predictive-back registration closes it first, and this root handler stands down while a
+    // folder is open, so the press is never spent twice — in the folder's own window it was the
+    // Dialog's dispatcher that kept the two apart.
+    BackHandler(enabled = sheet.isEmpty() && overlays.folder == null && !launcherActivity.spotlightVisible.value && launcherActivity.topPanel.value == null) { if (resize.active) resize.stop() else if (drag.active) {
         // Cancelling a carry out of the library goes back to the library: the overlay reopens (or simply
         // stays, if the app never moved and it never closed), and the pager turns back to the library's
         // own page — the seat it was pulled from — on the pager's own spring (27.b.8.6.2).
@@ -1091,10 +1098,12 @@ fun LauncherScreen(
         // FolioRec counters while they stand (FolioRec.kt).
         val dockBackdrop = rememberLayerBackdrop(onDraw = FolioRecDockOnDraw)
         val groundBackdrop = rememberCombinedBackdrop(homeBackdrop, dockBackdrop)
-        // The split panel glass (27.b.8.8.5): a settled home folder's true glass stands in the activity's
-        // window (PanelGlassLayer, in MainActivity), and the ground it samples is the one struck here —
-        // Home and the dock in one recording, the very ground the library stands on. Posted for as long
-        // as this screen stands; the folder's own entry says when and where the glass stands.
+        // The panel glass's ground (27.b.8.8.5): the folder panel's true glass — and Spotlight's —
+        // samples the one struck here, Home and the dock in one recording, the very ground the
+        // library stands on. Until 27.b.8.10.0 the panel stood in its own window and a split layer
+        // in the activity laid the glass at its posted place; the panel stands in the activity's
+        // stack now and lays its own glass, so only the ground is posted, for as long as this
+        // screen stands.
         androidx.compose.runtime.SideEffect { PanelGlass.postBackdrop(launcherActivity, PanelGlass.Kind.HOME, groundBackdrop) }
         androidx.compose.runtime.DisposableEffect(launcherActivity) { onDispose { PanelGlass.clearBackdrop(launcherActivity) } }
         // Home never moves for the keyboard: including IME insets here re-measured the whole grid on every
@@ -1390,12 +1399,24 @@ fun LauncherScreen(
             homeMemorySlot = StateSlot({ homeMemory }, { homeMemory = it }),
             overviewRealSlot = StateSlot({ overviewReal }, { overviewReal = it }),
             model = model, scope = scope, pager = pager)
+        // What the folder panel reads from this screen, published for as long as it stands
+        // (27.b.8.10.0): the panel stands in the activity's stack now, outside this screen, so
+        // the pager's page and the workspace's standing go through FolderOpening — read here, in
+        // composition, so a turn re-publishes them — and a carry out of the panel finishes
+        // through this screen's own drag finish, registered the same way.
+        val folderHostPage = pager.currentPage
+        val folderHostExpanded = expandedWorkspace
+        androidx.compose.runtime.SideEffect {
+            FolderOpening.page = folderHostPage
+            FolderOpening.expanded = folderHostExpanded
+            FolderOpening.homeRows = homeAppRows
+            FolderOpening.carryFinish = ::finishDrag
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { FolderOpening.carryFinish = null } }
         FolderOverlays(revealFolderPageSlot = StateSlot({ revealFolderPage }, { revealFolderPage = it }),
             pager = pager, homePages = homePages, overlays = overlays, appsById = appsById, state = state, model = model,
             expandedWorkspace = expandedWorkspace, lastHomePage = { lastHomePage }, homeAppRows = homeAppRows,
-            newFolderTitle = newFolderTitle, drag = drag, folderEditing = folderEditing, focusLock = focusLock,
-            focus = focus, keyboard = keyboard, haptic = haptic, homeEdit = homeEdit, homeView = homeView,
-            onLaunchFrom = onLaunchFrom, onFinishDrag = ::finishDrag)
+            newFolderTitle = newFolderTitle)
         HomeDialogs(launcherActivity = launcherActivity, widgets = widgets, onSheetChange = { sheet = it },
             onLeaveTemporaryWidgetPage = ::leaveTemporaryWidgetPage, cancelLabel = cancelLabel, shortConfirmation = SHORT_CONFIRMATION)
         }

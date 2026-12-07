@@ -304,47 +304,38 @@ internal class FolderFieldBlur {
     }
 }
 
-/** How long a settled panel's own fill takes to lift off the true glass standing under it (27.b.8.8.5). */
-internal const val PANEL_GLASS_FADE_MS = 150
-
 /**
- * How much harder the settled panel's glass bends the scene at its edge than the shared recipe
+ * How much harder the folder panel's glass bends the scene at its edge than the shared recipe
  * strikes it (27.b.8.8.10, the owner's word: with the box's face restored, the rim still bent the
  * icons around it less than the Duo's panel does). In the chain the recipe's strength is the
  * fused lens's refraction amount and nothing else — the band keeps its reach and no light moves
  * with it — so this multiplier, laid on the panel glass's own calls alone, moves only how far
- * the edge's sample is displaced. Every other surface keeps the recipe's own strength.
+ * the edge's sample is displaced. Every other surface keeps the recipe's own strength. The
+ * panel makes the call itself since 27.b.8.10.0; until then the split layer in Home's window
+ * made it, at the settled panel's posted place.
  */
 internal const val PANEL_GLASS_REFRACTION_BOOST = 1.5f
 
 /**
- * The split panel glass (27.b.8.8.5, panel-split-glass-design.md): a folder panel stands in its own Dialog
- * window, and a Dialog can sample no backdrop — the glass chain has nothing to read there, which is why the
- * panels kept a painted fill while every other surface took the chain. The fill alone moves now: Home's
- * folder, once it stands settled, posts its card's place here, and Home's window — the window that holds the
- * recorded ground — lays the true glass at that place under the panel (see [PanelGlassLayer]), while the
- * panel itself, its edge light included, stays in its Dialog over it and its own fill lifts away. The gate
- * is the owner's word: the glass stands only while the panel stands settled, never through the grow, the
- * shrink, a carry or a back swipe, so the motion never pays for it and the glass never has to chase the
- * panel's growth — it is one still rectangle at the panel's standing place. The backdrop the glass samples
- * is posted by the screen that strikes it (the ground Home records, in the home folder's case), keyed by
- * the same activity the folder's field is keyed by, and an entry lives only as long as its folder stands.
+ * The ground a panel reads for its true glass, posted by the screen that records it
+ * (27.b.8.8.5; the panel's own reading since 27.b.8.10.0).
+ *
+ * The screens that stand in the activity's own stack, outside the recording screen — the home
+ * folder's panel and Spotlight — sample no backdrop of their own there, so the ground the
+ * recording screen strikes (the sharp scene Home's layers record) is posted here, keyed by the
+ * activity every life in the window hangs on, and read back by kind. The folder panel stood in
+ * its own Dialog window until 27.b.8.10.0, where no backdrop can be sampled at all, and this
+ * registry also carried the panel's posted place then: Home's window laid the true glass at
+ * that place under the settled panel (the split glass, panel-split-glass-design.md), while the
+ * panel's own fill lifted off it. The panel stands in this window now and lays its own glass,
+ * so the place, the gate that read it, the lift and the layer are gone; the ground posting
+ * stays. The library category's panel keeps its kind here still — it stands in its own window
+ * with its painted fill, and follows only when its turn comes.
  */
 internal object PanelGlass {
     enum class Kind { HOME, CATEGORY }
 
-    /** One settled (or unsettled) panel's posting: its kind, its card's rectangle in screen coordinates,
-     *  its corner's measure, and whether the gate stands open. An unsettled posting carries no rectangle —
-     *  the glass is down, and the panel's own fill is the panel's face. */
-    data class Entry(val kind: Kind, val rectScreen: androidx.compose.ui.geometry.Rect, val cornerDp: Float, val settled: Boolean)
-
-    private val entries = androidx.compose.runtime.mutableStateMapOf<Any, Entry>()
     private val backdrops = androidx.compose.runtime.mutableStateMapOf<Any, Pair<Kind, Backdrop>>()
-
-    fun post(owner: Any, entry: Entry) { if (entries[owner] != entry) entries[owner] = entry }
-    fun clear(owner: Any) { entries.remove(owner) }
-    /** The panel posting over [owner], read in composition by the layer that draws it. */
-    fun entry(owner: Any?): Entry? = owner?.let { entries[it] }
 
     fun postBackdrop(owner: Any, kind: Kind, backdrop: Backdrop) {
         val post = kind to backdrop
@@ -354,65 +345,6 @@ internal object PanelGlass {
     /** The ground a panel of [kind] over [owner] samples, when the screen that strikes it stands. */
     fun backdrop(owner: Any?, kind: Kind): Backdrop? =
         owner?.let { backdrops[it] }?.takeIf { it.first == kind }?.second
-}
-
-/**
- * The home folder's true glass, drawn in Home's window at the settled panel's own place (27.b.8.8.5): the
- * glass chain over the recorded ground. Since 27.b.8.8.8 the standing glass wears the library box's own
- * face, not the panels': no veil, no sheen and none of the panels' stack measures stand here — the chain
- * reads the shared recipe as a box reads it and the palette tint is laid over the surface in Luminosity
- * at the recipe's tint alpha, the box's own two moves, so the settled panel's inside is struck exactly
- * as a box's inside is struck. One measure is the panel's own since 27.b.8.8.10: the chain's strength
- * is struck half again harder at this call (see [PANEL_GLASS_REFRACTION_BOOST]), so the rim bends the
- * scene around it the way the Duo's panel bends it. The panels' own values keep only the face they still own — the Dialog
- * fill the panel grows with. The ground the chain reads is the sharp scene
- * Home's layers record — the folder's field blur stands on this window's layer outside that recording —
- * so the chain strikes the field's own radius itself, with the recipe's blur over it, the way the design
- * struck it (the field's share at the shared radius, plus the recipe's 1.2 at the struck defaults). The
- * panel's edge light is not here: it is plain drawing, and it stands in the panel's own window over this
- * glass, so no light is drawn twice. Nothing is drawn while no panel stands settled, and the layer takes
- * no touches — the panel's window keeps the finger, as it keeps it over the dim beside this layer.
- * [sharedBlurPx] is the shared overlay radius in pixels, the one the folder's field is struck from.
- */
-@androidx.compose.runtime.Composable
-internal fun PanelGlassLayer(owner: Any?, sharedBlurPx: Float) {
-    val entry = PanelGlass.entry(owner) ?: return
-    if (!entry.settled) return
-    val backdrop = PanelGlass.backdrop(owner, entry.kind) ?: return
-    if (!isRenderEffectSupported()) return
-    val recipe = rememberGlassRecipe()
-    val density = LocalDensity.current
-    val view = LocalView.current
-    // The entry's rectangle stands in screen coordinates; this window's own frame is found the way the
-    // folder found its delta (FolderPanel's toHome): the view's place on the screen against its place
-    // in its window, struck here as the layer is composed.
-    val onScreen = IntArray(2); val inWindow = IntArray(2)
-    view.getLocationOnScreen(onScreen); view.getLocationInWindow(inWindow)
-    val rect = entry.rectScreen.translate(androidx.compose.ui.geometry.Offset(
-        (inWindow[0] - onScreen[0]).toFloat(), (inWindow[1] - onScreen[1]).toFloat()))
-    if (rect.width <= 0f || rect.height <= 0f) return
-    // The lens takes the panel's corner-based twin (27.b.8.8.7): the plain panel shape the
-    // Dialog fills by is a type the lens refuses, and it threw on this glass's first draw.
-    val shape = androidx.compose.runtime.remember(entry.cornerDp) {
-        SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, entry.cornerDp.dp)
-    }
-    val blurDp = FolderBackdrop.fieldBlurPx(sharedBlurPx) / density.density + recipe.blurDp
-    // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
-    val glassTint = Glass
-    Box(Modifier.offset(x = with(density) { rect.left.toDp() }, y = with(density) { rect.top.toDp() })
-        .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })) {
-        Box(Modifier.fillMaxSize()
-            .drawBackdrop(backdrop, shape = { shape },
-                effects = { folioGlassEffects(blurDp, recipe.bandDp,
-                    recipe.strengthDp * PANEL_GLASS_REFRACTION_BOOST,
-                    exponent = TILE_ICON_EXPONENT) },
-                highlight = null, shadow = null,
-                // The box's own surface laid as the box lays it (27.b.8.8.8): the palette
-                // tint in Luminosity at the recipe's alpha, nothing of the panels' over it.
-                onDrawSurface = { drawRect(glassTint.copy(alpha = recipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA),
-                    blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
-            .clip(shape))
-    }
 }
 
 /** Open while any launcher sheet is up, so Home blurs behind it like the other overlays. */

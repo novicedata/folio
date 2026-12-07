@@ -465,6 +465,15 @@ class MainActivity : ComponentActivity() {
                         // second surface besides. The picture is drawn plain now; the effect above does the work.
                         drawLayer(homeLayer)
                     } else androidx.compose.ui.Modifier)) {
+                // Home's drag, its overlay stands and its edit mode live here since 27.b.8.10.0, not
+                // inside the screen: the folder panel stands in this stack now, outside the screen,
+                // and works by the same three lives — the screen takes them as parameters, and the
+                // panel's host below takes them directly. Spotlight's open closes the folder
+                // through the same stands (see openSpotlight).
+                val homeDrag = androidx.compose.runtime.remember { HomeDragState() }
+                val homeOverlays = rememberHomeOverlays()
+                val homeEditMode = androidx.compose.runtime.remember { HomeEditMode() }
+                androidx.compose.runtime.SideEffect { closeFolderPanel = { homeOverlays.folder = null } }
                 LauncherScreen(state, model, widgets, homeRequests.intValue, homeFromFront = homeFromFront.value,
                     onLaunch = { launchApp(it) }, onMakeDefault = ::makeDefault, onAppInfo = ::appInfo,
                     isDefaultHome = defaultHome.value, deviceStatus = deviceStatus, onStatusMode = ::setStatusMode,
@@ -476,27 +485,39 @@ class MainActivity : ComponentActivity() {
                     onAppearanceManual = { place, lat, lon -> cancelAppearanceLocation(); appearance.setManual(place, lat, lon, systemDark()) },
                     onAppearanceDeviceLocation = ::useAppearanceLocation,
                     onAppearanceClear = { cancelAppearanceLocation(); appearance.clearLocation(systemDark()) },
-                    onShadeSetup = ::showShadeSetup, onShowWhatsNew = { whatsNewRequested.value = true })
+                    onShadeSetup = ::showShadeSetup, onShowWhatsNew = { whatsNewRequested.value = true },
+                    drag = homeDrag, overlays = homeOverlays, homeEdit = homeEditMode)
                 }
                 // An open folder's dim stands here, in Home's window, not in the folder's own (27.b.8.7.73): the folder's
                 // Dialog window is kept out of the strips the system keeps for itself — the camera's at the top of the
                 // cover screen, the swipe bar's at the foot of every screen — however it is flagged (.72 gave it the
                 // flags and the swipe bar's strip still stood raw; no capture even holds that strip), while this
                 // window's layers reach them, as Spotlight's field proves every time it opens. The dim is faded by the
-                // folder's own level, read as it draws, so it arrives and leaves with the panel standing in the window
-                // above, and it takes no touches: the folder's window keeps the finger, above all while an app is
-                // carried out onto Home, whose drag runs on the shared state the folder feeds it.
+                // folder's own level, read as it draws, so it arrives and leaves with the panel standing above it —
+                // in this stack since 27.b.8.10.0, in its own window over it before — and it takes no touches: the
+                // panel keeps the finger, above all while an app is carried out onto Home, whose drag runs on the
+                // shared state the folder feeds it.
                 if (FolderBlur.isOpen(this@MainActivity)) androidx.compose.foundation.layout.Box(
                     androidx.compose.ui.Modifier.fillMaxSize()
                         .graphicsLayer { alpha = FolderBlur.level(this@MainActivity) }
                         .background(FolderBackdrop.scrim(solidGlass)))
-                // A settled home folder's true glass stands here (27.b.8.8.5), over the dim and under the
-                // panels: the folder's panel stands in its own Dialog window, where no backdrop can be
-                // sampled, so its fill alone is laid in this window — the glass chain over the ground
-                // Home records, at the panel's standing place, only while the panel stands settled (see
-                // PanelGlass in FolioGlass.kt). The panel and its edge light stand in the window above,
-                // over this glass, and the layer takes no touches, as the dim beside it takes none.
-                PanelGlassLayer(this@MainActivity, backdropBlurPx)
+                // The open folder's panel stands here (27.b.8.10.0), over the dim: in this window,
+                // in this stack, where it samples the ground Home posts itself and its glass stands
+                // from the first frame of the grow. Until this build the panel stood in its own
+                // Dialog window over this stack, where no backdrop can be sampled, and a split
+                // layer stood at this place instead, laying the panel's fill alone as true glass
+                // while the panel stood settled (27.b.8.8.5) — the gate, the layer and the lift
+                // are gone with the window. The panel takes the touches here, as it took them in
+                // its window; the dim under it takes none, as it never did.
+                HomeFolderOverlay(overlays = homeOverlays,
+                    appsById = androidx.compose.runtime.remember(state.apps) { state.apps.associateBy { it.id } },
+                    state = state, model = model, homePages = state.homePages, drag = homeDrag,
+                    folderEditing = rememberGateOpen(FeatureGate.FOLDER_EDITING),
+                    focusLock = LocalFocusLock.current, focus = androidx.compose.ui.platform.LocalFocusManager.current,
+                    keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current,
+                    haptic = androidx.compose.ui.platform.LocalHapticFeedback.current, homeEdit = homeEditMode,
+                    homeView = androidx.compose.ui.platform.LocalView.current, sharedBlurPx = backdropBlurPx,
+                    onLaunchFrom = ::launchApp)
                 // Home stays portrait on the cover screen (FoldAvoidance.kt).
                 CoverPortraitLock(false)
                 // Simple Mode: nothing appears by itself over Simple Home. Held, not marked seen, so each still shows after.
@@ -633,13 +654,21 @@ class MainActivity : ComponentActivity() {
 
     /** Folio's own iOS-style panels on Home; the Android shade when that setting is off. */
     internal val topPanel = androidx.compose.runtime.mutableStateOf<ShadePanel?>(null)
+
+    /**
+     * Closes the open folder panel, registered by the composition that holds the overlay stands
+     * (27.b.8.10.0): the panel stands in this activity's stack now, and the one caller outside
+     * that composition — opening Spotlight — closes the folder through this, the way the folder
+     * and Spotlight never stand together.
+     */
+    private var closeFolderPanel: (() -> Unit)? = null
     /** The notifications on screen now, for Clear Badge. */
     internal var latestNotifications: List<NotificationItem> = emptyList()
     internal val spotlightVisible = androidx.compose.runtime.mutableStateOf(false)
     /** Opens Spotlight, Notification Center or Control Center (Folio's own panels when enabled). */
     internal fun showPanel(panel: ShadePanel) { if (panel == ShadePanel.SEARCH) openSpotlight() else openSystemShade(panel) }
 
-    internal fun openSpotlight() { if (SimpleQuiet.active) return; Diagnostics.panelClosed(topPanel.value, PanelClose.SPOTLIGHT); topPanel.value = null; spotlightVisible.value = true } // no Spotlight in Simple Mode
+    internal fun openSpotlight() { if (SimpleQuiet.active) return; Diagnostics.panelClosed(topPanel.value, PanelClose.SPOTLIGHT); topPanel.value = null; closeFolderPanel?.invoke(); spotlightVisible.value = true } // no Spotlight in Simple Mode; an open folder closes first (27.b.8.10.0) — the two share this window now, and Spotlight's field must never stand over the panel
     private fun closeOverlays() { topPanel.value = null; spotlightVisible.value = false }
 
     /**

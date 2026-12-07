@@ -38,9 +38,7 @@ import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
+import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.isRenderEffectSupported
 import kotlinx.coroutines.launch
 
@@ -63,6 +61,9 @@ internal fun FolderPanel(
      */
     onCarryStart: ((AppEntry) -> Unit)? = null, onCarryFinish: (cancelled: Boolean) -> Unit = {},
     homeRootOnScreen: () -> androidx.compose.ui.geometry.Offset = { androidx.compose.ui.geometry.Offset.Zero },
+    /** The shared overlay blur radius in pixels, the one the folder's field is struck from: the panel's own glass
+     *  reads the field's share of it, as the split layer in Home's window read it until 27.b.8.10.0. */
+    sharedBlurPx: Float = 0f,
 ) {
     // The Performance log counts the frames while the folder opens (its entrance runs well inside this).
     LaunchedEffect(Unit) {
@@ -77,15 +78,6 @@ internal fun FolderPanel(
     // True from the moment an app is carried past the card's edge: the panel is drawn at zero opacity but stays, because
     // it is the window that has the finger and has to keep receiving it until the app is let go.
     var carrying by remember(folder.id) { mutableStateOf(false) }
-    // A predictive-back swipe is on the panel (27.b.8.8.5): DialogPredictiveBack hands its caller no
-    // standing of its own, so the folder keeps the flag itself — the split glass's gate reads it, since a
-    // finger holding the panel short of its seat (the swipe's snapTo leaves the entrance not running,
-    // only short) must keep the glass down exactly as the travel does.
-    var backGesture by remember(folder.id) { mutableStateOf(false) }
-    // The split glass's gate (27.b.8.8.5), struck per frame where the card's bounds stand below: the
-    // panel stands settled — its grow done and its seat still — and Home's window may lay the true glass
-    // under it. The panel's own fill reads it too, lifting off the glass as it stands.
-    var panelGlassSettled by remember(folder.id) { mutableStateOf(false) }
     // Home has been told the carried app was let go. A drag that ends can still be followed by its own cancel callback when the
     // panel is torn down, and Home must hear about the end once, not twice.
     val carryHandled = remember(folder.id) { booleanArrayOf(false) }
@@ -119,9 +111,9 @@ internal fun FolderPanel(
     LaunchedEffect(folder.id) { snapshotFlow { appear.value }.collect { FolderOpening.progress = it } }
     val folderLook = LocalFolderLook.current
     val solidGlass = LocalSolidGlass.current
-    // The activity the split glass's postings are keyed by (27.b.8.8.5): the same owner the folder's
-    // field is registered under (RegisterFolderBlur reads it the same way), so Home's window finds this
-    // panel's entry under the key it reads its field by.
+    // The activity the posted ground is keyed by: the same owner the folder's field is registered
+    // under (RegisterFolderBlur reads it the same way), so the panel finds the ground Home struck
+    // under the key its field stands by.
     val glassOwner = LocalContext.current.asActivity()
     // Home's field follows the folder's own opening (FolderBlur): Home's window draws the dim at this level and switches
     // its shared blur by it, so the field arrives with the card rather than after it, and it fades out with the folder or
@@ -142,45 +134,26 @@ internal fun FolderPanel(
     var folderW by remember(folder.id) { mutableFloatStateOf(size?.width?.coerceIn(minFolderW, maxFolderW) ?: -1f) }
     var folderH by remember(folder.id) { mutableFloatStateOf(size?.height?.coerceIn(minFolderH, maxFolderH) ?: -1f) }
     val density = LocalDensity.current.density
-    // A real Dialog (its own window), not an inline overlay in MainActivity's shared window: measured directly
-    // (Compose onGloballyPositioned on this scrim), the shared window's content stopped 104 dp short of the true
-    // top and 39 dp short of the bottom here specifically - a genuine measure constraint, immune to
-    // enableEdgeToEdge, setDecorFitsSystemWindows, layoutInDisplayCutoutMode and even the legacy
-    // FLAG_LAYOUT_NO_LIMITS, all tried and measured with zero effect. AppContextMenu.kt and WidgetContextMenu.kt
-    // already sidestep this the same way, with their own window and their own decorFitsSystemWindows = false.
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnBackPress = false)) {
-        // Predictive back: the folder shrinks toward its icon as you swipe, and closes (or springs back) when you let go.
-        // Inside the Dialog, on its own window's dispatcher: Back goes to the folder's window while it is open.
-        // The spring back runs at full damping too (27.b.8.8.3): Quick's .8 bounced the panel past its size on the way back.
-        DialogPredictiveBack(enabled = !closing, onProgress = { p -> backGesture = true; scope.launch { appear.snapTo(1f - .35f * p) } },
-            onCancel = { backGesture = false; scope.launch { appear.animateTo(1f, FolioMotion.spring(1f to 700f)) } },
-            onBack = { backGesture = false; close() })
-        val view = LocalView.current
-        LaunchedEffect(view) {
-            (view.parent as? DialogWindowProvider)?.window?.let { w ->
-                w.setDimAmount(0f)
-                // The window itself has to reach the ground the system keeps for itself — the camera's
-                // strip at the top of the cover screen, the swipe bar's strip at the foot of every
-                // screen — or its ground has no window to stand in there (27.b.8.7.72, the owner's
-                // captures in all three postures). The windows Folio adds itself take these same two
-                // calls to paint there (EverywhereOverlay, PullStrip, FoldBridgeActivity); a Dialog's
-                // window never had them. The dim itself stands in Home's window since 27.b.8.7.73 —
-                // these calls alone left the swipe bar's strip raw — and the flags stay for the
-                // window's own ground and the measures struck in it.
-                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-                // The keyboard changes nothing here (27.b.8.7.78): no resize and no pan for the
-                // rename field, so the panel keeps its seat while the keyboard stands over the
-                // screen's foot. The Duo's folder panel does the same — it never travels.
-                w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-                w.attributes = w.attributes.apply {
-                    layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                }
-                androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply {
-                    systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
-                }
-            }
-        }
+    // The panel stands in the activity's own stack since 27.b.8.10.0, over the folder's dim in
+    // Home's window — no window of its own any more. It stood in a real Dialog until this build:
+    // measured directly (Compose onGloballyPositioned on its scrim), the shared window's content
+    // stopped 104 dp short of the true top and 39 dp short of the bottom there — a genuine
+    // measure constraint, immune to enableEdgeToEdge, setDecorFitsSystemWindows,
+    // layoutInDisplayCutoutMode and even the legacy FLAG_LAYOUT_NO_LIMITS, all tried and measured
+    // with zero effect — and no backdrop can be sampled across windows besides, so the panel's
+    // glass had to be laid in Home's window under it by a split layer, at its settled seat alone
+    // (27.b.8.8.5). In this window the panel samples the posted ground itself, the way Spotlight
+    // does, and the glass stands from the first frame of the grow: the gate, the painted fill's
+    // lift and the split layer are gone with the window. AppContextMenu.kt and
+    // WidgetContextMenu.kt keep their own windows still, for their own measures.
+    // Predictive back: the folder shrinks toward its icon as you swipe, and closes (or springs
+    // back) when you let go — on the activity's dispatcher now, the one dispatcher there is.
+    // The spring back runs at full damping too (27.b.8.8.3): Quick's .8 bounced the panel past
+    // its size on the way back.
+    PredictiveBack(enabled = !closing, onProgress = { p -> scope.launch { appear.snapTo(1f - .35f * p) } },
+        onCancel = { scope.launch { appear.animateTo(1f, FolioMotion.spring(1f to 700f)) } },
+        onBack = { close() })
+    val view = LocalView.current
     // No dim is drawn here any more (27.b.8.7.73): the dim stands in Home's window, which reaches the strips this
     // window is kept out of; this box keeps the taps that close the folder and the ground the panel centres on.
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) * carryFade }
@@ -195,11 +168,22 @@ internal fun FolderPanel(
         // The ground above stays full-bleed under the island/camera; only the centered content needs to clear it -
         // same split TopPanels.kt uses. Without this, a short folder centers high enough to land under the island.
         // No imePadding any more (27.b.8.7.78): renaming the folder raised the keyboard and the padding
-        // carried the whole panel up the screen with it, the Duo's panel never moving. The panel stands
-        // where it stood now — the window itself is told to do nothing for the keyboard (below), and
-        // the title field rides high above the card, so the keyboard never reaches it.
+        // carried the whole panel up the screen with it, the Duo's panel never moving. In the panel's own
+        // window the system was told to do nothing for the keyboard (ADJUST_NOTHING), so the panel kept
+        // its seat outright. In the activity's window (27.b.8.10.0) the window is adjustResize: the
+        // keyboard shrinks the room this box is centred in, and the centred panel would rise by half
+        // the loss. The seat is kept by measure instead: the tallest room this configuration has
+        // offered is remembered below, and the column is laid half the shrink lower (see seatCompDp),
+        // which is the keyboard's half exactly when the keyboard is what shrank the room, and
+        // nothing when the room stands whole. The title field rides high above the card besides, so
+        // the keyboard never reaches it either way.
         BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.folioSafeTop).navigationBarsPadding(), contentAlignment = Alignment.Center) {
         var headerHeightPx by remember { mutableFloatStateOf(0f) }
+        // The panel's seat against the keyboard (27.b.8.10.0): the standing room's height for this
+        // configuration, and half of whatever the room has lost to the keyboard right now.
+        var seatHeight by remember(config.screenWidthDp, config.screenHeightDp) { mutableStateOf(0.dp) }
+        if (maxHeight > seatHeight) seatHeight = maxHeight
+        val seatCompDp = (seatHeight - maxHeight).value / 2f
         val marginDp = FolioSpace.XL.dp
         // The header (title, swatches, Add Apps) can wrap or grow with text scale, so its real measured height,
         // not a guess, is what the card's own height budgets around - the same margin above and below either side.
@@ -265,7 +249,7 @@ internal fun FolderPanel(
             // the column rises by half the header's measured height (its bottom
             // rest included), so the card's own centre lands where the column's
             // centre is — the Duo's card stands at the screen's centre, title above.
-            .offset(y = (-(headerHeightPx / density / 2f) - centreLiftDp).dp)
+            .offset(y = (-(headerHeightPx / density / 2f) - centreLiftDp + seatCompDp).dp)
             .onGloballyPositioned { panelBounds = it.boundsInWindow() }
             .graphicsLayer {
                 val p = appear.value
@@ -305,13 +289,13 @@ internal fun FolderPanel(
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (title.isNotBlank()) onRename(title) }))
         }
         Box {
-        // A small, self-contained drag system, separate from Home's own: a drag that starts here never has to
-        // leave this window (this panel is its own Dialog, see the comment above), so it doesn't need
-        // HomeDragState's cross-page, cross-window machinery - just a live local order, each child's and the
-        // card's own last-measured window bounds, and one commit when the finger lifts. Dragging past the
-        // card's own edge (not off into Home - that's a different window, see onReorder's call site comment)
-        // pops the app out to the nearest free Home slot, the one-gesture equivalent of the "..." menu's Move
-        // to page entries, the way carrying an icon out of an open iOS folder does.
+        // A small, self-contained drag system, separate from Home's own: a drag that starts here stays
+        // in this composition, so it doesn't need HomeDragState's cross-page machinery - just a live
+        // local order, each child's and the card's own last-measured window bounds, and one commit
+        // when the finger lifts. Dragging past the card's own edge (not off into Home's drag - that
+        // hand-over is the carry below, see onReorder's call site comment) pops the app out to the
+        // nearest free Home slot, the one-gesture equivalent of the "..." menu's Move to page
+        // entries, the way carrying an icon out of an open iOS folder does.
         val order = remember(folder.id) { mutableStateListOf<String>().apply { addAll(folder.appIds) } }
         var draggingAppId by remember(folder.id) { mutableStateOf<String?>(null) }
         var dragOffset by remember(folder.id) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
@@ -320,44 +304,12 @@ internal fun FolderPanel(
         var dragStart by remember(folder.id) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         var pulledOut by remember(folder.id) { mutableStateOf(false) }
         var cardBounds by remember(folder.id) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-        // The split glass's gate and posting (27.b.8.8.5, panel-split-glass-design.md): this panel stands
-        // in its own window, where no backdrop can be sampled, so while it stands settled its fill alone
-        // is laid in Home's window as true glass (PanelGlassLayer), struck off the ground Home records,
-        // and this panel's own fill lifts off it (the fill stack below). The gate is struck per frame:
-        // the entrance finished and standing at its exact seat (the spring's own running and its value —
-        // at full damping since 27.b.8.8.3 the value never passes its seat, so the two together are the
-        // one still moment), no carry standing and its fade whole, no back swipe on the panel, the card's
-        // seat still for two frames (a fold carrying the panel keeps the glass down until it rests), a
-        // glass card with the blur standing, and the ground in hand in Home's window. While any of it
-        // fails, the panel keeps the fill it always kept — the grow, the shrink, the carry and the swipe
-        // never pay for the glass, and the glass never chases the panel. The posting carries the card's
-        // own bounds (never the title's column) in screen coordinates, struck with the same window delta
-        // toHome converts by below; an unsettled posting carries no rectangle.
-        DisposableEffect(glassOwner, folder.id) { onDispose { glassOwner?.let { PanelGlass.clear(it) } } }
-        LaunchedEffect(glassOwner, folder.id) {
-            var lastRect = androidx.compose.ui.geometry.Rect.Zero
-            var stillFrames = 0
-            var posted: PanelGlass.Entry? = null
-            while (true) {
-                androidx.compose.runtime.withFrameNanos { }
-                val rect = cardBounds
-                stillFrames = if (rect == lastRect && rect != androidx.compose.ui.geometry.Rect.Zero) stillFrames + 1 else 0
-                lastRect = rect
-                val settled = !closing && !appear.isRunning && appear.value == 1f && !carrying && carryFade == 1f &&
-                    !backGesture && stillFrames >= 2 &&
-                    folderLook.background == FolderBackground.GLASS && !solidGlass &&
-                    isRenderEffectSupported() && PanelGlass.backdrop(glassOwner, PanelGlass.Kind.HOME) != null
-                if (settled != panelGlassSettled) panelGlassSettled = settled
-                val want = if (settled) {
-                    val onScreen = IntArray(2); val inWindow = IntArray(2)
-                    view.getLocationOnScreen(onScreen); view.getLocationInWindow(inWindow)
-                    val delta = androidx.compose.ui.geometry.Offset(
-                        (onScreen[0] - inWindow[0]).toFloat(), (onScreen[1] - inWindow[1]).toFloat())
-                    PanelGlass.Entry(PanelGlass.Kind.HOME, rect.translate(delta), 38f, true)
-                } else PanelGlass.Entry(PanelGlass.Kind.HOME, androidx.compose.ui.geometry.Rect.Zero, 38f, false)
-                if (want != posted) { posted = want; glassOwner?.let { PanelGlass.post(it, want) } }
-            }
-        }
+        // The card's own bounds in this window, read by the drag below for its edge. Until
+        // 27.b.8.10.0 they also fed the split glass's gate and posting (27.b.8.8.5): the panel
+        // stood in its own window then, and Home's window laid the true glass at the settled
+        // card's posted place while the panel's own fill lifted off it. The panel stands in
+        // Home's window now and lays the glass itself (the fill below), so the gate, the
+        // posting and the lift are gone, and the bounds keep only their drag reading.
         val childBounds = remember(folder.id) { mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
         LaunchedEffect(folder.appIds) { if (draggingAppId == null) { order.clear(); order.addAll(folder.appIds) } }
         val haptic = LocalHapticFeedback.current
@@ -371,7 +323,11 @@ internal fun FolderPanel(
         val latestCarryStart by rememberUpdatedState(onCarryStart)
         val latestCarryFinish by rememberUpdatedState(onCarryFinish)
         val latestHomeOrigin by rememberUpdatedState(homeRootOnScreen)
-        // A point in this window, in Home's coordinates (both windows are full screen, but not necessarily at the same origin).
+        // A point in this window, in Home's coordinates. The panel and Home share the one window
+        // since 27.b.8.10.0, and the view read here is the very view Home stands in, so the
+        // conversion below — struck when the panel's own window could sit at another origin on
+        // the screen than Home's — collapses to the view's own place in its window (nothing, as
+        // the view fills it). It stands as struck, so the carry's frames read exactly as they did.
         fun toHome(windowPoint: androidx.compose.ui.geometry.Offset): androidx.compose.ui.geometry.Offset {
             val onScreen = IntArray(2); val inWindow = IntArray(2)
             view.getLocationOnScreen(onScreen); view.getLocationInWindow(inWindow)
@@ -380,8 +336,8 @@ internal fun FolderPanel(
         }
         // The shared edge light in place of the hairline (27.b.8.7.70): the trim the boxes and
         // the rail wear — the dark line on the boundary and the bright bands easing in off the
-        // top and bottom edges. The lens and the blur stay out of it: the panel samples
-        // nothing, so the light costs no recording. A clear card has no fill to carry a line,
+        // top and bottom edges. The lens and the blur stay out of the trim itself: the light is
+        // plain drawing over the fill, whichever fill stands. A clear card has no fill to carry a line,
         // so it keeps neither, as its border stood before. The panel takes the trim's own
         // stronger measures now (27.b.8.7.79, FolderBackdrop's PANEL_TRIM constants): the Duo's
         // panel edge reads near white where the shared band stood grey. Over the glass fill a
@@ -442,26 +398,43 @@ internal fun FolderPanel(
             // behind shows through) and its brightness ride the layer, and the veil's own tint
             // multiplier rides the brush — three knobs at three places, none of them touching the
             // apps above the fill. A solid or clear card takes neither fill, as it takes no sheen.
+            // Since 27.b.8.10.0 that stack is the fallback only: the panel stands in Home's
+            // window now, so a glass card takes the true glass itself — the chain over the ground
+            // Home posts, at the very stack the split layer laid under the settled panel until
+            // this build (the field's share of the shared radius with the recipe's blur over it,
+            // the recipe's strength struck half again harder at the panel's own call, the palette
+            // tint in Luminosity at the recipe's alpha) — from the first frame of the grow, with
+            // no gate and no lift. The lens takes the panel's corner-based twin (27.b.8.8.7), as
+            // the split layer's did: the plain panel shape is a type the lens refuses. Where the
+            // ground is not in hand, or the chain cannot stand, the painted fill below stands
+            // whole, exactly as it stood before the split glass came.
             val panelRecipe = rememberGlassRecipe()
-            // The split glass's handover (27.b.8.8.5): once the true glass stands in Home's window under
-            // this panel, the panel's own fill lifts off it over the struck fade, so the standing glass
-            // is what the panel's light stands on; the moment the gate falls — a close, a carry, a back
-            // swipe, a fold — the fill is back whole in the same frame, under the motion that covers
-            // the step. Until the gate first stands, the fill is the panel's face exactly as it was.
-            val glassLift by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (panelGlassSettled) 0f else 1f,
-                animationSpec = if (panelGlassSettled) androidx.compose.animation.core.tween(PANEL_GLASS_FADE_MS)
-                    else androidx.compose.animation.core.snap(),
-                label = "panel glass lift") // english-only
             if (folderLook.background == FolderBackground.GLASS && !solidGlass) {
-                Box(Modifier.fillMaxSize().graphicsLayer {
-                    alpha = panelRecipe.panelOpacity * glassLift
-                    renderEffect = panelBrightnessEffect(panelRecipe.panelBrightness)
-                }) {
-                    Box(Modifier.fillMaxSize().clip(panelShape)
-                        .background(FolderBackdrop.cardBrush(solid = false, tintK = panelRecipe.panelTint)))
-                    // The sheen over the frost (27.b.8.7.79): under the apps, over the fill, glass cards only.
-                    Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
+                val groundBackdrop = PanelGlass.backdrop(glassOwner, PanelGlass.Kind.HOME)
+                if (groundBackdrop != null && isRenderEffectSupported()) {
+                    val glassShape = remember { SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp) }
+                    // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
+                    val glassTint = Glass
+                    val glassBlurDp = FolderBackdrop.fieldBlurPx(sharedBlurPx) / density + panelRecipe.blurDp
+                    Box(Modifier.fillMaxSize()
+                        .drawBackdrop(groundBackdrop, shape = { glassShape },
+                            effects = { folioGlassEffects(glassBlurDp, panelRecipe.bandDp,
+                                panelRecipe.strengthDp * PANEL_GLASS_REFRACTION_BOOST,
+                                exponent = TILE_ICON_EXPONENT) },
+                            highlight = null, shadow = null,
+                            onDrawSurface = { drawRect(glassTint.copy(alpha = panelRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
+                        .clip(glassShape))
+                } else {
+                    Box(Modifier.fillMaxSize().graphicsLayer {
+                        alpha = panelRecipe.panelOpacity
+                        renderEffect = panelBrightnessEffect(panelRecipe.panelBrightness)
+                    }) {
+                        Box(Modifier.fillMaxSize().clip(panelShape)
+                            .background(FolderBackdrop.cardBrush(solid = false, tintK = panelRecipe.panelTint)))
+                        // The sheen over the frost (27.b.8.7.79): under the apps, over the fill, glass cards only.
+                        Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
+                    }
                 }
             }
             // The one cell, struck once for both arrangements below: a page of the pager and a
@@ -620,7 +593,6 @@ internal fun FolderPanel(
         }
         }
     }
-    }
 }
 
 /** The chosen number of columns, but never cells too narrow for an icon and its name (small cover screens). */
@@ -725,6 +697,28 @@ internal object FolderOpening {
     var id by mutableStateOf<String?>(null)
     var progress by mutableFloatStateOf(0f)
     const val HANDOVER = .2f
+
+    /**
+     * Home's current page and whether its workspace stands expanded, published by the screen that
+     * owns the pager for as long as it stands (27.b.8.10.0): the panel stands in the activity's
+     * stack now, outside that screen, and reads the page it was opened from — the carry's origin
+     * page — and the cover page's place in its destinations from here, the way it read the tile's
+     * bounds from [IconBounds] all along.
+     */
+    var page by mutableIntStateOf(0)
+    var expanded by mutableStateOf(false)
+
+    /** Home's shown row count on the screen the panel stands over, published with [page]: the
+     *  panel's pull-out destinations are struck against the rows the screen it left shows. */
+    var homeRows by mutableIntStateOf(0)
+
+    /**
+     * The Home screen's own drag finish, registered by the screen that owns the pager while it
+     * stands: a carry out of the panel hands its drop back through this, since the panel no
+     * longer stands inside the screen that finishes drags. Null while no Home screen stands —
+     * a carry cannot be in flight then either.
+     */
+    var carryFinish: ((cancelled: Boolean) -> Unit)? = null
 
     /** How visible the folder's tile on Home is while [folderId] opens: it hands over to the panel. */
     fun tileAlpha(folderId: String, openId: String?, progress: Float) =
