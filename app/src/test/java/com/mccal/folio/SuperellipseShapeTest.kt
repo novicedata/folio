@@ -7,7 +7,9 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -53,10 +55,15 @@ class SuperellipseShapeTest {
         // as arc radii (27.b.8.7.5 died of the plain shape it used to be): the box's shape
         // must be corner-based, declare the tangent length itself at all four corners, and
         // carry the fitted curve's own parameters, the ones its outline is struck from.
+        // The declaration itself is a whole percent — CornerSize(Int) is the only form that
+        // carries a share of the shape (27.b.8.7.43) — so the fitted .287 stands declared
+        // as its nearest whole percent, 29, and reads back as that share of the shorter
+        // side; the outline below keeps the fitted fraction whole.
         assertTrue(LibraryBoxShape is CornerBasedShape)
         val size = Size(200f, 200f)
         val density = Density(1f)
-        val tangent = LIBRARY_BOX_TANGENT_FRACTION * size.width
+        val tangent = (LIBRARY_BOX_TANGENT_FRACTION * 100f).roundToInt() / 100f *
+            min(size.width, size.height)
         for (corner in listOf(LibraryBoxShape.topStart, LibraryBoxShape.topEnd,
             LibraryBoxShape.bottomEnd, LibraryBoxShape.bottomStart)) {
             assertEquals(tangent, corner.toPx(size, density), .01f)
