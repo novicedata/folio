@@ -341,22 +341,38 @@ internal class FolderFieldBlur {
  * opening enters whole again. One drive per activity window, held by MainActivity and read
  * where its layer is drawn, off the level itself rather than a state of it, as
  * [FolderFieldBlur] is.
+ *
+ * The span's shape is struck again in 27.b.8.10.10, at the owner's device read and the frame
+ * stepping that followed it. The first shape ran the fade linearly over the level's whole
+ * last span, which tied the film to the close spring's slow tail: the spring spends some
+ * hundred milliseconds crawling from a tenth of its level to a hundredth, so a pale blur
+ * stood over Home long after the panel itself had left, and cleared in the single frame the
+ * spring ended and the copy stood down — the step the owner read, the field's icons standing
+ * a few pixels high through the tail and settling in that one frame. The fade now runs out
+ * early, while the panel and the dim still stand: whole at the span's head, squared down
+ * through it, and nothing at all from a tenth of the level down, so the tail crawls with no
+ * film on it and the copy's standing down at no level takes nothing visible with it.
  */
 internal class HomeFolderFieldFade {
     private var armed = false
 
-    /** The blurred copy's alpha at [level]: whole above the span, the level's own share of the span inside it, nothing at no level. */
+    /** The blurred copy's alpha at [level]: whole above the span, the squared share of the span inside it, nothing from [FADE_GONE] down. */
     fun alpha(level: Float): Float {
         val now = level.coerceIn(0f, 1f)
         if (now <= 0f) { armed = false; return 0f }
-        if (now >= FADE_SPAN) armed = true
+        if (now >= FADE_FULL) armed = true
         if (!armed) return 1f
-        return (now / FADE_SPAN).coerceIn(0f, 1f)
+        if (now <= FADE_GONE) return 0f
+        val share = (now - FADE_GONE) / (FADE_FULL - FADE_GONE)
+        return share * share
     }
 
     companion object {
-        /** The span of the folder's level, at its foot, over which the field's blur fades as the folder leaves. */
-        const val FADE_SPAN = .3f
+        /** The head of the folder level's fade span: at and above it the field's blurred copy stands whole. */
+        const val FADE_FULL = .3f
+
+        /** The foot of the fade span: at and below it the copy is already gone, while the panel and the dim still stand. */
+        const val FADE_GONE = .1f
     }
 }
 
