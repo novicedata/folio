@@ -453,6 +453,16 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                 Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = panelMaxHeight).then(panelSurface).clip(panelShape)) {
                     if (!glassOk && !solidGlass) Box(Modifier.matchParentSize().background(FolderBackdrop.cardSheen()))
                     val resultsState = androidx.compose.foundation.lazy.rememberLazyListState()
+                    // The list rewinds to its head when the words change (27.b.8.10.1): the state
+                    // is the saved kind and nothing ever rewound it, so a place scrolled to in one
+                    // search stood into the next — the new words' results opened at the old index,
+                    // clamped to the end of a shorter list, and the last section showed first.
+                    // The same words changing nothing, a place the owner scrolled to while they
+                    // stand is left exactly where they put it.
+                    LaunchedEffect(q) {
+                        if (resultsState.firstVisibleItemIndex > 0 || resultsState.firstVisibleItemScrollOffset > 0)
+                            resultsState.scrollToItem(0)
+                    }
                     LazyColumn(Modifier.fillMaxWidth().edgeFade(resultsState), state = resultsState,
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
