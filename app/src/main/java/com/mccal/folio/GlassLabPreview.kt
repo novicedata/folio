@@ -399,8 +399,9 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
 @Composable
 private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifier) {
     val recipe = rememberGlassRecipe()
-    // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
-    val glassTint = Glass
+    // The panel's own tint, as the panel's own call takes it (27.b.8.10.8); read here,
+    // the draw lambda cannot.
+    val glassTint = FOLDER_PANEL_TINT
     val panelShape = SuperellipsePanelShape(TILE_ICON_EXPONENT, 38.dp)
     // The lens over the stage takes the panel's corner-based twin (27.b.8.8.7), as the
     // panel's own lens does; the clips and the trim keep the plain shape, whose
@@ -418,7 +419,7 @@ private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifi
                             recipe.bandDp, recipe.strengthDp * PANEL_GLASS_REFRACTION_BOOST,
                             exponent = TILE_ICON_EXPONENT) },
                         highlight = null, shadow = null,
-                        onDrawSurface = { drawRect(glassTint.copy(alpha = recipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA),
+                        onDrawSurface = { drawRect(glassTint.copy(alpha = FOLDER_PANEL_TINT_ALPHA),
                             blendMode = BlendMode.Luminosity) })
                     else Modifier)
                     .clip(panelShape))

@@ -104,10 +104,11 @@ internal fun FolderPanel(
     // panel and leave with it — the one-after-another settle the pass first struck is gone (27.b.8.7.71).
     val pass = FolioMotion.v2
     val still = pass && LocalReduceMotion.current
-    // The scale the grow starts from (27.b.8.10.7): the lab's folder knob while the lab is
-    // on — read here, in composition, so the panel takes a slider's new word the next time
-    // it stands — and its baked measure otherwise, the tile's own share of the panel.
-    val growStart = rememberGlassRecipe().folderGrowStart
+    // Where along its grow's road the panel steps in (27.b.8.10.8): the lab's folder
+    // knob while the lab is on — read here, in composition, so the panel takes a
+    // slider's new word the next time it stands — and its baked measure otherwise,
+    // the road's head, where the grow stands on its tile whole.
+    val growPathStart = rememberGlassRecipe().folderGrowPathStart
     val close: () -> Unit = {
         if (!closing) { closing = true; scope.launch {
             runAppear(0f, FolioMotion.spring(FolioMotion.Firm)); onDismiss()
@@ -277,27 +278,36 @@ internal fun FolderPanel(
                 if (still) {
                     // Reduce Motion with the pass: the folder fades in where it opens; nothing scales or moves.
                     alpha = p.coerceIn(0f, 1f)
-                } else if (tile != null && panelBounds.width > 0f) {
-                    // The grow stands again (27.b.8.10.7, the owner's word): the panel grows
-                    // out of its tile as it did before the travel of 27.b.8.10.3 — the scale
-                    // runs the whole road from its starting measure to the whole, and the
-                    // centre rides the whole road from the tile's centre to the panel's seat
-                    // on the same progress, the coupling the grow's frames always carried.
-                    // The travel's last fifth of 27.b.8.10.4 goes with the travel: the same
-                    // p reads the whole road again, both ways — closing and the predictive
-                    // swipe run the one interpolation backwards whole. The starting measure
-                    // is the lab's folder knob, struck at the tile's own share of the panel
-                    // until the owner settles it on the slider, so the grow's depth is
-                    // settled on the device instead of build by build. The glass gate of
-                    // 27.b.8.10.4 stands untouched: the grow is a transform of the column
-                    // over the plate's recorded layer, which the gate already replays
-                    // under a live transform.
-                    val s = growStart + (1f - growStart) * p; scaleX = s; scaleY = s
-                    translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - p)
-                    translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - p)
-                    // With the pass the tile cross-fades into the panel over the first fifth, then only the contents fade.
-                    alpha = if (pass) (p / FolderOpening.HANDOVER).coerceIn(0f, 1f) else (p * 1.8f).coerceIn(0f, 1f)
-                } else { val s = growStart + (1f - growStart) * p; scaleX = s; scaleY = s }
+                } else {
+                    // The grow is one road (27.b.8.10.8): the scale runs from the tile's
+                    // own share of the panel to the whole while the centre rides from
+                    // the tile's centre to the panel's seat, and both read the one
+                    // measure q — where the panel stands along the road. The lab's
+                    // folder knob names where the panel steps in on that road: q
+                    // starts at the knob's word and runs to the road's end from there,
+                    // so at every setting the panel stands on the grow's own path,
+                    // never in the blend of a slide and a swell the starting-scale
+                    // word of 27.b.8.10.7 made — a deep setting stood a near-whole
+                    // panel pinned to its tile's centre and let it slide, and at an
+                    // edge tile that panel began past the screen's edge, as the owner
+                    // saw it. Closing and the predictive swipe run the same q
+                    // backwards whole. Where no tile stands there is no road to read:
+                    // the scale takes the struck nominal share (the tile's own .2 of
+                    // the panel) and the panel grows where it stands, as it did. The
+                    // glass gate of 27.b.8.10.4 stands untouched: the grow is a
+                    // transform of the column over the plate's recorded layer, which
+                    // the gate already replays under a live transform.
+                    val q = growPathStart + (1f - growPathStart) * p
+                    val tileShare = if (tile != null && panelBounds.width > 0f)
+                        (tile.width / panelBounds.width).coerceIn(0f, 1f) else .2f
+                    val s = tileShare + (1f - tileShare) * q; scaleX = s; scaleY = s
+                    if (tile != null && panelBounds.width > 0f) {
+                        translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - q)
+                        translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - q)
+                        // With the pass the tile cross-fades into the panel over the first fifth, then only the contents fade.
+                        alpha = if (pass) (p / FolderOpening.HANDOVER).coerceIn(0f, 1f) else (p * 1.8f).coerceIn(0f, 1f)
+                    }
+                }
             }) {
         // Just the title now (27.b.8.7.78): the options button that kept the row's right end — and
         // the popup under it, with the folder's colour swatches, Sort A to Z and Add Apps — is gone
@@ -438,7 +448,8 @@ internal fun FolderPanel(
             // this build (the panel's own struck blur — the field's share of the shared radius
             // with the recipe's blur over it until 27.b.8.10.3, the panel's own depth at the
             // search panel's measure since — the recipe's strength struck half again harder at
-            // the panel's own call, the palette tint in Luminosity at the recipe's alpha) — from
+            // the panel's own call, the panel's own tint in Luminosity at its own struck alpha
+            // since 27.b.8.10.8, where the palette tint at the recipe's alpha stood) — from
             // the first frame of the travel, with
             // no gate and no lift. The lens takes the panel's corner-based twin (27.b.8.8.7), as
             // the split layer's did: the plain panel shape is a type the lens refuses. Where the
@@ -449,8 +460,9 @@ internal fun FolderPanel(
                 val groundBackdrop = PanelGlass.backdrop(glassOwner, PanelGlass.Kind.HOME)
                 if (groundBackdrop != null && isRenderEffectSupported()) {
                     val glassShape = remember { SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp) }
-                    // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
-                    val glassTint = Glass
+                    // The panel's own tint (27.b.8.10.8), struck for this panel alone and
+                    // read at no other surface; read here, the draw lambda cannot.
+                    val glassTint = FOLDER_PANEL_TINT
                     val glassBlurDp = FOLDER_PANEL_BLUR_DP
                     // The glass gate (27.b.8.10.4): the movement is never gated — this column's
                     // layer reads the live progress every frame and the panel glides at the
@@ -486,7 +498,7 @@ internal fun FolderPanel(
                                 panelRecipe.strengthDp * PANEL_GLASS_REFRACTION_BOOST,
                                 exponent = TILE_ICON_EXPONENT) },
                             highlight = null, shadow = null,
-                            onDrawSurface = { drawRect(glassTint.copy(alpha = panelRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA),
+                            onDrawSurface = { drawRect(glassTint.copy(alpha = FOLDER_PANEL_TINT_ALPHA),
                                 blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
                         .clip(glassShape))
                 } else {

@@ -52,12 +52,19 @@ object GlassLab {
     const val BAKED_PANEL_TOP_LIGHT = .21f
     const val BAKED_PANEL_GLOW_STRENGTH = 1.5f
 
-    /** The folder's grow, struck in 27.b.8.10.7: the scale the home folder's panel starts
-     *  its grow from, the tile's own share of the panel (a 60 dp tile against the panel's
-     *  struck width), standing as the baked measure until the owner settles it on the lab's
-     *  slider — the slider drives the real panel's opening, not a bench stand-in, so the
-     *  grow's depth is settled on the device the way the panels' light was. */
-    const val BAKED_FOLDER_GROW_START = .2f
+    /** The folder grow's path start, struck in 27.b.8.10.8: the share of the grow's own
+     *  road the panel has already walked when it appears. The grow is one road — the scale
+     *  runs from the tile's own share of the panel to the whole while the centre rides
+     *  from the tile's centre to the panel's seat, both on the one measure — and this
+     *  word only says where along it the panel steps in: nothing (0) stands it on its
+     *  tile for the whole grow, the whole (1) stands it at its seat with no travel at
+     *  all. The slider drives the real panel's opening, not a bench stand-in, so the
+     *  step-in is settled on the device the way the panels' light was. Until this build
+     *  the knob named the grow's starting scale itself (27.b.8.10.7), which mixed the
+     *  two motions the road keeps apart: a deep setting stood a near-whole panel on its
+     *  tile and let it slide, and at an edge tile the panel began past the screen's
+     *  edge, as the owner saw it on device. */
+    const val BAKED_FOLDER_GROW_PATH_START = 0f
 
     private const val PREFS = "glass_lab"
     private var loaded = false
@@ -120,9 +127,10 @@ object GlassLab {
         private set
     var panelGlowStrength by mutableStateOf(BAKED_PANEL_GLOW_STRENGTH)
         private set
-    /** The scale the home folder's panel starts its grow from (27.b.8.10.7): stands at its
-     *  baked measure until the lab says otherwise, exactly as the panels' six do. */
-    var folderGrowStart by mutableStateOf(BAKED_FOLDER_GROW_START)
+    /** Where along its grow's road the home folder's panel steps in (27.b.8.10.8):
+     *  stands at its baked measure until the lab says otherwise, exactly as the panels'
+     *  six do. */
+    var folderGrowPathStart by mutableStateOf(BAKED_FOLDER_GROW_PATH_START)
         private set
     fun load(context: Context) {
         if (loaded) return
@@ -147,7 +155,7 @@ object GlassLab {
         panelFanStrength = prefs.getFloat("panel_fan", BAKED_PANEL_FAN_STRENGTH)
         panelTopLight = prefs.getFloat("panel_top_light", BAKED_PANEL_TOP_LIGHT)
         panelGlowStrength = prefs.getFloat("panel_glow_strength", BAKED_PANEL_GLOW_STRENGTH)
-        folderGrowStart = prefs.getFloat("folder_grow_start", BAKED_FOLDER_GROW_START)
+        folderGrowPathStart = prefs.getFloat("folder_grow_path", BAKED_FOLDER_GROW_PATH_START)
     }
 
     private fun save(key: String, value: Any) {
@@ -178,7 +186,7 @@ object GlassLab {
     fun applyPanelFan(value: Float) { panelFanStrength = value; save("panel_fan", value) }
     fun applyPanelTopLight(value: Float) { panelTopLight = value; save("panel_top_light", value) }
     fun applyPanelGlowStrength(value: Float) { panelGlowStrength = value; save("panel_glow_strength", value) }
-    fun applyFolderGrowStart(value: Float) { folderGrowStart = value; save("folder_grow_start", value) }
+    fun applyFolderGrowPathStart(value: Float) { folderGrowPathStart = value; save("folder_grow_path", value) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -199,7 +207,7 @@ object GlassLab {
         applyPanelFan(BAKED_PANEL_FAN_STRENGTH)
         applyPanelTopLight(BAKED_PANEL_TOP_LIGHT)
         applyPanelGlowStrength(BAKED_PANEL_GLOW_STRENGTH)
-        applyFolderGrowStart(BAKED_FOLDER_GROW_START)
+        applyFolderGrowPathStart(BAKED_FOLDER_GROW_PATH_START)
     }
 }
 
@@ -222,9 +230,11 @@ internal class GlassRecipe(val blurDp: Float, val bandDp: Float, val strengthDp:
     val panelFanStrength: Float = GlassLab.BAKED_PANEL_FAN_STRENGTH,
     val panelTopLight: Float = GlassLab.BAKED_PANEL_TOP_LIGHT,
     val panelGlowStrength: Float = GlassLab.BAKED_PANEL_GLOW_STRENGTH,
-    /** The scale the home folder's panel starts its grow from (27.b.8.10.7), riding beside
-     *  the panels' six: the lab's while the lab is on, its baked measure otherwise. */
-    val folderGrowStart: Float = GlassLab.BAKED_FOLDER_GROW_START)
+    /** Where along its grow's road the home folder's panel steps in (27.b.8.10.8),
+     *  riding beside the panels' six: the lab's while the lab is on, its baked measure
+     *  otherwise. The grow's starting scale is no longer a word of its own — it is the
+     *  road's measure read at this start, the tile's own share at the road's head. */
+    val folderGrowPathStart: Float = GlassLab.BAKED_FOLDER_GROW_PATH_START)
 
 @Composable
 internal fun rememberGlassRecipe(): GlassRecipe {
@@ -233,7 +243,7 @@ internal fun rememberGlassRecipe(): GlassRecipe {
         if (GlassLab.fanMode) GlassLab.fanStrength else 0f, GlassLab.glowStrength, GlassLab.glowSize,
         if (GlassLab.fanMode) GlassLab.railFanStrength else 0f, GlassLab.railGlowStrength, GlassLab.railGlowSize,
         GlassLab.panelTint, GlassLab.panelOpacity, GlassLab.panelBrightness, GlassLab.panelFanStrength,
-        GlassLab.panelTopLight, GlassLab.panelGlowStrength, folderGrowStart = GlassLab.folderGrowStart)
+        GlassLab.panelTopLight, GlassLab.panelGlowStrength, folderGrowPathStart = GlassLab.folderGrowPathStart)
     else GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
 }
 

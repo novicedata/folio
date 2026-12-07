@@ -703,7 +703,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             // The folder grow's starting scale (27.b.8.10.7): the real panel reads
                             // the knob as it stands, so the grow is settled by opening folders on
                             // Home, not on a bench stand-in.
-                            CustomizationSlider(stringResource(R.string.glass_folder_grow), "${(GlassLab.folderGrowStart * 100).toInt()}%", GlassLab.folderGrowStart, 0.1f..1f, GlassLab.BAKED_FOLDER_GROW_START, peek = true) { GlassLab.applyFolderGrowStart(it) }
+                            CustomizationSlider(stringResource(R.string.glass_folder_grow), "${(GlassLab.folderGrowPathStart * 100).toInt()}%", GlassLab.folderGrowPathStart, 0f..1f, GlassLab.BAKED_FOLDER_GROW_PATH_START, peek = true) { GlassLab.applyFolderGrowPathStart(it) }
                             // The per-target knobs live on the comparison bench (GlassLabPreview.kt): a
                             // full-screen room of its own, the Duo's frame beside Folio's live glass.
                             var comparing by remember { mutableStateOf(false) }

@@ -387,6 +387,28 @@ internal const val PANEL_GLASS_REFRACTION_BOOST = 1.5f
 internal const val FOLDER_PANEL_BLUR_DP = 17f
 
 /**
+ * The folder panel's own tint colour (27.b.8.10.8, the owner's word and the survey's
+ * measure). Until this build the panel took the palette glass — the near-white colour
+ * every surface shares (0xFFE8EFF2, luminance .93) — in Luminosity at the recipe's
+ * alpha, with the lab's stored tint riding in over the recipe's word besides. A
+ * near-white tint hauls the ground's luminance toward its own, and the darker the
+ * ground the harder the haul: the survey read the panel's inside standing at 1.48 of
+ * its ground where the Duo's own panel stands at 1.03. The panel's tint is its own
+ * now, struck apart from the palette and the lab both: a middle grey, whose pull runs
+ * toward the ground's own middle instead of toward white, at the light alpha struck
+ * beside it. On the survey's model — the inside stands at (1 − a)·L + a·Lt of its
+ * ground's luminance L, the tint's own luminance Lt beside it — the struck pair reads
+ * ≈1.03–1.06 of the ground across the dark band the survey measured (L 59–81), ≈1.04
+ * at its middle: the Duo's own measure. Every other surface keeps the palette tint
+ * exactly as it stood, and no veil or second layer is laid to compensate — the word
+ * itself is what changed.
+ */
+internal val FOLDER_PANEL_TINT = Color(0xFF808080)
+
+/** The folder panel's own tint alpha (27.b.8.10.8): see [FOLDER_PANEL_TINT]. */
+internal const val FOLDER_PANEL_TINT_ALPHA = .05f
+
+/**
  * The ground a panel reads for its true glass, posted by the screen that records it
  * (27.b.8.8.5; the panel's own reading since 27.b.8.10.0).
  *

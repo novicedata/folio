@@ -2939,7 +2939,7 @@
     <string name="glass_panel_fan">Panel fan light</string>
     <string name="glass_panel_top_light">Panel top light</string>
     <string name="glass_panel_glow_strength">Panel glow strength</string>
-    <string name="glass_folder_grow">Folder grow start</string>
+    <string name="glass_folder_grow">Folder grow path start</string>
     <string name="glass_lab_duo_library">Duo — App Library</string>
     <string name="glass_lab_duo_home">Duo — Home</string>
     <string name="glass_lab_folio">Folio — live</string>
