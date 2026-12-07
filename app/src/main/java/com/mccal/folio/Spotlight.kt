@@ -349,10 +349,11 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
             val fieldScope = rememberCoroutineScope()
             val pillShape = RoundedCornerShape(50)
             // The capsule's glass (27.b.8.9.2, the owner's read of the Duo): the shared chain over
-            // the ground, wearing the fall of tint the Duo's capsule wears — black at its head
-            // easing to white at its foot (see spotlightPillTint). The words stand at its middle,
-            // over the fall's dark half, so the foot's white never reaches them. Where the glass
-            // cannot stand, the flat black and its hairline stand as they did.
+            // the ground, wearing the tint the Duo's capsule wears — black at its head, thinning
+            // as it falls until it stands transparent at its foot (see spotlightPillTint; the
+            // white the fall once ended in is gone since 27.b.8.9.4). The words stand at its
+            // middle, over the fall's dark half. Where the glass cannot stand, the flat black
+            // and its hairline stand as they did.
             val pillSurface = if (glassOk) Modifier.drawBackdrop(glassGround!!, shape = { pillShape },
                     effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                     highlight = { rimHighlight }, shadow = null,
@@ -412,10 +413,10 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                 // tall empty sheet the empty search stood on, with Home's grid showing through it.
                 val panelMaxHeight = (aboveKeyboard - pillTop - 88.dp - 14.dp - 12.dp).coerceAtLeast(0.dp)
                 // The panel's glass (27.b.8.9.2): the capsule's own road — the shared chain over
-                // the ground, with the Duo panel's fall of tint over it, dark grey at its head
-                // easing to light grey at its foot (see spotlightPanelTint) — in place of the
-                // folder frost and sheen that stood in for it. The flat fill stands, sheen and
-                // all, where the glass cannot.
+                // the ground, with one even murky grey laid flat over it (see spotlightPanelTint;
+                // the fall it wore at first is gone since 27.b.8.9.4) — in place of the folder
+                // frost and sheen that stood in for it. The flat fill stands, sheen and all,
+                // where the glass cannot.
                 val panelSurface = if (glassOk) Modifier.drawBackdrop(glassGround!!, shape = { panelShape },
                         effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
                         highlight = { rimHighlight }, shadow = null,
@@ -500,30 +501,27 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
 }
 
 /**
- * The search capsule's tint over its glass (27.b.8.9.2), struck off the owner's read of the Duo's
- * capsule: black at the head, white at the foot. The fall is weighted to the head — the black holds
- * past the middle, where the words stand, and the white gathers at the foot alone. Restruck deeper
- * at 27.b.8.9.3, at the owner's device read that the first strike stood pale: the Duo's capsule is
- * a solid black the whole way down with the white as a thin light at its foot alone, so the black
- * holds .94 at the head, .82 past the middle and .70 near the foot, and the white is penned into
- * the last eighth of the fall.
+ * The search capsule's tint over its glass (27.b.8.9.2), restruck at 27.b.8.9.4 off the owner's
+ * closer device read of the Duo: the capsule does not turn white at its foot at all — its black
+ * simply thins as it falls, growing transparent until the ground stands through it, and the pale
+ * foot the earlier strikes painted in was that show-through, with the trim's thin light at the
+ * very foot. So the fall is one colour now, black alone, fading as it goes: .96 at the head,
+ * .88 past the middle where the words stand, .32 at the foot. The white stops of 27.b.8.9.2 and
+ * 27.b.8.9.3 are gone — on the device they read as a pale band snapping on at the capsule's foot.
  */
 private fun spotlightPillTint(): Brush = Brush.verticalGradient(
-    colorStops = arrayOf(0f to Color.Black.copy(alpha = .94f), .55f to Color.Black.copy(alpha = .82f),
-        .88f to Color.Black.copy(alpha = .70f), 1f to Color.White.copy(alpha = .50f)))
+    colorStops = arrayOf(0f to Color.Black.copy(alpha = .96f), .55f to Color.Black.copy(alpha = .88f),
+        1f to Color.Black.copy(alpha = .32f)))
 
 /**
- * The results panel's tint over its glass (27.b.8.9.2), the same read one tone down: dark grey at
- * the head easing to light grey at the foot — black laid strong at the head and thinning down the
- * panel, and a breath of white at the foot to lift it the rest of the way. Deepened at 27.b.8.9.3:
- * the first strike let Home stand through the panel too plainly, and the owner chose the tint to
- * carry the cover rather than the blur — a deeper blur is a kernel spent on a large panel every
- * frame, where a tint costs nothing — so the recipe's blur stands frozen and the fall alone
- * deepens: .80 of black at the head, .60 at the middle, .42 of white at the foot.
+ * The results panel's tint over its glass: one even murky grey, no fall at all (27.b.8.9.4). The
+ * gradient of 27.b.8.9.2, deepened at 27.b.8.9.3, read wrong against the Duo, whose panel the
+ * owner reads as a flat clouded grey from head to foot — so the fall goes and a single tone
+ * stands in its place: [FolioColors.SpotlightPanel] at .74 over the glass, deeper than the old
+ * fall's average, so Home stands through it less than it did. The blur stays the recipe's,
+ * frozen as 27.b.8.9.3 left it — the tint, which costs nothing, carries the cover.
  */
-private fun spotlightPanelTint(): Brush = Brush.verticalGradient(
-    colorStops = arrayOf(0f to Color.Black.copy(alpha = .80f), .55f to Color.Black.copy(alpha = .60f),
-        1f to Color.White.copy(alpha = .42f)))
+private fun spotlightPanelTint(): Brush = SolidColor(FolioColors.SpotlightPanel.copy(alpha = .74f))
 
 /**
  * A section inside the one panel (27.b.8.9.0): a small heading with its hairline, then the rows

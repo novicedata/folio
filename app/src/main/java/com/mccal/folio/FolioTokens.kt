@@ -138,6 +138,8 @@ internal object FolioColors {
     val SegmentThumb = Color(0xFF636366)
     /** What floating menus and action sheets are drawn on, at 80 to 97% depending on the blur behind. */
     val PopoverSurface = Color(0xFF2A2A2E)
+    /** The murky grey laid flat over the search results panel's glass, one even tone (27.b.8.9.4). */
+    val SpotlightPanel = Color(0xFF2E2E30)
     /** The outline and handle of a widget that can't be dropped where it is: softer than [Red], which is for destructive actions. */
     val InvalidDrop = Color(0xFFFF6B6B)
     /** The bezel drawn around a phone in the Customization previews. */
