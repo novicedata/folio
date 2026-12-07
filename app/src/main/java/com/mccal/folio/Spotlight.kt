@@ -397,7 +397,11 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
             // of the keyboard, Home showing in the gap as it does under the Duo's panel
             // (27.b.8.9.1). Its fill stood in for one pass as the folder panels' frost and sheen;
             // since 27.b.8.9.2 it is the true glass below, over the sharp Home it frosts itself.
-            val panelShape = RoundedCornerShape(28.dp)
+            // The panel's outline (27.b.8.9.3): the folder panels' own corner — the icons'
+            // superellipse (2.33) at a 38 tangent, in the corner-based form the lens reads —
+            // where the plain 28 circular arc read as a squarish rectangle on the device. The
+            // one shape feeds the lens, the trim, the flat fill's border and the clip alike.
+            val panelShape = SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp)
             val showPanel = if (q.isEmpty()) shows(SpotlightSection.SUGGESTIONS) && recent.isNotEmpty() &&
                 suggestionsShape(aboveKeyboard.value) != SuggestionsShape.NONE else !noPanelRoom
             if (showPanel) {
@@ -498,21 +502,28 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
 /**
  * The search capsule's tint over its glass (27.b.8.9.2), struck off the owner's read of the Duo's
  * capsule: black at the head, white at the foot. The fall is weighted to the head — the black holds
- * past the middle, where the words stand, and the white gathers at the foot alone — a first strike
- * the owner tunes on the device.
+ * past the middle, where the words stand, and the white gathers at the foot alone. Restruck deeper
+ * at 27.b.8.9.3, at the owner's device read that the first strike stood pale: the Duo's capsule is
+ * a solid black the whole way down with the white as a thin light at its foot alone, so the black
+ * holds .94 at the head, .82 past the middle and .70 near the foot, and the white is penned into
+ * the last eighth of the fall.
  */
 private fun spotlightPillTint(): Brush = Brush.verticalGradient(
-    colorStops = arrayOf(0f to Color.Black.copy(alpha = .80f), .58f to Color.Black.copy(alpha = .52f),
-        1f to Color.White.copy(alpha = .46f)))
+    colorStops = arrayOf(0f to Color.Black.copy(alpha = .94f), .55f to Color.Black.copy(alpha = .82f),
+        .88f to Color.Black.copy(alpha = .70f), 1f to Color.White.copy(alpha = .50f)))
 
 /**
  * The results panel's tint over its glass (27.b.8.9.2), the same read one tone down: dark grey at
  * the head easing to light grey at the foot — black laid strong at the head and thinning down the
- * panel, and a breath of white at the foot to lift it the rest of the way.
+ * panel, and a breath of white at the foot to lift it the rest of the way. Deepened at 27.b.8.9.3:
+ * the first strike let Home stand through the panel too plainly, and the owner chose the tint to
+ * carry the cover rather than the blur — a deeper blur is a kernel spent on a large panel every
+ * frame, where a tint costs nothing — so the recipe's blur stands frozen and the fall alone
+ * deepens: .80 of black at the head, .60 at the middle, .42 of white at the foot.
  */
 private fun spotlightPanelTint(): Brush = Brush.verticalGradient(
-    colorStops = arrayOf(0f to Color.Black.copy(alpha = .56f), .55f to Color.Black.copy(alpha = .32f),
-        1f to Color.White.copy(alpha = .24f)))
+    colorStops = arrayOf(0f to Color.Black.copy(alpha = .80f), .55f to Color.Black.copy(alpha = .60f),
+        1f to Color.White.copy(alpha = .42f)))
 
 /**
  * A section inside the one panel (27.b.8.9.0): a small heading with its hairline, then the rows
