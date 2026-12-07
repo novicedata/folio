@@ -113,18 +113,6 @@ object GlassLab {
         private set
     var panelGlowStrength by mutableStateOf(BAKED_PANEL_GLOW_STRENGTH)
         private set
-    /** The foot light's blend comparison (27.b.8.7.95): a bench switch, off by default and no
-     *  part of any recipe. A folder panel's foot light (the soft band and the core smear, fans
-     *  and all) stands at the plain SrcOver blend since this build — at Plus it never stood on
-     *  the device, and 27.b.8.7.93's magenta diagnostic (the same drawing at SrcOver) stood
-     *  whole across the foot and both its corners, so the blend in the panel's own compositing
-     *  was the silence. While the switch stands on, the foot light takes the old Plus blend
-     *  back, so the two can be set side by side on the device in the one build. Its wiring is
-     *  gathered in folioGlassTrim's panel branch and the panel light's own hands in
-     *  StatusRail.kt. */
-    var panelFootDiag by mutableStateOf(false)
-        private set
-
     /** The foot corners' fan diagnostic (27.b.8.7.99): while it stands on, folioGlassTrim's
      *  panel branch strikes the foot's two corner fans once more in magenta at a diagnostic
      *  strength over the standing light — the smear's fan and the band's fan on their own
@@ -156,7 +144,6 @@ object GlassLab {
         panelFanStrength = prefs.getFloat("panel_fan", BAKED_PANEL_FAN_STRENGTH)
         panelTopLight = prefs.getFloat("panel_top_light", BAKED_PANEL_TOP_LIGHT)
         panelGlowStrength = prefs.getFloat("panel_glow_strength", BAKED_PANEL_GLOW_STRENGTH)
-        panelFootDiag = prefs.getBoolean("panel_foot_diag", false)
         panelCornerDiag = prefs.getBoolean("panel_corner_diag", false)
     }
 
@@ -188,7 +175,6 @@ object GlassLab {
     fun applyPanelFan(value: Float) { panelFanStrength = value; save("panel_fan", value) }
     fun applyPanelTopLight(value: Float) { panelTopLight = value; save("panel_top_light", value) }
     fun applyPanelGlowStrength(value: Float) { panelGlowStrength = value; save("panel_glow_strength", value) }
-    fun applyPanelFootDiag(on: Boolean) { panelFootDiag = on; save("panel_foot_diag", on) }
     fun applyPanelCornerDiag(on: Boolean) { panelCornerDiag = on; save("panel_corner_diag", on) }
 
     fun reset() {
@@ -210,7 +196,6 @@ object GlassLab {
         applyPanelFan(BAKED_PANEL_FAN_STRENGTH)
         applyPanelTopLight(BAKED_PANEL_TOP_LIGHT)
         applyPanelGlowStrength(BAKED_PANEL_GLOW_STRENGTH)
-        applyPanelFootDiag(false)
         applyPanelCornerDiag(false)
     }
 }

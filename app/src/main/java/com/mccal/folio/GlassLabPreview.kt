@@ -227,7 +227,6 @@ private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, on
                     LabKnob(stringResource(R.string.glass_panel_fan), "${(GlassLab.panelFanStrength * 100).toInt()}%", GlassLab.panelFanStrength, 0f..1.5f) { GlassLab.applyPanelFan(it) }
                     LabKnob(stringResource(R.string.glass_panel_top_light), "${(GlassLab.panelTopLight * 100).toInt()}%", GlassLab.panelTopLight, 0f..0.6f) { GlassLab.applyPanelTopLight(it) }
                     LabKnob(stringResource(R.string.glass_panel_glow_strength), "${(GlassLab.panelGlowStrength * 100).toInt()}%", GlassLab.panelGlowStrength, 0.5f..1.5f) { GlassLab.applyPanelGlowStrength(it) }
-                    LabSwitchRow(stringResource(R.string.glass_panel_foot_diag), GlassLab.panelFootDiag, "glass-panel-foot-diag-switch") { GlassLab.applyPanelFootDiag(it) }
                     LabSwitchRow(stringResource(R.string.glass_panel_corner_diag), GlassLab.panelCornerDiag, "glass-panel-corner-diag-switch") { GlassLab.applyPanelCornerDiag(it) }
                 }
             }

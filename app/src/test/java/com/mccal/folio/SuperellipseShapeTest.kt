@@ -41,12 +41,16 @@ class SuperellipseShapeTest {
     @Test fun `box outline lies on the fitted superellipse`() =
         assertCornerOnCurve(145f, LIBRARY_BOX_EXPONENT, LIBRARY_BOX_TANGENT_FRACTION)
 
-    @Test fun `the box and the panel take the icons own corner`() {
-        // One corner for every Folio-drawn surface (27.b.8.7.99, the owner's word): the
-        // library box and the folder panel turn the icons' fitted curve, so an icon, a box
-        // and a panel set side by side turn the same corner.
+    @Test fun `the box turns the icons exponent at the corner they wear`() {
+        // The box and the panel turn the icons' fitted exponent (27.b.8.7.99, the owner's
+        // word: every surface reads alike). The box's tangent leaves the tiles' fitted
+        // .287 in 27.b.8.8.1: the audit (panel-fan-boxcurve-audit-880) measured the icons
+        // the device actually shows — the pack art's own baked corners, which the .287
+        // tile clip never reaches — at .185 of their width on two surfaces alike, and the
+        // box at .287 stood visibly rounder beside them. The panel keeps the icons'
+        // exponent at its own absolute corner size, as it stood.
         assertEquals(TILE_ICON_EXPONENT, LIBRARY_BOX_EXPONENT, .001f)
-        assertEquals(TILE_ICON_TANGENT_FRACTION, LIBRARY_BOX_TANGENT_FRACTION, .001f)
+        assertEquals(.185f, LIBRARY_BOX_TANGENT_FRACTION, .001f)
         assertEquals(TILE_ICON_EXPONENT, SuperellipsePanelShape(TILE_ICON_EXPONENT, 36.dp).exponent, .001f)
     }
 
@@ -56,9 +60,10 @@ class SuperellipseShapeTest {
         // must be corner-based, declare the tangent length itself at all four corners, and
         // carry the fitted curve's own parameters, the ones its outline is struck from.
         // The declaration itself is a whole percent — CornerSize(Int) is the only form that
-        // carries a share of the shape (27.b.8.7.43) — so the fitted .287 stands declared
-        // as its nearest whole percent, 29, and reads back as that share of the shorter
-        // side; the outline below keeps the fitted fraction whole.
+        // carries a share of the shape (27.b.8.7.43) — so the box's tangent, the measured
+        // .185 the shown icons wear since 27.b.8.8.1, stands declared as its nearest whole
+        // percent, 19, and reads back as that share of the shorter side; the outline below
+        // keeps the fraction whole.
         assertTrue(LibraryBoxShape is CornerBasedShape)
         val size = Size(200f, 200f)
         val density = Density(1f)

@@ -28,16 +28,23 @@ import kotlin.math.sin
  * one corner at the owner's word: the icons' fitted curve (n ≈ 2.33, the tangent length at
  * 28.7% of the surface's own width, or the panel's own corner size as an absolute length),
  * so an icon, a box and a panel set side by side turn the same corner.
+ *
+ * The box leaves that shared tangent in 27.b.8.8.1: the audit (panel-fan-boxcurve-audit-880)
+ * measured the icons the device actually shows — the pack art's own baked corners, which the
+ * .287 tile clip never reaches — at a ≈ 18.5% of their width, on two surfaces alike, so the
+ * box set to the tiles' fitted .287 stood visibly rounder than the icons beside it. The box
+ * turns the icons' exponent still, at the corner they wear: 18.5% of its own width, declared
+ * to the lens by the standing whole-percent rule as 19.
  */
 internal const val TILE_ICON_EXPONENT = 2.33f
 internal const val TILE_ICON_TANGENT_FRACTION = .287f
 internal const val LIBRARY_BOX_EXPONENT = 2.33f
-internal const val LIBRARY_BOX_TANGENT_FRACTION = .287f
+internal const val LIBRARY_BOX_TANGENT_FRACTION = .185f
 
 /** Every app icon tile's outline: the pack's own measured corner, so Folio-drawn tiles match the swapped-in ones. */
 internal val TileIconShape = SuperellipseCornerShape(TILE_ICON_EXPONENT, TILE_ICON_TANGENT_FRACTION)
 
-/** The App Library category box's outline, at the icons' own corner since 27.b.8.7.99. */
+/** The App Library category box's outline: the icons' exponent at the corner the shown icons wear (27.b.8.8.1). */
 internal val LibraryBoxShape = SuperellipseBoxShape(LIBRARY_BOX_EXPONENT, LIBRARY_BOX_TANGENT_FRACTION)
 
 /**

@@ -771,16 +771,22 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
     // and reach unscaled. Since 27.b.8.7.16 the recipe carries the rail group's own three beside
     // the library group's, and a surface reads its own group's set.
     val recipe = rememberGlassRecipe()
-    // The foot light's blend (27.b.8.7.95): a panel's foot light stands at the plain SrcOver
-    // blend now. At Plus it never stood on the device, though .93's magenta diagnostic — the
-    // same drawing, the same reach, at SrcOver — stood whole across the foot and both its
-    // corners, so the drawing, its order, its clip and its geometry all stood innocent and
-    // the blend in the panel's own compositing was the silence. The bench's blend-comparison
-    // switch is read here, in composition, so it restrikes the panels at once: while it
-    // stands on, the foot light takes the old Plus back, and the two blends can be set side
-    // by side in the one build. Only the foot's two calls below read it.
-    val panelFootBlend = if (panel && GlassLab.panelFootDiag) BlendMode.Plus else BlendMode.SrcOver
+    // The foot light's blend stands at the head's own Plus again (27.b.8.8.1): .95 set it
+    // to SrcOver on the reading that the blend was the silence, but the audit the owner
+    // ordered next (panel-fan-boxcurve-audit-880) struck the true account in pixels — the
+    // foot's corner fans were spent whole offsetting the dark line the foot's corners
+    // carried wrapped at the sides' .85, and SrcOver only halved what little was left of
+    // them. With the line tapered at the foot's corners as at the head's (see
+    // drawPanelBoundaryLinesSuper), the foot's light takes the head's blend whole, the two
+    // calls below read the calls' own Plus default, and the bench's blend-comparison
+    // switch is gone with the question it was built to ask.
     val fanK = if (railKnobs) recipe.railFanStrength else recipe.fanStrength
+    // A panel's band fans read the panel group's own fan strength (27.b.8.8.1): the shared
+    // fanK above is the library group's .09, which the same audit found leaking into the
+    // panel's bands — at .09 the bands' corner light stands at a hundredth of its struck
+    // strength at both edges. The panel's smear fans already read recipe.panelFanStrength;
+    // its bands read it now too, at the head and the foot alike.
+    val bandFanK = if (panel) recipe.panelFanStrength else fanK
     val glowK = if (railKnobs) recipe.railGlowStrength else recipe.glowStrength
     val sizeK = if (railKnobs) recipe.railGlowSize else recipe.glowSize
     // The rail's line and its bottom band follow the ground the surface stands on (27.b.8.7.22, rim
@@ -884,7 +890,7 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 val topLength = if (panel) FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP else 7f
                 folioEdgeGlowFan(alpha0 = topAlpha * glowK, lengthDp = topLength * sizeK,
                     curve = glowTopCurve(topLength * sizeK, sizeK), outline = outline, top = true,
-                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK, walkedFan = panel,
+                    taper = FOLIO_GLOW_ARC_TAPER, fanK = bandFanK, walkedFan = panel,
                     fanCorners = seCorners?.let { it[0] to it[1] })
                 // The bright smear inside the panel's head (27.b.8.7.81, restruck 27.b.8.7.83,
                 // see FolderBackdrop's PANEL_TRIM_CORE measures): white easing from its peak at the
@@ -920,8 +926,7 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                     else glowDistanceCurve(FOLIO_GLOW_BOTTOM_FRACTIONS, bottomLength * sizeK)
                 folioEdgeGlowFan(alpha0 = bottomAlpha * glowK, lengthDp = bottomLength * sizeK,
                     curve = bottomCurve, outline = outline, top = false,
-                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK, walkedFan = panel,
-                    blendMode = if (panel) panelFootBlend else BlendMode.Plus,
+                    taper = FOLIO_GLOW_ARC_TAPER, fanK = bandFanK, walkedFan = panel,
                     fanCorners = seCorners?.let { it[3] to it[2] })
                 // The foot's inside smear (27.b.8.7.81, restruck 27.b.8.7.83): the same falloff
                 // as the head's — and the head's own peak since 27.b.8.7.89, the foot's own
@@ -953,7 +958,6 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                     // by construction, and the frame goes back to the fallback below.
                     drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
                         outline = outline, top = false, fanK = recipe.panelFanStrength,
-                        blendMode = panelFootBlend,
                         fanCorners = seCorners[3] to seCorners[2])
                 } else if (panel) {
                     val rr = (outline as? Outline.Rounded)?.roundRect
@@ -961,13 +965,11 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                         rr.topRightCornerRadius == rr.bottomRightCornerRadius) {
                         withTransform({ scale(1f, -1f, Offset(0f, size.height / 2f)) }) {
                             drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
-                                outline = outline, top = true, fanK = recipe.panelFanStrength,
-                                blendMode = panelFootBlend)
+                                outline = outline, top = true, fanK = recipe.panelFanStrength)
                         }
                     } else {
                         drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
-                            outline = outline, top = false, fanK = recipe.panelFanStrength,
-                            blendMode = panelFootBlend)
+                            outline = outline, top = false, fanK = recipe.panelFanStrength)
                     }
                 }
                 // The foot corners' own diagnostic (27.b.8.7.99, the bench's corner switch):
@@ -1068,12 +1070,17 @@ private fun DrawScope.drawPanelBoundaryLines(outline: Outline, widthPx: Float, f
  * The panel's dark line on its superellipse (27.b.8.7.99), the same struck profile
  * [drawPanelBoundaryLines] lays on the arc: the line seated just inside the boundary (the
  * outline inset by half the stroke, struck again from the curve's own run at the inset size),
- * the sides at [FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA] and the foot's corners wrapped
- * whole at that strength with them, the foot at its own fainter share, the head at none —
- * and the head's two corners eased from the sides' whole strength at the side's tangent to
- * nothing at the head's, each run's share read off its own direction from its corner's centre,
- * the share the arc version reads off its angle. The runs are the fan corners' own walked
- * points, so the line and the light turn the one curve.
+ * the sides at [FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA], the foot at its own fainter
+ * share, the head at none — and every corner eased from the sides' whole strength at the
+ * side's tangent to nothing at its own edge's, each run's share read off its own direction
+ * from its corner's centre against its edge's direction (270° the head's, 90° the foot's),
+ * the share the arc version reads off its angle. The foot's corners wrapped whole at the
+ * sides' strength until 27.b.8.8.1: the audit (panel-fan-boxcurve-audit-880) struck that
+ * wrap as the foot light's silence — the corner fans' whole strength spent offsetting the
+ * near-black line seated where their peaks land, and never enough of it to stand — so the
+ * foot's corners take the head's taper now, and the foot's straight run keeps its own
+ * fainter share exactly as it stood. The runs are the fan corners' own walked points, so
+ * the line and the light turn the one curve.
  */
 private fun DrawScope.drawPanelBoundaryLinesSuper(size: Size, exponent: Float, tangentPx: Float, widthPx: Float) {
     val inset = widthPx / 2f
@@ -1096,20 +1103,20 @@ private fun DrawScope.drawPanelBoundaryLinesSuper(size: Size, exponent: Float, t
     stroke(listOf(tl.points.last(), bl.points.last()), side)
     stroke(listOf(tr.points.last(), br.points.last()), side)
     stroke(listOf(bl.points.first(), br.points.first()), foot)
-    // The foot's corners, at the sides' strength: the line wraps its turns there whole.
-    stroke(bl.points, side)
-    stroke(br.points, side)
-    // The head's corners, tapered: each run's share is its direction's distance from the
-    // head's own direction (270°), the whole of it at the side's tangent, nothing at the
-    // head's — the arc version's measure, read off the walked points instead of an angle.
-    for (corner in listOf(tl, tr)) {
+    // The corners, tapered: each run's share is its direction's distance from its own
+    // edge's direction (270° the head's, 90° the foot's), the whole of it at the side's
+    // tangent, nothing at the edge's — the arc version's measure, read off the walked
+    // points instead of an angle. The foot's two corners took the sides' whole strength
+    // wrapped whole until 27.b.8.8.1, and that wrap is what the audit struck as the foot
+    // light's silence; they taper by the head's own measure now.
+    for ((corner, edgeDir) in listOf(tl to 270f, tr to 270f, br to 90f, bl to 90f)) {
         val pts = corner.points
         for (k in 0 until pts.size - 1) {
             val mx = (pts[k].x + pts[k + 1].x) / 2f - corner.center.x
             val my = (pts[k].y + pts[k + 1].y) / 2f - corner.center.y
             var dir = Math.toDegrees(kotlin.math.atan2(my.toDouble(), mx.toDouble())).toFloat()
             if (dir < 0f) dir += 360f
-            val diff = minOf(kotlin.math.abs(dir - 270f), 360f - kotlin.math.abs(dir - 270f))
+            val diff = minOf(kotlin.math.abs(dir - edgeDir), 360f - kotlin.math.abs(dir - edgeDir))
             stroke(listOf(pts[k], pts[k + 1]), side * (diff / 90f).coerceIn(0f, 1f))
         }
     }

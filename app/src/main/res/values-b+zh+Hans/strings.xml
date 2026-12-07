@@ -2864,7 +2864,6 @@
     <string name="glass_panel_fan">面板扇光</string>
     <string name="glass_panel_top_light">面板上沿光</string>
     <string name="glass_panel_glow_strength">面板辉光强度</string>
-    <string name="glass_panel_foot_diag">面板底部灯光混合对比</string>
     <string name="glass_panel_corner_diag">面板底部角扇诊断</string>
     <string name="glass_lab_duo_library">Duo — 资料库</string>
     <string name="glass_lab_duo_home">Duo — 主屏幕</string>
