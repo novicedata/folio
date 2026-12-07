@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -71,6 +72,8 @@ import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.isRenderEffectSupported
 
 /** Spotlight sections that can be turned off in settings. */
 internal enum class SpotlightSection(@androidx.annotation.StringRes val title: Int) { SUGGESTIONS(R.string.suggestions), CONTACTS(R.string.contacts), SETTINGS(R.string.phone_settings), CALCULATOR(R.string.calculator), WEB(R.string.search_the_web_ask_ai) }
@@ -304,10 +307,19 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
     // surface is measured from the top, at the owner's word — search comes down from the top, so it
     // sits on the phone's head — where every other Folio measure hangs from the centre. The column
     // leaves the rail's zone alone on the cover screen (12 in from the left, 92 short of the width)
-    // and stands at a fixed 470 in the middle of the inner screens. The panel's fill is the folder
-    // panels' frost for now; the glass detail is a later pass.
+    // and stands at a fixed 470 in the middle of the inner screens. The panel's fill was the folder
+    // panels' frost for the frame's first pass; the glass itself — both surfaces over the recorded
+    // ground, each with its own fall of tint — is 27.b.8.9.2, at the owner's read of the Duo.
     val cover = !configuration.fitsRegularHomeLayout()
     val solidGlass = LocalSolidGlass.current
+    // The search's own glass (27.b.8.9.2): the capsule and the panel stand in this window, over the
+    // ground Home records — the one ground the library stands on, posted by the screen that strikes
+    // it for the settled folder panels — so both sample it directly here and no split is needed.
+    // Solid glass (Reduce Transparency) and a runtime without render effects keep the flat fills.
+    val glassRecipe = rememberGlassRecipe()
+    val rimHighlight = rememberFolioRimHighlight()
+    val glassGround = if (solidGlass) null else PanelGlass.backdrop(context.asActivity(), PanelGlass.Kind.HOME)
+    val glassOk = glassGround != null && isRenderEffectSupported()
     // The capsule's head room. On the cover screen alone the capsule's struck 24 put its top under
     // the camera's punch hole and the hole ate it (the owner's device, 27.b.8.9.1), so there the
     // capsule drops below the cutout itself — the lowest bounding rect that reaches into the
@@ -335,8 +347,19 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
             // right while nothing is typed and the clear button there once it is — no result rides
             // in the capsule (27.b.8.9.1); every result stands in the panel below it.
             val fieldScope = rememberCoroutineScope()
-            Row(Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .9f))
-                .border(FolioGlass.edge, RoundedCornerShape(50))
+            val pillShape = RoundedCornerShape(50)
+            // The capsule's glass (27.b.8.9.2, the owner's read of the Duo): the shared chain over
+            // the ground, wearing the fall of tint the Duo's capsule wears — black at its head
+            // easing to white at its foot (see spotlightPillTint). The words stand at its middle,
+            // over the fall's dark half, so the foot's white never reaches them. Where the glass
+            // cannot stand, the flat black and its hairline stand as they did.
+            val pillSurface = if (glassOk) Modifier.drawBackdrop(glassGround!!, shape = { pillShape },
+                    effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                    highlight = { rimHighlight }, shadow = null,
+                    onDrawSurface = { drawRect(spotlightPillTint()) })
+                .folioGlassTrim(pillShape)
+            else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
+            Row(Modifier.fillMaxWidth().height(88.dp).then(pillSurface).clip(pillShape)
                 // The whole capsule is the tap target, not just the text line.
                 .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
                 .padding(start = FolioSpace.XXL.dp, end = FolioSpace.SMALL.dp),
@@ -372,8 +395,8 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
 
             // The one frosted panel under the capsule, as tall as its content and stopping 12 short
             // of the keyboard, Home showing in the gap as it does under the Duo's panel
-            // (27.b.8.9.1). Its fill is the folder panels' own frost and sheen for now, over the
-            // sharp Home the Duo's panel frosts for itself.
+            // (27.b.8.9.1). Its fill stood in for one pass as the folder panels' frost and sheen;
+            // since 27.b.8.9.2 it is the true glass below, over the sharp Home it frosts itself.
             val panelShape = RoundedCornerShape(28.dp)
             val showPanel = if (q.isEmpty()) shows(SpotlightSection.SUGGESTIONS) && recent.isNotEmpty() &&
                 suggestionsShape(aboveKeyboard.value) != SuggestionsShape.NONE else !noPanelRoom
@@ -384,9 +407,19 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                 // it stretched the first build's panel to the keyboard whatever the content — the
                 // tall empty sheet the empty search stood on, with Home's grid showing through it.
                 val panelMaxHeight = (aboveKeyboard - pillTop - 88.dp - 14.dp - 12.dp).coerceAtLeast(0.dp)
-                Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = panelMaxHeight).clip(panelShape)
-                    .background(FolderBackdrop.cardBrush(solidGlass)).border(FolioGlass.edge, panelShape)) {
-                    if (!solidGlass) Box(Modifier.matchParentSize().background(FolderBackdrop.cardSheen()))
+                // The panel's glass (27.b.8.9.2): the capsule's own road — the shared chain over
+                // the ground, with the Duo panel's fall of tint over it, dark grey at its head
+                // easing to light grey at its foot (see spotlightPanelTint) — in place of the
+                // folder frost and sheen that stood in for it. The flat fill stands, sheen and
+                // all, where the glass cannot.
+                val panelSurface = if (glassOk) Modifier.drawBackdrop(glassGround!!, shape = { panelShape },
+                        effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                        highlight = { rimHighlight }, shadow = null,
+                        onDrawSurface = { drawRect(spotlightPanelTint()) })
+                    .folioGlassTrim(panelShape)
+                else Modifier.background(FolderBackdrop.cardBrush(solidGlass)).border(FolioGlass.edge, panelShape)
+                Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = panelMaxHeight).then(panelSurface).clip(panelShape)) {
+                    if (!glassOk && !solidGlass) Box(Modifier.matchParentSize().background(FolderBackdrop.cardSheen()))
                     val resultsState = androidx.compose.foundation.lazy.rememberLazyListState()
                     LazyColumn(Modifier.fillMaxWidth().edgeFade(resultsState), state = resultsState,
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
@@ -461,6 +494,25 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
     }
     }
 }
+
+/**
+ * The search capsule's tint over its glass (27.b.8.9.2), struck off the owner's read of the Duo's
+ * capsule: black at the head, white at the foot. The fall is weighted to the head — the black holds
+ * past the middle, where the words stand, and the white gathers at the foot alone — a first strike
+ * the owner tunes on the device.
+ */
+private fun spotlightPillTint(): Brush = Brush.verticalGradient(
+    colorStops = arrayOf(0f to Color.Black.copy(alpha = .80f), .58f to Color.Black.copy(alpha = .52f),
+        1f to Color.White.copy(alpha = .46f)))
+
+/**
+ * The results panel's tint over its glass (27.b.8.9.2), the same read one tone down: dark grey at
+ * the head easing to light grey at the foot — black laid strong at the head and thinning down the
+ * panel, and a breath of white at the foot to lift it the rest of the way.
+ */
+private fun spotlightPanelTint(): Brush = Brush.verticalGradient(
+    colorStops = arrayOf(0f to Color.Black.copy(alpha = .56f), .55f to Color.Black.copy(alpha = .32f),
+        1f to Color.White.copy(alpha = .24f)))
 
 /**
  * A section inside the one panel (27.b.8.9.0): a small heading with its hairline, then the rows
