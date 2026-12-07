@@ -1070,17 +1070,21 @@ private fun DrawScope.drawPanelBoundaryLines(outline: Outline, widthPx: Float, f
  * The panel's dark line on its superellipse (27.b.8.7.99), the same struck profile
  * [drawPanelBoundaryLines] lays on the arc: the line seated just inside the boundary (the
  * outline inset by half the stroke, struck again from the curve's own run at the inset size),
- * the sides at [FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA], the foot at its own fainter
- * share, the head at none — and every corner eased from the sides' whole strength at the
- * side's tangent to nothing at its own edge's, each run's share read off its own direction
+ * the sides at [FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA], the head at none on its
+ * straight — and the foot at none on its since 27.b.8.8.2 — and every corner eased from
+ * the sides' whole strength at the side's tangent to nothing at its own edge's, each
+ * run's share read off its own direction
  * from its corner's centre against its edge's direction (270° the head's, 90° the foot's),
  * the share the arc version reads off its angle. The foot's corners wrapped whole at the
  * sides' strength until 27.b.8.8.1: the audit (panel-fan-boxcurve-audit-880) struck that
  * wrap as the foot light's silence — the corner fans' whole strength spent offsetting the
  * near-black line seated where their peaks land, and never enough of it to stand — so the
- * foot's corners take the head's taper now, and the foot's straight run keeps its own
- * fainter share exactly as it stood. The runs are the fan corners' own walked points, so
- * the line and the light turn the one curve.
+ * foot's corners take the head's taper now. The foot's straight run kept its own fainter
+ * .3 until 27.b.8.8.2: struck then — the last asymmetry the straights carried, the head's
+ * straight taking no line while the foot's .3 lay dark under the foot light's own run, and
+ * on the device the foot's light read unlike the head's for it — so the foot's straight
+ * takes none now either. The runs are the fan corners' own walked points, so the line and
+ * the light turn the one curve.
  */
 private fun DrawScope.drawPanelBoundaryLinesSuper(size: Size, exponent: Float, tangentPx: Float, widthPx: Float) {
     val inset = widthPx / 2f
@@ -1091,7 +1095,6 @@ private fun DrawScope.drawPanelBoundaryLinesSuper(size: Size, exponent: Float, t
     val corners = panelFanCorners(Size(w, h), exponent, a).map { it.translated(inset, inset) }
     val tl = corners[0]; val tr = corners[1]; val br = corners[2]; val bl = corners[3]
     val side = FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA
-    val foot = FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA
     fun stroke(pts: List<Offset>, alpha: Float) {
         if (alpha <= 0f || pts.size < 2) return
         val p = Path()
@@ -1099,10 +1102,10 @@ private fun DrawScope.drawPanelBoundaryLinesSuper(size: Size, exponent: Float, t
         for (k in 1 until pts.size) p.lineTo(pts[k].x, pts[k].y)
         drawPath(p, Color.Black, alpha = alpha, style = Stroke(width = widthPx))
     }
-    // The straight runs, between the corners' tangent points: the two sides and the foot.
+    // The straight runs, between the corners' tangent points: the two sides alone — the
+    // head's straight takes no line, and the foot's takes none since 27.b.8.8.2.
     stroke(listOf(tl.points.last(), bl.points.last()), side)
     stroke(listOf(tr.points.last(), br.points.last()), side)
-    stroke(listOf(bl.points.first(), br.points.first()), foot)
     // The corners, tapered: each run's share is its direction's distance from its own
     // edge's direction (270° the head's, 90° the foot's), the whole of it at the side's
     // tangent, nothing at the edge's — the arc version's measure, read off the walked
