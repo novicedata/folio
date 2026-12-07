@@ -258,21 +258,27 @@ internal class OpenWindows {
  */
 internal object FolderBlur {
     private val sources = androidx.compose.runtime.mutableStateMapOf<Any, () -> Float>()
+    private val homeMarks = androidx.compose.runtime.mutableStateMapOf<Any, Boolean>()
     fun level(owner: Any?): Float = owner?.let { sources[it] }?.invoke()?.coerceIn(0f, 1f) ?: 0f
     /** A folder is standing over this activity's Home: read in composition, so Home mounts the folder's field with it. */
     fun isOpen(owner: Any?): Boolean = owner != null && sources.containsKey(owner)
-    internal fun register(owner: Any, source: () -> Float): () -> Unit {
+    /** The folder standing over this activity's Home is Home's own folder (27.b.8.10.6): its field stands at the
+     *  struck radius whole from the opening's first frame, where the category folder's field climbs by its level. */
+    fun isHome(owner: Any?): Boolean = owner != null && homeMarks[owner] == true
+    internal fun register(owner: Any, source: () -> Float): () -> Unit = register(owner, homeFolder = false, source = source)
+    internal fun register(owner: Any, homeFolder: Boolean, source: () -> Float): () -> Unit {
         sources[owner] = source
-        return { if (sources[owner] === source) sources.remove(owner) }
+        homeMarks[owner] = homeFolder
+        return { if (sources[owner] === source) { sources.remove(owner); homeMarks.remove(owner) } }
     }
 }
 
-/** Gives the activity showing this composition [level] as an open folder's field progress, for as long as the caller is on screen. */
+/** Gives the activity showing this composition [level] as an open folder's field progress, for as long as the caller is on screen. [homeFolder] marks Home's own folder, whose field stands whole (see [FolderBlur.isHome]). */
 @androidx.compose.runtime.Composable
-internal fun RegisterFolderBlur(level: () -> Float) {
+internal fun RegisterFolderBlur(homeFolder: Boolean = false, level: () -> Float) {
     val owner = androidx.compose.ui.platform.LocalContext.current.asActivity() ?: return
     val latest = androidx.compose.runtime.rememberUpdatedState(level)
-    androidx.compose.runtime.DisposableEffect(owner) { onDispose(FolderBlur.register(owner) { latest.value() }) }
+    androidx.compose.runtime.DisposableEffect(owner, homeFolder) { onDispose(FolderBlur.register(owner, homeFolder) { latest.value() }) }
 }
 
 /**
@@ -288,7 +294,10 @@ internal fun RegisterFolderBlur(level: () -> Float) {
  * in a single frame — stalled at the whole blur, where it now stalls at its own share of it. At the whole level
  * the struck [fixed] effect itself stands, so a folder standing open blurs exactly as it always did. One drive
  * per activity window, held by MainActivity and read where its layer is drawn, off the level itself rather
- * than a state of it.
+ * than a state of it. Since 27.b.8.10.6 this drive serves the category folder's share alone: Home's own
+ * folder's field stands at the struck [fixed] effect whole whenever its level stands at all, because the
+ * climbing radius remade the whole-screen blur at every pixel step of the rise — the stutter the owner's
+ * device read named — and the dim, which fades by the level over the field, hides the switch.
  */
 internal class FolderFieldBlur {
     private var stepPx = -1f

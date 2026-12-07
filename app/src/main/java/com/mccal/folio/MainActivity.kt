@@ -281,7 +281,8 @@ class MainActivity : ComponentActivity() {
             }
             // Which of the folder field's blurs stands while its share is the only one over Home: the level's own
             // share of the radius as it rises (27.b.8.7.97) and as it leaves (27.b.8.7.96), the struck fixed
-            // effect itself once the share stands whole.
+            // effect itself once the share stands whole. Home's own folder reads the fixed effect itself since
+            // 27.b.8.10.6 (see the layer below); this drive is the category folder's share now.
             val folderFieldBlur = androidx.compose.runtime.remember { FolderFieldBlur() }
             // Behind Notification Center and Control Center the blur is one picture: Home is captured once when the panel opens, blurred once off
             // the main thread and faded in, instead of blurring Home's live layer on every frame of the open and the close (PNL-8). Spotlight and
@@ -463,9 +464,20 @@ class MainActivity : ComponentActivity() {
                     // stood the whole radius in a single frame, ahead of the panel still growing and
                     // of the dim that fades by the level, so the entrance snapped its blur on; the
                     // radius climbs with the level now and stands whole only as the folder does.
+                    // Home's own folder stands apart since 27.b.8.10.6: its field takes the struck fixed
+                    // effect whole from the first frame its level stands, and holds it until the level is
+                    // gone at the close's end. The climbing radius was the stutter the owner's device read
+                    // named — a radius that moves remakes the whole-screen blur at every pixel step of the
+                    // travel, the ~14ms of GPU a frame this layer's own note above reckons, over the
+                    // 120 Hz frame's whole budget — where a fixed radius is cached, as the panels' share
+                    // above stands. The dim fades by the level over the field and hides the switch, as it
+                    // hides the panels'. The category folder's share keeps the levelled radius it climbs
+                    // and falls by, read through the drive as it always was.
                     renderEffect = if (backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null &&
                         (!panelSession || panelSnapshotFailed))
-                        (if (p > .02f) backdropBlur else folderFieldBlur.effect(FolderBlur.level(this@MainActivity), backdropBlurPx, folderBackdropBlur))
+                        (if (p > .02f) backdropBlur
+                        else if (FolderBlur.isHome(this@MainActivity)) { if (FolderBlur.level(this@MainActivity) > 0f) folderBackdropBlur else null }
+                        else folderFieldBlur.effect(FolderBlur.level(this@MainActivity), backdropBlurPx, folderBackdropBlur))
                     else null
                 }
                     // Home is recorded into a layer of its own so a panel can take its picture; the effect above sits outside it.
