@@ -23,6 +23,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,6 +77,20 @@ internal fun FolderPanel(
     // Zoom in from the folder's tile on Home and back into it on close, like iPhone folders.
     val appear = remember(folder.id) { androidx.compose.animation.core.Animatable(0f) }
     val scope = rememberCoroutineScope()
+    // How many of the panel's own springs are rolling the appear value right now — its opening,
+    // its closing, its spring back from a cancelled swipe. The glass gate at the plate reads it:
+    // while a spring rolls, the panel's lens is re-struck only every other frame. A finger's own
+    // word never raises it — the predictive swipe drives the value by snaps, not by this road —
+    // so the swipe's frames all stand live (27.b.8.10.4).
+    val springRuns = remember(folder.id) { mutableIntStateOf(0) }
+    suspend fun runAppear(target: Float, spec: androidx.compose.animation.core.AnimationSpec<Float>) {
+        springRuns.intValue++
+        try { appear.animateTo(target, spec) } finally { springRuns.intValue-- }
+    }
+    // The plate the gate replays (27.b.8.10.4): the last struck frame of the panel's glass,
+    // recorded whole, and the book its parity is read from.
+    val plateLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val plateBook = remember(folder.id) { PlateBook() }
     var closing by remember(folder.id) { mutableStateOf(false) }
     // True from the moment an app is carried past the card's edge: the panel is drawn at zero opacity but stays, because
     // it is the window that has the finger and has to keep receiving it until the app is let go.
@@ -90,7 +106,7 @@ internal fun FolderPanel(
     val still = pass && LocalReduceMotion.current
     val close: () -> Unit = {
         if (!closing) { closing = true; scope.launch {
-            appear.animateTo(0f, FolioMotion.spring(FolioMotion.Firm)); onDismiss()
+            runAppear(0f, FolioMotion.spring(FolioMotion.Firm)); onDismiss()
         } }
     }
     val tile = remember(folder.id) { IconBounds.of(folder.id) }
@@ -103,7 +119,7 @@ internal fun FolderPanel(
     // The folder's own opening runs at full damping (27.b.8.8.3, the owner's word): the shared
     // Appear token's .78 overshot the panel's standing size by a percent or two at the end of
     // the grow, so the panel swelled once more before it settled. Appear's stiffness, no bounce.
-    LaunchedEffect(folder.id) { appear.animateTo(1f, FolioMotion.spring(1f to 400f)) }
+    LaunchedEffect(folder.id) { runAppear(1f, FolioMotion.spring(1f to 400f)) }
     // Home reads how far this folder has opened: its tile hands over to the panel (FolderOpening).
     DisposableEffect(folder.id) {
         FolderOpening.id = folder.id
@@ -152,7 +168,7 @@ internal fun FolderPanel(
     // The spring back runs at full damping too (27.b.8.8.3): Quick's .8 bounced the panel past
     // its size on the way back.
     PredictiveBack(enabled = !closing, onProgress = { p -> scope.launch { appear.snapTo(1f - .35f * p) } },
-        onCancel = { scope.launch { appear.animateTo(1f, FolioMotion.spring(1f to 700f)) } },
+        onCancel = { scope.launch { runAppear(1f, FolioMotion.spring(1f to 700f)) } },
         onBack = { close() })
     val view = LocalView.current
     // No dim is drawn here any more (27.b.8.7.73): the dim stands in Home's window, which reaches the strips this
@@ -262,12 +278,20 @@ internal fun FolderPanel(
                     // the search's way): the scale is the shallow one the no-tile road below
                     // always took, and the centre's ride from the tile's centre to the panel's
                     // own, which the grow's frames already carried, stands whole on its own.
-                    val s = .86f + .14f * p; scaleX = s; scaleY = s
-                    translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - p)
-                    translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - p)
+                    // Only the travel's last fifth is shown (27.b.8.10.4, the owner's device
+                    // read: the whole ride from the screen's edge ran too far): the panel
+                    // stands at the road's four-fifths point when it appears — the scale the
+                    // old curve had reached there, .972 of the whole — and rides the remaining
+                    // fifth to its seat, the offsets read at a fifth of their struck length.
+                    // The springs, their timing and the fades are untouched: the same p reads
+                    // a shorter road, both ways — closing and the predictive swipe run the
+                    // one interpolation backwards, so they take the same fifth home.
+                    val s = .972f + .028f * p; scaleX = s; scaleY = s
+                    translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - p) * .2f
+                    translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - p) * .2f
                     // With the pass the tile cross-fades into the panel over the first fifth, then only the contents fade.
                     alpha = if (pass) (p / FolderOpening.HANDOVER).coerceIn(0f, 1f) else (p * 1.8f).coerceIn(0f, 1f)
-                } else { val s = .86f + .14f * p; scaleX = s; scaleY = s }
+                } else { val s = .972f + .028f * p; scaleX = s; scaleY = s }
             }) {
         // Just the title now (27.b.8.7.78): the options button that kept the row's right end — and
         // the popup under it, with the folder's colour swatches, Sort A to Z and Add Apps — is gone
@@ -422,7 +446,32 @@ internal fun FolderPanel(
                     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
                     val glassTint = Glass
                     val glassBlurDp = FOLDER_PANEL_BLUR_DP
+                    // The glass gate (27.b.8.10.4): the movement is never gated — this column's
+                    // layer reads the live progress every frame and the panel glides at the
+                    // screen's full rate — but the lens pass under it is struck only every
+                    // other frame while one of the panel's own springs rolls the travel. The
+                    // struck frame is recorded whole into the plate's layer; the frame between
+                    // replays that recording, laid at the panel's new place by the same live
+                    // transform, so only the glass's sample stands one frame stale — and at a
+                    // frost 20 deep a frame's worth of travel does not read in it. A finger's
+                    // frames never raise the gate (the predictive swipe drives the value by
+                    // snaps, no spring running), and the spring's end lowers it, so the plate
+                    // is struck once more live at the very seat it came to rest in.
+                    val glassGate = springRuns.intValue > 0
                     Box(Modifier.fillMaxSize()
+                        .drawWithContent {
+                            if (!glassGate) { plateBook.recorded = false; drawContent() }
+                            else {
+                                val strike = !plateBook.recorded || size != plateBook.size ||
+                                    plateBook.frames % 2 == 0
+                                plateBook.frames++
+                                if (strike) {
+                                    plateLayer.record { this@drawWithContent.drawContent() }
+                                    plateBook.recorded = true; plateBook.size = size
+                                }
+                                drawLayer(plateLayer)
+                            }
+                        }
                         .drawBackdrop(groundBackdrop, shape = { glassShape },
                             effects = { folioGlassEffects(glassBlurDp, panelRecipe.bandDp,
                                 panelRecipe.strengthDp * PANEL_GLASS_REFRACTION_BOOST,
@@ -691,6 +740,15 @@ internal object FolderBadge {
 
     /** The badge's placement for a cell [cellWidth] dp wide, its icon [icon] dp wide. */
     fun placement(cellWidth: Float, icon: Float, corner: BadgeCorner = CORNER) = BadgePlacement(corner, endLimit(cellWidth, icon), startLimit(cellWidth, icon))
+}
+
+/** The folder plate's replay book (27.b.8.10.4): whether the plate's layer holds a struck frame,
+ *  the size it was struck at, and the gate's frame count, whose parity strikes and replays in
+ *  turn. Plain fields — the draw pass alone reads and writes them. */
+private class PlateBook {
+    var recorded = false
+    var size = androidx.compose.ui.unit.IntSize.Zero
+    var frames = 0
 }
 
 /**
