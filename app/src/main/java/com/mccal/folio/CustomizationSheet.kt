@@ -700,6 +700,10 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             CustomizationSlider(stringResource(R.string.glass_band), "%.1f dp".format(GlassLab.bandDp), GlassLab.bandDp, 2f..32f, GlassLab.BAKED_BAND_DP, peek = true) { GlassLab.setBand(it) }
                             CustomizationSlider(stringResource(R.string.glass_strength), stringResource(R.string.dp_value, GlassLab.strengthDp.roundToInt()), GlassLab.strengthDp, 0f..120f, GlassLab.BAKED_STRENGTH_DP, peek = true) { GlassLab.setStrength(it) }
                             CustomizationSlider(stringResource(R.string.glass_tint), "${(GlassLab.tintAlpha * 100).toInt()}%", GlassLab.tintAlpha, 0f..0.6f, GlassLab.BAKED_TINT_ALPHA, peek = true) { GlassLab.setTint(it) }
+                            // The folder grow's starting scale (27.b.8.10.7): the real panel reads
+                            // the knob as it stands, so the grow is settled by opening folders on
+                            // Home, not on a bench stand-in.
+                            CustomizationSlider(stringResource(R.string.glass_folder_grow), "${(GlassLab.folderGrowStart * 100).toInt()}%", GlassLab.folderGrowStart, 0.1f..1f, GlassLab.BAKED_FOLDER_GROW_START, peek = true) { GlassLab.applyFolderGrowStart(it) }
                             // The per-target knobs live on the comparison bench (GlassLabPreview.kt): a
                             // full-screen room of its own, the Duo's frame beside Folio's live glass.
                             var comparing by remember { mutableStateOf(false) }
@@ -1492,6 +1496,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.glass_band to CustomizationPage.STATUS,
     R.string.glass_strength to CustomizationPage.STATUS,
     R.string.glass_tint to CustomizationPage.STATUS,
+    R.string.glass_folder_grow to CustomizationPage.STATUS,
     R.string.glass_fan to CustomizationPage.STATUS,
     R.string.glass_glow_strength to CustomizationPage.STATUS,
     R.string.glass_glow_size to CustomizationPage.STATUS,

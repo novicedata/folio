@@ -104,6 +104,10 @@ internal fun FolderPanel(
     // panel and leave with it — the one-after-another settle the pass first struck is gone (27.b.8.7.71).
     val pass = FolioMotion.v2
     val still = pass && LocalReduceMotion.current
+    // The scale the grow starts from (27.b.8.10.7): the lab's folder knob while the lab is
+    // on — read here, in composition, so the panel takes a slider's new word the next time
+    // it stands — and its baked measure otherwise, the tile's own share of the panel.
+    val growStart = rememberGlassRecipe().folderGrowStart
     val close: () -> Unit = {
         if (!closing) { closing = true; scope.launch {
             runAppear(0f, FolioMotion.spring(FolioMotion.Firm)); onDismiss()
@@ -274,24 +278,26 @@ internal fun FolderPanel(
                     // Reduce Motion with the pass: the folder fades in where it opens; nothing scales or moves.
                     alpha = p.coerceIn(0f, 1f)
                 } else if (tile != null && panelBounds.width > 0f) {
-                    // The panel travels now, it no longer grows (27.b.8.10.3, the owner's word —
-                    // the search's way): the scale is the shallow one the no-tile road below
-                    // always took, and the centre's ride from the tile's centre to the panel's
-                    // own, which the grow's frames already carried, stands whole on its own.
-                    // Only the travel's last fifth is shown (27.b.8.10.4, the owner's device
-                    // read: the whole ride from the screen's edge ran too far): the panel
-                    // stands at the road's four-fifths point when it appears — the scale the
-                    // old curve had reached there, .972 of the whole — and rides the remaining
-                    // fifth to its seat, the offsets read at a fifth of their struck length.
-                    // The springs, their timing and the fades are untouched: the same p reads
-                    // a shorter road, both ways — closing and the predictive swipe run the
-                    // one interpolation backwards, so they take the same fifth home.
-                    val s = .972f + .028f * p; scaleX = s; scaleY = s
-                    translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - p) * .2f
-                    translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - p) * .2f
+                    // The grow stands again (27.b.8.10.7, the owner's word): the panel grows
+                    // out of its tile as it did before the travel of 27.b.8.10.3 — the scale
+                    // runs the whole road from its starting measure to the whole, and the
+                    // centre rides the whole road from the tile's centre to the panel's seat
+                    // on the same progress, the coupling the grow's frames always carried.
+                    // The travel's last fifth of 27.b.8.10.4 goes with the travel: the same
+                    // p reads the whole road again, both ways — closing and the predictive
+                    // swipe run the one interpolation backwards whole. The starting measure
+                    // is the lab's folder knob, struck at the tile's own share of the panel
+                    // until the owner settles it on the slider, so the grow's depth is
+                    // settled on the device instead of build by build. The glass gate of
+                    // 27.b.8.10.4 stands untouched: the grow is a transform of the column
+                    // over the plate's recorded layer, which the gate already replays
+                    // under a live transform.
+                    val s = growStart + (1f - growStart) * p; scaleX = s; scaleY = s
+                    translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - p)
+                    translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - p)
                     // With the pass the tile cross-fades into the panel over the first fifth, then only the contents fade.
                     alpha = if (pass) (p / FolderOpening.HANDOVER).coerceIn(0f, 1f) else (p * 1.8f).coerceIn(0f, 1f)
-                } else { val s = .972f + .028f * p; scaleX = s; scaleY = s }
+                } else { val s = growStart + (1f - growStart) * p; scaleX = s; scaleY = s }
             }) {
         // Just the title now (27.b.8.7.78): the options button that kept the row's right end — and
         // the popup under it, with the folder's colour swatches, Sort A to Z and Add Apps — is gone
@@ -453,7 +459,7 @@ internal fun FolderPanel(
                     // struck frame is recorded whole into the plate's layer; the frame between
                     // replays that recording, laid at the panel's new place by the same live
                     // transform, so only the glass's sample stands one frame stale — and at a
-                    // frost 20 deep a frame's worth of travel does not read in it. A finger's
+                    // frost 17 deep a frame's worth of travel does not read in it. A finger's
                     // frames never raise the gate (the predictive swipe drives the value by
                     // snaps, no spring running), and the spring's end lowers it, so the plate
                     // is struck once more live at the very seat it came to rest in.

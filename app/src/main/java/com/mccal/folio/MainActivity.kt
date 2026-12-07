@@ -279,11 +279,23 @@ class MainActivity : ComponentActivity() {
                 val px = FolderBackdrop.fieldBlurPx(backdropBlurPx)
                 androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
             }
+            // Home's own folder's field stands a touch shallower (27.b.8.10.7): its struck
+            // radius at the share the panel's own blur took, 17 of the field's 20, laid as a
+            // blurred copy over the sharp Home in its own layer under the dim (see the layer
+            // below), so the copy can fade as the folder leaves. The category folder's drive
+            // keeps the whole share above, at every level and at its whole.
+            val homeFolderBackdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
+                val px = FolderBackdrop.homeFieldBlurPx(backdropBlurPx)
+                androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
+            }
             // Which of the folder field's blurs stands while its share is the only one over Home: the level's own
             // share of the radius as it rises (27.b.8.7.97) and as it leaves (27.b.8.7.96), the struck fixed
             // effect itself once the share stands whole. Home's own folder reads the fixed effect itself since
             // 27.b.8.10.6 (see the layer below); this drive is the category folder's share now.
             val folderFieldBlur = androidx.compose.runtime.remember { FolderFieldBlur() }
+            // The home folder's field fade (27.b.8.10.7): how far its blurred copy stands over
+            // the sharp Home, read where the copy's layer is drawn below.
+            val homeFolderFieldFade = androidx.compose.runtime.remember { HomeFolderFieldFade() }
             // Behind Notification Center and Control Center the blur is one picture: Home is captured once when the panel opens, blurred once off
             // the main thread and faded in, instead of blurring Home's live layer on every frame of the open and the close (PNL-8). Spotlight and
             // the sheets keep the live blur. If the picture cannot be made, the live blur is used for that panel.
@@ -473,10 +485,17 @@ class MainActivity : ComponentActivity() {
                     // above stands. The dim fades by the level over the field and hides the switch, as it
                     // hides the panels'. The category folder's share keeps the levelled radius it climbs
                     // and falls by, read through the drive as it always was.
+                    // Since 27.b.8.10.7 the home folder's field does not stand on this layer at all: it
+                    // is laid as a blurred copy of the recorded layer in its own layer under the dim
+                    // (see below the box), at its thinned depth, so the copy can fade by alpha over the
+                    // close's last span — on this layer the fixed effect stood whole until the level
+                    // reached nothing and then went at once, and the field's sharpness cleared in a
+                    // single frame behind the dim that had already faded. This layer's own effect
+                    // serves the panels' share and the category folder's alone now.
                     renderEffect = if (backdropBlurPx >= 2f && !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null &&
                         (!panelSession || panelSnapshotFailed))
                         (if (p > .02f) backdropBlur
-                        else if (FolderBlur.isHome(this@MainActivity)) { if (FolderBlur.level(this@MainActivity) > 0f) folderBackdropBlur else null }
+                        else if (FolderBlur.isHome(this@MainActivity)) null
                         else folderFieldBlur.effect(FolderBlur.level(this@MainActivity), backdropBlurPx, folderBackdropBlur))
                     else null
                 }
@@ -512,6 +531,24 @@ class MainActivity : ComponentActivity() {
                 // in this stack since 27.b.8.10.0, in its own window over it before — and it takes no touches: the
                 // panel keeps the finger, above all while an app is carried out onto Home, whose drag runs on the
                 // shared state the folder feeds it.
+                // Home's own folder's field (27.b.8.10.7): a blurred copy of Home's recorded
+                // layer over the sharp Home, under the dim — the copy the fade drive above
+                // reads. It stands under the same guards the base layer's own effect stood
+                // under while it carried this field, and it stands down while a panel's share
+                // stands on the base layer (the spring's progress past its step), where the
+                // whole radius over Home itself is the field. The copy's radius never moves
+                // — the fixed effect at the thinned depth — so the RenderThread caches it as
+                // it caches the panels'; only its alpha moves, over the close's last span,
+                // so no frame of the leave takes the field's sharpness in one step.
+                if (FolderBlur.isOpen(this@MainActivity) && FolderBlur.isHome(this@MainActivity) && backdropBlurPx >= 2f &&
+                    !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null && (!panelSession || panelSnapshotFailed))
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
+                        .graphicsLayer {
+                            renderEffect = homeFolderBackdropBlur
+                            alpha = if (overlayProgress > .02f) 0f
+                                else homeFolderFieldFade.alpha(FolderBlur.level(this@MainActivity))
+                        }
+                        .drawWithContent { drawLayer(homeLayer) })
                 if (FolderBlur.isOpen(this@MainActivity)) androidx.compose.foundation.layout.Box(
                     androidx.compose.ui.Modifier.fillMaxSize()
                         .graphicsLayer { alpha = FolderBlur.level(this@MainActivity) }

@@ -175,6 +175,15 @@ internal object FolderBackdrop {
      */
     fun fieldBlurPxAt(level: Float, sharedPx: Float): Float = fieldBlurPx(sharedPx) * level.coerceIn(0f, 1f)
     /**
+     * The share of the struck field radius Home's own folder's field stands at (27.b.8.10.7):
+     * the field thins with the panel's own blur, 17 of its 20, so where the shared radius
+     * stands whole the home folder's field stands at 17 dp in place of 20. The category
+     * folder's field keeps the whole share at every level, as it always has.
+     */
+    const val HOME_FIELD_SHARE = .85f
+    /** The radius Home's own folder's field blurs at, in pixels: its struck field radius at [HOME_FIELD_SHARE]. */
+    fun homeFieldBlurPx(sharedPx: Float): Float = fieldBlurPx(sharedPx) * HOME_FIELD_SHARE
+    /**
      * The struck curve from a folder's openness to the level its field used to be read at: fully in by [BLUR_FULL_AT],
      * none without blur. Until 27.b.8.7.73 the folders registered this as their level and Home's window crossfaded a
      * blurred copy of itself by it; the field's halves are split now — the shared blur is switched by the standing and
@@ -318,6 +327,40 @@ internal class FolderFieldBlur {
 }
 
 /**
+ * How far the blurred copy of Home stands over the sharp one while Home's own folder is up
+ * (27.b.8.10.7). The home folder's field is laid as a copy of Home's recorded layer, blurred
+ * at its struck fixed radius, over the sharp Home itself — so as the folder leaves, the copy
+ * can fade by alpha over the level's last span and the field's sharpness leaves with the dim
+ * instead of standing whole until the level reaches nothing and clearing in a single frame,
+ * the step the owner read on the device. The rise keeps 27.b.8.10.6's struck entrance whole:
+ * a folder that has not yet stood open in this standing reads the copy at its whole alpha
+ * from the first frame its level stands, the dim hiding the switch as it always has. Once
+ * the folder has stood at the span's head the copy follows the span both ways — a back swipe
+ * that drags the level into the span and lets go fades and returns on the one curve, with no
+ * step at the turn — and a level that reaches nothing resets the standing, so the next
+ * opening enters whole again. One drive per activity window, held by MainActivity and read
+ * where its layer is drawn, off the level itself rather than a state of it, as
+ * [FolderFieldBlur] is.
+ */
+internal class HomeFolderFieldFade {
+    private var armed = false
+
+    /** The blurred copy's alpha at [level]: whole above the span, the level's own share of the span inside it, nothing at no level. */
+    fun alpha(level: Float): Float {
+        val now = level.coerceIn(0f, 1f)
+        if (now <= 0f) { armed = false; return 0f }
+        if (now >= FADE_SPAN) armed = true
+        if (!armed) return 1f
+        return (now / FADE_SPAN).coerceIn(0f, 1f)
+    }
+
+    companion object {
+        /** The span of the folder's level, at its foot, over which the field's blur fades as the folder leaves. */
+        const val FADE_SPAN = .3f
+    }
+}
+
+/**
  * How much harder the folder panel's glass bends the scene at its edge than the shared recipe
  * strikes it (27.b.8.8.10, the owner's word: with the box's face restored, the rim still bent the
  * icons around it less than the Duo's panel does). In the chain the recipe's strength is the
@@ -337,8 +380,11 @@ internal const val PANEL_GLASS_REFRACTION_BOOST = 1.5f
  * struck at the search panel's own depth — the measure Spotlight's panel took as its own
  * constant in 27.b.8.9.5 — and read at the panel's calls alone: the panel itself and the
  * lab's panel bench. The recipe, the band, the strength and every other surface keep theirs.
+ * The depth eases a touch in 27.b.8.10.7, at the owner's device read of the standing folder:
+ * 17 in place of the search's 20, the field behind the panel thinning by the same share
+ * (see [FolderBackdrop.HOME_FIELD_SHARE]).
  */
-internal const val FOLDER_PANEL_BLUR_DP = 20f
+internal const val FOLDER_PANEL_BLUR_DP = 17f
 
 /**
  * The ground a panel reads for its true glass, posted by the screen that records it
