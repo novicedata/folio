@@ -250,7 +250,7 @@ internal fun FolderOverlays(
  * folder's dim, where the split glass layer stood until this build. The panel stood inside the
  * Home screen's composition before, in its own Dialog window over it; in the activity's stack it
  * samples the ground Home posts itself, the way Spotlight does, and its glass stands from the
- * first frame of the grow. What it read from the screen that held it is published instead: the
+ * first frame of the travel. What it read from the screen that held it is published instead: the
  * pager's page, the workspace's standing and the screen's shown rows come through
  * [FolderOpening], struck by the screen that owns the pager, and a carry's drop finishes
  * through the same bridge. [sharedBlurPx] is

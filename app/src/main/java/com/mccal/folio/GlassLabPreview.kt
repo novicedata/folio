@@ -387,7 +387,8 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
  *
  *  Since 27.b.8.8.5 the panel stands here the way a settled home folder's panel stands on the
  *  device: as the true glass — the chain over the stage's recorded wallpaper, struck at the
- *  folder field's own radius with the recipe's blur over it, the very stack the split layer
+ *  panel's own blur (the field's share of the shared radius with the recipe's blur over it
+ *  until 27.b.8.10.3, the panel's own struck depth since), the very stack the split layer
  *  laid in Home's window while the panel stood in its own. Since 27.b.8.8.8 that stack is the
  *  library box's face — the shared chain and the palette tint at the recipe's alpha, with no
  *  veil, sheen or stack measures of the panels' over it — so the bench settles the face the
@@ -413,7 +414,7 @@ private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifi
                 Box(Modifier.fillMaxSize()
                     .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(sceneBackdrop, shape = { panelGlassShape },
                         effects = { folioGlassEffects(
-                            state.panelBlur * 32f * FolderBackdrop.FIELD_BLUR_FRACTION + recipe.blurDp,
+                            FOLDER_PANEL_BLUR_DP,
                             recipe.bandDp, recipe.strengthDp * PANEL_GLASS_REFRACTION_BOOST,
                             exponent = TILE_ICON_EXPONENT) },
                         highlight = null, shadow = null,

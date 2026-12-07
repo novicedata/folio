@@ -119,12 +119,14 @@ class FolderBackdropTest {
     }
 
     @Test fun folderFieldBlurIsASofterShareOfTheSharedRadius() {
-        // A folder standing alone takes six tenths of the shared overlay radius for its field
-        // (27.b.8.7.76); Spotlight and the panels keep the whole of it where they read it.
-        assertEquals(.6f, FolderBackdrop.FIELD_BLUR_FRACTION, 0f)
-        // .6f is not exact in binary, so the product lands a hair off 60f on read-back — the
-        // same float read-back step the packed-colour alpha allows above (1f / 255f).
-        assertEquals(60f, FolderBackdrop.fieldBlurPx(100f), 1f / 255f)
+        // A folder standing alone takes five eighths of the shared overlay radius for its field
+        // (27.b.8.7.76, the share restruck in 27.b.8.10.3 so the field's whole radius stands at
+        // the search panel's own depth when the shared radius stands whole); Spotlight and the
+        // panels keep the whole of it where they read it.
+        assertEquals(.625f, FolderBackdrop.FIELD_BLUR_FRACTION, 0f)
+        // The product is read back through the same float step the packed-colour alpha allows
+        // above (1f / 255f).
+        assertEquals(62.5f, FolderBackdrop.fieldBlurPx(100f), 1f / 255f)
         assertTrue(FolderBackdrop.fieldBlurPx(100f) < 100f)
     }
 

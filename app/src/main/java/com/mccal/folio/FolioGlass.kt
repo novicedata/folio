@@ -153,8 +153,12 @@ internal object FolderBackdrop {
      */
     /** The bright inside smear's reach: two dp of falloff inside the boundary (27.b.8.7.83), widened to three in 27.b.8.7.84 and back to two in 27.b.8.7.85 — at three the pooled light stood on the panel as a cap. */
     const val PANEL_TRIM_CORE_LENGTH_DP = 2f
-    /** How much of the shared overlay blur's radius an open folder's field takes when the folder stands alone. */
-    const val FIELD_BLUR_FRACTION = .6f
+    /** How much of the shared overlay blur's radius an open folder's field takes when the folder stands alone.
+     *  Struck at .6 until 27.b.8.10.3, where the share rose to five eighths at the owner's word — the folder's
+     *  backgrounds at the search's own low resolution — so the field's whole radius stands at 20 dp, the search
+     *  panel's own depth, when the shared radius stands whole (32 dp at the struck panel blur of 1). The rise
+     *  and fall by the folder's level are untouched: only the whole level's measure moved. */
+    const val FIELD_BLUR_FRACTION = .625f
 
     /** The folder's field is fully in once the folder has opened this far, so it leads the card instead of arriving after it. */
     const val BLUR_FULL_AT = .6f
@@ -315,6 +319,17 @@ internal class FolderFieldBlur {
  * made it, at the settled panel's posted place.
  */
 internal const val PANEL_GLASS_REFRACTION_BOOST = 1.5f
+
+/**
+ * The folder panel's own glass blur, in dp (27.b.8.10.3, the owner's word: the folder's
+ * backgrounds at the search's own low resolution). Until this build the panel's chain took
+ * the field's share of the shared radius with the recipe's blur over it, so its frost stood
+ * or fell with the panel blur setting and the recipe both. The panel's blur is its own now,
+ * struck at the search panel's own depth — the measure Spotlight's panel took as its own
+ * constant in 27.b.8.9.5 — and read at the panel's calls alone: the panel itself and the
+ * lab's panel bench. The recipe, the band, the strength and every other surface keep theirs.
+ */
+internal const val FOLDER_PANEL_BLUR_DP = 20f
 
 /**
  * The ground a panel reads for its true glass, posted by the screen that records it

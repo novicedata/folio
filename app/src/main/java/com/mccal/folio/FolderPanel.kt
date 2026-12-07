@@ -62,7 +62,8 @@ internal fun FolderPanel(
     onCarryStart: ((AppEntry) -> Unit)? = null, onCarryFinish: (cancelled: Boolean) -> Unit = {},
     homeRootOnScreen: () -> androidx.compose.ui.geometry.Offset = { androidx.compose.ui.geometry.Offset.Zero },
     /** The shared overlay blur radius in pixels, the one the folder's field is struck from: the panel's own glass
-     *  reads the field's share of it, as the split layer in Home's window read it until 27.b.8.10.0. */
+     *  read the field's share of it, as the split layer in Home's window read it until 27.b.8.10.0, and takes its
+     *  own struck blur since 27.b.8.10.3 — the radius stands here as the host's offer, unread by the panel now. */
     sharedBlurPx: Float = 0f,
 ) {
     // The Performance log counts the frames while the folder opens (its entrance runs well inside this).
@@ -143,7 +144,7 @@ internal fun FolderPanel(
     // with zero effect — and no backdrop can be sampled across windows besides, so the panel's
     // glass had to be laid in Home's window under it by a split layer, at its settled seat alone
     // (27.b.8.8.5). In this window the panel samples the posted ground itself, the way Spotlight
-    // does, and the glass stands from the first frame of the grow: the gate, the painted fill's
+    // does, and the glass stands from the first frame of the travel: the gate, the painted fill's
     // lift and the split layer are gone with the window. AppContextMenu.kt and
     // WidgetContextMenu.kt keep their own windows still, for their own measures.
     // Predictive back: the folder shrinks toward its icon as you swipe, and closes (or springs
@@ -257,8 +258,11 @@ internal fun FolderPanel(
                     // Reduce Motion with the pass: the folder fades in where it opens; nothing scales or moves.
                     alpha = p.coerceIn(0f, 1f)
                 } else if (tile != null && panelBounds.width > 0f) {
-                    val start = (tile.width() / panelBounds.width).coerceIn(.08f, 1f)
-                    val s = start + (1f - start) * p; scaleX = s; scaleY = s
+                    // The panel travels now, it no longer grows (27.b.8.10.3, the owner's word —
+                    // the search's way): the scale is the shallow one the no-tile road below
+                    // always took, and the centre's ride from the tile's centre to the panel's
+                    // own, which the grow's frames already carried, stands whole on its own.
+                    val s = .86f + .14f * p; scaleX = s; scaleY = s
                     translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - p)
                     translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - p)
                     // With the pass the tile cross-fades into the panel over the first fifth, then only the contents fade.
@@ -401,9 +405,11 @@ internal fun FolderPanel(
             // Since 27.b.8.10.0 that stack is the fallback only: the panel stands in Home's
             // window now, so a glass card takes the true glass itself — the chain over the ground
             // Home posts, at the very stack the split layer laid under the settled panel until
-            // this build (the field's share of the shared radius with the recipe's blur over it,
-            // the recipe's strength struck half again harder at the panel's own call, the palette
-            // tint in Luminosity at the recipe's alpha) — from the first frame of the grow, with
+            // this build (the panel's own struck blur — the field's share of the shared radius
+            // with the recipe's blur over it until 27.b.8.10.3, the panel's own depth at the
+            // search panel's measure since — the recipe's strength struck half again harder at
+            // the panel's own call, the palette tint in Luminosity at the recipe's alpha) — from
+            // the first frame of the travel, with
             // no gate and no lift. The lens takes the panel's corner-based twin (27.b.8.8.7), as
             // the split layer's did: the plain panel shape is a type the lens refuses. Where the
             // ground is not in hand, or the chain cannot stand, the painted fill below stands
@@ -415,7 +421,7 @@ internal fun FolderPanel(
                     val glassShape = remember { SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp) }
                     // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
                     val glassTint = Glass
-                    val glassBlurDp = FolderBackdrop.fieldBlurPx(sharedBlurPx) / density + panelRecipe.blurDp
+                    val glassBlurDp = FOLDER_PANEL_BLUR_DP
                     Box(Modifier.fillMaxSize()
                         .drawBackdrop(groundBackdrop, shape = { glassShape },
                             effects = { folioGlassEffects(glassBlurDp, panelRecipe.bandDp,
