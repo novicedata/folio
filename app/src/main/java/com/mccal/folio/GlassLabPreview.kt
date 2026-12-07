@@ -379,22 +379,24 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
 /** The folder panels' half of the bench, live (27.b.8.7.86): a stand-in, as the rail's scene is —
  *  a real folder is a dialog of its own, with its pager and its drag machinery, and none of that
  *  moves the panel's fill or its light. What stands here is the panel itself, struck through the
- *  very code the panels run: FolderBackdrop's fill stack (the gradient frost and the sheen, in
- *  the one layer the panels wrap them in, so the stack's alpha and brightness knobs read it
- *  whole) and the trim with the panel branch, at the cover folder's own struck size and corner,
- *  centred on the stage over the recorded wallpaper. The field a real folder stands on is the
- *  library's blurred ground, which the bench does not rebuild; the panel's own fill and light
- *  are what the six knobs settle, and those stand here exactly as they stand in a folder.
+ *  very code the panels run: the split glass below and the trim with the panel branch, at the
+ *  cover folder's own struck size and corner, centred on the stage over the recorded wallpaper.
+ *  The field a real folder stands on is the library's blurred ground, which the bench does not
+ *  rebuild; the panel's own light is what the panel knobs settle here, and it stands exactly as
+ *  it stands in a folder.
  *
  *  Since 27.b.8.8.5 the panel stands here the way a settled home folder's panel stands on the
  *  device: as the split glass — the true chain over the stage's recorded wallpaper, struck at the
- *  folder field's own radius with the recipe's blur over it, the veil and the sheen over the
- *  glass, and the stack's alpha and brightness over the whole, the very stack PanelGlassLayer
- *  lays in Home's window — so the six knobs settle the face the device shows. The bench has no
- *  gate: the panel stands settled here by construction, as it stands nowhere else. */
+ *  folder field's own radius with the recipe's blur over it, the very stack PanelGlassLayer lays
+ *  in Home's window. Since 27.b.8.8.8 that stack is the library box's face — the shared chain and
+ *  the palette tint at the recipe's alpha, with no veil, sheen or stack measures of the panels'
+ *  over it — so the bench settles the face the device shows. The bench has no gate: the panel
+ *  stands settled here by construction, as it stands nowhere else. */
 @Composable
 private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifier) {
     val recipe = rememberGlassRecipe()
+    // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
+    val glassTint = Glass
     val panelShape = SuperellipsePanelShape(TILE_ICON_EXPONENT, 38.dp)
     // The lens over the stage takes the panel's corner-based twin (27.b.8.8.7), as
     // PanelGlassLayer's lens does; the clips and the trim keep the plain shape, whose
@@ -405,23 +407,16 @@ private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifi
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.matchParentSize().layerBackdrop(sceneBackdrop)) { DuneWallpaper(Modifier.fillMaxSize()) }
             Box(Modifier.align(Alignment.Center).size(296.9.dp, 353.5.dp)) {
-                Box(Modifier.fillMaxSize().graphicsLayer {
-                    alpha = recipe.panelOpacity
-                    renderEffect = panelBrightnessEffect(recipe.panelBrightness)
-                }) {
-                    Box(Modifier.fillMaxSize()
-                        .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(sceneBackdrop, shape = { panelGlassShape },
-                            effects = { folioGlassEffects(
-                                state.panelBlur * 32f * FolderBackdrop.FIELD_BLUR_FRACTION + recipe.blurDp,
-                                recipe.bandDp, recipe.strengthDp, exponent = TILE_ICON_EXPONENT) },
-                            highlight = null, shadow = null)
-                        else Modifier)
-                        .clip(panelShape)) {
-                        Box(Modifier.fillMaxSize().clip(panelShape)
-                            .background(FolderBackdrop.cardBrush(solid = false, tintK = recipe.panelTint)))
-                        Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
-                    }
-                }
+                Box(Modifier.fillMaxSize()
+                    .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(sceneBackdrop, shape = { panelGlassShape },
+                        effects = { folioGlassEffects(
+                            state.panelBlur * 32f * FolderBackdrop.FIELD_BLUR_FRACTION + recipe.blurDp,
+                            recipe.bandDp, recipe.strengthDp, exponent = TILE_ICON_EXPONENT) },
+                        highlight = null, shadow = null,
+                        onDrawSurface = { drawRect(glassTint.copy(alpha = recipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA),
+                            blendMode = BlendMode.Luminosity) })
+                    else Modifier)
+                    .clip(panelShape))
                 Box(Modifier.fillMaxSize().folioGlassTrim(panelShape, panel = true))
             }
         }

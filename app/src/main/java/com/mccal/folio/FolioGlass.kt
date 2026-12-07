@@ -348,10 +348,12 @@ internal object PanelGlass {
 
 /**
  * The home folder's true glass, drawn in Home's window at the settled panel's own place (27.b.8.8.5): the
- * glass chain over the recorded ground, the panels' veil and sheen over the glass, and the panels' own
- * stack measures over the whole — the lab's panel opacity and brightness read at the same places the
- * panel's own fill read them, so the standing glass is the panel's face as the owner struck it, with the
- * scene living behind it the way it lives behind a box. The ground the chain reads is the sharp scene
+ * glass chain over the recorded ground. Since 27.b.8.8.8 the standing glass wears the library box's own
+ * face, not the panels': no veil, no sheen and none of the panels' stack measures stand here — the chain
+ * reads the shared recipe as a box reads it and the palette tint is laid over the surface in Luminosity
+ * at the recipe's tint alpha, the box's own two moves, so the settled panel's inside is struck exactly
+ * as a box's inside is struck. The panels' own values keep only the face they still own — the Dialog
+ * fill the panel grows with. The ground the chain reads is the sharp scene
  * Home's layers record — the folder's field blur stands on this window's layer outside that recording —
  * so the chain strikes the field's own radius itself, with the recipe's blur over it, the way the design
  * struck it (the field's share at the shared radius, plus the recipe's 1.2 at the struck defaults). The
@@ -383,23 +385,20 @@ internal fun PanelGlassLayer(owner: Any?, sharedBlurPx: Float) {
         SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, entry.cornerDp.dp)
     }
     val blurDp = FolderBackdrop.fieldBlurPx(sharedBlurPx) / density.density + recipe.blurDp
+    // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
+    val glassTint = Glass
     Box(Modifier.offset(x = with(density) { rect.left.toDp() }, y = with(density) { rect.top.toDp() })
-        .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
-        .graphicsLayer {
-            alpha = recipe.panelOpacity
-            renderEffect = panelBrightnessEffect(recipe.panelBrightness)
-        }) {
+        .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })) {
         Box(Modifier.fillMaxSize()
             .drawBackdrop(backdrop, shape = { shape },
                 effects = { folioGlassEffects(blurDp, recipe.bandDp, recipe.strengthDp,
                     exponent = TILE_ICON_EXPONENT) },
-                highlight = null, shadow = null)
-            .clip(shape)) {
-            // The veil and the sheen over the glass, the panel fill's own two coats (27.b.8.7.83/.79):
-            // the Duo's panel stands brighter than its field on them, glass or no glass.
-            Box(Modifier.fillMaxSize().background(FolderBackdrop.cardBrush(solid = false, tintK = recipe.panelTint)))
-            Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
-        }
+                highlight = null, shadow = null,
+                // The box's own surface laid as the box lays it (27.b.8.8.8): the palette
+                // tint in Luminosity at the recipe's alpha, nothing of the panels' over it.
+                onDrawSurface = { drawRect(glassTint.copy(alpha = recipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
+            .clip(shape))
     }
 }
 
