@@ -186,7 +186,6 @@ object GlassLab {
         applyPanelFan(BAKED_PANEL_FAN_STRENGTH)
         applyPanelTopLight(BAKED_PANEL_TOP_LIGHT)
         applyPanelGlowStrength(BAKED_PANEL_GLOW_STRENGTH)
-        applyPanelCornerDiag(false)
     }
 }
 
