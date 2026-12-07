@@ -82,15 +82,18 @@ object GlassLab {
      *  own since 27.b.8.10.8, struck apart from the palette and the recipe both, but it
      *  stood as a constant at .05 there — which the owner read on the device as too
      *  clear, the panel wanting some of its old brightness back. It is a knob now,
-     *  driving the real panel the way the grow's word does, and its baked stand is
-     *  struck off the 27.b.8.10.8 survey's model — the panel's inside at (1 − a)·L +
-     *  a·Lt of its ground's luminance L, the tint's own luminance at 128: at .18 the
-     *  inside reads ≈1.15 of the ground at the dark band's middle (L 70), ≈1.21 at
-     *  its dark end (L 59) and ≈1.10 at its light end (L 81), where the .05 it
-     *  replaces read ≈1.04 and the palette stack the panel left read 1.48. The
-     *  slider's span covers both: nothing stands at the Duo's own 1.03, and its head
-     *  (.6) reads ≈1.50 at the band's middle, the old stack's measure. */
-    const val BAKED_FOLDER_PANEL_TINT_ALPHA = .18f
+     *  driving the real panel the way the grow's word does. Its baked stand was
+     *  struck at .18 in 27.b.8.10.11 off the 27.b.8.10.8 survey's model — the
+     *  panel's inside at (1 − a)·L + a·Lt of its ground's luminance L, the tint's
+     *  own luminance at 128 — and the owner then ran the knob on the device and
+     *  settled it at 32, so the baked stand follows his settled word in
+     *  27.b.8.10.12: at .32 the inside reads ≈1.27 of the ground at the dark
+     *  band's middle (L 70), ≈1.37 at its dark end (L 59) and ≈1.19 at its light
+     *  end (L 81), where the .05 of 27.b.8.10.8 read ≈1.04 and the palette stack
+     *  the panel left read 1.48. The slider's span covers both: nothing stands at
+     *  the Duo's own 1.03, and its head (.6) reads ≈1.50 at the band's middle,
+     *  the old stack's measure. */
+    const val BAKED_FOLDER_PANEL_TINT_ALPHA = .32f
 
     private const val PREFS = "glass_lab"
     private var loaded = false
