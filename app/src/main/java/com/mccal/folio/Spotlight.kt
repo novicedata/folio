@@ -7,6 +7,7 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
@@ -86,6 +87,14 @@ private val SPOTLIGHT_TIGHT_ABOVE_KEYBOARD = 320.dp
 
 /** Below this the field plus one compact result row no longer fits, so no panel is drawn at all. */
 private val SPOTLIGHT_INLINE_HIT_ABOVE_KEYBOARD = 170.dp
+
+/**
+ * The results panel's own blur (27.b.8.9.5), where every other Spotlight surface keeps the
+ * recipe's: the panel alone takes a Duo-depth frost, struck panel-only at the owner's word.
+ * A radius this size costs less than it reads — the platform's blur lowers its own resolution
+ * as the radius grows, so the deep frost is a downsampled one in all but name.
+ */
+private const val SPOTLIGHT_PANEL_BLUR_DP = 20f
 
 /**
  * Below this the field plus one row of suggestion icons no longer fits above the keyboard (the 48 dp field, the gaps around it
@@ -267,6 +276,23 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
     val q = query.trim()
     fun shows(section: SpotlightSection) = section.name !in state.spotlightHidden
     val appHits = remember(q, apps, frecency) { if (q.isEmpty()) emptyList() else rankApps(apps, q, frecency) }
+    // The declared category of every app on the phone, read off the package manager on the IO
+    // thread: the related fill below reads it, and nothing else does.
+    val appCategories by produceState(emptyMap<String, Int>(), apps) {
+        value = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            apps.map { it.packageName }.distinct().associateWith { pkg ->
+                runCatching { pm.getApplicationInfo(pkg, 0).category }.getOrDefault(ApplicationInfo.CATEGORY_UNDEFINED)
+            }
+        }
+    }
+    // Name hits first, exactly as ranked — the ranking above is untouched. The related fill
+    // (27.b.8.9.5) stands only where that ranking found nothing at all, so a word that names
+    // an app never meets it; the panel, the Search key and the room gate all read this one list.
+    val hits = remember(appHits, q, apps, appCategories) {
+        if (q.isEmpty() || appHits.isNotEmpty()) appHits
+        else relatedApps(apps, q) { appCategories[it.packageName] ?: ApplicationInfo.CATEGORY_UNDEFINED }
+    }
     val configuration = LocalConfiguration.current
     // The room above the keyboard. A flip's cover screen or a phone on its side leaves little more than the field and half a
     // result, so below this the chrome shrinks (less padding, no Top Hit heading, a smaller icon) and a hit shows whole.
@@ -275,7 +301,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
     val tight = aboveKeyboard < SPOTLIGHT_TIGHT_ABOVE_KEYBOARD
     // Not even one compact row fits: no panel is drawn for the keyboard to cut in half, and no result
     // rides in the field either (27.b.8.9.1) — the Search key still launches the top hit from there.
-    val noPanelRoom = tight && aboveKeyboard < SPOTLIGHT_INLINE_HIT_ABOVE_KEYBOARD && appHits.isNotEmpty()
+    val noPanelRoom = tight && aboveKeyboard < SPOTLIGHT_INLINE_HIT_ABOVE_KEYBOARD && hits.isNotEmpty()
     val shortcuts = remember(context, configuration) { systemSettingShortcuts(context) }
     val settingsLabel = stringResource(R.string.settings)
     val settingsVisible = shows(SpotlightSection.SETTINGS)
@@ -373,7 +399,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = {
                             when {
-                                appHits.isNotEmpty() -> launch(appHits.first())
+                                hits.isNotEmpty() -> launch(hits.first())
                                 // The order the results are drawn in: Folio's own settings, then the phone's.
                                 folioHits.isNotEmpty() -> folioHits.first().let { hit -> onClose(); onOpenFolioSetting(hit.page, hit.focus) }
                                 settingHits.isNotEmpty() -> openSetting(settingHits.first())
@@ -416,9 +442,10 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                 // the ground, with one even murky grey laid flat over it (see spotlightPanelTint;
                 // the fall it wore at first is gone since 27.b.8.9.4) — in place of the folder
                 // frost and sheen that stood in for it. The flat fill stands, sheen and all,
-                // where the glass cannot.
+                // where the glass cannot. The chain's blur is the panel's own since 27.b.8.9.5
+                // (SPOTLIGHT_PANEL_BLUR_DP); its band and strength stay the recipe's.
                 val panelSurface = if (glassOk) Modifier.drawBackdrop(glassGround!!, shape = { panelShape },
-                        effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                        effects = { folioGlassEffects(SPOTLIGHT_PANEL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
                         highlight = { rimHighlight }, shadow = null,
                         onDrawSurface = { drawRect(spotlightPanelTint()) })
                     .folioGlassTrim(panelShape)
@@ -436,7 +463,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                                 SuggestionsShape.NONE -> Unit
                             }
                         } else {
-                            appHits.firstOrNull()?.let { top -> item("top") {
+                            hits.firstOrNull()?.let { top -> item("top") {
                                 TopResultRow(top, homeOffer(state.layout, top.id),
                                     onAdd = { onAddToHome(top) }, onLaunch = { launch(top) })
                             } }
@@ -448,9 +475,9 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                                     }
                                 }
                             } }
-                            if (appHits.size > 1) item("apps") {
+                            if (hits.size > 1) item("apps") {
                                 PanelSection(stringResource(R.string.apps)) {
-                                    appHits.drop(1).take(8).forEachIndexed { index, app ->
+                                    hits.drop(1).take(8).forEachIndexed { index, app ->
                                         if (index > 0) PanelDivider()
                                         AppResultRow(app) { launch(app) }
                                     }
@@ -487,7 +514,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                                     contactsPermission.launch(Manifest.permission.READ_CONTACTS)
                                 } }
                             }
-                            if (math == null && appHits.isEmpty() && contacts.isEmpty() && settingHits.isEmpty()) item("none") {
+                            if (math == null && hits.isEmpty() && contacts.isEmpty() && settingHits.isEmpty()) item("none") {
                                 Text(stringResource(R.string.no_results_on_this_phone), color = Color.White.copy(alpha = .6f), fontSize = FolioType.FOOTNOTE.sp,
                                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                             }
@@ -518,8 +545,8 @@ private fun spotlightPillTint(): Brush = Brush.verticalGradient(
  * gradient of 27.b.8.9.2, deepened at 27.b.8.9.3, read wrong against the Duo, whose panel the
  * owner reads as a flat clouded grey from head to foot — so the fall goes and a single tone
  * stands in its place: [FolioColors.SpotlightPanel] at .74 over the glass, deeper than the old
- * fall's average, so Home stands through it less than it did. The blur stays the recipe's,
- * frozen as 27.b.8.9.3 left it — the tint, which costs nothing, carries the cover.
+ * fall's average, so Home stands through it less than it did. The tint itself never moved
+ * since; the blur under it took the panel's own depth at 27.b.8.9.5 (SPOTLIGHT_PANEL_BLUR_DP).
  */
 private fun spotlightPanelTint(): Brush = SolidColor(FolioColors.SpotlightPanel.copy(alpha = .74f))
 
@@ -698,6 +725,68 @@ internal fun rankApps(apps: List<AppEntry>, query: String, frecency: Map<String,
     val matched = hits.mapTo(mutableSetOf(), AppEntry::id)
     val renamed = apps.filter { it.label != it.systemLabel && it.id !in matched }
     return if (renamed.isEmpty()) hits else hits + rankByLabel(renamed, query, boost) { it.systemLabel }
+}
+
+/**
+ * One everyday word and its kin (27.b.8.9.5): the words that call it ([keys], Korean and
+ * English), the Android categories its apps declare ([categories]) and the words its apps
+ * carry in their package names and labels ([hints]).
+ */
+internal class RelatedKind(val keys: Set<String>, val categories: Set<Int>, val hints: Set<String>)
+
+/**
+ * The related words (27.b.8.9.5), a small table struck to grow: 사진 is the case that must
+ * land — the Duo answers it with the gallery, the camera and the magnifier, none of which
+ * the word names — and a few everyday words stand beside it, no wider. An app is kin when
+ * it declares one of the kind's categories or carries one of its hints in its package name
+ * or either of its names.
+ */
+internal val SPOTLIGHT_RELATED_KINDS: List<RelatedKind> = listOf(
+    RelatedKind(setOf("사진", "photo", "photos", "picture", "pictures"),
+        setOf(ApplicationInfo.CATEGORY_IMAGE),
+        setOf("camera", "gallery", "photo", "image", "pic", "magnifier", "카메라", "갤러리", "확대기", "돋보기")),
+    RelatedKind(setOf("음악", "노래", "music"),
+        setOf(ApplicationInfo.CATEGORY_AUDIO),
+        setOf("music", "audio", "spotify", "podcast", "melon", "멜론", "음악", "노래")),
+    RelatedKind(setOf("영상", "비디오", "동영상", "영화", "video", "videos"),
+        setOf(ApplicationInfo.CATEGORY_VIDEO),
+        setOf("video", "youtube", "netflix", "영상", "비디오", "동영상")),
+    RelatedKind(setOf("메모", "노트", "memo", "note", "notes"),
+        emptySet(),
+        setOf("note", "notes", "memo", "메모", "노트")),
+    RelatedKind(setOf("지도", "내비", "길찾기", "map", "maps"),
+        setOf(ApplicationInfo.CATEGORY_MAPS),
+        setOf("maps", "map", "navi", "navigation", "tmap", "지도", "내비", "티맵")),
+    RelatedKind(setOf("날씨", "weather"),
+        emptySet(),
+        setOf("weather", "날씨")),
+    RelatedKind(setOf("계산기", "calculator", "calc"),
+        emptySet(),
+        setOf("calculator", "calc", "계산기")),
+)
+
+/** The kind a query calls, if any: the query is the word, holds the word, or starts it. */
+private fun relatedKind(query: String): RelatedKind? {
+    val q = query.trim().lowercase()
+    if (q.length < 2) return null
+    return SPOTLIGHT_RELATED_KINDS.firstOrNull { kind ->
+        kind.keys.any { key -> q == key || q.contains(key) || key.startsWith(q) }
+    }
+}
+
+/**
+ * The Duo's related apps (27.b.8.9.5): when the name ranking finds nothing at all, the apps
+ * kin to the word stand in the Apps list instead — in the list's own order, which is the
+ * apps' label order. Pinned shortcuts are not apps and never fill. Pure, so it's unit-tested;
+ * the caller resolves each app's declared category.
+ */
+internal fun relatedApps(apps: List<AppEntry>, query: String, categoryOf: (AppEntry) -> Int): List<AppEntry> {
+    val kind = relatedKind(query) ?: return emptyList()
+    return apps.filter { app ->
+        !app.isShortcut && (categoryOf(app) in kind.categories || kind.hints.any { hint ->
+            app.packageName.lowercase().contains(hint) || app.label.contains(hint, true) || app.systemLabel.contains(hint, true)
+        })
+    }
 }
 
 /** Label ranking used by Spotlight; shorter labels win ties. Pure, so it's unit-tested. */
