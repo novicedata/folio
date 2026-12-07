@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -330,7 +329,10 @@ internal fun FolderPanel(
         // panel edge reads near white where the shared band stood grey. Over the glass fill a
         // thin white sheen stands at the card's head (FolderBackdrop.cardSheen), the Duo's head
         // reading a shade brighter than its foot; the solid and clear cards take neither.
-        val panelShape = RoundedCornerShape(38.dp)
+        // The panel's outline is the icons' own superellipse corner at the panel's corner
+        // size since 27.b.8.7.99, where a plain arc stood before: the fill, the clips and
+        // the trim's light all read this one shape, so they turn the one corner together.
+        val panelShape = SuperellipsePanelShape(TILE_ICON_EXPONENT, 38.dp)
         Surface(Modifier.width(folderW.dp).height(folderH.dp)
             .onGloballyPositioned { cardBounds = it.boundsInWindow() }
             .clickable(

@@ -795,6 +795,13 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
         drawContent()
         val outline = trimCache.outline(shape, size, layoutDirection, density, fontScale)
         val path = trimCache.path
+        // A folder panel's corners on its own superellipse (27.b.8.7.99): struck once per draw
+        // from the shape the caller handed over, and read by the panel's dark line, its bands
+        // and its smears below — the outline is a free path now, which the circle's corner
+        // reader cannot follow. A panel shape that is not the superellipse (none stands in
+        // the tree) keeps every road it had, the turned frame among them.
+        val seShape = if (panel) shape as? SuperellipsePanelShape else null
+        val seCorners = seShape?.let { panelFanCorners(size, it.exponent, it.tangent.toPx()) }
         if (railKnobs) {
             // The rail's dark line, unclipped (27.b.8.7.22, rim spec §14.1/§14.3): centred on the
             // boundary, so its outer half stands on the ground itself and the Duo's notch — a dip
@@ -820,6 +827,11 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                     repeat(boxTrim.passes) {
                         drawPath(path, Color.Black, alpha = boxTrim.alpha, style = Stroke(width = 1.25.dp.toPx()))
                     }
+                } else if (panel && seCorners != null) {
+                    // The panel's dark line on its own curve (27.b.8.7.99): the same struck
+                    // shares, struck from the superellipse's walked runs.
+                    drawPanelBoundaryLinesSuper(size, seShape!!.exponent, seShape.tangent.toPx(),
+                        FolderBackdrop.PANEL_TRIM_LINE_WIDTH_DP.dp.toPx())
                 } else if (panel) {
                     // A folder panel's dark line is not one strength all round (27.b.8.7.81, see
                     // [panel]): it is drawn edge by edge at FolderBackdrop's struck shares.
@@ -872,7 +884,8 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 val topLength = if (panel) FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP else 7f
                 folioEdgeGlowFan(alpha0 = topAlpha * glowK, lengthDp = topLength * sizeK,
                     curve = glowTopCurve(topLength * sizeK, sizeK), outline = outline, top = true,
-                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK, walkedFan = panel)
+                    taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK, walkedFan = panel,
+                    fanCorners = seCorners?.let { it[0] to it[1] })
                 // The bright smear inside the panel's head (27.b.8.7.81, restruck 27.b.8.7.83,
                 // see FolderBackdrop's PANEL_TRIM_CORE measures): white easing from its peak at the
                 // boundary to nothing over two points inside it, over the shrunk band — the Duo's
@@ -885,7 +898,8 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // library recipe's values (the head's peak at the boxes' own .14, read through the
                 // panel glow strength), where constants of the panels' own stood before.
                 if (panel) drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
-                    outline = outline, top = true, fanK = recipe.panelFanStrength)
+                    outline = outline, top = true, fanK = recipe.panelFanStrength,
+                    fanCorners = seCorners?.let { it[0] to it[1] })
                 // A folder panel's foot band stands at its head's own measures since
                 // 27.b.8.7.89 — the owner's word: at the foot's own struck values (its band at
                 // .10 over the shared bottom's long 9.5 dp reach) the foot's light never stood
@@ -907,7 +921,8 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 folioEdgeGlowFan(alpha0 = bottomAlpha * glowK, lengthDp = bottomLength * sizeK,
                     curve = bottomCurve, outline = outline, top = false,
                     taper = FOLIO_GLOW_ARC_TAPER, fanK = fanK, walkedFan = panel,
-                    blendMode = if (panel) panelFootBlend else BlendMode.Plus)
+                    blendMode = if (panel) panelFootBlend else BlendMode.Plus,
+                    fanCorners = seCorners?.let { it[3] to it[2] })
                 // The foot's inside smear (27.b.8.7.81, restruck 27.b.8.7.83): the same falloff
                 // as the head's — and the head's own peak since 27.b.8.7.89, the foot's own
                 // struck peak gone at the owner's word, so the one knob drives both edges —
@@ -926,7 +941,21 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // stops running the same way, the same fans off the same angles, landing on
                 // the foot by the turn, at the foot's own blend as it stood. An outline
                 // whose corners differ head from foot keeps the mirrored call it had.
-                if (panel) {
+                // 27.b.8.7.99: the panel's outline is the superellipse now, whose corners the
+                // turned frame cannot read either — the foot's smear is struck directly off
+                // the curve's own corners there (the first branch below), and the turned
+                // frame stands only for an outline that is not the panel's shape.
+                if (panel && seCorners != null) {
+                    // On the superellipse the foot's smear is struck by the head's own hand
+                    // directly (27.b.8.7.99): its corner fans come from the one parametric
+                    // run, mirrored only by the corners' signs — no turned frame, no mirrored
+                    // gradient — so the road the .97 frame was built to close stands closed
+                    // by construction, and the frame goes back to the fallback below.
+                    drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
+                        outline = outline, top = false, fanK = recipe.panelFanStrength,
+                        blendMode = panelFootBlend,
+                        fanCorners = seCorners[3] to seCorners[2])
+                } else if (panel) {
                     val rr = (outline as? Outline.Rounded)?.roundRect
                     if (rr != null && rr.topLeftCornerRadius == rr.bottomLeftCornerRadius &&
                         rr.topRightCornerRadius == rr.bottomRightCornerRadius) {
@@ -939,6 +968,21 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                         drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
                             outline = outline, top = false, fanK = recipe.panelFanStrength,
                             blendMode = panelFootBlend)
+                    }
+                }
+                // The foot corners' own diagnostic (27.b.8.7.99, the bench's corner switch):
+                // while it stands on, the foot's two corner fans are struck once more in
+                // magenta at a diagnostic strength over the standing light — the smear's fan
+                // on its own two-point curve and the band's on its longer one, so a capture
+                // reads not only whether a fan reaches the canvas at the foot's corners but
+                // which of the two hands reached, by the ring's reach. Nothing of the
+                // standing light moves under it.
+                if (panel && seCorners != null && GlassLab.panelCornerDiag) {
+                    for (corner in listOf(seCorners[3], seCorners[2])) {
+                        drawSuperellipseFan(corner, FOLIO_PANEL_CORE_STOPS, .85f,
+                            FOLIO_PANEL_CORE_ARC_TAPER, 1f, BlendMode.SrcOver, Color.Magenta)
+                        drawSuperellipseFan(corner, bottomCurve, .85f,
+                            FOLIO_GLOW_ARC_TAPER, 1f, BlendMode.SrcOver, Color.Magenta)
                     }
                 }
             }
@@ -1018,6 +1062,57 @@ private fun DrawScope.drawPanelBoundaryLines(outline: Outline, widthPx: Float, f
     headArc(r - rr.topRightCornerRadius.x, t + rr.topRightCornerRadius.y, rr.topRightCornerRadius, 270f)
     arc(r - rr.bottomRightCornerRadius.x, b - rr.bottomRightCornerRadius.y, rr.bottomRightCornerRadius, 0f)
     arc(l + rr.bottomLeftCornerRadius.x, b - rr.bottomLeftCornerRadius.y, rr.bottomLeftCornerRadius, 90f)
+}
+
+/**
+ * The panel's dark line on its superellipse (27.b.8.7.99), the same struck profile
+ * [drawPanelBoundaryLines] lays on the arc: the line seated just inside the boundary (the
+ * outline inset by half the stroke, struck again from the curve's own run at the inset size),
+ * the sides at [FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA] and the foot's corners wrapped
+ * whole at that strength with them, the foot at its own fainter share, the head at none —
+ * and the head's two corners eased from the sides' whole strength at the side's tangent to
+ * nothing at the head's, each run's share read off its own direction from its corner's centre,
+ * the share the arc version reads off its angle. The runs are the fan corners' own walked
+ * points, so the line and the light turn the one curve.
+ */
+private fun DrawScope.drawPanelBoundaryLinesSuper(size: Size, exponent: Float, tangentPx: Float, widthPx: Float) {
+    val inset = widthPx / 2f
+    val w = size.width - 2f * inset
+    val h = size.height - 2f * inset
+    val a = tangentPx - inset
+    if (w <= 0f || h <= 0f || a <= 0f) return
+    val corners = panelFanCorners(Size(w, h), exponent, a).map { it.translated(inset, inset) }
+    val tl = corners[0]; val tr = corners[1]; val br = corners[2]; val bl = corners[3]
+    val side = FolderBackdrop.PANEL_TRIM_LINE_SIDE_ALPHA
+    val foot = FolderBackdrop.PANEL_TRIM_LINE_BOTTOM_ALPHA
+    fun stroke(pts: List<Offset>, alpha: Float) {
+        if (alpha <= 0f || pts.size < 2) return
+        val p = Path()
+        p.moveTo(pts[0].x, pts[0].y)
+        for (k in 1 until pts.size) p.lineTo(pts[k].x, pts[k].y)
+        drawPath(p, Color.Black, alpha = alpha, style = Stroke(width = widthPx))
+    }
+    // The straight runs, between the corners' tangent points: the two sides and the foot.
+    stroke(listOf(tl.points.last(), bl.points.last()), side)
+    stroke(listOf(tr.points.last(), br.points.last()), side)
+    stroke(listOf(bl.points.first(), br.points.first()), foot)
+    // The foot's corners, at the sides' strength: the line wraps its turns there whole.
+    stroke(bl.points, side)
+    stroke(br.points, side)
+    // The head's corners, tapered: each run's share is its direction's distance from the
+    // head's own direction (270°), the whole of it at the side's tangent, nothing at the
+    // head's — the arc version's measure, read off the walked points instead of an angle.
+    for (corner in listOf(tl, tr)) {
+        val pts = corner.points
+        for (k in 0 until pts.size - 1) {
+            val mx = (pts[k].x + pts[k + 1].x) / 2f - corner.center.x
+            val my = (pts[k].y + pts[k + 1].y) / 2f - corner.center.y
+            var dir = Math.toDegrees(kotlin.math.atan2(my.toDouble(), mx.toDouble())).toFloat()
+            if (dir < 0f) dir += 360f
+            val diff = minOf(kotlin.math.abs(dir - 270f), 360f - kotlin.math.abs(dir - 270f))
+            stroke(listOf(pts[k], pts[k + 1]), side * (diff / 90f).coerceIn(0f, 1f))
+        }
+    }
 }
 
 /**
@@ -1157,6 +1252,98 @@ private val FOLIO_GLOW_RAIL_TAPER = listOf(
     0f to 1f, 13f to .97f, 25f to .92f, 40f to .87f, 64f to .85f,
 )
 
+/**
+ * One corner of a folder panel's superellipse outline, ready for its fan (27.b.8.7.99): the arc's
+ * centre (inset by the tangent length from both edges), the square the corner stands in, the
+ * walked points of the curve itself from the horizontal edge's tangent point to the vertical
+ * edge's, the arc length standing at each point, and each point's distance from the centre. The
+ * fan built on it reads the same parametric run the silhouette is drawn from
+ * ([superellipseCornerOffsets]), so the light turns the corner the panel turns — where the
+ * circle's fan above reads an arc the panel no longer wears.
+ */
+private class FanCorner(val center: Offset, val quarter: Rect, val points: List<Offset>,
+    val arcPx: List<Float>, val radii: List<Float>) {
+    fun translated(dx: Float, dy: Float): FanCorner = FanCorner(
+        Offset(center.x + dx, center.y + dy),
+        Rect(quarter.left + dx, quarter.top + dy, quarter.right + dx, quarter.bottom + dy),
+        points.map { Offset(it.x + dx, it.y + dy) }, arcPx, radii)
+}
+
+/**
+ * The four corners of a panel of [size] whose outline is the icons' superellipse at
+ * [tangentPx] (27.b.8.7.99), in the outline's own walking order — top-left, top-right,
+ * bottom-right, bottom-left. Each corner's points run from its horizontal edge's tangent point
+ * to its vertical edge's, the order the fans' taper reads its arc length in, and the points are
+ * the curve's own samples: [superellipseCornerOffsets] at 36 steps, so the fans' twelve sectors
+ * stand three samples apiece.
+ */
+private fun panelFanCorners(size: Size, exponent: Float, tangentPx: Float): Array<FanCorner> {
+    val w = size.width; val h = size.height
+    val a = minOf(tangentPx, w / 2f, h / 2f).coerceAtLeast(0f)
+    val offsets = superellipseCornerOffsets(exponent, a, 36)
+    fun corner(cx: Float, cy: Float, sx: Float, sy: Float, quarter: Rect): FanCorner {
+        // The offsets run from (a, 0) to (0, a): struck with the corner's signs, the first
+        // sample stands on the vertical edge and the last on the horizontal edge, at every
+        // corner alike. The fans read their arc length from the horizontal edge's tangent
+        // point — the circle fans' own convention — so the run is reversed and the
+        // horizontal tangent stands first.
+        val points = (36 downTo 0).map { i ->
+            Offset(cx + sx * offsets[2 * i], cy + sy * offsets[2 * i + 1])
+        }
+        val arc = ArrayList<Float>(points.size)
+        var acc = 0f
+        for (i in points.indices) {
+            if (i > 0) acc += (points[i] - points[i - 1]).getDistance()
+            arc += acc
+        }
+        return FanCorner(Offset(cx, cy), quarter, points, arc,
+            points.map { (it - Offset(cx, cy)).getDistance() })
+    }
+    return arrayOf(
+        corner(a, a, -1f, -1f, Rect(0f, 0f, a, a)),
+        corner(w - a, a, 1f, -1f, Rect(w - a, 0f, w, a)),
+        corner(w - a, h - a, 1f, 1f, Rect(w - a, h - a, w, h)),
+        corner(a, h - a, -1f, 1f, Rect(0f, h - a, a, h)),
+    )
+}
+
+/**
+ * One panel corner's fan on the superellipse itself (27.b.8.7.99): the quarter turn cut into
+ * twelve sectors, each a polygon walked point by point along the curve — the walked hand the
+ * panel's fans have taken since 27.b.8.7.88 — and each filled with the radial light off the
+ * corner's centre at the sector's own curve distance, so the stop curve's peak lands on the
+ * curve at every sector though the curve's distance from its centre runs from the tangent
+ * length at the edges to some five percent more at the diagonal. The easing along the arc
+ * reads the walked arc length, as the circle's fans read theirs. One hand serves all four
+ * corners and both edges: the points come from the one parametric run, mirrored only by the
+ * corner's signs, so no corner's fan is struck by a road another corner does not take.
+ */
+private fun DrawScope.drawSuperellipseFan(corner: FanCorner, curve: List<Pair<Float, Float>>, alpha0: Float,
+    taper: List<Pair<Float, Float>>, fanK: Float, blendMode: BlendMode = BlendMode.Plus,
+    tint: Color = Color.White) {
+    val sectors = 12
+    val c = corner.center
+    val last = corner.points.size - 1
+    for (j in 0 until sectors) {
+        val i0 = last * j / sectors
+        val i1 = last * (j + 1) / sectors
+        val sDp = (corner.arcPx[i0] + corner.arcPx[i1]) / 2f / density
+        val mult = fanK * glowTableAt(taper, sDp)
+        if (mult <= 0f) continue
+        val sector = Path().apply {
+            moveTo(c.x, c.y)
+            for (k in i0..i1) lineTo(corner.points[k].x, corner.points[k].y)
+            close()
+        }
+        val rMid = (corner.radii[i0 + 1] + corner.radii[i0 + 2]) / 2f
+        clipPath(sector) {
+            drawRect(glowFanBrush(curve, rMid, c, alpha0, mult, tint),
+                topLeft = Offset(corner.quarter.left, corner.quarter.top),
+                size = Size(corner.quarter.width, corner.quarter.height), blendMode = blendMode)
+        }
+    }
+}
+
 /** A (position, value) table read at [x] with straight runs between its points, clamped at both
  *  ends. Pure, so the unit tests can hold it. */
 internal fun glowTableAt(table: List<Pair<Float, Float>>, x: Float): Float {
@@ -1234,7 +1421,13 @@ private fun DrawScope.folioEdgeGlowFan(alpha0: Float, lengthDp: Float, curve: Li
      *  folder panel's foot, which stands at the plain SrcOver since 27.b.8.7.95 (see
      *  folioGlassTrim's panel branch) — or at Plus again while the bench's blend-comparison
      *  switch stands on, the one build carrying both. */
-    blendMode: BlendMode = BlendMode.Plus) {
+    blendMode: BlendMode = BlendMode.Plus,
+    /** A folder panel's corners on its own superellipse (27.b.8.7.99): the panel's outline is
+     *  a free path now, which [glowCorners] cannot read, so the caller hands the edge's two
+     *  corners struck from the curve itself. The band's straight run and its share under the
+     *  corners stand exactly as the circle's branch below strikes them; only the fans change
+     *  hands, to [drawSuperellipseFan]. Null — every other caller — keeps the road below. */
+    fanCorners: Pair<FanCorner?, FanCorner?>? = null) {
     if (alpha0 <= 0f) return
     val length = lengthDp.dp.toPx()
     val bandBlend = blendMode
@@ -1245,6 +1438,22 @@ private fun DrawScope.folioEdgeGlowFan(alpha0: Float, lengthDp: Float, curve: Li
         (if (top) d / lengthDp else 1f - d / lengthDp) to
             Color.White.copy(alpha = (alpha0 * r).coerceIn(0f, 1f))
     })
+    if (fanCorners != null) {
+        val (left, right) = fanCorners
+        if (fanK <= 0f) {
+            drawGlowBand(top = top, length = length, stops = bandStops, blendMode = bandBlend)
+            return
+        }
+        drawGlowBand(top = top, length = length, stops = bandStops,
+            fromX = left?.center?.x ?: 0f, toX = right?.center?.x ?: size.width, blendMode = bandBlend)
+        for (corner in listOfNotNull(left, right)) {
+            if (fanK < 1f) drawGlowBand(top = top, length = length,
+                stops = normalizeGlowStops(bandStops.map { (f, c) -> f to c.copy(alpha = c.alpha * (1f - fanK)) }),
+                fromX = corner.quarter.left, toX = corner.quarter.right, blendMode = bandBlend)
+            drawSuperellipseFan(corner, curve, alpha0, taper, fanK, blendMode)
+        }
+        return
+    }
     val corners = if (fanK > 0f) glowCorners(outline, top) else null
     if (corners == null) {
         drawGlowBand(top = top, length = length, stops = bandStops, blendMode = bandBlend)
@@ -1339,13 +1548,13 @@ private fun DrawScope.drawCornerFan(corner: GlowCorner, curve: List<Pair<Float, 
  * which is nothing at all past the glow's reach, so the fan dies before the corner's heart.
  */
 private fun DrawScope.glowFanBrush(curve: List<Pair<Float, Float>>, radiusPx: Float, center: Offset,
-    alpha0: Float, mult: Float): Brush {
+    alpha0: Float, mult: Float, tint: Color = Color.White): Brush {
     val raw = ArrayList<Pair<Float, Color>>(curve.size + 1)
     for ((dDp, ratio) in curve) {
         val rho = radiusPx - dDp.dp.toPx()
-        if (rho >= 0f) raw += (rho / radiusPx) to Color.White.copy(alpha = (alpha0 * ratio * mult).coerceIn(0f, 1f))
+        if (rho >= 0f) raw += (rho / radiusPx) to tint.copy(alpha = (alpha0 * ratio * mult).coerceIn(0f, 1f))
     }
-    raw += 0f to Color.White.copy(alpha = (alpha0 * glowTableAt(curve, radiusPx / density) * mult).coerceIn(0f, 1f))
+    raw += 0f to tint.copy(alpha = (alpha0 * glowTableAt(curve, radiusPx / density) * mult).coerceIn(0f, 1f))
     return Brush.radialGradient(colorStops = normalizeGlowStops(raw), center = center, radius = radiusPx)
 }
 
@@ -1390,7 +1599,12 @@ private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: B
      *  foot the plain SrcOver since 27.b.8.7.95 — or Plus again while the bench's
      *  blend-comparison switch stands on (see folioGlassTrim's panel branch). Only the
      *  foot's smear is ever handed another blend; the head's keeps the default. */
-    blendMode: BlendMode = BlendMode.Plus) {
+    blendMode: BlendMode = BlendMode.Plus,
+    /** The edge's two corners on the panel's own superellipse (27.b.8.7.99), handed by the
+     *  caller as [folioEdgeGlowFan] takes them: the pooled run stands as it stood, and the
+     *  corner fans are struck by [drawSuperellipseFan] off the curve itself. Null keeps the
+     *  circle's corners and [drawPanelCornerFan] below. */
+    fanCorners: Pair<FanCorner?, FanCorner?>? = null) {
     if (alpha0 <= 0f) return
     val lengthDp = FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP
     val length = lengthDp.dp.toPx()
@@ -1400,16 +1614,9 @@ private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: B
         (if (top) d / lengthDp else 1f - d / lengthDp) to
             Color.White.copy(alpha = (alpha0 * r).coerceIn(0f, 1f))
     })
-    val corners = glowCorners(outline, top)
-    if (corners == null) {
-        drawGlowBand(top = top, length = length, stops = bandStops, blendMode = bandBlend)
-        return
-    }
-    val (left, right) = corners
-    val fromX = left?.center?.x ?: 0f
-    val toX = right?.center?.x ?: size.width
-    val half = (toX - fromX) / 2f
-    if (half > 0f) {
+    fun slices(fromX: Float, toX: Float) {
+        val half = (toX - fromX) / 2f
+        if (half <= 0f) return
         val slices = 24
         val midX = (fromX + toX) / 2f
         for (i in 0 until slices) {
@@ -1428,6 +1635,21 @@ private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: B
                 fromX = x0, toX = x1, blendMode = bandBlend)
         }
     }
+    if (fanCorners != null) {
+        val (left, right) = fanCorners
+        slices(left?.center?.x ?: 0f, right?.center?.x ?: size.width)
+        for (corner in listOfNotNull(left, right)) {
+            drawSuperellipseFan(corner, curve, alpha0, FOLIO_PANEL_CORE_ARC_TAPER, fanK, blendMode)
+        }
+        return
+    }
+    val corners = glowCorners(outline, top)
+    if (corners == null) {
+        drawGlowBand(top = top, length = length, stops = bandStops, blendMode = bandBlend)
+        return
+    }
+    val (left, right) = corners
+    slices(left?.center?.x ?: 0f, right?.center?.x ?: size.width)
     for (corner in listOfNotNull(left, right)) {
         drawPanelCornerFan(corner, alpha0, fanK, blendMode)
     }

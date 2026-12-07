@@ -23,19 +23,50 @@ import kotlin.math.sin
  * the SQUIRCLE icon look, applied to a rectangle's corners instead of a whole outline.
  *
  * The pack's tiles fit n ≈ 2.33 with a at 28.7% of the tile's width; the Duo's library boxes fit
- * n ≈ 2.5 with a at 22% of the box's width (the tangent length is the box's own, not the icons' —
- * the two are the same curve family at different sizes).
+ * n ≈ 2.5 with a at 22% of the box's width when they were first measured. Since 27.b.8.7.99 the
+ * three Folio-drawn surfaces — the tiles, the library boxes and the folder panels — carry the
+ * one corner at the owner's word: the icons' fitted curve (n ≈ 2.33, the tangent length at
+ * 28.7% of the surface's own width, or the panel's own corner size as an absolute length),
+ * so an icon, a box and a panel set side by side turn the same corner.
  */
 internal const val TILE_ICON_EXPONENT = 2.33f
 internal const val TILE_ICON_TANGENT_FRACTION = .287f
-internal const val LIBRARY_BOX_EXPONENT = 2.5f
-internal const val LIBRARY_BOX_TANGENT_FRACTION = .22f
+internal const val LIBRARY_BOX_EXPONENT = 2.33f
+internal const val LIBRARY_BOX_TANGENT_FRACTION = .287f
 
 /** Every app icon tile's outline: the pack's own measured corner, so Folio-drawn tiles match the swapped-in ones. */
 internal val TileIconShape = SuperellipseCornerShape(TILE_ICON_EXPONENT, TILE_ICON_TANGENT_FRACTION)
 
-/** The App Library category box's outline, at the Duo's own tangent length for a box of its size. */
+/** The App Library category box's outline, at the icons' own corner since 27.b.8.7.99. */
 internal val LibraryBoxShape = SuperellipseBoxShape(LIBRARY_BOX_EXPONENT, LIBRARY_BOX_TANGENT_FRACTION)
+
+/**
+ * A folder panel's outline (27.b.8.7.99): the icons' own superellipse corner at the panel's own
+ * corner size — the tangent length an absolute [tangent] rather than a share of the width, the
+ * panel being far wider than its corner is long. Until this build the panels stood on a plain
+ * circular arc (RoundedCornerShape at 36/38 dp) while the icons and boxes turned the measured
+ * curve; the panel turns it now too, its fill, its clips and its edge light all struck from the
+ * one polyline [superellipseRectPoints] draws. No lens reads the panel (it stands in its own
+ * window), so the plain [Shape] form serves, as it does for the tiles.
+ */
+internal class SuperellipsePanelShape(val exponent: Float, val tangent: androidx.compose.ui.unit.Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val path = Path()
+        val points = superellipseRectPoints(size.width, size.height, exponent,
+            with(density) { tangent.toPx() })
+        if (points.size >= 4) {
+            path.moveTo(points[0], points[1])
+            for (i in 2 until points.size step 2) path.lineTo(points[i], points[i + 1])
+            path.close()
+        }
+        return Outline.Generic(path)
+    }
+
+    override fun equals(other: Any?): Boolean =
+        other is SuperellipsePanelShape && exponent == other.exponent && tangent == other.tangent
+
+    override fun hashCode(): Int = 31 * exponent.hashCode() + tangent.hashCode()
+}
 
 /**
  * A rectangle whose corners are superellipse arcs of [exponent], each arc's tangent length
@@ -138,15 +169,10 @@ internal fun superellipseRectPoints(width: Float, height: Float, exponent: Float
     if (width <= 0f || height <= 0f) return floatArrayOf(0f, 0f, width, 0f, width, height, 0f, height)
     val a = minOf(tangent, width / 2f, height / 2f)
     if (a <= 0f) return floatArrayOf(0f, 0f, width, 0f, width, height, 0f, height)
-    val power = 2f / exponent
     // One corner's arc offsets from its centre toward the corner: (u, v) runs from (a, 0) to (0, a).
-    val us = FloatArray(stepsPerCorner + 1)
-    val vs = FloatArray(stepsPerCorner + 1)
-    for (i in 0..stepsPerCorner) {
-        val theta = (i.toFloat() / stepsPerCorner) * (Math.PI / 2.0)
-        us[i] = a * cos(theta).toFloat().pow(power)
-        vs[i] = a * sin(theta).toFloat().pow(power)
-    }
+    val offsets = superellipseCornerOffsets(exponent, a, stepsPerCorner)
+    val us = FloatArray(stepsPerCorner + 1) { offsets[2 * it] }
+    val vs = FloatArray(stepsPerCorner + 1) { offsets[2 * it + 1] }
     val out = ArrayList<Float>((stepsPerCorner + 1) * 8 + 8)
     fun add(x: Float, y: Float) { out.add(x); out.add(y) }
     add(a, 0f)
@@ -159,6 +185,24 @@ internal fun superellipseRectPoints(width: Float, height: Float, exponent: Float
     add(0f, a)
     for (i in 0..stepsPerCorner) add(a - us[i], a - vs[i])                        // top-left, back to (a, 0)
     return FloatArray(out.size) { out[it] }
+}
+
+/**
+ * One corner's arc offsets from its centre toward the corner, as (u, v) pairs running from the
+ * horizontal tangent (a, 0) to the vertical (0, a) — the one parametric run every superellipse
+ * corner in the tree is struck from: [superellipseRectPoints] walks it into the outlines, and
+ * the panels' edge light walks it into its corner fans (StatusRail's panel fan corners), so a
+ * fan can never stand on a curve the silhouette does not draw.
+ */
+internal fun superellipseCornerOffsets(exponent: Float, tangent: Float, steps: Int): FloatArray {
+    val power = 2f / exponent
+    val out = FloatArray((steps + 1) * 2)
+    for (i in 0..steps) {
+        val theta = (i.toFloat() / steps) * (Math.PI / 2.0)
+        out[2 * i] = tangent * cos(theta).toFloat().pow(power)
+        out[2 * i + 1] = tangent * sin(theta).toFloat().pow(power)
+    }
+    return out
 }
 
 /** The same outline as an Android path, for the icon bake's bitmap work, at an absolute [tangent]. */

@@ -228,6 +228,7 @@ private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, on
                     LabKnob(stringResource(R.string.glass_panel_top_light), "${(GlassLab.panelTopLight * 100).toInt()}%", GlassLab.panelTopLight, 0f..0.6f) { GlassLab.applyPanelTopLight(it) }
                     LabKnob(stringResource(R.string.glass_panel_glow_strength), "${(GlassLab.panelGlowStrength * 100).toInt()}%", GlassLab.panelGlowStrength, 0.5f..1.5f) { GlassLab.applyPanelGlowStrength(it) }
                     LabSwitchRow(stringResource(R.string.glass_panel_foot_diag), GlassLab.panelFootDiag, "glass-panel-foot-diag-switch") { GlassLab.applyPanelFootDiag(it) }
+                    LabSwitchRow(stringResource(R.string.glass_panel_corner_diag), GlassLab.panelCornerDiag, "glass-panel-corner-diag-switch") { GlassLab.applyPanelCornerDiag(it) }
                 }
             }
             }
@@ -401,7 +402,7 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
 @Composable
 private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifier) {
     val recipe = rememberGlassRecipe()
-    val panelShape = RoundedCornerShape(38.dp)
+    val panelShape = SuperellipsePanelShape(TILE_ICON_EXPONENT, 38.dp)
     LabProjectedStage(modifier) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.matchParentSize()) { DuneWallpaper(Modifier.fillMaxSize()) }

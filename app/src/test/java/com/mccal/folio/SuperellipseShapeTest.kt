@@ -3,6 +3,7 @@ package com.mccal.folio
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,6 +38,15 @@ class SuperellipseShapeTest {
 
     @Test fun `box outline lies on the fitted superellipse`() =
         assertCornerOnCurve(145f, LIBRARY_BOX_EXPONENT, LIBRARY_BOX_TANGENT_FRACTION)
+
+    @Test fun `the box and the panel take the icons own corner`() {
+        // One corner for every Folio-drawn surface (27.b.8.7.99, the owner's word): the
+        // library box and the folder panel turn the icons' fitted curve, so an icon, a box
+        // and a panel set side by side turn the same corner.
+        assertEquals(TILE_ICON_EXPONENT, LIBRARY_BOX_EXPONENT, .001f)
+        assertEquals(TILE_ICON_TANGENT_FRACTION, LIBRARY_BOX_TANGENT_FRACTION, .001f)
+        assertEquals(TILE_ICON_EXPONENT, SuperellipsePanelShape(TILE_ICON_EXPONENT, 36.dp).exponent, .001f)
+    }
 
     @Test fun `the box shape declares its tangent length to the lens`() {
         // The backdrop lens reads a shape by type alone and spends its declared corner sizes
@@ -106,7 +116,7 @@ class SuperellipseShapeTest {
         // The lens's distance is struck in AGSL, which this suite cannot run; what the JVM
         // can hold is the wiring — that the fused shader declares the exponent uniform and
         // that its main measures distance and gradient through the superellipse helpers,
-        // so the box's exponent (pinned above to the fitted 2.5) reaches a corner measured
+        // so the box's exponent (pinned above to the fitted curve) reaches a corner measured
         // on the box's own curve rather than the stock arc.
         assertTrue(FOLIO_FUSED_LENS_SHADER.contains("uniform float superellipseExponent"))
         assertTrue(FOLIO_FUSED_LENS_SHADER.contains(

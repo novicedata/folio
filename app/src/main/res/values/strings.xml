@@ -2940,6 +2940,7 @@
     <string name="glass_panel_top_light">Panel top light</string>
     <string name="glass_panel_glow_strength">Panel glow strength</string>
     <string name="glass_panel_foot_diag">Panel foot light blend comparison</string>
+    <string name="glass_panel_corner_diag">Panel foot corner fan diagnostic</string>
     <string name="glass_lab_duo_library">Duo — App Library</string>
     <string name="glass_lab_duo_home">Duo — Home</string>
     <string name="glass_lab_folio">Folio — live</string>

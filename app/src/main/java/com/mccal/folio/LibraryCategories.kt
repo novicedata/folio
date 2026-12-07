@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -560,6 +559,10 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                 // master alpha and its brightness on the stack's layer, the veil's tint on the
                 // brush — without the layer ever touching the apps the grid draws above it.
                 val panelRecipe = rememberGlassRecipe()
+                // The panel's outline, the icons' own superellipse at the panel's corner
+                // size since 27.b.8.7.99: the fill's clip, the grid's clip and the trim
+                // all read this one shape, as Home's folder reads its own.
+                val panelShape = SuperellipsePanelShape(TILE_ICON_EXPONENT, 36.dp)
                 Column(Modifier.width(width).graphicsLayer {
                     // The exit runs the entrance's own measures backwards: the panel fades and
                     // shrinks toward its .9 on the shown progress, entrance less exit.
@@ -585,7 +588,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                     // fill, apart from the layer as it was apart from the sheen. The panel
                     // itself samples and records nothing — the light, and the glass, cost no
                     // recording.
-                    Box(Modifier.matchParentSize().clip(RoundedCornerShape(36.dp))) {
+                    Box(Modifier.matchParentSize().clip(panelShape)) {
                         if (solidGlass) {
                             Box(Modifier.fillMaxSize().background(FolderBackdrop.sheetBrush(solid = true)))
                         } else {
@@ -602,12 +605,12 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                     // Lazy, so a category with dozens of apps only builds the rows on screen as it opens.
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                         androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
-                        Modifier.fillMaxWidth().height(minOf(panelHeight, (availableHeight - 64.dp).coerceAtLeast(0.dp))).clip(RoundedCornerShape(36.dp))
+                        Modifier.fillMaxWidth().height(minOf(panelHeight, (availableHeight - 64.dp).coerceAtLeast(0.dp))).clip(panelShape)
                             // The shared edge light in place of the hairline (27.b.8.7.70): the
                             // trim the boxes and the rail wear — the dark line on the boundary
                             // and the bright bands easing in off the top and bottom edges, over
                             // the fill standing behind the grid in its own box.
-                            .folioGlassTrim(RoundedCornerShape(36.dp), panel = true)
+                            .folioGlassTrim(panelShape, panel = true)
                             .onGloballyPositioned { cardBounds = it.boundsInWindow(); gridPosition = it.positionInWindow() }
                             .pointerInput(Unit) { detectTapGestures() }
                             .then(if (carryDrag != null) Modifier.pointerInput(Unit) {
