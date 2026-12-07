@@ -462,12 +462,15 @@ internal fun FolderPanel(
                         .drawWithContent {
                             if (!glassGate) { plateBook.recorded = false; drawContent() }
                             else {
-                                val strike = !plateBook.recorded || size != plateBook.size ||
+                                // This scope's own size, named outright: the bare word in this
+                                // lambda binds to the panel's folder size, not the draw scope's.
+                                val plateSize = this.size
+                                val strike = !plateBook.recorded || plateSize != plateBook.size ||
                                     plateBook.frames % 2 == 0
                                 plateBook.frames++
                                 if (strike) {
                                     plateLayer.record { this@drawWithContent.drawContent() }
-                                    plateBook.recorded = true; plateBook.size = size
+                                    plateBook.recorded = true; plateBook.size = plateSize
                                 }
                                 drawLayer(plateLayer)
                             }
@@ -747,7 +750,7 @@ internal object FolderBadge {
  *  turn. Plain fields — the draw pass alone reads and writes them. */
 private class PlateBook {
     var recorded = false
-    var size = androidx.compose.ui.unit.IntSize.Zero
+    var size = androidx.compose.ui.geometry.Size.Zero
     var frames = 0
 }
 
