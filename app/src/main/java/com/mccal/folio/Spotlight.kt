@@ -544,11 +544,15 @@ private fun spotlightPillTint(): Brush = Brush.verticalGradient(
  * The results panel's tint over its glass: one even murky grey, no fall at all (27.b.8.9.4). The
  * gradient of 27.b.8.9.2, deepened at 27.b.8.9.3, read wrong against the Duo, whose panel the
  * owner reads as a flat clouded grey from head to foot — so the fall goes and a single tone
- * stands in its place: [FolioColors.SpotlightPanel] at .74 over the glass, deeper than the old
+ * stands in its place: [FolioColors.SpotlightPanel] over the glass, deeper than the old
  * fall's average, so Home stands through it less than it did. The tint itself never moved
  * since; the blur under it took the panel's own depth at 27.b.8.9.5 (SPOTLIGHT_PANEL_BLUR_DP).
+ * At 27.b.8.9.6 the tone lightens to .48: with the blur now carrying the panel's murk, the .74
+ * tone over it sealed the panel into a flat card and Home stood through it not at all, where
+ * the Duo's panel keeps its ground a smudge behind the grey — so the grey now only clothes
+ * the frost and the blurring does the hiding.
  */
-private fun spotlightPanelTint(): Brush = SolidColor(FolioColors.SpotlightPanel.copy(alpha = .74f))
+private fun spotlightPanelTint(): Brush = SolidColor(FolioColors.SpotlightPanel.copy(alpha = .48f))
 
 /**
  * A section inside the one panel (27.b.8.9.0): a small heading with its hairline, then the rows
