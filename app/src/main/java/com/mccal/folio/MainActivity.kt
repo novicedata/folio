@@ -426,6 +426,18 @@ class MainActivity : ComponentActivity() {
                     state.foldSnapshot && !reduceMotion, state.haptics,
                     if (reduceMotion) com.mccal.folio.duet.DuetStyles.reducedMotion(state.duet.resolved()) else state.duet.resolved(), state.duet.plays,
                     reduceMotion = reduceMotion) {
+                // Home's drag, its overlay stands and its edit mode live here, ahead of the blurred
+                // box, since 27.b.8.10.0: the folder panel stands in this stack now, outside the
+                // screen, and works by the same three lives — the screen inside the box takes them
+                // as parameters, and the panel's host below the box takes them directly, which is
+                // why they stand where both can read them (27.b.8.10.2: at the first strike they
+                // stood inside the box's own content, where the host below could not see them, and
+                // the build stopped on the host's reads). Spotlight's open closes the folder
+                // through the same stands (see openSpotlight).
+                val homeDrag = androidx.compose.runtime.remember { HomeDragState() }
+                val homeOverlays = rememberHomeOverlays()
+                val homeEditMode = androidx.compose.runtime.remember { HomeEditMode() }
+                androidx.compose.runtime.SideEffect { closeFolderPanel = { homeOverlays.folder = null } }
                 // The launcher blurs behind the panels and the sheets with the same spring they use;
                 // Spotlight stands outside the share since 27.b.8.9.0 (see blurOpen above).
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
@@ -465,15 +477,6 @@ class MainActivity : ComponentActivity() {
                         // second surface besides. The picture is drawn plain now; the effect above does the work.
                         drawLayer(homeLayer)
                     } else androidx.compose.ui.Modifier)) {
-                // Home's drag, its overlay stands and its edit mode live here since 27.b.8.10.0, not
-                // inside the screen: the folder panel stands in this stack now, outside the screen,
-                // and works by the same three lives — the screen takes them as parameters, and the
-                // panel's host below takes them directly. Spotlight's open closes the folder
-                // through the same stands (see openSpotlight).
-                val homeDrag = androidx.compose.runtime.remember { HomeDragState() }
-                val homeOverlays = rememberHomeOverlays()
-                val homeEditMode = androidx.compose.runtime.remember { HomeEditMode() }
-                androidx.compose.runtime.SideEffect { closeFolderPanel = { homeOverlays.folder = null } }
                 LauncherScreen(state, model, widgets, homeRequests.intValue, homeFromFront = homeFromFront.value,
                     onLaunch = { launchApp(it) }, onMakeDefault = ::makeDefault, onAppInfo = ::appInfo,
                     isDefaultHome = defaultHome.value, deviceStatus = deviceStatus, onStatusMode = ::setStatusMode,
