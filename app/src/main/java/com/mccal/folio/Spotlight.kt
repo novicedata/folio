@@ -81,7 +81,7 @@ private const val FOLIO_SETTING_ROWS = 3
 /** Below this much room above the keyboard Spotlight uses its compact chrome so the first result shows whole. */
 private val SPOTLIGHT_TIGHT_ABOVE_KEYBOARD = 320.dp
 
-/** Below this the field plus one compact result row no longer fits, so the top hit moves into the field. */
+/** Below this the field plus one compact result row no longer fits, so no panel is drawn at all. */
 private val SPOTLIGHT_INLINE_HIT_ABOVE_KEYBOARD = 170.dp
 
 /**
@@ -270,8 +270,9 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
     val aboveKeyboard = configuration.screenHeightDp.dp -
         with(androidx.compose.ui.platform.LocalDensity.current) { WindowInsets.imeAnimationTarget.getBottom(this).toDp() }
     val tight = aboveKeyboard < SPOTLIGHT_TIGHT_ABOVE_KEYBOARD
-    // Not even one compact row fits: the top hit rides in the field (below) and no row is drawn for the keyboard to cut in half.
-    val inlineHit = tight && aboveKeyboard < SPOTLIGHT_INLINE_HIT_ABOVE_KEYBOARD && appHits.isNotEmpty()
+    // Not even one compact row fits: no panel is drawn for the keyboard to cut in half, and no result
+    // rides in the field either (27.b.8.9.1) — the Search key still launches the top hit from there.
+    val noPanelRoom = tight && aboveKeyboard < SPOTLIGHT_INLINE_HIT_ABOVE_KEYBOARD && appHits.isNotEmpty()
     val shortcuts = remember(context, configuration) { systemSettingShortcuts(context) }
     val settingsLabel = stringResource(R.string.settings)
     val settingsVisible = shows(SpotlightSection.SETTINGS)
@@ -307,13 +308,32 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
     // panels' frost for now; the glass detail is a later pass.
     val cover = !configuration.fitsRegularHomeLayout()
     val solidGlass = LocalSolidGlass.current
+    // The capsule's head room. On the cover screen alone the capsule's struck 24 put its top under
+    // the camera's punch hole and the hole ate it (the owner's device, 27.b.8.9.1), so there the
+    // capsule drops below the cutout itself — the lowest bounding rect that reaches into the
+    // column's span, read off the window, plus 8 — and keeps its 24 where no cutout reaches in.
+    // The inner screens keep their 14 untouched: their cameras stand clear of the column.
+    val pillTop = if (cover) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val cutoutFloor = remember(view, configuration) {
+            val rects = runCatching { androidx.core.view.ViewCompat.getRootWindowInsets(view)?.displayCutout?.boundingRects }
+                .getOrNull().orEmpty()
+            with(density) {
+                val columnStart = 12.dp.roundToPx()
+                val columnEnd = configuration.screenWidthDp.dp.roundToPx() - 92.dp.roundToPx()
+                rects.filter { it.right > columnStart && it.left < columnEnd }.maxOfOrNull { it.bottom }?.toDp() ?: 0.dp
+            }
+        }
+        maxOf(24.dp, cutoutFloor + 8.dp)
+    } else 14.dp
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.imeAnimationTarget),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.weight(1f).testTag("spotlight")
             .then(if (cover) Modifier.fillMaxWidth().padding(start = 12.dp, end = 92.dp) else Modifier.width(470.dp))
-            .padding(top = if (cover) 24.dp else 14.dp)) {
+            .padding(top = pillTop)) {
             // The search capsule: the query and its cursor at the left, the microphone's seat at the
-            // right while nothing is typed, and the top hit's icon there once it is.
+            // right while nothing is typed and the clear button there once it is — no result rides
+            // in the capsule (27.b.8.9.1); every result stands in the panel below it.
             val fieldScope = rememberCoroutineScope()
             Row(Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .9f))
                 .border(FolioGlass.edge, RoundedCornerShape(50))
@@ -337,28 +357,11 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                             }
                         }))
                 }
-                val topHit = appHits.firstOrNull()
-                // The run chip beside the words, the Duo's own form ("사진 — 열기"): the top hit's name and Open.
-                if (query.isNotEmpty() && topHit != null) {
-                    val openLabel = stringResource(R.string.open)
-                    Row(Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .16f))
-                        .clickable { launch(topHit) }.padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.SNUG.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text("${topHit.label} — $openLabel", color = Color.White, fontSize = FolioType.COMPACT.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Spacer(Modifier.width(FolioSpace.SMALL.dp))
-                }
+                // The capsule holds the words and their clearing alone (27.b.8.9.1, at the owner's
+                // word): the first build's run chip and top-hit icon at its right end read on the
+                // device as results floating in the search field itself, over the panel's head.
                 if (query.isNotEmpty()) Box(Modifier.minimumInteractiveComponentSize().size(44.dp).clip(CircleShape).clickable { query = "" }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Cancel, stringResource(R.string.clear_text), tint = Color.White.copy(alpha = .6f), modifier = Modifier.size(20.dp))
-                }
-                if (query.isNotEmpty() && topHit != null) {
-                    // The top hit rides at the capsule's right end; with almost no room above the keyboard
-                    // (the inline hit) it is the only result drawn, and the panel below is not drawn at all.
-                    Box(Modifier.size(FolioTouch.MIN.dp).clip(CircleShape).clickable(onClickLabel = topHit.label) { launch(topHit) }
-                        .then(if (inlineHit) Modifier.testTag("spotlight-inline-hit") else Modifier),
-                        contentAlignment = Alignment.Center) {
-                        AppIcon(topHit, topHit.label, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
-                    }
                 } else {
                     // The microphone's seat, at the capsule's right end while nothing is typed.
                     Box(Modifier.size(FolioTouch.MIN.dp), contentAlignment = Alignment.Center) {
@@ -367,17 +370,23 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                 }
             }
 
-            // The one frosted panel under the capsule, as tall as its content and never past the
-            // keyboard (the ime inset above sees to that). Its fill is the folder panels' own frost
-            // and sheen for now, over the sharp Home the Duo's panel frosts for itself.
+            // The one frosted panel under the capsule, as tall as its content and stopping 12 short
+            // of the keyboard, Home showing in the gap as it does under the Duo's panel
+            // (27.b.8.9.1). Its fill is the folder panels' own frost and sheen for now, over the
+            // sharp Home the Duo's panel frosts for itself.
             val panelShape = RoundedCornerShape(28.dp)
             val showPanel = if (q.isEmpty()) shows(SpotlightSection.SUGGESTIONS) && recent.isNotEmpty() &&
-                suggestionsShape(aboveKeyboard.value) != SuggestionsShape.NONE else !inlineHit
+                suggestionsShape(aboveKeyboard.value) != SuggestionsShape.NONE else !noPanelRoom
             if (showPanel) {
                 Spacer(Modifier.height(14.dp))
-                Box(Modifier.fillMaxWidth().weight(1f, fill = false).clip(panelShape)
+                // The cap is the room above the keys less the capsule's head, the capsule and the
+                // gap under the panel; the sheen rides matchParentSize, because as a filling child
+                // it stretched the first build's panel to the keyboard whatever the content — the
+                // tall empty sheet the empty search stood on, with Home's grid showing through it.
+                val panelMaxHeight = (aboveKeyboard - pillTop - 88.dp - 14.dp - 12.dp).coerceAtLeast(0.dp)
+                Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = panelMaxHeight).clip(panelShape)
                     .background(FolderBackdrop.cardBrush(solidGlass)).border(FolioGlass.edge, panelShape)) {
-                    if (!solidGlass) Box(Modifier.fillMaxSize().background(FolderBackdrop.cardSheen()))
+                    if (!solidGlass) Box(Modifier.matchParentSize().background(FolderBackdrop.cardSheen()))
                     val resultsState = androidx.compose.foundation.lazy.rememberLazyListState()
                     LazyColumn(Modifier.fillMaxWidth().edgeFade(resultsState), state = resultsState,
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
@@ -391,9 +400,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                         } else {
                             appHits.firstOrNull()?.let { top -> item("top") {
                                 TopResultRow(top, homeOffer(state.layout, top.id),
-                                    if (shows(SpotlightSection.WEB)) WebSearchTarget.chips(state.searchEngine) else emptyList(),
-                                    onAdd = { onAddToHome(top) }, onLaunch = { launch(top) },
-                                    onWeb = { target -> onClose(); openWebSearch(context, target, q) })
+                                    onAdd = { onAddToHome(top) }, onLaunch = { launch(top) })
                             } }
                             math?.takeIf { shows(SpotlightSection.CALCULATOR) }?.let { result -> item("math") {
                                 PanelSection(stringResource(R.string.calculator)) {
@@ -441,11 +448,6 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                                 PanelSection(stringResource(R.string.contacts)) { ResultRow(Icons.Rounded.PersonSearch, stringResource(R.string.search_your_contacts), stringResource(R.string.allow_contacts_access)) {
                                     contactsPermission.launch(Manifest.permission.READ_CONTACTS)
                                 } }
-                            }
-                            if (shows(SpotlightSection.WEB)) item("web") {
-                                PanelSection(stringResource(R.string.search_the_web_ask_ai)) {
-                                    WebSearchChips(WebSearchTarget.chips(state.searchEngine)) { target -> onClose(); openWebSearch(context, target, q) }
-                                }
                             }
                             if (math == null && appHits.isEmpty() && contacts.isEmpty() && settingHits.isEmpty()) item("none") {
                                 Text(stringResource(R.string.no_results_on_this_phone), color = Color.White.copy(alpha = .6f), fontSize = FolioType.FOOTNOTE.sp,
@@ -523,13 +525,14 @@ private fun SuggestionRow(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) {
 }
 
 /**
- * The typed search's head row (27.b.8.9.0): the top hit as a big icon with its name under it, then
- * round grey action chips with their names under them — the add-to-Home offer when the hit is not
- * on Home yet, and the web targets, the actions Folio has to offer a search.
+ * The typed search's head row, standing at the panel's head (27.b.8.9.0): the top hit as a big icon
+ * with its name under it, and beside it the one round grey action Folio offers a hit — add to Home,
+ * when the hit is not on Home yet. The web targets that stood here and in their own section below
+ * are gone from the panel (27.b.8.9.1, at the owner's word): the panel is the app list, the Duo's
+ * way, and web search keeps its Search-key path and its settings, which are untouched.
  */
 @Composable
-private fun TopResultRow(top: AppEntry, offer: HomeOffer, webTargets: List<WebSearchTarget>,
-    onAdd: () -> Unit, onLaunch: () -> Unit, onWeb: (WebSearchTarget) -> Unit) {
+private fun TopResultRow(top: AppEntry, offer: HomeOffer, onAdd: () -> Unit, onLaunch: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FolioSpace.LARGE.dp)) {
         Column(Modifier.width(76.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)).clickable(onClickLabel = top.label, onClick = onLaunch)
             .padding(vertical = FolioSpace.TINY.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -538,9 +541,6 @@ private fun TopResultRow(top: AppEntry, offer: HomeOffer, webTargets: List<WebSe
                 modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
         }
         if (offer == HomeOffer.Add) SpotlightAction(Icons.Rounded.Add, stringResource(R.string.add_to_home), onAdd)
-        webTargets.take(if (offer == HomeOffer.Add) 2 else 3).forEach { target ->
-            SpotlightAction(if (target.ai) Icons.Rounded.AutoAwesome else Icons.Rounded.Public, target.label) { onWeb(target) }
-        }
     }
 }
 
