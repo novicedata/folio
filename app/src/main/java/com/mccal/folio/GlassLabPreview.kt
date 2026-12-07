@@ -396,6 +396,10 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
 private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifier) {
     val recipe = rememberGlassRecipe()
     val panelShape = SuperellipsePanelShape(TILE_ICON_EXPONENT, 38.dp)
+    // The lens over the stage takes the panel's corner-based twin (27.b.8.8.7), as
+    // PanelGlassLayer's lens does; the clips and the trim keep the plain shape, whose
+    // outline is the same curve point for point.
+    val panelGlassShape = SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp)
     val sceneBackdrop = rememberLayerBackdrop()
     LabProjectedStage(modifier) {
         Box(Modifier.fillMaxSize()) {
@@ -406,7 +410,7 @@ private fun GlassLabPanelScene(state: LauncherState, modifier: Modifier = Modifi
                     renderEffect = panelBrightnessEffect(recipe.panelBrightness)
                 }) {
                     Box(Modifier.fillMaxSize()
-                        .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(sceneBackdrop, shape = { panelShape },
+                        .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(sceneBackdrop, shape = { panelGlassShape },
                             effects = { folioGlassEffects(
                                 state.panelBlur * 32f * FolderBackdrop.FIELD_BLUR_FRACTION + recipe.blurDp,
                                 recipe.bandDp, recipe.strengthDp, exponent = TILE_ICON_EXPONENT) },

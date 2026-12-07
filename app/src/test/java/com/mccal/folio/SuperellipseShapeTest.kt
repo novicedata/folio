@@ -81,6 +81,27 @@ class SuperellipseShapeTest {
         assertCornerOnCurve(145f, LibraryBoxShape.exponent, LibraryBoxShape.tangentFraction)
     }
 
+    @Test fun `the panel glass shape declares its corner size to the lens`() {
+        // The standing panel glass of 27.b.8.8.5 handed the lens the panel's plain shape and
+        // died on its first draw (27.b.8.8.7): the glass's twin must be corner-based, and —
+        // the panel's corner being an absolute length where the box's is a share of its
+        // width — declare that length itself at all four corners, reading back as the same
+        // length against any size, the way a Dp corner size resolves.
+        val shape = SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp)
+        assertTrue(shape is CornerBasedShape)
+        val density = Density(2f)
+        for (size in listOf(Size(296.9f, 353.5f), Size(200f, 200f))) {
+            for (corner in listOf(shape.topStart, shape.topEnd, shape.bottomEnd, shape.bottomStart)) {
+                assertEquals(76f, corner.toPx(size, density), .01f)
+            }
+        }
+        assertEquals(TILE_ICON_EXPONENT, shape.exponent, .001f)
+        assertEquals(38.dp, shape.tangent)
+        // The outline's points are the panel's own: struck from the resolved tangent the
+        // contract hands the shape, they are superellipseRectPoints' at that length, held
+        // to the fitted curve by the shared points tests above.
+    }
+
     @Test fun `the arc meets the edges at the tangent length`() {
         val width = 288f
         val a = TILE_ICON_TANGENT_FRACTION * width

@@ -76,6 +76,70 @@ internal class SuperellipsePanelShape(val exponent: Float, val tangent: androidx
 }
 
 /**
+ * The folder panel's corner in the one form the backdrop lens will read — the glass twin of
+ * [SuperellipsePanelShape], struck for the panel's standing glass in Home's window. The lens
+ * (kyant's stock one and Folio's fused copy alike) accepts a shape by type alone — kyant's own
+ * rounded shape or a [CornerBasedShape] — and reads nothing from it but the four declared
+ * corner sizes, which its shader spends as circular-arc radii; the outline itself it never
+ * reads. The plain panel shape is none of those, and 27.b.8.8.5's split glass handed it to the
+ * lens: the moment a settled panel's glass first drew, the lens threw its unsupported-shape
+ * exception and the launcher died on the folder's opening (27.b.8.8.7) — the box's death of
+ * 27.b.8.7.5 come back on the panel. So the glass declares itself corner-based, its declared
+ * size the panel's own corner size itself — a [CornerSize] struck from the [tangent] Dp, where
+ * the box's is a whole percent: the box's tangent is a share of its width, the panel's an
+ * absolute length, and no percent of the panel carries it whole. The contract's outline method
+ * receives the four declared sizes resolved to pixels — the one tangent length in four
+ * places — and strikes the same polyline [SuperellipsePanelShape] strikes from the same
+ * [superellipseRectPoints], so the glass's silhouette is the panel's own curve, point for
+ * point, and the Dialog's fill and light standing over the glass meet it exactly. The Dialog
+ * keeps the plain shape: no lens reads it there, and the trim reads its exponent and tangent
+ * off it for the corner fans.
+ */
+internal class SuperellipsePanelGlassShape(val exponent: Float, val tangent: androidx.compose.ui.unit.Dp) :
+    CornerBasedShape(
+        CornerSize(tangent),
+        CornerSize(tangent),
+        CornerSize(tangent),
+        CornerSize(tangent)) {
+    /**
+     * The contract's own outline method, as on the box: the base resolves the four declared
+     * sizes to pixels and hands them here, and the four are the one tangent length in four
+     * places, so the polyline is struck from [topStart] exactly as [SuperellipsePanelShape]
+     * strikes it from the same length — the two outlines are the one curve.
+     */
+    override fun createOutline(
+        size: Size,
+        topStart: Float,
+        topEnd: Float,
+        bottomEnd: Float,
+        bottomStart: Float,
+        layoutDirection: LayoutDirection
+    ): Outline {
+        val path = Path()
+        val points = superellipseRectPoints(size.width, size.height, exponent, topStart)
+        if (points.size >= 4) {
+            path.moveTo(points[0], points[1])
+            for (i in 2 until points.size step 2) path.lineTo(points[i], points[i + 1])
+            path.close()
+        }
+        return Outline.Generic(path)
+    }
+
+    /**
+     * The contract's copy, held to this shape's own parameters, as the box's is: the four
+     * declared sizes are one tangent length in four places, so a copy struck from different
+     * sizes could only come back as a silently different curve.
+     */
+    override fun copy(topStart: CornerSize, topEnd: CornerSize, bottomEnd: CornerSize, bottomStart: CornerSize) =
+        SuperellipsePanelGlassShape(exponent, tangent)
+
+    override fun equals(other: Any?): Boolean =
+        other is SuperellipsePanelGlassShape && exponent == other.exponent && tangent == other.tangent
+
+    override fun hashCode(): Int = 31 * exponent.hashCode() + tangent.hashCode()
+}
+
+/**
  * A rectangle whose corners are superellipse arcs of [exponent], each arc's tangent length
  * [tangentFraction] of the width (clamped to half the shorter side), meeting the straight edges
  * tangentially. At exponent 2 this is exactly [androidx.compose.foundation.shape.RoundedCornerShape]

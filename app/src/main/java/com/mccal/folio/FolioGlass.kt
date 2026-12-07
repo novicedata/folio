@@ -377,8 +377,10 @@ internal fun PanelGlassLayer(owner: Any?, sharedBlurPx: Float) {
     val rect = entry.rectScreen.translate(androidx.compose.ui.geometry.Offset(
         (inWindow[0] - onScreen[0]).toFloat(), (inWindow[1] - onScreen[1]).toFloat()))
     if (rect.width <= 0f || rect.height <= 0f) return
+    // The lens takes the panel's corner-based twin (27.b.8.8.7): the plain panel shape the
+    // Dialog fills by is a type the lens refuses, and it threw on this glass's first draw.
     val shape = androidx.compose.runtime.remember(entry.cornerDp) {
-        SuperellipsePanelShape(TILE_ICON_EXPONENT, entry.cornerDp.dp)
+        SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, entry.cornerDp.dp)
     }
     val blurDp = FolderBackdrop.fieldBlurPx(sharedBlurPx) / density.density + recipe.blurDp
     Box(Modifier.offset(x = with(density) { rect.left.toDp() }, y = with(density) { rect.top.toDp() })
