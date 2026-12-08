@@ -359,7 +359,7 @@ internal fun ExpandedWorkspace(
                 }
             }
         }
-        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+        Box(Modifier.fillMaxSize().clipToBounds()) {
         if (showDiscover && !leftPageIsToday) {
             key("discover-pane") {
                 Box(Modifier.place(-1, -viewportWidth).fillMaxSize()) { leftPageContent(
