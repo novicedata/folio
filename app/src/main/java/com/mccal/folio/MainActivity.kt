@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
@@ -284,9 +286,13 @@ class MainActivity : ComponentActivity() {
             // radius at the share the panel's own blur took, 17 of the field's 20, laid as a
             // blurred copy over the sharp Home in its own layer under the dim (see the layer
             // below), so the copy can fade as the folder leaves. The category folder's drive
-            // keeps the whole share above, at every level and at its whole.
+            // keeps the whole share above, at every level and at its whole. The copy's layer
+            // is struck at half size since 27.b.8.10.15 (see HomeFolderFieldCopy below), so
+            // the effect handed to it is the same radius read in that layer's own measure:
+            // half the pixels, doubled back by the layer's scale as it is laid — the frost
+            // the field shows is the struck radius whole.
             val homeFolderBackdropBlur = androidx.compose.runtime.remember(backdropBlurPx) {
-                val px = FolderBackdrop.homeFieldBlurPx(backdropBlurPx)
+                val px = FolderBackdrop.homeFieldBlurPx(backdropBlurPx) / 2f
                 androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
             }
             // Which of the folder field's blurs stands while its share is the only one over Home: the level's own
@@ -502,6 +508,7 @@ class MainActivity : ComponentActivity() {
                 }
                     // Home is recorded into a layer of its own so a panel can take its picture; the effect above sits outside it.
                     .then(if (backdropBlurPx >= 2f) androidx.compose.ui.Modifier.drawWithContent {
+                        PerfCounters.noteHomeRecord()
                         homeLayer.record { this@drawWithContent.drawContent() }
                         // An open folder's blur is the shared overlay blur on the layer outside (27.b.8.7.73): until this
                         // build a second copy of Home was recorded and blurred here on every draw the folder's opening
@@ -1101,6 +1108,19 @@ internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, sett
  * behind a diagnosis switch since 27.b.8.10.14 (FolderStrikeDiag): the owner's read of
  * the struck stand was worse than the live one's, and the switch off is the live copy
  * of 27.b.8.10.11 whole, so one stand can price the strike against its absence.
+ *
+ * Two more passes since 27.b.8.10.15, at the survey that followed the switches: the
+ * fade's alpha stands on a wrapper of its own now, apart from the blurred layer —
+ * the alpha reads the level on every frame of the travel, and a layer whose word
+ * changes every frame is restruck every frame, its fixed-radius blur with it, the
+ * cache the radius was struck for holding only on a layer that stands still; the
+ * wrapper composites the finished frost at the moving alpha and the layer under it
+ * keeps its effect and nothing else that moves. And the copy is struck at half size:
+ * at the field's radius the full picture holds no detail the frost would keep, so
+ * Home is recorded into the copy at half, blurred there at the radius's own half and
+ * laid back at twice the size — the blur's bill and the composite's fall to a quarter
+ * of theirs, and the field shown is the same field. The strike's switch keeps its
+ * word over both: off, the half copy is drawn live; on, it is struck and replayed.
  */
 @androidx.compose.runtime.Composable
 private fun HomeFolderFieldCopy(
@@ -1111,26 +1131,43 @@ private fun HomeFolderFieldCopy(
 ) {
     val plate = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val book = androidx.compose.runtime.remember { HomeFieldPlateBook() }
+    // The fade's alpha on its own wrapper (27.b.8.10.15, see the note above): the
+    // blurred layer under it stands still through the travel, so its fixed radius
+    // can cache as it was struck to.
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
-        .graphicsLayer { renderEffect = blur; this.alpha = alpha() }
-        .drawWithContent {
-            // The strike stands behind its diagnosis switch (27.b.8.10.14,
-            // FolderStrikeDiag): off, the copy is drawn live on every frame under
-            // its fixed effect, exactly as it stood in 27.b.8.10.11, and the book
-            // is cleared so the switch's turning on strikes afresh.
-            if (!FolderStrikeDiag.fieldCopyOn()) {
-                book.recorded = false; book.settled = false
-                drawLayer(homeLayer)
-            } else {
-                val settled = level() >= .995f
-                if (!book.recorded || book.size != size || (settled && !book.settled)) {
-                    plate.record { drawLayer(homeLayer) }
-                    book.recorded = true; book.size = size
-                    if (settled) book.settled = true
+        .graphicsLayer { this.alpha = alpha() }) {
+        // The copy at half size (27.b.8.10.15): a room half as wide and half as tall,
+        // its layer blurred there and scaled back by two as it is laid, from the
+        // room's own head corner.
+        BoxWithConstraints(androidx.compose.ui.Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier
+                .size(maxWidth / 2, maxHeight / 2)
+                .graphicsLayer {
+                    renderEffect = blur
+                    scaleX = 2f; scaleY = 2f
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
                 }
-                drawLayer(plate)
-            }
-        })
+                .drawWithContent {
+                    PerfCounters.noteFieldCopyDraw()
+                    // The strike stands behind its diagnosis switch (27.b.8.10.14,
+                    // FolderStrikeDiag): off, the copy is drawn live on every frame under
+                    // its fixed effect, exactly as it stood in 27.b.8.10.11, and the book
+                    // is cleared so the switch's turning on strikes afresh.
+                    if (!FolderStrikeDiag.fieldCopyOn()) {
+                        book.recorded = false; book.settled = false
+                        scale(.5f, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(homeLayer) }
+                    } else {
+                        val settled = level() >= .995f
+                        if (!book.recorded || book.size != size || (settled && !book.settled)) {
+                            plate.record { scale(.5f, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(homeLayer) } }
+                            book.recorded = true; book.size = size
+                            if (settled) book.settled = true
+                        }
+                        drawLayer(plate)
+                    }
+                })
+        }
+    }
 }
 
 /** The field plate's book: whether the plate holds a struck copy, the size it was struck

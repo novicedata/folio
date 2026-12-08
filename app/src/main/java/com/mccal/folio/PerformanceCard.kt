@@ -62,7 +62,7 @@ import androidx.compose.ui.semantics.semantics
  */
 @Composable internal fun FolderStrikeCard() {
     val context = LocalContext.current
-    remember(context) { FolderStrikeDiag.load(context) }
+    androidx.compose.runtime.SideEffect { FolderStrikeDiag.load(context) }
     val fieldCopy by FolderStrikeDiag.fieldCopy.collectAsStateWithLifecycle()
     val column by FolderStrikeDiag.column.collectAsStateWithLifecycle()
     SettingsCard(stringResource(R.string.folder_strike_diag)) {

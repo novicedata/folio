@@ -528,6 +528,7 @@ internal fun FolderPanel(
                                     plateBook.frames % 2 == 0
                                 plateBook.frames++
                                 if (strike) {
+                                    PerfCounters.noteLensStrike()
                                     plateLayer.record { this@drawWithContent.drawContent() }
                                     plateBook.recorded = true; plateBook.size = plateSize
                                 }
