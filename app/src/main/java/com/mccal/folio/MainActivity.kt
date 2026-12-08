@@ -153,6 +153,7 @@ class MainActivity : ComponentActivity() {
         status = DeviceStatusMonitor(this).also { lifecycle.addObserver(it) }
         lifecycle.addObserver(TriggerSignals.Observer(this))
         PrivateRecording.load(this)
+        FolderStrikeDiag.load(this)
         // One notice when the private view goes on, none when it goes off (everything just returns).
         lifecycleScope.launch {
             PrivateRecording.started.collect { FolioNotice.show(this@MainActivity, getString(R.string.recording_private_view_on), toastFallback = false) }
@@ -1096,7 +1097,10 @@ internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, sett
  * no further strike is owed it; a change of the room's own size restruck the plate by
  * its size guard. The close's fade (27.b.8.10.10) rides the plate's layer as alpha, as
  * it rode the live copy's, and the predictive swipe replays the same plate: the
- * finger's frames move the level and the alpha, never the picture.
+ * finger's frames move the level and the alpha, never the picture. The strike stands
+ * behind a diagnosis switch since 27.b.8.10.14 (FolderStrikeDiag): the owner's read of
+ * the struck stand was worse than the live one's, and the switch off is the live copy
+ * of 27.b.8.10.11 whole, so one stand can price the strike against its absence.
  */
 @androidx.compose.runtime.Composable
 private fun HomeFolderFieldCopy(
@@ -1110,13 +1114,22 @@ private fun HomeFolderFieldCopy(
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
         .graphicsLayer { renderEffect = blur; this.alpha = alpha() }
         .drawWithContent {
-            val settled = level() >= .995f
-            if (!book.recorded || book.size != size || (settled && !book.settled)) {
-                plate.record { drawLayer(homeLayer) }
-                book.recorded = true; book.size = size
-                if (settled) book.settled = true
+            // The strike stands behind its diagnosis switch (27.b.8.10.14,
+            // FolderStrikeDiag): off, the copy is drawn live on every frame under
+            // its fixed effect, exactly as it stood in 27.b.8.10.11, and the book
+            // is cleared so the switch's turning on strikes afresh.
+            if (!FolderStrikeDiag.fieldCopyOn()) {
+                book.recorded = false; book.settled = false
+                drawLayer(homeLayer)
+            } else {
+                val settled = level() >= .995f
+                if (!book.recorded || book.size != size || (settled && !book.settled)) {
+                    plate.record { drawLayer(homeLayer) }
+                    book.recorded = true; book.size = size
+                    if (settled) book.settled = true
+                }
+                drawLayer(plate)
             }
-            drawLayer(plate)
         })
 }
 

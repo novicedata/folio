@@ -328,7 +328,10 @@ internal fun FolderPanel(
             // glass gate's own arrangement. Off the spring count read here, in the
             // draw, so the plate follows the springs without a recomposition.
             .drawWithContent {
-                if (springRuns.intValue <= 0) { columnBook.recorded = false; drawContent() }
+                // The plate stands behind its diagnosis switch (27.b.8.10.14,
+                // FolderStrikeDiag): off, the column is drawn live on every frame,
+                // exactly as it stood in 27.b.8.10.11, springs or none.
+                if (springRuns.intValue <= 0 || !FolderStrikeDiag.columnOn()) { columnBook.recorded = false; drawContent() }
                 else {
                     // This scope's own size, named outright as the glass gate names
                     // its own: the bare word in this lambda binds to the panel's

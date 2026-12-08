@@ -56,6 +56,22 @@ import androidx.compose.ui.semantics.semantics
     }
 }
 
+/**
+ * Advanced › Diagnostics: the folder opening's two strikes (see [FolderStrikeDiag]), each behind its own switch so a
+ * Performance log read can price them one at a time. Both off is the folder as 27.b.8.10.11 stood.
+ */
+@Composable internal fun FolderStrikeCard() {
+    val context = LocalContext.current
+    remember(context) { FolderStrikeDiag.load(context) }
+    val fieldCopy by FolderStrikeDiag.fieldCopy.collectAsStateWithLifecycle()
+    val column by FolderStrikeDiag.column.collectAsStateWithLifecycle()
+    SettingsCard(stringResource(R.string.folder_strike_diag)) {
+        SettingsSwitch(stringResource(R.string.folder_field_copy_strike), fieldCopy, { FolderStrikeDiag.setFieldCopy(context, it) }, "folder-field-copy-strike-switch")
+        SettingsSwitch(stringResource(R.string.folder_column_plate), column, { FolderStrikeDiag.setColumn(context, it) }, "folder-column-plate-switch")
+        CardNote(stringResource(R.string.folder_strike_diag_note))
+    }
+}
+
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()

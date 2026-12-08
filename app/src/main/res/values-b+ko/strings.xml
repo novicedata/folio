@@ -1346,6 +1346,10 @@
     <string name="performance_status_running">기록 중: %1$d분, 측정 %2$d회</string>
     <string name="performance_status_done">중지됨: %1$d분 기록</string>
     <string name="performance_note">켜져 있는 동안 몇 초마다 Folio의 CPU 사용량, 메모리, 프레임 시간, 배터리를 읽고, 6시간이 지나면 저절로 멈춥니다. 보고서를 직접 복사하거나 공유하지 않는 한 휴대전화 밖으로 나가지 않습니다.</string>
+    <string name="folder_strike_diag">폴더 열기 진단</string>
+    <string name="folder_field_copy_strike">필드 복사본 찍어두기</string>
+    <string name="folder_column_plate">판 열 찍어두기</string>
+    <string name="folder_strike_diag_note">폴더 열기를 측정하기 위한 진단 스위치입니다. 둘 다 끈 상태가 27.b.8.10.11의 동작이며, 하나씩 켜고 그때마다 성능 기록과 비교하세요.</string>
     <string name="the_report_couldn_t_be_opened">보고서를 열지 못했습니다. 설정 › 도움말 › 버그 신고에서도 찾을 수 있습니다.</string>
     <string name="whats_new_in_1_s">%1$s의 새로운 기능</string>
     <string name="what_s_new">새로운 기능</string>
