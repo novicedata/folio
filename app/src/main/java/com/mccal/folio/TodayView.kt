@@ -55,12 +55,24 @@ private val TODAY_LABEL_GAP = 6.dp
 private val TODAY_LABEL_HEIGHT = 22.dp
 
 /**
+ * The room the last widget keeps above the screen's bottom edge when the list rests at its end
+ * (27.b.8.11.1): the page controls step aside on this page now (see HomePageStrip), so the list
+ * runs to the edge as the App Library's does and only this breathing room remains. The Add / Done
+ * bar keeps the caller's [TODAY_BOTTOM_PADDING_DP] clearance — that reserve is the bar's, not the
+ * list's end any more.
+ */
+private val TODAY_SCROLL_END_ROOM = FolioSpace.XXL.dp
+
+/** Home's pane margin: the rest between a page's leading edge and its grid (see HomePagePane). */
+private val TODAY_PANE_MARGIN = 16.dp
+
+/**
  * The widget page left of Home, the Duo's Today View: widgets alone, on Home's own four-column grid,
- * centred on the page, each with its name under it, scrolling freely over the screen's whole height —
- * the scroll runs from the screen's top edge to its bottom edge, and what has not been scrolled to
- * simply continues from what has. Search, the date and the suggestions row stood here once; they are
- * gone (27.b.8.11.0). Editing is reached by holding: empty ground starts it, a widget opens its own
- * small menu (Edit, or Remove), and the Add / Done bar stands only while editing lasts.
+ * standing where Home's grid stands, each with its name under it, scrolling freely over the screen's
+ * whole height — the scroll runs from the screen's top edge to its bottom edge, and what has not been
+ * scrolled to simply continues from what has. Search, the date and the suggestions row stood here
+ * once; they are gone (27.b.8.11.0). Editing is reached by holding: empty ground starts it, a widget
+ * opens its own small menu (Edit, or Remove), and the Add / Done bar stands only while editing lasts.
  */
 @Composable
 internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier: Modifier = Modifier,
@@ -80,8 +92,7 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
     ProvideJiggle(edit) {
         BoxWithConstraints(modifier.testTag("today-view")) {
             // Home's own grid for this window, struck by the very derivation Home lays out from, so a
-            // widget here stands at the measure of a widget there: four columns, centred on the page,
-            // clear of the rail's lane on the bar's side.
+            // widget here stands at the measure of a widget there: four columns at Home's cell width.
             val classScale = LocalConfiguration.current.classScale
             val preset = duoRuntimePreset(state.presetFor(layoutScreenFor(maxWidth.value, maxHeight.value, classScale)),
                 maxWidth.value, maxHeight.value, classScale)
@@ -94,15 +105,26 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
             // two-column grid this page wore before, and a large one is two such rows.
             val rowUnit = cell * 2
             val todayScroll = rememberScrollState()
+            // The column's seat (27.b.8.11.1): beside a Side Bar the column stands where a Home page's
+            // grid stands — the pane's margin, then the grid, at the edge away from the bar, mirrored
+            // for a left-handed bar — not centred in the width the lane leaves, which left it some
+            // 4 dp off the grid's seat on the cover (the owner's captures: the column's left rest
+            // 12 dp against the grid's 16, its right rest to the bar 29 against the grid's 24). The
+            // Duo's two pages share one grid the same way: its widget column stands on the icon
+            // grid's own edges. With no side lane (a bottom dock, the unfolded panes) the column
+            // centres on the page, as Home's grid centres there.
+            val besideRail = railLane > 0.dp
             Box(Modifier.fillMaxSize()) {
                 // The scroll fills the whole height, as the App Library's list does: the first widget
-                // starts at Home's content top and the last stops above Home's page controls, and
-                // between those the list runs edge to edge under the fading ends.
+                // starts at Home's content top, and the last runs to the screen's bottom edge with
+                // only the end room to spare — the controls' reserve that fenced it in is gone, the
+                // page controls themselves stepping aside on this page (27.b.8.11.1).
                 Column(Modifier.fillMaxSize().edgeFade(todayScroll).verticalScroll(todayScroll)
                     .pointerInput(Unit) { detectTapGestures(onLongPress = { if (!edit.active) edit.start() }) }
-                    .padding(start = if (state.leftHanded) railLane else 0.dp, end = if (state.leftHanded) 0.dp else railLane)
-                    .padding(top = topPadding, bottom = bottomPadding),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    .padding(start = if (besideRail && !state.leftHanded) TODAY_PANE_MARGIN else 0.dp,
+                        top = topPadding, bottom = TODAY_SCROLL_END_ROOM),
+                    horizontalAlignment = if (!besideRail) Alignment.CenterHorizontally
+                        else if (state.leftHanded) Alignment.End else Alignment.Start) {
                     Column(Modifier.width(gridWidth)) {
                         todayRows(state.todayWidgets).forEach { row ->
                             Row {

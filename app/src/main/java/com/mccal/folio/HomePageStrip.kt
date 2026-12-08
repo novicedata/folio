@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,6 +134,21 @@ internal fun BoxScope.HomePageStrip(
         // Every other window carries the rail beside its grid, in every state (27.b.8.7.66).
         else -> 16f + geometry.gridWidth / 2f - (pagerWidth.value - stripRailLane.value) / 2f
     }
+    // The Duo's widget page carries no page controls at all (27.b.8.11.1): as the pager travels to
+    // the page left of Home the strip rides down out of the window and fades with the swipe itself,
+    // gone while the widget page stands and back by the time Home is. The travel is read in the draw
+    // phase off the pager's own position, so the strip's composition never turns for it. Its laid-out
+    // height never changes — the height reported back is struck from the layout, not the layer — so
+    // the controls space the geometry was laid out for stands in every state, the same keeping the
+    // dock's step-aside (dockAwayForToday) strikes. The unfolded workspace keeps its strip (its
+    // widget pane stands beside Home; that posture is a later pass), and a Discover page keeps it.
+    val onWidgetPage = firstHome > 0 && !geometry.expanded && state.leftPage == "TODAY"
+    val todayTravel = remember(nativePager, firstHome, onWidgetPage) {
+        derivedStateOf {
+            if (!onWidgetPage) 0f
+            else (firstHome - (nativePager.currentPage + nativePager.currentPageOffsetFraction)).coerceIn(0f, 1f)
+        }
+    }
     Column(Modifier.align(if (state.leftHanded) Alignment.BottomEnd else Alignment.BottomStart).width(pagerWidth - stripRailLane)
         .offset(x = screenCenterShift + (if (state.leftHanded) -stripAxisDelta else stripAxisDelta).dp)
         .onSizeChanged { onBottomControlsHeightChange(with(density) { it.height.toDp() } - stripDockRoom) }
@@ -140,9 +156,17 @@ internal fun BoxScope.HomePageStrip(
         // Not on a window whose page scrolls: the last row is reached by scrolling, and a dropped shelf would run into the
         // system gesture bar and sit under a widget's remove badge.
         .offset(y = animateDpAsState(if (!homeEdit.active || geometry.controlShelf) 0.dp else if (geometry.expanded) JIGGLE_BAR_CONTROLS_DROP else JIGGLE_BAR_CONTROLS_DROP_FOLDED, label = "controls drop").value)
-        // The controls ride down with the dock bar on the library's entry (upright).
-        .graphicsLayer { if (geometry.horizontalDock)
-            translationY = entryProgressNow(110.dp.toPx()) * (geometry.dockBarHeight + 60f).dp.toPx() }
+        // The controls ride down with the dock bar on the library's entry (upright), and ride out
+        // altogether as the pager travels to the widget page (27.b.8.11.1): a full height down and
+        // faded away at the page itself, so nothing of the strip stands over Today's widgets or
+        // takes their touches.
+        .graphicsLayer {
+            var ty = if (geometry.horizontalDock) entryProgressNow(110.dp.toPx()) * (geometry.dockBarHeight + 60f).dp.toPx() else 0f
+            val travel = todayTravel.value
+            if (travel > 0f) ty += travel * size.height
+            translationY = ty
+            alpha = 1f - travel
+        }
         .then(if (liveBlurRadius != null) Modifier.graphicsLayer {
             val radius = liveBlurRadius()
             renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Decal) else null
