@@ -478,6 +478,17 @@ internal fun FolderPanel(
                     val glassTint = FOLDER_PANEL_TINT
                     val glassTintAlpha = panelRecipe.folderPanelTintAlpha
                     val glassBlurDp = FOLDER_PANEL_BLUR_DP
+                    // The tile's place in the geometry words the panel and the card already
+                    // speak (27.b.8.10.19): IconBounds hands the tile as the framework's
+                    // integer rect, and the grow's inverse reads it as a plain rect of
+                    // figures, struck off the same fields — its width the right less the
+                    // left, its centre the fields' own mean — so the measure the inverse
+                    // strikes is the measure it struck, and the measure can be struck off
+                    // the device as well as on it.
+                    val tileBounds = tile?.let {
+                        androidx.compose.ui.geometry.Rect(it.left.toFloat(), it.top.toFloat(),
+                            it.right.toFloat(), it.bottom.toFloat())
+                    }
                     // The glass gate (27.b.8.10.4): the movement is never gated — this column's
                     // layer reads the live progress every frame and the panel glides at the
                     // screen's full rate — but the lens pass under it is struck only every
@@ -523,7 +534,7 @@ internal fun FolderPanel(
                         Box(Modifier.fillMaxSize()
                             .graphicsLayer {
                                 val inverse = folderGrowInverse(appear.value, growPathStart, still,
-                                    tile, panelBounds, cardBounds)
+                                    tileBounds, panelBounds, cardBounds)
                                 if (inverse != null) {
                                     // This scope's own size, named outright: the bare word in
                                     // this lambda binds to the panel's folder size, not the
@@ -557,7 +568,7 @@ internal fun FolderPanel(
                             Box(Modifier
                                 .layout { measurable, constraints ->
                                     val inverse = folderGrowInverse(appear.value, growPathStart, still,
-                                        tile, panelBounds, cardBounds)
+                                        tileBounds, panelBounds, cardBounds)
                                     if (inverse == null) {
                                         val placeable = measurable.measure(Constraints.fixed(
                                             constraints.maxWidth, constraints.maxHeight))
@@ -577,7 +588,7 @@ internal fun FolderPanel(
                                 }
                                 .drawBackdrop(groundBackdrop, shape = {
                                     val inverse = folderGrowInverse(appear.value, growPathStart, still,
-                                        tile, panelBounds, cardBounds)
+                                        tileBounds, panelBounds, cardBounds)
                                     if (inverse == null) glassShape
                                     else SuperellipsePanelGlassShape(TILE_ICON_EXPONENT,
                                         (38f * inverse.scale).dp)
@@ -974,11 +985,13 @@ internal data class FolderGrowInverse(
  * struck here exactly as the column's layer strikes them — the same q off [pathStart], the
  * same tile share (the tile's width against the panel's, the struck nominal .2 where no
  * tile stands), the same ride of the centre toward the tile — so the inverse is the grow's
- * own, read off the same words, and the two can never part.
+ * own, read off the same words, and the two can never part. The tile is read in the
+ * geometry words alone — its width and its centre off its own fields, no framework call —
+ * so the measure stands to be proved off the device exactly as it runs on it.
  */
 internal fun folderGrowInverse(
     progress: Float, pathStart: Float, still: Boolean,
-    tile: android.graphics.Rect?,
+    tile: androidx.compose.ui.geometry.Rect?,
     panelBounds: androidx.compose.ui.geometry.Rect,
     cardBounds: androidx.compose.ui.geometry.Rect,
 ): FolderGrowInverse? {
@@ -986,12 +999,12 @@ internal fun folderGrowInverse(
     if (panelBounds.width <= 0f || cardBounds.width <= 0f || cardBounds.height <= 0f) return null
     val q = pathStart + (1f - pathStart) * progress
     val tileShare = if (tile != null)
-        (tile.width().toFloat() / panelBounds.width).coerceIn(0f, 1f) else .2f
+        (tile.width / panelBounds.width).coerceIn(0f, 1f) else .2f
     val s = tileShare + (1f - tileShare) * q
     var tx = 0f; var ty = 0f
     if (tile != null) {
-        tx = (tile.exactCenterX() - panelBounds.center.x) * (1f - q)
-        ty = (tile.exactCenterY() - panelBounds.center.y) * (1f - q)
+        tx = (tile.center.x - panelBounds.center.x) * (1f - q)
+        ty = (tile.center.y - panelBounds.center.y) * (1f - q)
     }
     if (s == 1f && tx == 0f && ty == 0f) return null
     val centre = panelBounds.center

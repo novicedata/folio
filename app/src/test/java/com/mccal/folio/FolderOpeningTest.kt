@@ -33,7 +33,7 @@ class FolderOpeningTest {
     // (60, 100) at 80 × 80, its centre (100, 140) — a fifth of the panel's width.
     private val panel = androidx.compose.ui.geometry.Rect(100f, 200f, 500f, 800f)
     private val card = androidx.compose.ui.geometry.Rect(150f, 300f, 450f, 650f)
-    private val tile = android.graphics.Rect(60, 100, 140, 180)
+    private val tile = androidx.compose.ui.geometry.Rect(60f, 100f, 140f, 180f)
 
     @Test fun `the glass inverse is the identity at the seat and wherever it cannot be struck`() {
         // The whole progress: the scale is whole and there is no translation to return.
