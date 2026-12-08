@@ -73,6 +73,17 @@ import kotlin.math.roundToInt
  * measure added to the first widget's rest so its seat never moves and the padding is a rest,
  * never a wall. The run is the pager's page on an upright window: the unfolded workspace clips
  * its panes to the box it fills, and the landscape windows keep the run they have.
+ *
+ * The pager's own bounds were the run's last fence (27.b.8.11.4): a page of the pager is drawn
+ * only so far past the pager's edge — some 30 dp of grace — and the bars' measure above the box
+ * runs past it, so a wall of that excess stood at the page's head however far the list itself
+ * reached. The measure moved to the pager (see [PagerWindowLift]): on an upright window whose
+ * left page is this one, the pager is measured past the box by the bars' measure and stood on
+ * the window's own edges, so the page — and with it this list's viewport — is the window itself
+ * and no grace is ever spent. The list's own laying past the box stands down there (the
+ * overflows are struck at nothing and its layout is the identity), its geometry is struck for
+ * the box as before, and its first widget's rest carries the lift's share, so the seat is the
+ * seat 27.b.8.11.3 kept. Where the pager is not lifted the list keeps its own laying past, whole.
  */
 
 /**
@@ -111,6 +122,13 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
     var menuFor by remember { mutableStateOf<Int?>(null) }
     val tileBounds = remember { mutableStateMapOf<Int, Rect>() }
     val openMenu: (Int) -> Unit = { menuFor = it }
+    // The pager's full-bleed measure, where this page stands in the lifted pager (27.b.8.11.4):
+    // there the page itself is the window's whole height and the bars' measure is the pager's
+    // business, not this list's — the list fills its page and is cut by the screen's edges as the
+    // pager's own bounds are the screen's. Everywhere else (the unfolded panes, the landscape
+    // windows, a pager that stands in its box) this is null and the page keeps 27.b.8.11.3's own
+    // laying past the box below.
+    val pagerLift = LocalPagerWindowLift.current
 
     ProvideJiggle(edit) {
         BoxWithConstraints(modifier.testTag("today-view")) {
@@ -131,11 +149,18 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
             // size, the two gates, the window's bars — because the space under a row's label is
             // struck inside it (on a measured window from the struck coordinates themselves), and
             // an abridged asking would strike a different space than the one Home's rows keep.
+            // In the lifted pager this page stands the window's whole height, but the geometry
+            // is struck for the box the bars leave, exactly as when the page filled that box:
+            // the derivation judges the window whole from the box plus the bars handed to it
+            // below, so a page that handed it the window's height would be judged against a
+            // window taller than the one there is — its fit, its capped balance and its struck
+            // coordinates all read off a screen that does not exist.
+            val boxHeight = if (pagerLift != null) (maxHeight - pagerLift.top - pagerLift.bottom).coerceAtLeast(0.dp) else maxHeight
             val configuration = LocalConfiguration.current
             val classScale = configuration.classScale
-            val preset = duoRuntimePreset(state.presetFor(layoutScreenFor(maxWidth.value, maxHeight.value, classScale)),
-                maxWidth.value, maxHeight.value, classScale)
-            val geometry = homeGeometry(maxWidth.value, maxHeight.value, preset, state.labels,
+            val preset = duoRuntimePreset(state.presetFor(layoutScreenFor(maxWidth.value, boxHeight.value, classScale)),
+                maxWidth.value, boxHeight.value, classScale)
+            val geometry = homeGeometry(maxWidth.value, boxHeight.value, preset, state.labels,
                 dockSlots = state.dock.size, classScale = classScale, appRows = state.homeRows,
                 fillSpace = state.homeRows == 0, shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
                 labelHeight = with(density) { (LocalLabelSize.current.lineSp * glanceFontFactor(density.fontScale)).sp.toDp().value } + 6f,
@@ -158,12 +183,15 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
             // grid's own edges. With no side lane (a bottom dock, the unfolded panes) the column
             // centres on the page, as Home's grid centres there.
             val besideRail = railLane > 0.dp
-            // The list's run past the box to the screen's own edges (27.b.8.11.3, see the note at
-            // the head of this file): the bars' measure above and below, or nothing where the
-            // page does not stand as a page of the pager on an upright window — beside Home in
-            // the unfolded workspace, whose panes are clipped to the box they fill, and in the
-            // landscape windows, whose left panel is the next stage's work.
-            val edgeToEdge = configuration.screenHeightDp > configuration.screenWidthDp &&
+            // The list's run past the box to the screen's own edges: the bars' measure above and
+            // below, or nothing where the page does not stand as a page of the pager on an upright
+            // window — beside Home in the unfolded workspace, whose panes are clipped to the box
+            // they fill, and in the landscape windows, whose left panel is the next stage's work.
+            // In the lifted pager the run is the pager's own (27.b.8.11.4): the page already
+            // stands past the box by the same measure, so the list lays out past nothing here —
+            // the two measures are the one measure, and striking both would lift the page's
+            // contents by the bars twice over.
+            val edgeToEdge = pagerLift == null && configuration.screenHeightDp > configuration.screenWidthDp &&
                 state.todayUnfolded != "BESIDE" && !geometry.expanded
             val topOverflow = if (edgeToEdge) windowTop else 0.dp
             val bottomOverflow = if (edgeToEdge) windowBottom else 0.dp
@@ -177,11 +205,15 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                 // owner's eye read as a wall standing in the page — the library's own fade sits on
                 // its panelled list, under its header, and reads as the panel's edge, but on this
                 // open page a widget is cut by the screen's edge itself, whole until it is gone.
-                // The height it fills is the window's, not the box's (27.b.8.11.3): the layout
-                // below measures the column taller than the box by the bars' measure and stands
-                // it that far above the box's top, so the scroll's viewport — and with it the
-                // cut — is the screen itself; the first widget's rest at the top carries the
-                // same measure, so its seat is the seat it always kept.
+                // The height it fills is the window's, not the box's. Since 27.b.8.11.4 the
+                // measure is the pager's where this page stands in the lifted pager: the page
+                // itself is the window's height there, the column merely fills it, and the
+                // first widget's rest at the top carries the bars' measure out of the lift —
+                // its seat is the seat it always kept. Where the pager stands in its box the
+                // layout below still measures the column taller than the box by the bars'
+                // measure and stands it that far above the box's top (27.b.8.11.3), with the
+                // same measure in the same rest; the two roads are never both taken, as the
+                // overflows above are struck at nothing under the lift.
                 Column(Modifier.fillMaxSize()
                     .layout { measurable, constraints ->
                         val fullHeight = constraints.maxHeight + topOverflow.roundToPx() + bottomOverflow.roundToPx()
@@ -191,7 +223,7 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                     .verticalScroll(todayScroll)
                     .pointerInput(Unit) { detectTapGestures(onLongPress = { if (!edit.active) edit.start() }) }
                     .padding(start = if (besideRail && !state.leftHanded) TODAY_PANE_MARGIN else 0.dp,
-                        top = topPadding + topOverflow, bottom = TODAY_SCROLL_END_ROOM),
+                        top = topPadding + topOverflow + (pagerLift?.top ?: 0.dp), bottom = TODAY_SCROLL_END_ROOM),
                     horizontalAlignment = if (!besideRail) Alignment.CenterHorizontally
                         else if (state.leftHanded) Alignment.End else Alignment.Start) {
                     // The rows keep the space Home's rows keep under a name (27.b.8.11.3): the

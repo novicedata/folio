@@ -208,6 +208,23 @@ class TodayViewTest {
         assertEquals(TodaySize.LARGE, TodaySize.forSpan(4, 4))
     }
 
+    @Test fun cardSizeIsTheCardTheTileDraws() {
+        // The cover's struck cell (87.7), its label rest (5) and line (14): the size a bind is
+        // told for the page is the card TodayWidgetTile draws — the slot less the card's rest
+        // inside it across, and less the name's rest and line below. Home's frame for the same
+        // spans stood some 22 dp taller (178 against 156), and a provider that never redraws
+        // on an options change lost its foot to the card's edge.
+        val medium = todayCardSize(87.7f, 5f, 14f, TodaySize.MEDIUM)
+        assertEquals(340.8f, medium.widthDp, 0.01f)
+        assertEquals(156.4f, medium.heightDp, 0.01f)
+        val small = todayCardSize(87.7f, 5f, 14f, TodaySize.SMALL)
+        assertEquals(165.4f, small.widthDp, 0.01f)
+        assertEquals(156.4f, small.heightDp, 0.01f)
+        val large = todayCardSize(87.7f, 5f, 14f, TodaySize.LARGE)
+        assertEquals(340.8f, large.widthDp, 0.01f)
+        assertEquals(331.8f, large.heightDp, 0.01f)
+    }
+
     @Test fun editsKeepOrderAndIgnoreDuplicates() {
         val list = listOf(w(1, TodaySize.SMALL), w(2, TodaySize.SMALL), w(3, TodaySize.MEDIUM))
         assertEquals(list, TodayWidgets.add(list, w(2, TodaySize.LARGE)))

@@ -152,6 +152,23 @@ internal fun rememberHomePager(firstHome: Int, visibleHomePages: Int, savedPage:
 }
 
 
+/** How far the pager stands past the box the window's bars leave it, struck only where the page
+ *  left of Home is the widget page on an upright, unfolded window (27.b.8.11.4): the pager is
+ *  measured taller than the box by the bars' own measure and stood that far above it, so its top
+ *  is the screen's top and its bottom the screen's bottom, and a page's scroll is cut by the
+ *  screen's own edges. It is the full-bleed measure the App Library's overlay root takes for
+ *  itself, struck on the pager instead of on a page lifted out of it, so the widget page stays a
+ *  page of the pager — its turn, its gestures and the strip's stepping aside all stand — where
+ *  the overlay road would have cost the three of them. The pages that keep the box's frame read
+ *  it too: Home's pages take the top's share back as a rest at their head, and the widget page
+ *  strikes its geometry for the box it used to fill and keeps its first widget's seat with the
+ *  same share in its rest. Null wherever the pager stands as it always has: the unfolded
+ *  workspace, the landscape windows, and every window whose left page is not the widget page —
+ *  Discover's above all, whose frame is measured off this pager's bounds and must not move. */
+internal class PagerWindowLift(val top: Dp, val bottom: Dp)
+
+internal val LocalPagerWindowLift = compositionLocalOf<PagerWindowLift?> { null }
+
 /** The pane measures the pager section lays out with, handed back to the call site: the dock, the
  *  page strip and the library overlay all read their space from these. [homeStride] is the visual
  *  distance one page turn travels unfolded — the library overlay rides it into its page. */
@@ -309,6 +326,22 @@ internal fun PagerSection(
         val targetDx = if (!geometry.horizontalDock && state.leftHanded) -geometry.contentCenterDx else geometry.contentCenterDx
         (targetDx - currentDx - screenCenterShift.value).dp
     } else 0.dp
+    // The pager's full-bleed measure (27.b.8.11.4, see PagerWindowLift): the bars above and below
+    // the box this section stands in, read the way Home's geometry reads them — the safe drawing
+    // area against the hidden camera's keep-out, the greater on each side. Struck only where the
+    // widget page stands left of Home on an upright, unfolded window: the one page whose scroll
+    // must run to the screen's own edges. The unfolded workspace keeps its panes in their box,
+    // the landscape windows keep the run they have, and a Discover left page is never under a
+    // lifted pager, so the frame measured off the pager's bounds below stands as it stood.
+    val pagerBarInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+    val pagerCameraInsets = rememberHiddenCameraInsets()
+    val pagerLift = if (todayMode && !geometry.expanded && maxHeight > maxWidth && state.todayUnfolded != "BESIDE") {
+        PagerWindowLift(
+            with(density) { maxOf(pagerBarInsets.getTop(density), pagerCameraInsets.getTop(density)).toDp() },
+            with(density) { maxOf(pagerBarInsets.getBottom(density), pagerCameraInsets.getBottom(density)).toDp() })
+    } else null
+    val pagerLiftTopPx = pagerLift?.let { with(density) { it.top.roundToPx() } } ?: 0
+    val pagerLiftBottomPx = pagerLift?.let { with(density) { it.bottom.roundToPx() } } ?: 0
     // At rest the upright screen stacks the Duo's way: the apps, then the page controls, then the
     // dock bar at the very bottom. Editing keeps today's stack: the bar stays over the edit shelf
     // and the dock's drag handle keeps reading the geometry's dock.
@@ -395,6 +428,20 @@ internal fun PagerSection(
     } else Modifier)) {
         val pagerModifier = Modifier.align(if (state.leftHanded) Alignment.TopEnd else Alignment.TopStart)
             .fillMaxHeight().width(pagerWidth)
+            .then(if (pagerLift != null) Modifier.layout { measurable, constraints ->
+                // The full-bleed measure itself (27.b.8.11.4): the pager is measured past the
+                // box by the bars' measure and stood above the box by the top's share, while
+                // the size reported out is the box's own — so the section around the pager, the
+                // stride struck from it and every measure the caller took from this section's
+                // arguments stand exactly as they stood, and only the pages' own frame grew.
+                // Everything inside this measure — the recording for Discover's frame, the
+                // layer the rail's glass samples — is measured and placed with the pager, so
+                // each still reads the pager's true bounds and samples it by window position,
+                // as the library's overlay root is sampled.
+                val fullHeight = constraints.maxHeight + pagerLiftTopPx + pagerLiftBottomPx
+                val placeable = measurable.measure(constraints.copy(minHeight = fullHeight, maxHeight = fullHeight))
+                layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(0, -pagerLiftTopPx) }
+            } else Modifier)
             .drawWithContent {
                 // The recorded Home layer only feeds Google Discover's frame; Today View and None draw directly.
                 if (!hostedDiscover) drawContent()
@@ -475,9 +522,13 @@ internal fun PagerSection(
                     // on the cover) never reached this page, so its column stood that far off the
                     // grid's seat even after it took the pane's margin — the owner's eye caught the
                     // rests still uneven. With both shifts the column stands where the grid stands.
-                    leftPageContent(if (!geometry.horizontalDock) (preset.dockWidth + 28f).dp else 0.dp,
-                        geometry.contentTop.dp,
-                        Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift))
+                    // The widget page reads the pager's full-bleed measure from here (see
+                    // PagerWindowLift): it is the one page that stands in the grown frame.
+                    CompositionLocalProvider(LocalPagerWindowLift provides pagerLift) {
+                        leftPageContent(if (!geometry.horizontalDock) (preset.dockWidth + 28f).dp else 0.dp,
+                            geometry.contentTop.dp,
+                            Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift))
+                    }
                 } else if (page == librarySlotPage) {
                     // The library's seat: a real page to the pager and nothing to Home — no pane,
                     // no tiles, nothing a hold can pick up. The library's overlay draws over it.
@@ -495,7 +546,13 @@ internal fun PagerSection(
                     // the bar instead of centering into the width the pager gained. Left-handed mirrors the lane.
                     // With the dock at the bottom there is no lane beside the page, so the page centers in the
                     // window even under a vertical status capsule (the upright inner screen).
-                    Row(Modifier.fillMaxSize().testTag("home-surface").offset(x = screenCenterShift + homeCenterShift), horizontalArrangement = if (!geometry.horizontalDock) (if (state.leftHanded) Arrangement.End else Arrangement.Start) else Arrangement.Center) {
+                    // Home's pages keep the box's frame under a lifted pager (27.b.8.11.4): the
+                    // pane's height is struck from this section's arguments, not from the page it
+                    // stands in, and the pane anchors at the Row's head, so the lift's top share
+                    // is handed back here as the Row's rest — the grid, the widget row and every
+                    // struck coordinate stand where they stood when the page filled the box.
+                    Row(Modifier.fillMaxSize().testTag("home-surface").offset(x = screenCenterShift + homeCenterShift)
+                        .padding(top = pagerLift?.top ?: 0.dp), horizontalArrangement = if (!geometry.horizontalDock) (if (state.leftHanded) Arrangement.End else Arrangement.Start) else Arrangement.Center) {
                         Box(Modifier.pageEffect(pageEffect, nativePager, physicalPage)) {
                             HomePagePane(page, state, previewLayout.slots, previewLayout.leadingSlots, previewLayout.widgetPlacements, appsById, geometry, contentHeight,
                                 bottomSpace, widgets, drag, target, insertionTarget, showLargeWidget = false,

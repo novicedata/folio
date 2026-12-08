@@ -22,6 +22,24 @@ data class WidgetGridSizing(
 
 data class WidgetContentSize(val widthDp: Float, val heightDp: Float)
 
+/**
+ * The size of the card a Today View widget of [size] actually stands in, in the geometry's own dp:
+ * the slot the page's four columns give the size — twice [TodaySize.columns] of them across, and
+ * [TodaySize.rows] of the two-column row unit down — less the card's rest inside its slot across
+ * (5 dp a side, Home's widget measure), and less the name's rest and line under it. The tile draws
+ * by exactly this (see TodayWidgetTile), so a provider told this size at the bind draws for the
+ * card it will get. Told Home's frame instead — the template placement through the picker's Home
+ * sizing, a full-width one-row widget at 178 dp against the card's 156 — a provider that never
+ * redraws on an options change keeps the taller drawing it first made and loses its foot to the
+ * card's edge, as the store widget's lowest row of names was lost (27.b.8.11.4).
+ */
+internal fun todayCardSize(cellWidthDp: Float, labelGapDp: Float, labelLineDp: Float, size: TodaySize): WidgetContentSize {
+    val slotWidth = cellWidthDp * (size.columns * 2)
+    val slotHeight = cellWidthDp * 2 * size.rows
+    return WidgetContentSize((slotWidth - 10f).coerceAtLeast(1f),
+        (slotHeight - labelGapDp - labelLineDp).coerceAtLeast(1f))
+}
+
 fun WidgetGridSizing.contentSize(column: Int, row: Int, spanX: Int, spanY: Int): WidgetContentSize {
     require(column >= 0 && row >= 0 && spanX > 0 && spanY > 0)
     fun rowTop(value: Int) = if (value <= 2) value * topRowHeightDp

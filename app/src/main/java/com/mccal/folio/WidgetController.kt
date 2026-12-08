@@ -244,9 +244,15 @@ class WidgetController(
     fun add(slot: Int, provider: AppWidgetProviderInfo) = add(model.placement(slot)
         ?: legacyPlacement(slot, EMPTY_WIDGET), provider)
 
-    /** Binds [provider] as a new Today View widget of [size]. Never touches Home's placements. */
-    fun addToToday(provider: AppWidgetProviderInfo, size: TodaySize, grid: WidgetGridSizing? = null) =
-        add(todayTemplate(size), provider, grid, todaySize = size)
+    /** Binds [provider] as a new Today View widget of [size]. Never touches Home's placements.
+     *  The bind is told the page's own card size ([contentSize], struck by the caller from the
+     *  page's geometry) rather than the template placement's Home frame: [add] would otherwise
+     *  size the options off the template through the Home grid, some 22 dp taller than the card
+     *  for a one-row widget (42 for a large one), and a provider that never redraws on an options
+     *  change would draw for the taller frame and be cut by the card (27.b.8.11.4). */
+    fun addToToday(provider: AppWidgetProviderInfo, size: TodaySize, grid: WidgetGridSizing? = null,
+        contentSize: WidgetContentSize? = null) =
+        add(todayTemplate(size), provider, grid, contentSize, todaySize = size)
 
     /** Binds [provider] as a new widget in the Smart Stack at [slot], sized like that placement. */
     fun addToStack(slot: Int, provider: AppWidgetProviderInfo, grid: WidgetGridSizing? = null): Boolean {
