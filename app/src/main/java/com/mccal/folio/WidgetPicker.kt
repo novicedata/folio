@@ -697,10 +697,12 @@ internal fun WidgetPicker(
         onBack = widgetPickerBack,
         onTap = tap@{ provider ->
             if (picker.toToday) {
-                val span = widgets.sizing(provider, pickerSizing)?.preferred
-                val todaySize = span?.let { TodaySize.forSpan(it.width, it.height) } ?: TodaySize.MEDIUM
-                widgets.addToToday(provider, todaySize, pickerSizing,
-                    todayCardSize(geometry.cellWidth, geometry.widgetHeight, geometry.rowHeight, todaySize))
+                // The provider's own preferred span, kept whole: the page folded it into one of
+                // three grades once, and a widget that declared a small start and a large reach
+                // stood at the small one for good (27.b.8.11.6).
+                val span = widgets.sizing(provider, pickerSizing)?.preferred ?: WidgetSpan(GRID_COLUMNS, 2)
+                widgets.addToToday(provider, span, pickerSizing,
+                    todayCardSize(geometry.cellWidth, geometry.widgetHeight, geometry.rowHeight, span))
                 picker.toToday = false; sheet = ""; picker.packageName = null
                 return@tap
             }
@@ -755,7 +757,7 @@ internal fun WidgetPicker(
             }
         },
         onBuiltin = builtin@{ builtinId ->
-            if (picker.toToday) { model.addTodayWidget(builtinId, TodaySize.SMALL); picker.toToday = false; sheet = ""; return@builtin }
+            if (picker.toToday) { model.addTodayWidget(builtinId, builtinDefaultSpan(builtinId)); picker.toToday = false; sheet = ""; return@builtin }
             picker.stackSlot?.let { stackSlot ->
                 model.addToStack(stackSlot, builtinId); picker.stackSlot = null; sheet = ""; picker.packageName = null
                 return@builtin

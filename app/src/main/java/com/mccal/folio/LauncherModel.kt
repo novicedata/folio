@@ -1379,13 +1379,16 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun setTriggerAction(trigger: FolioTrigger, action: FolioAction) = updateSettings(soon = false) {
         it.copy(triggerActions = if (action == FolioAction.NONE) it.triggerActions - trigger.name else it.triggerActions + (trigger.name to action.name))
     }
-    fun addTodayWidget(id: Int, size: TodaySize): Boolean {
+    fun addTodayWidget(id: Int, span: WidgetSpan): Boolean {
         if (statePayloadInvalid) return false
-        updateSettings(soon = false) { it.copy(todayWidgets = TodayWidgets.add(it.todayWidgets, TodayWidget(id, size))) }
+        updateSettings(soon = false) { it.copy(todayWidgets = TodayWidgets.add(it.todayWidgets, TodayWidget(id, span))) }
         return true
     }
     fun removeTodayWidget(id: Int) = updateSettings(soon = false) { it.copy(todayWidgets = TodayWidgets.remove(it.todayWidgets, id)) }
     fun moveTodayWidget(id: Int, delta: Int) = updateSettings(soon = false) { it.copy(todayWidgets = TodayWidgets.move(it.todayWidgets, id, delta)) }
+    fun resizeTodayWidget(id: Int, span: WidgetSpan) = updateSettings(soon = false) { it.copy(todayWidgets = TodayWidgets.resize(it.todayWidgets, id, span)) }
+    /** Keeps a whole Today order at once, the order a drag through the page's masonry left it in. */
+    fun setTodayWidgets(widgets: List<TodayWidget>) = updateSettings(soon = false) { it.copy(todayWidgets = widgets) }
     fun removePlacement(source: DropTarget) = commitLayout(removePlacement(mutable.value.layout, source))
     /** Arranges Home's first page and dock like iPhone's with the matching installed apps (undoable). */
     fun arrangeLikeIPhone(): Boolean {
@@ -1810,7 +1813,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .put("tweakOptions", JSONObject().apply { s.tweakOptions.forEach { (id, m) -> put(id, JSONObject(m as Map<*, *>)) } }).put("notificationAppRow", s.notificationAppRow)
             .put("pageScrub", s.pageScrub).put("reduceMotion", s.reduceMotion).put("liveIcons", s.liveIcons).put("liveIconLook", s.liveIconLook)
             .put("triggerActions", JSONObject().apply { s.triggerActions.forEach { (k, v) -> put(k, v) } })
-            .put("todayWidgets", JSONArray().apply { s.todayWidgets.forEach { put(JSONObject().put("id", it.id).put("size", it.size.name)) } })
+            .put("todayWidgets", JSONArray().apply { s.todayWidgets.forEach { put(JSONObject().put("id", it.id).put("w", it.span.width).put("h", it.span.height)) } })
             .put("folderColors", JSONObject().apply { s.folderColors.forEach { (id, c) -> put(id, c) } })
             .put("folderSizes", JSONObject().apply { s.folderSizes.forEach { (id, sz) -> put(id, JSONObject().put("w", sz.width.toDouble()).put("h", sz.height.toDouble())) } })
             .put("bigClockStyles", JSONObject().apply { s.bigClockStyles.forEach { (slot, st) ->
@@ -2274,7 +2277,13 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         liveIconLook = j.optString("liveIconLook", "AUTO").takeIf { it in setOf("AUTO", "LIGHT", "DARK") } ?: "AUTO",
         triggerActions = j.optJSONObject("triggerActions")?.let { o -> o.keys().asSequence().associateWith { o.getString(it) } } ?: emptyMap(),
         todayWidgets = j.optJSONArray("todayWidgets")?.let { a -> (0 until a.length()).mapNotNull { i ->
-            a.optJSONObject(i)?.let { o -> runCatching { TodayWidget(o.getInt("id"), TodaySize.valueOf(o.getString("size"))) }.getOrNull() }
+            a.optJSONObject(i)?.let { o ->
+                // A span saved by this build, or a size word saved by an older one, read as the
+                // span that word always drew at — a saved page stands exactly as it stood.
+                val span = if (o.has("size")) legacyTodaySpan(o.optString("size"))
+                    else WidgetSpan(o.optInt("w", 2).coerceIn(1, GRID_COLUMNS), o.optInt("h", 2).coerceIn(1, GRID_ROWS))
+                span?.let { TodayWidget(o.getInt("id"), it) }
+            }
         } } ?: DEFAULT_TODAY_WIDGETS,
         folderColors = j.optJSONObject("folderColors")?.let { o -> o.keys().asSequence().associateWith { o.getLong(it) } } ?: emptyMap(),
         // Defensive against a hand-edited or older-build settings file, the same way pageStyles coerces iconScale.

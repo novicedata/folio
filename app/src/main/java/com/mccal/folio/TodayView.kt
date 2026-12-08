@@ -3,6 +3,7 @@ package com.mccal.folio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -11,6 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -95,6 +99,22 @@ import kotlin.math.roundToInt
  * inside it: the rows stand taller by that measure, fewer widgets stand in a screen and the
  * scroll runs longer, at the owner's word — any widget drawn whole is worth more than the
  * room. The rows' spacing, the columns, the seat and the run stand as they were.
+ *
+ * A widget's size is its own span at last, and the page is laid like brickwork (27.b.8.11.6):
+ * the page folded every widget into one of three grades once, struck from the span its
+ * provider preferred — and a provider's preference is its starting size, not its reach, so a
+ * widget that starts at 2 x 2 and can grow to 4 x 4 stood at 2 x 2 for good, the page having
+ * neither a picker step nor a menu that could grow it, where Home keeps any span and grows a
+ * widget after the fact. A widget here keeps its provider's preferred span whole now, stands
+ * at the card [todayCardSize] strikes for it, and can be re-sized from its hold menu by Home's
+ * own size list, within its provider's own limits; a page saved by an older build reads its
+ * size words as the spans they always drew at, so nothing saved moves. The rows of matched
+ * heights are gone with the grades: the tiles are packed as masonry instead (see
+ * [todayMasonry]), each in list order at the highest, then leftmost, ground it fits, so a
+ * short tile backfills beside a tall one and no two overlap. And editing carries a widget the
+ * iPhone way: hold and drag it, and the rest flow through the masonry out of its way as it
+ * travels, settling into the order the drop leaves — the drag, once begun, owns the finger
+ * against the page's scroll and the pager's turn, as a carry on Home does.
  */
 
 /**
@@ -107,6 +127,10 @@ import kotlin.math.roundToInt
  * above the box's foot as it was.
  */
 private val TODAY_SCROLL_END_ROOM = FolioSpace.XXL.dp
+
+/** The tallest size the page's own menu names, in grid rows: Home's largest named shape is
+ *  4 x 6, and the page's list runs on past it however tall a widget stands. */
+private const val TODAY_MENU_MAX_ROWS = 6
 
 /** Home's pane margin: the rest between a page's leading edge and its grid (see HomePagePane). */
 private val TODAY_PANE_MARGIN = 16.dp
@@ -131,6 +155,13 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
     val edit = remember { HomeEditMode() }
     androidx.activity.compose.BackHandler(edit.active) { edit.stop() }
     var menuFor by remember { mutableStateOf<Int?>(null) }
+    // A carry in editing (27.b.8.11.6): the widget being dragged, the masonry seat it was lifted
+    // from (in the ground's own dp), and how far the finger has taken it since, in pixels. The
+    // rest of the page is packed without the carried widget while this stands, so the ground it
+    // travels over is the ground the drop will settle into.
+    var dragId by remember { mutableStateOf<Int?>(null) }
+    var dragSeat by remember { mutableStateOf<TodayMasonryTile?>(null) }
+    var dragTravel by remember { mutableStateOf(Offset.Zero) }
     val tileBounds = remember { mutableStateMapOf<Int, Rect>() }
     val openMenu: (Int) -> Unit = { menuFor = it }
     // The pager's full-bleed measure, where this page stands in the lifted pager (27.b.8.11.4):
@@ -181,11 +212,21 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                 leftInset = windowLeft.value, rightInset = windowRight.value)
             val cell = geometry.cellWidth.dp
             val gridWidth = cell * GRID_COLUMNS
-            // A card stands at the height Home gives its span (27.b.8.11.5): the geometry's own
-            // two-row widget height for one Today row, and two app rows more for a large one's
-            // second — the very heights todayCardSize strikes for the bind, so the card a
-            // provider stands in and the size it is told are the one measure. The name's rest
-            // and line ride under the card on top of this, inside the tile (see TodayWidgetTile).
+            // The name's line in dp, the measure the masonry counts under every card (the tile
+            // strikes the same line for its own drawing, from the same label size and factor).
+            val labelLineDp = with(density) { (LocalLabelSize.current.lineSp * glanceFontFactor(density.fontScale)).sp.toDp().value }
+            // The grid sizing the picker strikes from this window's geometry, so a widget's size
+            // limits are read here the way they were read where it was added: the picker counts
+            // the visible Home rows where this counts the grid's whole nine — the limits are
+            // read against cell measures, and no size the page's menu names passes six rows.
+            val todayTopPitch = (geometry.widgetHeight + 18f) / 2f
+            val todayGridSizing = WidgetGridSizing(GRID_COLUMNS, GRID_ROWS, geometry.cellWidth,
+                minOf(todayTopPitch, geometry.rowHeight), maxOf(todayTopPitch, geometry.rowHeight),
+                10f, 18f, topRowHeightDp = todayTopPitch, appRowHeightDp = geometry.rowHeight)
+            // A card stands at the height Home gives its span (27.b.8.11.5): the very height
+            // todayCardSize strikes for the bind from this geometry, so the card a provider
+            // stands in and the size it is told are the one measure. The name's rest and line
+            // ride under the card on top of this, inside the tile (see TodayWidgetTile).
             val todayScroll = rememberScrollState()
             // The column's seat (27.b.8.11.1): beside a Side Bar the column stands where a Home page's
             // grid stands — the pane's margin, then the grid, at the edge away from the bar, mirrored
@@ -233,31 +274,72 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                         val placeable = measurable.measure(constraints.copy(minHeight = fullHeight, maxHeight = fullHeight))
                         layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(0, -topOverflow.roundToPx()) }
                     }
-                    .verticalScroll(todayScroll)
+                    // A carry owns the finger while it stands (27.b.8.11.6): the scroll stands
+                    // down, so the page cannot drift under a dragged widget.
+                    .verticalScroll(todayScroll, enabled = dragId == null)
                     .pointerInput(Unit) { detectTapGestures(onLongPress = { if (!edit.active) edit.start() }) }
                     .padding(start = if (besideRail && !state.leftHanded) TODAY_PANE_MARGIN else 0.dp,
                         top = topPadding + topOverflow + (pagerLift?.top ?: 0.dp), bottom = TODAY_SCROLL_END_ROOM),
                     horizontalAlignment = if (!besideRail) Alignment.CenterHorizontally
                         else if (state.leftHanded) Alignment.End else Alignment.Start) {
-                    // The rows keep the space Home's rows keep under a name (27.b.8.11.3): the
-                    // geometry's own row gap between one row and the next, where the rows once
-                    // stood directly on one another. The columns already share the grid's pitch
-                    // and the card's rest inside its slot, and stand as they were.
-                    Column(Modifier.width(gridWidth), verticalArrangement = Arrangement.spacedBy(geometry.rowGap.dp)) {
-                        todayRows(state.todayWidgets).forEach { row ->
-                            Row {
-                                row.forEach { widget ->
-                                    // TodaySize counts in half-grid columns (small 1, medium 2), the count
-                                    // its stored name has always carried: on the four-column grid a card
-                                    // spans twice that in columns, and its rows in the card measure above.
-                                    val slotWidth = cell * (widget.size.columns * 2)
-                                    val cardHeight = (geometry.widgetHeight + (widget.size.rows - 1) * 2f * geometry.rowHeight).dp
-                                    TodayWidgetTile(widget, widgets, slotWidth, cardHeight, geometry.labelGap.dp, edit,
-                                        canMoveUp = state.todayWidgets.first() != widget, canMoveDown = state.todayWidgets.last() != widget,
-                                        onRemove = { onRemove(widget.id) }, onMove = { onMove(widget.id, it) },
-                                        onHoldMenu = openMenu,
-                                        onBounds = { tileBounds[widget.id] = it })
-                                }
+                    // The masonry (27.b.8.11.6): the tiles packed as brickwork in list order,
+                    // each at the highest, then leftmost, ground its span fits (see
+                    // todayMasonry), on the page's own columns, at the gaps the page has always
+                    // kept — the grid's pitch across, the geometry's row gap (27.b.8.11.3) down.
+                    // While a widget is carried, the rest are packed without it, so they flow
+                    // out of its way as it travels, and the carried one rides over them from
+                    // the seat it was lifted from, taken by the finger; the ground keeps the
+                    // whole list's height throughout, so the page never jumps under a carry.
+                    val fullMasonry = todayMasonry(state.todayWidgets, geometry.cellWidth, geometry.widgetHeight,
+                        geometry.rowHeight, geometry.labelGap, labelLineDp, geometry.rowGap)
+                    val carriedWidget = state.todayWidgets.firstOrNull { it.id == dragId }
+                    // The standing tiles' packing while a carry stands: the list without the
+                    // carried widget. Where a drop would leave it is read off this ground:
+                    // before the first standing tile whose centre its own centre has not
+                    // passed, in reading order.
+                    val othersMasonry = if (carriedWidget == null) fullMasonry else todayMasonry(
+                        state.todayWidgets.filter { it.id != dragId }, geometry.cellWidth, geometry.widgetHeight,
+                        geometry.rowHeight, geometry.labelGap, labelLineDp, geometry.rowGap)
+                    val dragTarget = if (carriedWidget != null && dragSeat != null) todayInsertionIndex(othersMasonry.tiles,
+                        dragSeat!!.xDp + dragSeat!!.slotWidthDp / 2f + with(density) { dragTravel.x.toDp().value },
+                        dragSeat!!.yDp + dragSeat!!.tileHeightDp / 2f + with(density) { dragTravel.y.toDp().value }) else -1
+                    // The ground as it is drawn: while a carry stands, the carried widget is
+                    // packed back in at the drop's place, so the standing tiles flow out of
+                    // its way as it travels and the ground it will fill travels with it; the
+                    // carried tile itself is drawn at the finger, not at that seat.
+                    val shownMasonry = if (carriedWidget == null || dragSeat == null) fullMasonry else {
+                        val order = state.todayWidgets.filter { it.id != dragId }.toMutableList()
+                        order.add(dragTarget.coerceIn(0, order.size), carriedWidget)
+                        todayMasonry(order, geometry.cellWidth, geometry.widgetHeight,
+                            geometry.rowHeight, geometry.labelGap, labelLineDp, geometry.rowGap)
+                    }
+                    val seatOf = shownMasonry.tiles.associateBy { it.widget.id }
+                    Box(Modifier.width(gridWidth).height(maxOf(fullMasonry.heightDp, shownMasonry.heightDp).dp)) {
+                        state.todayWidgets.forEach { widget ->
+                            val carried = widget.id == dragId
+                            val seat = if (carried) dragSeat else seatOf[widget.id]
+                            if (seat != null) key(widget.id) {
+                                TodayWidgetTile(widget, widgets, seat.slotWidthDp.dp, seat.cardHeightDp.dp, geometry.labelGap.dp, edit,
+                                    canMoveUp = state.todayWidgets.first() != widget, canMoveDown = state.todayWidgets.last() != widget,
+                                    onRemove = { onRemove(widget.id) }, onMove = { onMove(widget.id, it) },
+                                    onHoldMenu = openMenu,
+                                    onBounds = { tileBounds[widget.id] = it },
+                                    onDragStart = {
+                                        dragId = widget.id
+                                        dragSeat = fullMasonry.tiles.firstOrNull { it.widget.id == widget.id }
+                                        dragTravel = Offset.Zero
+                                    },
+                                    onDrag = { dragTravel += it },
+                                    onDragEnd = {
+                                        val order = state.todayWidgets.filter { it.id != widget.id }.toMutableList()
+                                        order.add(dragTarget.coerceIn(0, order.size), widget)
+                                        if (order != state.todayWidgets) widgets.setTodayWidgets(order)
+                                        dragId = null; dragSeat = null; dragTravel = Offset.Zero
+                                    },
+                                    onDragCancel = { dragId = null; dragSeat = null; dragTravel = Offset.Zero },
+                                    modifier = Modifier.absoluteOffset(x = seat.xDp.dp + if (carried) with(density) { dragTravel.x.toDp() } else 0.dp,
+                                        y = seat.yDp.dp + if (carried) with(density) { dragTravel.y.toDp() } else 0.dp)
+                                        .zIndex(if (carried) 2f else 0f))
                             }
                         }
                         if (state.todayWidgets.isEmpty()) Text(stringResource(R.string.add_widgets_for_the_things_you_check_mos), color = LocalHomeInk.current.secondary,
@@ -274,34 +356,108 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                 }
             }
             val held = menuFor?.let { id -> state.todayWidgets.firstOrNull { it.id == id } }
-            if (held != null) TodayWidgetMenu(tileBounds[held.id],
-                onEdit = { menuFor = null; edit.start() },
-                onRemove = { menuFor = null; onRemove(held.id) },
-                onClose = { menuFor = null })
+            val heldInfo = rememberWidgetInfo(widgets.manager, held?.id ?: -1)
+            if (held != null) {
+                // The held widget's own size limits, read the way the picker read them (or the
+                // built-in's own, for one of Folio's): the size menu offers Home's list within
+                // them, Home's defaults standing in where a provider declares none.
+                val heldConstraints = if (held.id < 0) builtinWidgetConstraints(held.id)
+                    else heldInfo?.let { widgets.sizing(it, todayGridSizing) }
+                TodayWidgetMenu(tileBounds[held.id], held.span, heldConstraints != null,
+                    fits = { w, h ->
+                        w in (heldConstraints?.minimum?.width ?: 2)..minOf(GRID_COLUMNS, heldConstraints?.maximum?.width ?: GRID_COLUMNS) &&
+                            h in (heldConstraints?.minimum?.height ?: 2)..minOf(TODAY_MENU_MAX_ROWS, heldConstraints?.maximum?.height ?: TODAY_MENU_MAX_ROWS)
+                    },
+                    onEdit = { menuFor = null; edit.start() },
+                    onResize = { menuFor = null; widgets.resizeTodayWidget(held.id, it) },
+                    onRemove = { menuFor = null; onRemove(held.id) },
+                    onClose = { menuFor = null })
+            }
         }
     }
 }
 
-/** Packs Today widgets into rows of up to two columns, in order. */
-internal fun todayRows(list: List<TodayWidget>): List<List<TodayWidget>> {
-    val rows = mutableListOf<MutableList<TodayWidget>>()
-    list.forEach { widget ->
-        val last = rows.lastOrNull()
-        val used = last?.sumOf { it.size.columns } ?: 2
-        if (last != null && used + widget.size.columns <= 2 && last.all { it.size.rows == widget.size.rows }) last += widget
-        else rows += mutableListOf(widget)
+/** One tile's seat in the masonry: its ground in dp from the ground's own top-left, the slot it
+ *  spans across, and the heights of its card and of the whole tile (card, the name's rest and
+ *  the name's line). */
+internal data class TodayMasonryTile(val widget: TodayWidget, val xDp: Float, val yDp: Float,
+    val slotWidthDp: Float, val cardHeightDp: Float, val tileHeightDp: Float)
+
+/** The packed ground: every tile's seat, and the ground's whole height in dp. */
+internal data class TodayMasonry(val tiles: List<TodayMasonryTile>, val heightDp: Float)
+
+/**
+ * Packs Today widgets as masonry (27.b.8.11.6), in list order: each tile stands at the highest
+ * ground it fits — the topmost first, the leftmost of those — on the page's four columns, with
+ * [rowGapDp] of the rows' own space under every tile, so a short tile backfills the ground a
+ * tall one leaves beside it and no two tiles ever overlap. The packing is a pure function of
+ * the list and the measures, so the same list always stands the same way. A tile's height is
+ * its card's — struck by [todayCardSize] for its span — with the name's rest ([labelGapDp])
+ * and line ([labelLineDp]) riding under it, as the tile draws them.
+ */
+internal fun todayMasonry(list: List<TodayWidget>, cellWidthDp: Float, widgetHeightDp: Float, rowHeightDp: Float,
+    labelGapDp: Float, labelLineDp: Float, rowGapDp: Float): TodayMasonry {
+    // A placed tile's exclusion: its column ground, its head, and its height with the rows'
+    // space under it, which the next tile's head must clear.
+    data class Placed(val col: Int, val y: Float, val w: Int, val h: Float)
+    val placed = mutableListOf<Placed>()
+    val tiles = mutableListOf<TodayMasonryTile>()
+    for (widget in list) {
+        val span = widget.span
+        val card = todayCardSize(cellWidthDp, widgetHeightDp, rowHeightDp, span)
+        val tileHeight = card.heightDp + labelGapDp + labelLineDp
+        val width = span.width.coerceIn(1, GRID_COLUMNS)
+        // The heads worth trying: the ground's head, and the foot of every placed tile with
+        // the rows' space under it — a tile pushed down the ground comes to rest on one of
+        // these, never between two of them.
+        val heads = sortedSetOf(0f).apply { placed.forEach { add(it.y + it.h + rowGapDp) } }
+        var seat: Placed? = null
+        outer@ for (y in heads) {
+            for (col in 0..(GRID_COLUMNS - width)) {
+                val blocked = placed.any { p ->
+                    col < p.col + p.w && p.col < col + width &&
+                        y < p.y + p.h + rowGapDp && p.y < y + tileHeight + rowGapDp
+                }
+                if (!blocked) { seat = Placed(col, y, width, tileHeight); break@outer }
+            }
+        }
+        // The last head tried is past every placed tile's foot, so a seat always stands there.
+        val at = seat ?: Placed(0, heads.last(), width, tileHeight)
+        placed += at
+        tiles += TodayMasonryTile(widget, at.col * cellWidthDp, at.y, cellWidthDp * width, card.heightDp, tileHeight)
     }
-    return rows
+    return TodayMasonry(tiles, placed.maxOfOrNull { it.y + it.h } ?: 0f)
+}
+
+/**
+ * Where a carried widget lands among the standing [tiles] (the page packed without it): before
+ * the first tile whose centre its own centre — at ([centreXDp], [centreYDp]) in the ground's
+ * dp — has not passed in reading order, or at the end when it has passed them all. A centre has
+ * passed a tile's when it stands clearly below the tile's centre band, or within the band and
+ * to the right of the tile's centre.
+ */
+internal fun todayInsertionIndex(tiles: List<TodayMasonryTile>, centreXDp: Float, centreYDp: Float): Int {
+    for ((index, tile) in tiles.withIndex()) {
+        val centreX = tile.xDp + tile.slotWidthDp / 2f
+        val centreY = tile.yDp + tile.tileHeightDp / 2f
+        val before = centreYDp < centreY - tile.tileHeightDp / 4f ||
+            (centreYDp <= centreY + tile.tileHeightDp / 4f && centreXDp < centreX)
+        if (before) return index
+    }
+    return tiles.size
 }
 
 /**
  * A held widget's small menu, in the widget menu's own surface and rows ([MenuRow] on
- * [FolioColors.PopoverSurface]): Edit goes into editing, Remove takes the widget off the page.
- * The full widget menu belongs to Home's placements — its sizes, pages and stacks have no Today
- * counterparts — so the page keeps this two-row form of it.
+ * [FolioColors.PopoverSurface]): Edit goes into editing, Size opens Home's own size list
+ * ([widgetSizeChoices], within the widget's own limits — 27.b.8.11.6), Remove takes the widget
+ * off the page. The rest of the full widget menu belongs to Home's placements — its pages and
+ * stacks have no Today counterparts — so the page keeps this form of it.
  */
 @Composable
-private fun TodayWidgetMenu(bounds: Rect?, onEdit: () -> Unit, onRemove: () -> Unit, onClose: () -> Unit) {
+private fun TodayWidgetMenu(bounds: Rect?, span: WidgetSpan, constraintsKnown: Boolean, fits: (Int, Int) -> Boolean,
+    onEdit: () -> Unit, onResize: (WidgetSpan) -> Unit, onRemove: () -> Unit, onClose: () -> Unit) {
+    var showSizes by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     Dialog(onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -341,11 +497,38 @@ private fun TodayWidgetMenu(bounds: Rect?, onEdit: () -> Unit, onRemove: () -> U
                 .background(FolioColors.PopoverSurface)
                 .border(FolioGlass.edge, RoundedCornerShape(FolioRadius.FLOATING.dp))
                 .clickable(remember { MutableInteractionSource() }, null) {}) {
-                MenuRow(stringResource(R.string.edit), Icons.Rounded.Edit, maxLines = Int.MAX_VALUE,
-                    tag = "today-widget-menu-edit") { onEdit() }
-                MenuDivider()
-                MenuRow(stringResource(R.string.remove_widget_2), Icons.Rounded.RemoveCircleOutline,
-                    destructive = true, maxLines = Int.MAX_VALUE, tag = "today-widget-menu-remove") { onRemove() }
+                if (!showSizes) {
+                    MenuRow(stringResource(R.string.edit), Icons.Rounded.Edit, maxLines = Int.MAX_VALUE,
+                        tag = "today-widget-menu-edit") { onEdit() }
+                    MenuDivider()
+                    MenuRow(stringResource(R.string.size), Icons.AutoMirrored.Rounded.KeyboardArrowRight, maxLines = Int.MAX_VALUE,
+                        tag = "today-widget-menu-size") { showSizes = true }
+                    MenuDivider()
+                    MenuRow(stringResource(R.string.remove_widget_2), Icons.Rounded.RemoveCircleOutline,
+                        destructive = true, maxLines = Int.MAX_VALUE, tag = "today-widget-menu-remove") { onRemove() }
+                } else {
+                    MenuRow(stringResource(R.string.size), Icons.AutoMirrored.Rounded.KeyboardArrowLeft, maxLines = Int.MAX_VALUE,
+                        tag = "today-widget-menu-size-back") { showSizes = false }
+                    MenuDivider()
+                    widgetSizeChoices(span.width, span.height, constraintsKnown, fits).forEach { choice ->
+                        val label = when (choice.shape) {
+                            WidgetShape.SMALL -> stringResource(R.string.small)
+                            WidgetShape.MEDIUM -> stringResource(R.string.medium)
+                            WidgetShape.LARGE -> stringResource(R.string.large)
+                            WidgetShape.EXTRA_LARGE -> stringResource(R.string.widget_size_extra_large)
+                            WidgetShape.TINY -> stringResource(R.string.widget_shape_tiny)
+                            WidgetShape.ROW -> stringResource(R.string.widget_shape_row)
+                            WidgetShape.COLUMN -> stringResource(R.string.widget_shape_column)
+                            WidgetShape.CURRENT -> stringResource(R.string.widget_size_dimensions, choice.width, choice.height)
+                        }
+                        MenuRow(label, checked = choice.selected, enabled = choice.enabled, maxLines = Int.MAX_VALUE,
+                            tag = "today-widget-size-${choice.shape.name.lowercase()}") {
+                            if (!choice.selected) onResize(WidgetSpan(choice.width, choice.height))
+                            onClose()
+                        }
+                        MenuDivider()
+                    }
+                }
             }
         }
     }
@@ -354,7 +537,9 @@ private fun TodayWidgetMenu(bounds: Rect?, onEdit: () -> Unit, onRemove: () -> U
 @Composable
 private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slotWidth: Dp, cardHeight: Dp, labelGap: Dp, edit: HomeEditMode,
     canMoveUp: Boolean, canMoveDown: Boolean, onRemove: () -> Unit, onMove: (Int) -> Unit,
-    onHoldMenu: (Int) -> Unit, onBounds: (Rect) -> Unit) {
+    onHoldMenu: (Int) -> Unit, onBounds: (Rect) -> Unit,
+    onDragStart: () -> Unit = {}, onDrag: (Offset) -> Unit = {}, onDragEnd: () -> Unit = {}, onDragCancel: () -> Unit = {},
+    modifier: Modifier = Modifier) {
     // The name's line at Home's measure (see the note at the head of this file): the label size's
     // own line height at the glance factor, the same strike the folder panel reads. The name
     // stands under the card, outside it (27.b.8.11.5): the tile stands the card's whole height
@@ -366,7 +551,7 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
     // Home's widget measure: the card stands 5 dp in from its slot on every side, so two cards side
     // by side stand 10 dp apart, as two widgets on Home do.
     val cardWidth = (slotWidth - 10.dp).coerceAtLeast(0.dp)
-    Column(Modifier.width(slotWidth).height(cardHeight + labelGap + labelLine), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.width(slotWidth).height(cardHeight + labelGap + labelLine), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.width(cardWidth).height(cardHeight)
             .onGloballyPositioned { val at = it.positionOnScreen(); onBounds(Rect(at, Size(it.size.width.toFloat(), it.size.height.toFloat()))) }
             .then(if (widget.id < 0) Modifier.jiggle("today-${widget.id}", .5f) else Modifier)
@@ -375,6 +560,18 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
             // here, the card's parent, as the finger's press is offered to the page first.
             .then(if (!edit.active) Modifier.pointerInput(widget.id) {
                 detectTapGestures(onLongPress = { onHoldMenu(widget.id) })
+            } else Modifier)
+            // In editing, a hold and a drag carries the widget (27.b.8.11.6): the drag waits for
+            // the hold, so a plain swipe still scrolls the page, and once it begins it consumes
+            // the finger whole — the page's scroll stands down for it (see TodayView) and the
+            // pager's turn never takes it. A built-in card's own taps land inside the card; a
+            // hosted view's press is offered to this parent first, as the hold's was.
+            .then(if (edit.active) Modifier.pointerInput(widget.id) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { onDragStart() },
+                    onDrag = { change, amount -> change.consume(); onDrag(amount) },
+                    onDragEnd = { onDragEnd() },
+                    onDragCancel = { onDragCancel() })
             } else Modifier)) {
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp))) {
                 // A tap on a clock or a date opens its app, as on Home; holding a card opens its menu.

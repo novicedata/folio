@@ -190,22 +190,69 @@ class WidgetStacksTest {
 }
 
 class TodayViewTest {
-    private fun w(id: Int, size: TodaySize) = TodayWidget(id, size)
+    private fun w(id: Int, span: WidgetSpan) = TodayWidget(id, span)
 
-    @Test fun rowsPackSmallWidgetsInPairs() {
-        val rows = todayRows(listOf(w(1, TodaySize.SMALL), w(2, TodaySize.SMALL), w(3, TodaySize.MEDIUM), w(4, TodaySize.SMALL)))
-        assertEquals(listOf(listOf(1, 2), listOf(3), listOf(4)), rows.map { r -> r.map { it.id } })
+    // The cover's struck measures, the ones the packing below is counted in: its cell (87.7),
+    // its widget height (178.2), its app row (98.1), the name's rest (5) and line (14) under a
+    // card, and the space the rows keep under a name (16).
+    private fun masonry(list: List<TodayWidget>) = todayMasonry(list, 87.7f, 178.2f, 98.1f, 5f, 14f, 16f)
+
+    private fun assertSeat(tile: TodayMasonryTile, x: Float, y: Float) {
+        assertEquals(x, tile.xDp, 0.01f)
+        assertEquals(y, tile.yDp, 0.01f)
     }
 
-    @Test fun largeNeverSharesARow() {
-        val rows = todayRows(listOf(w(1, TodaySize.SMALL), w(2, TodaySize.LARGE), w(3, TodaySize.SMALL)))
-        assertEquals(listOf(listOf(1), listOf(2), listOf(3)), rows.map { r -> r.map { it.id } })
+    @Test fun legacySizeWordsKeepTheSpanTheyDrewAt() {
+        assertEquals(WidgetSpan(2, 2), legacyTodaySpan("SMALL"))
+        assertEquals(WidgetSpan(4, 2), legacyTodaySpan("MEDIUM"))
+        assertEquals(WidgetSpan(4, 4), legacyTodaySpan("LARGE"))
+        assertNull(legacyTodaySpan("HUGE"))
+        assertNull(legacyTodaySpan(null))
+        assertEquals(WidgetSpan(4, 2), parseTodaySpan("MEDIUM"))
+        assertEquals(WidgetSpan(2, 4), parseTodaySpan("2x4"))
+        assertEquals(WidgetSpan(2, 4), parseTodaySpan(todaySpanText(WidgetSpan(2, 4))))
+        assertNull(parseTodaySpan("2-4"))
+        assertNull(parseTodaySpan(null))
     }
 
-    @Test fun sizeFromHomeFootprint() {
-        assertEquals(TodaySize.SMALL, TodaySize.forSpan(2, 2))
-        assertEquals(TodaySize.MEDIUM, TodaySize.forSpan(4, 2))
-        assertEquals(TodaySize.LARGE, TodaySize.forSpan(4, 4))
+    @Test fun masonryBackfillsBesideATallTile() {
+        val packed = masonry(listOf(w(1, WidgetSpan(2, 4)), w(2, WidgetSpan(2, 2)), w(3, WidgetSpan(2, 2))))
+        assertSeat(packed.tiles[0], 0f, 0f)
+        assertSeat(packed.tiles[1], 175.4f, 0f)
+        // The third tile stands under the second, beside the tall first: its head is the
+        // second's whole tile (197.2) plus the rows' space (16).
+        assertSeat(packed.tiles[2], 175.4f, 213.2f)
+        assertEquals(410.4f, packed.heightDp, 0.01f)
+    }
+
+    @Test fun masonryFullWidthStandsBelowBothHalves() {
+        val packed = masonry(listOf(w(1, WidgetSpan(2, 2)), w(2, WidgetSpan(2, 2)), w(3, WidgetSpan(4, 2))))
+        assertSeat(packed.tiles[2], 0f, 213.2f)
+        assertEquals(410.4f, packed.heightDp, 0.01f)
+    }
+
+    @Test fun masonryNeverOverlapsAndIsDeterministic() {
+        val list = listOf(w(1, WidgetSpan(2, 2)), w(2, WidgetSpan(4, 2)), w(3, WidgetSpan(2, 2)),
+            w(4, WidgetSpan(4, 4)), w(5, WidgetSpan(2, 4)), w(6, WidgetSpan(4, 1)))
+        val packed = masonry(list)
+        assertEquals(packed, masonry(list))
+        for (a in packed.tiles) for (b in packed.tiles) {
+            if (a === b) continue
+            val overlap = a.xDp < b.xDp + b.slotWidthDp && b.xDp < a.xDp + a.slotWidthDp &&
+                a.yDp < b.yDp + b.tileHeightDp + 16f && b.yDp < a.yDp + a.tileHeightDp + 16f
+            assertEquals(false, overlap)
+        }
+        assertEquals(packed.tiles.maxOf { it.yDp + it.tileHeightDp }, packed.heightDp, 0.01f)
+    }
+
+    @Test fun insertionIndexFollowsTheCarriedCentre() {
+        val tiles = masonry(listOf(w(1, WidgetSpan(2, 2)), w(2, WidgetSpan(2, 2)))).tiles
+        // The two centres stand at (87.7, 98.6) and (263.1, 98.6) in the ground's dp.
+        assertEquals(0, todayInsertionIndex(tiles, 50f, 98f))
+        assertEquals(1, todayInsertionIndex(tiles, 150f, 98f))
+        assertEquals(2, todayInsertionIndex(tiles, 300f, 98f))
+        assertEquals(2, todayInsertionIndex(tiles, 50f, 400f))
+        assertEquals(0, todayInsertionIndex(emptyList(), 50f, 98f))
     }
 
     @Test fun cardSizeIsTheCardTheTileDraws() {
@@ -216,23 +263,36 @@ class TodayViewTest {
         // less the name's rest and line (156 against Home's 178), and a provider that draws one
         // fixed layout and never redraws on an options change lost its foot to the card's edge
         // whatever it was told.
-        val medium = todayCardSize(87.7f, 178.2f, 98.1f, TodaySize.MEDIUM)
+        val medium = todayCardSize(87.7f, 178.2f, 98.1f, WidgetSpan(4, 2))
         assertEquals(340.8f, medium.widthDp, 0.01f)
         assertEquals(178.2f, medium.heightDp, 0.01f)
-        val small = todayCardSize(87.7f, 178.2f, 98.1f, TodaySize.SMALL)
+        val small = todayCardSize(87.7f, 178.2f, 98.1f, WidgetSpan(2, 2))
         assertEquals(165.4f, small.widthDp, 0.01f)
         assertEquals(178.2f, small.heightDp, 0.01f)
-        val large = todayCardSize(87.7f, 178.2f, 98.1f, TodaySize.LARGE)
+        val large = todayCardSize(87.7f, 178.2f, 98.1f, WidgetSpan(4, 4))
         assertEquals(340.8f, large.widthDp, 0.01f)
         assertEquals(374.4f, large.heightDp, 0.01f)
+        // A span the grades never held, struck by the same measure: one row at the widget
+        // rows' pitch less the rows' gap, three rows with the third at the app rows' pitch.
+        val row = todayCardSize(87.7f, 178.2f, 98.1f, WidgetSpan(4, 1))
+        assertEquals(340.8f, row.widthDp, 0.01f)
+        assertEquals(80.1f, row.heightDp, 0.01f)
+        val tall = todayCardSize(87.7f, 178.2f, 98.1f, WidgetSpan(2, 3))
+        assertEquals(165.4f, tall.widthDp, 0.01f)
+        assertEquals(276.3f, tall.heightDp, 0.01f)
     }
 
     @Test fun editsKeepOrderAndIgnoreDuplicates() {
-        val list = listOf(w(1, TodaySize.SMALL), w(2, TodaySize.SMALL), w(3, TodaySize.MEDIUM))
-        assertEquals(list, TodayWidgets.add(list, w(2, TodaySize.LARGE)))
+        val list = listOf(w(1, WidgetSpan(2, 2)), w(2, WidgetSpan(2, 2)), w(3, WidgetSpan(4, 2)))
+        assertEquals(list, TodayWidgets.add(list, w(2, WidgetSpan(4, 4))))
         assertEquals(listOf(2, 1, 3), TodayWidgets.move(list, 1, 1).map { it.id })
         assertEquals(list, TodayWidgets.move(list, 1, -1))
-        assertEquals(setOf(1, 2, 3), TodayWidgets.retained(list + w(CLOCK_WIDGET, TodaySize.SMALL)))
+        assertEquals(listOf(2, 3, 1), TodayWidgets.moveTo(list, 1, 2).map { it.id })
+        assertEquals(listOf(3, 1, 2), TodayWidgets.moveTo(list, 3, 0).map { it.id })
+        assertEquals(list, TodayWidgets.moveTo(list, 42, 0))
+        assertEquals(WidgetSpan(4, 4), TodayWidgets.resize(list, 2, WidgetSpan(4, 4))[1].span)
+        assertEquals(list, TodayWidgets.resize(list, 42, WidgetSpan(4, 4)))
+        assertEquals(setOf(1, 2, 3), TodayWidgets.retained(list + w(CLOCK_WIDGET, WidgetSpan(2, 2))))
     }
 }
 

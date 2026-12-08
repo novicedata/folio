@@ -23,14 +23,18 @@ data class WidgetGridSizing(
 data class WidgetContentSize(val widthDp: Float, val heightDp: Float)
 
 /**
- * The size of the card a Today View widget of [size] actually stands in, in the geometry's own dp:
- * across, the slot the page's four columns give the size — twice [TodaySize.columns] of them —
- * less the card's rest inside its slot (5 dp a side, Home's widget measure); down, the height
- * Home itself gives a widget of the same span: [widgetHeightDp] for one Today row (Home's
- * two-row widget height, the very number a bind on Home is told for a 4 x 2), plus two app rows
- * ([rowHeightDp] apiece) for every further Today row, so a large widget stands at Home's
- * four-row height. The tile draws by exactly this (see TodayWidgetTile), and the widget's name
- * stands under the card, outside it — nothing of the card is given to the name.
+ * The size of the card a Today View widget of [span] actually stands in, in the geometry's own dp:
+ * across, the slot the page's four columns give the span — [WidgetSpan.width] of them — less the
+ * card's rest inside its slot (5 dp a side, Home's widget measure); down, the height Home itself
+ * gives a widget of the same span standing at the grid's head, by the very row reckoning
+ * [WidgetGridSizing.contentSize] keeps: the first two rows at the widget rows' pitch (struck from
+ * [widgetHeightDp], Home's two-row widget height, the very number a bind on Home is told for a
+ * 4 x 2), every row past them at the app rows' pitch ([rowHeightDp]), less the vertical gap the
+ * rows keep between them. So a 2 x 2 stands at [widgetHeightDp] and a 4 x 4 at Home's four-row
+ * height, as they did when the page folded spans into three grades; the span is the page's own
+ * now (27.b.8.11.6), and any span the grid holds is struck by this one measure. The tile draws by
+ * exactly this (see TodayWidgetTile), and the widget's name stands under the card, outside it —
+ * nothing of the card is given to the name.
  *
  * The card itself has to stand at this height, not merely be told it (27.b.8.11.5): the page
  * once carved the name's rest and line out of the slot, leaving the card some 22 dp short of
@@ -41,9 +45,13 @@ data class WidgetContentSize(val widthDp: Float, val heightDp: Float)
  * name's measure on top of the card instead of inside it, so the card a provider stands in is
  * the card Home gives its span, and the telling and the standing agree again.
  */
-internal fun todayCardSize(cellWidthDp: Float, widgetHeightDp: Float, rowHeightDp: Float, size: TodaySize): WidgetContentSize {
-    val slotWidth = cellWidthDp * (size.columns * 2)
-    val cardHeight = widgetHeightDp + (size.rows - 1) * 2f * rowHeightDp
+internal fun todayCardSize(cellWidthDp: Float, widgetHeightDp: Float, rowHeightDp: Float, span: WidgetSpan): WidgetContentSize {
+    val slotWidth = cellWidthDp * span.width
+    // Home's row reckoning (see contentSize): a span's height is the rows' tops differenced,
+    // the first two rows at the widget pitch, the rest at the app pitch, less the rows' gap.
+    val topPitch = (widgetHeightDp + 18f) / 2f
+    fun rowTop(rows: Int) = if (rows <= 2) rows * topPitch else 2f * topPitch + (rows - 2) * rowHeightDp
+    val cardHeight = rowTop(span.height) - 18f
     return WidgetContentSize((slotWidth - 10f).coerceAtLeast(1f), cardHeight.coerceAtLeast(1f))
 }
 
