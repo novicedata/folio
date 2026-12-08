@@ -166,10 +166,25 @@ internal fun ExpandedWorkspace(
         return outerGapPx * (page - logical).coerceIn(0f, 1f)
     }
     val stateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    val visibleHomes by remember(nativePager, motion, firstHome, visibleHomePages, initialHomeOrigin, homePaneWidth) {
+    // The widget page's size word (27.b.8.11.12): true while the pager is still turning — a
+    // drag or the settle that follows it — and handed to the page where it stands in the
+    // leading pane below, so its hosted views publish their sizes only at the rest.
+    val todaySizePublishHeld = remember(nativePager) { derivedStateOf { nativePager.isScrollInProgress } }
+    // The spread's scroll as it is drawn. The widget page stands in the leading pane beside
+    // Home at rest — a page of the spread, already there — so its turn travels nothing
+    // (27.b.8.11.12): the pager's word still turns (the page becomes current, the strip
+    // steps aside, the focus moves), but through the whole of the page's segment the panes
+    // are drawn at the scroll Home rests at, and the page's seat is the spread's left end,
+    // with no seat and no state past it. The mapping itself keeps the stride struck in
+    // 27.b.8.11.10: the gesture's own road — its drag conversion, its release measure and
+    // the rubber band past this end — runs on it untouched, and only the drawing is held.
+    // Discover's segment is never floored: its pane still crosses the full width.
+    fun spreadScroll(physicalPosition: Float): Float =
+        if (leftPageIsToday) motion.offset(physicalPosition).coerceAtLeast(0f) else motion.offset(physicalPosition)
+    val visibleHomes by remember(nativePager, motion, firstHome, visibleHomePages, initialHomeOrigin, homePaneWidth, leftPageIsToday) {
         derivedStateOf(structuralEqualityPolicy()) {
             val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
-            val scroll = motion.offset(physicalPosition)
+            val scroll = spreadScroll(physicalPosition)
             val intersectingHomes = (0 until visibleHomePages).filter { page ->
                 val start = initialHomeOrigin + page * stride
                 start + homePaneWidth > scroll && start < scroll + viewportWidth
@@ -186,7 +201,7 @@ internal fun ExpandedWorkspace(
     val place: Modifier.(Int, Float) -> Modifier = { page, x ->
         offset {
             val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
-            IntOffset((x + parkingExtraPx(page, physicalPosition) - motion.offset(physicalPosition)).roundToInt(), 0)
+            IntOffset((x + parkingExtraPx(page, physicalPosition) - spreadScroll(physicalPosition)).roundToInt(), 0)
         }
     }
     // A pane that has slid off to the left leaves its last stretch in the margin before the first grid column (the panes
@@ -209,7 +224,7 @@ internal fun ExpandedWorkspace(
     val clearOfMargin: Modifier.(Int, Float) -> Modifier = { page, x ->
         graphicsLayer {
             val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
-            val scroll = motion.offset(physicalPosition)
+            val scroll = spreadScroll(physicalPosition)
             val extra = parkingExtraPx(page, physicalPosition)
             val right = x + extra - scroll + homePaneWidth
             val left = x + extra - scroll
@@ -225,10 +240,10 @@ internal fun ExpandedWorkspace(
         }
     }
     val leadingX = initialHomeOrigin - stride
-    val showLeading by remember(nativePager, motion, firstHome, panelWidth, leadingX, homePaneWidth) {
+    val showLeading by remember(nativePager, motion, firstHome, panelWidth, leadingX, homePaneWidth, leftPageIsToday) {
         derivedStateOf(structuralEqualityPolicy()) {
             val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
-            val scroll = motion.offset(physicalPosition)
+            val scroll = spreadScroll(physicalPosition)
             panelWidth.value > 0f && physicalPosition - firstHome < 2.25f &&
                 leadingX - scroll + homePaneWidth > -24f
         }
@@ -253,7 +268,7 @@ internal fun ExpandedWorkspace(
                     Box(Modifier.place(-1, leadingX).clearOfMargin(-1, leadingX).width((geometry.gridWidth + 16f).dp).fillMaxHeight()
                         .testTag("expanded-leading-home")) {
                         if (besideContent != null) besideContent(Modifier.fillMaxSize())
-                        else if (leftPageIsToday) CompositionLocalProvider(LocalTodayGeometryWidth provides windowMaxWidth) {
+                        else if (leftPageIsToday) CompositionLocalProvider(LocalTodayGeometryWidth provides windowMaxWidth, LocalWidgetSizePublishHold provides todaySizePublishHeld) {
                             // The widget page in the leading pane's seat (27.b.8.11.10): the
                             // pane is a Home pane in every measure the lane keeps — its width,
                             // its place, its clearing and its state keeping — and the page

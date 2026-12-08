@@ -148,6 +148,15 @@ import kotlin.math.roundToInt
 internal val LocalTodayGeometryWidth = compositionLocalOf<Dp?> { null }
 
 /**
+ * Whether this page's hosted views hold their size word back until the stand they are in
+ * settles (27.b.8.11.12): the unfolded workspace's word, handed down where it hands the
+ * window's width — true while its pager is still turning, drag or settle. Null everywhere
+ * else: no hold, and a hosted view publishes its size the moment it is struck, as it
+ * always has.
+ */
+internal val LocalWidgetSizePublishHold = compositionLocalOf<State<Boolean>?> { null }
+
+/**
  * The room the last widget keeps above the screen's bottom edge when the list rests at its end
  * (27.b.8.11.1): the page controls step aside on this page now (see HomePageStrip), so the list
  * runs to the edge as the App Library's does and only this breathing room remains. The Add / Done
@@ -653,6 +662,11 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
     // stands under the card, outside it (27.b.8.11.5): the tile stands the card's whole height
     // first and the name's rest and line on top of it, where the name's measure once came out
     // of the card itself and left it short of the height its provider draws for.
+    // The workspace's hold word (27.b.8.11.12): read here so the tile re-reads its hosted
+    // view's word the moment the stand settles or sets off. The word is given only in the
+    // unfolded widget pane; everywhere else there is nothing to tell the view.
+    val sizePublishHold = LocalWidgetSizePublishHold.current
+    val sizePublishHeld = sizePublishHold?.value ?: false
     val density = LocalDensity.current
     val labelFactor = glanceFontFactor(density.fontScale)
     val labelLine = with(density) { (LocalLabelSize.current.lineSp * labelFactor).sp.toDp() }
@@ -696,7 +710,8 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
                         }
                     } else key(widget.id) {
                         AndroidView(factory = { widgets.host.createView(it, widget.id, info) },
-                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)))
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)),
+                            update = { view -> if (sizePublishHold != null) (view as? ZeroPaddingWidgetHostView)?.setSizePublishHeld(sizePublishHeld) })
                     }
                 }
             }

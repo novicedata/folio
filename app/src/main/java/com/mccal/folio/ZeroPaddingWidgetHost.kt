@@ -22,8 +22,26 @@ internal class ZeroPaddingWidgetHost(context: Context, hostId: Int) : AppWidgetH
     }
 }
 
-private class ZeroPaddingWidgetHostView(context: Context) : AppWidgetHostView(context) {
+internal class ZeroPaddingWidgetHostView(context: Context) : AppWidgetHostView(context) {
     private var providerOwnsVerticalGesture = false
+    /**
+     * Held while the stand this view is in is still travelling (the unfolded workspace's word,
+     * 27.b.8.11.12): a size struck mid-travel is an in-between measure, and a provider handed
+     * one redraws for a size the widget never rests at — the gallery's story frame the owner
+     * saw on the move, where the settled size draws its plain rectangle. While held, a size
+     * change is only remembered; the release publishes the size the view rests at, once.
+     * Nothing holds a view the word never reaches — Home's tiles and the folded page never
+     * hear it — so their sizes are published the moment they are struck, as they always were.
+     */
+    private var sizePublishHeld = false
+    private var sizePublishPending = false
+
+    internal fun setSizePublishHeld(held: Boolean) {
+        if (sizePublishHeld == held) return
+        sizePublishHeld = held
+        if (!held && sizePublishPending) scheduleSizePublication()
+    }
+
     private val publishCurrentSize = Runnable {
         if (!isAttachedToWindow || appWidgetId < 0 || width <= 0 || height <= 0) return@Runnable
         val density = resources.displayMetrics.density
@@ -96,6 +114,11 @@ private class ZeroPaddingWidgetHostView(context: Context) : AppWidgetHostView(co
     }
 
     private fun scheduleSizePublication() {
+        if (sizePublishHeld) {
+            sizePublishPending = true
+            return
+        }
+        sizePublishPending = false
         removeCallbacks(publishCurrentSize)
         post(publishCurrentSize)
     }
