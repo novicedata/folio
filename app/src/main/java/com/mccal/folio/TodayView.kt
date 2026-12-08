@@ -84,6 +84,17 @@ import kotlin.math.roundToInt
  * overflows are struck at nothing and its layout is the identity), its geometry is struck for
  * the box as before, and its first widget's rest carries the lift's share, so the seat is the
  * seat 27.b.8.11.3 kept. Where the pager is not lifted the list keeps its own laying past, whole.
+ *
+ * A card stands at Home's own height for its span at last (27.b.8.11.5): a row once measured
+ * two columns down and the card took what the name's rest and line left of it, so the card
+ * stood some 22 dp short of the height its provider draws for on the cover — and a provider
+ * that draws one fixed layout and never redraws on an options change (the store widget) lost
+ * its lowest row to the card's edge whatever it was told, the true telling of 27.b.8.11.4
+ * included. The card is Home's two-row widget height now for one row, Home's four-row height
+ * for a large one, and the name's measure rides on top of the card in the row instead of
+ * inside it: the rows stand taller by that measure, fewer widgets stand in a screen and the
+ * scroll runs longer, at the owner's word — any widget drawn whole is worth more than the
+ * room. The rows' spacing, the columns, the seat and the run stand as they were.
  */
 
 /**
@@ -170,9 +181,11 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                 leftInset = windowLeft.value, rightInset = windowRight.value)
             val cell = geometry.cellWidth.dp
             val gridWidth = cell * GRID_COLUMNS
-            // One Today row stands two Home columns tall, so a small widget is square as it was on the
-            // two-column grid this page wore before, and a large one is two such rows.
-            val rowUnit = cell * 2
+            // A card stands at the height Home gives its span (27.b.8.11.5): the geometry's own
+            // two-row widget height for one Today row, and two app rows more for a large one's
+            // second — the very heights todayCardSize strikes for the bind, so the card a
+            // provider stands in and the size it is told are the one measure. The name's rest
+            // and line ride under the card on top of this, inside the tile (see TodayWidgetTile).
             val todayScroll = rememberScrollState()
             // The column's seat (27.b.8.11.1): beside a Side Bar the column stands where a Home page's
             // grid stands — the pane's margin, then the grid, at the edge away from the bar, mirrored
@@ -236,10 +249,10 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                                 row.forEach { widget ->
                                     // TodaySize counts in half-grid columns (small 1, medium 2), the count
                                     // its stored name has always carried: on the four-column grid a card
-                                    // spans twice that in columns, and its rows in the row unit above.
+                                    // spans twice that in columns, and its rows in the card measure above.
                                     val slotWidth = cell * (widget.size.columns * 2)
-                                    val slotHeight = rowUnit * widget.size.rows
-                                    TodayWidgetTile(widget, widgets, slotWidth, slotHeight, geometry.labelGap.dp, edit,
+                                    val cardHeight = (geometry.widgetHeight + (widget.size.rows - 1) * 2f * geometry.rowHeight).dp
+                                    TodayWidgetTile(widget, widgets, slotWidth, cardHeight, geometry.labelGap.dp, edit,
                                         canMoveUp = state.todayWidgets.first() != widget, canMoveDown = state.todayWidgets.last() != widget,
                                         onRemove = { onRemove(widget.id) }, onMove = { onMove(widget.id, it) },
                                         onHoldMenu = openMenu,
@@ -339,19 +352,21 @@ private fun TodayWidgetMenu(bounds: Rect?, onEdit: () -> Unit, onRemove: () -> U
 }
 
 @Composable
-private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slotWidth: Dp, slotHeight: Dp, labelGap: Dp, edit: HomeEditMode,
+private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slotWidth: Dp, cardHeight: Dp, labelGap: Dp, edit: HomeEditMode,
     canMoveUp: Boolean, canMoveDown: Boolean, onRemove: () -> Unit, onMove: (Int) -> Unit,
     onHoldMenu: (Int) -> Unit, onBounds: (Rect) -> Unit) {
     // The name's line at Home's measure (see the note at the head of this file): the label size's
-    // own line height at the glance factor, the same strike the folder panel reads.
+    // own line height at the glance factor, the same strike the folder panel reads. The name
+    // stands under the card, outside it (27.b.8.11.5): the tile stands the card's whole height
+    // first and the name's rest and line on top of it, where the name's measure once came out
+    // of the card itself and left it short of the height its provider draws for.
     val density = LocalDensity.current
     val labelFactor = glanceFontFactor(density.fontScale)
     val labelLine = with(density) { (LocalLabelSize.current.lineSp * labelFactor).sp.toDp() }
-    val cardHeight = (slotHeight - labelGap - labelLine).coerceAtLeast(0.dp)
     // Home's widget measure: the card stands 5 dp in from its slot on every side, so two cards side
     // by side stand 10 dp apart, as two widgets on Home do.
     val cardWidth = (slotWidth - 10.dp).coerceAtLeast(0.dp)
-    Column(Modifier.width(slotWidth).height(slotHeight), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(slotWidth).height(cardHeight + labelGap + labelLine), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.width(cardWidth).height(cardHeight)
             .onGloballyPositioned { val at = it.positionOnScreen(); onBounds(Rect(at, Size(it.size.width.toFloat(), it.size.height.toFloat()))) }
             .then(if (widget.id < 0) Modifier.jiggle("today-${widget.id}", .5f) else Modifier)

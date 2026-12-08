@@ -53,7 +53,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -652,13 +651,9 @@ internal fun WidgetPicker(
         geometry.cellWidth, minOf(topPitch, geometry.rowHeight),
         maxOf(topPitch, geometry.rowHeight), 10f, 18f,
         topRowHeightDp = topPitch, appRowHeightDp = geometry.rowHeight) }
-    // The line a widget's name stands on in Today View, struck as the page itself strikes it
-    // (the label size's own line at the glance factor): a widget bound for the page is told the
-    // size of the card it will stand in, and the card is the slot less this line and its rest.
-    val pickerDensity = LocalDensity.current
-    val todayLabelLine = with(pickerDensity) {
-        (LocalLabelSize.current.lineSp * glanceFontFactor(pickerDensity.fontScale)).sp.toDp().value
-    }
+    // A widget bound for Today View is told the size of the card it will stand in, struck by
+    // todayCardSize from this same geometry: Home's own widget height for its span, the name
+    // standing under the card and taking nothing out of it (27.b.8.11.5).
     val footprint: (AppWidgetProviderInfo) -> WidgetSpan? = { provider ->
         widgets.sizing(provider, pickerSizing)?.takeIf { it.minimumFitsGrid }?.preferred
     }
@@ -705,7 +700,7 @@ internal fun WidgetPicker(
                 val span = widgets.sizing(provider, pickerSizing)?.preferred
                 val todaySize = span?.let { TodaySize.forSpan(it.width, it.height) } ?: TodaySize.MEDIUM
                 widgets.addToToday(provider, todaySize, pickerSizing,
-                    todayCardSize(geometry.cellWidth, geometry.labelGap, todayLabelLine, todaySize))
+                    todayCardSize(geometry.cellWidth, geometry.widgetHeight, geometry.rowHeight, todaySize))
                 picker.toToday = false; sheet = ""; picker.packageName = null
                 return@tap
             }
