@@ -713,6 +713,11 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             // stiffness of the panel's opening and closing springs both, so
                             // the pair are settled together by opening folders on Home.
                             CustomizationSlider(stringResource(R.string.glass_folder_speed), "×%.1f".format(GlassLab.folderSpeed), GlassLab.folderSpeed, 0.5f..2f, GlassLab.BAKED_FOLDER_SPEED, peek = true) { GlassLab.applyFolderSpeed(it) }
+                            // The folder panel glass's strike interval (27.b.8.10.20): how
+                            // many frames pass between the lens's strikes while a spring
+                            // rolls the travel — a whole number of frames, settled by
+                            // opening folders on Home like the words above it.
+                            CustomizationSlider(stringResource(R.string.glass_folder_lens_interval), stringResource(R.string.glass_folder_lens_interval_value, GlassLab.folderLensStrikeInterval), GlassLab.folderLensStrikeInterval.toFloat(), 1f..8f, GlassLab.BAKED_FOLDER_LENS_STRIKE_INTERVAL.toFloat(), peek = true) { GlassLab.applyFolderLensStrikeInterval(it.roundToInt()) }
                             // The per-target knobs live on the comparison bench (GlassLabPreview.kt): a
                             // full-screen room of its own, the Duo's frame beside Folio's live glass.
                             var comparing by remember { mutableStateOf(false) }
@@ -1508,6 +1513,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.glass_folder_grow to CustomizationPage.STATUS,
     R.string.glass_folder_panel_tint to CustomizationPage.STATUS,
     R.string.glass_folder_speed to CustomizationPage.STATUS,
+    R.string.glass_folder_lens_interval to CustomizationPage.STATUS,
     R.string.glass_fan to CustomizationPage.STATUS,
     R.string.glass_glow_strength to CustomizationPage.STATUS,
     R.string.glass_glow_size to CustomizationPage.STATUS,

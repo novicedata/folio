@@ -2867,6 +2867,8 @@
     <string name="glass_folder_grow">文件夹放大路径起始</string>
     <string name="glass_folder_panel_tint">文件夹面板色调</string>
     <string name="glass_folder_speed">文件夹打开速度</string>
+    <string name="glass_folder_lens_interval">文件夹玻璃拍摄间隔</string>
+    <string name="glass_folder_lens_interval_value">每 %1$d 帧</string>
     <string name="glass_lab_duo_library">Duo — 资料库</string>
     <string name="glass_lab_duo_home">Duo — 主屏幕</string>
     <string name="glass_lab_folio">Folio — 实时</string>

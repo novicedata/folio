@@ -491,8 +491,14 @@ internal fun FolderPanel(
                     }
                     // The glass gate (27.b.8.10.4): the movement is never gated — this column's
                     // layer reads the live progress every frame and the panel glides at the
-                    // screen's full rate — but the lens pass under it is struck only every
-                    // other frame while one of the panel's own springs rolls the travel. The
+                    // screen's full rate — but the lens pass under it is struck once in
+                    // every few frames while one of the panel's own springs rolls the
+                    // travel: the cadence is the lab's strike interval word since
+                    // 27.b.8.10.20, standing at two — every other frame, the stand the
+                    // gate was struck at — where one strikes every frame, the sample
+                    // never stale, and a greater word spends less on the lens and
+                    // leaves the sample staler under its frost. The gate's other words
+                    // stand untouched. The
                     // struck frame is recorded whole into the plate's layer; the frame between
                     // replays that recording, so only the glass's sample stands one frame
                     // stale — and at a frost 17 deep a frame's worth of travel does not read
@@ -501,6 +507,7 @@ internal fun FolderPanel(
                     // snaps, no spring running), and the spring's end lowers it, so the plate
                     // is struck once more live at the very seat it came to rest in.
                     val glassGate = springRuns.intValue > 0
+                    val lensStrikeInterval = panelRecipe.folderLensStrikeInterval
                     // The sample's seat against the grow (27.b.8.10.18): the lens reads the
                     // posted ground by layout place — the seat the panel settles in — and
                     // the column's grow then fell on the sample as on everything else in
@@ -520,7 +527,16 @@ internal fun FolderPanel(
                     // it stood at the strike, one frame stale in the window's frame
                     // now, the staleness the gate has always spent. And the sample
                     // itself, inside the gate, is laid out over the card's standing
-                    // place on screen — the grow's visual rect — where the backdrop's
+                    // place on screen — placed at the grow's visual rect's head, but
+                    // measured at the card's own size, not the visual measure: the
+                    // lens as drawn wears the grow's scale a second time, so at the
+                    // visual measure it covered only the scale's share of the
+                    // standing place and an inner outline stood in the travel (the
+                    // owner's device read of 27.b.8.10.19, the repair struck in
+                    // 27.b.8.10.20); at the card's measure the second wearing sets
+                    // the drawn lens at the visual measure whole, its rim meeting
+                    // the panel's rim the whole travel, the clip outside cutting
+                    // the sample to the silhouette as before — where the backdrop's
                     // reading takes the ground that truly stands under the panel at
                     // that frame, its glass shape's corner struck at the standing
                     // measure scaled by the grow, so its outline is the frame's own
@@ -554,7 +570,7 @@ internal fun FolderPanel(
                                     // lambda binds to the panel's folder size, not the draw scope's.
                                     val plateSize = this.size
                                     val strike = !plateBook.recorded || plateSize != plateBook.size ||
-                                        plateBook.frames % 2 == 0
+                                        plateBook.frames % lensStrikeInterval == 0
                                     plateBook.frames++
                                     if (strike) {
                                         PerfCounters.noteLensStrike()
@@ -577,8 +593,8 @@ internal fun FolderPanel(
                                         }
                                     } else {
                                         val placeable = measurable.measure(Constraints.fixed(
-                                            inverse.visualWidth.roundToInt().coerceAtLeast(1),
-                                            inverse.visualHeight.roundToInt().coerceAtLeast(1)))
+                                            inverse.sampleWidth.roundToInt().coerceAtLeast(1),
+                                            inverse.sampleHeight.roundToInt().coerceAtLeast(1)))
                                         layout(constraints.maxWidth, constraints.maxHeight) {
                                             placeable.place(androidx.compose.ui.unit.IntOffset(
                                                 inverse.offsetX.roundToInt(),
@@ -946,9 +962,17 @@ internal fun folderDisplacementDp(wantedDp: Float, screenWidthDp: Float, folderW
  * time: the ground seen through the glass stands pressed by the scale about the panel's
  * centre and travels with it, swelling into its place as the panel grows, and at the
  * panel's edge the glass's ground and the field's ground part company. The sample is seated
- * against it instead: it is laid out over the card's standing place on screen — the visual
- * rect ([visualWidth] × [visualHeight] at the card's own head plus ([offsetX], [offsetY]))
- * — where the backdrop's own reading takes the ground that truly stands there, and the
+ * against it instead: it is laid out over the card's standing place on screen — placed at
+ * the visual rect's head (the card's own head plus ([offsetX], [offsetY])) but measured at
+ * the card's own size ([sampleWidth] × [sampleHeight]), not the visual rect's
+ * ([visualWidth] × [visualHeight]): the lens as drawn wears the grow's scale a second
+ * time, so a sample measured at the visual measure covered only the scale's share of the
+ * standing place, from its head, and the rest of the panel's face stood without the lens
+ * through the travel — an inner outline in the panel, at the owner's device read of
+ * 27.b.8.10.19 (the repair struck in 27.b.8.10.20). At the card's measure the second
+ * wearing sets the drawn lens at the visual measure whole, and the clip outside cuts the
+ * sample to the panel's silhouette as before. Where it stands, the backdrop's own
+ * reading takes the ground that truly stands there, and the
  * layer over it carries the grow's inverse (the reciprocal scale about the column's
  * centre, whose place in the card's own frame is ([pivotX], [pivotY]), and the
  * translation's return), so the two transforms cancel and the sample stands in the window
@@ -969,6 +993,12 @@ internal data class FolderGrowInverse(
     val visualWidth: Float,
     /** The card's standing place on screen under the grow: its size, in pixels. */
     val visualHeight: Float,
+    /** The size the sample is laid out at, in pixels: the card's own size — the visual
+     *  measure with the grow's scale divided back out, so the lens's second wearing of
+     *  the scale lands it on the visual measure whole (27.b.8.10.20). */
+    val sampleWidth: Float,
+    /** The size the sample is laid out at, in pixels: the card's own size. */
+    val sampleHeight: Float,
     /** The visual rect's head less the card's own head, in pixels: where the sample is laid from the card's seat. */
     val offsetX: Float,
     /** The visual rect's head less the card's own head, in pixels: where the sample is laid from the card's seat. */
@@ -1013,6 +1043,7 @@ internal fun folderGrowInverse(
     return FolderGrowInverse(
         scale = s, translationX = tx, translationY = ty,
         visualWidth = s * cardBounds.width, visualHeight = s * cardBounds.height,
+        sampleWidth = cardBounds.width, sampleHeight = cardBounds.height,
         offsetX = visualLeft - cardBounds.left, offsetY = visualTop - cardBounds.top,
         pivotX = centre.x - cardBounds.left, pivotY = centre.y - cardBounds.top)
 }

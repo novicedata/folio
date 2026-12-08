@@ -58,6 +58,12 @@ class FolderOpeningTest {
         // the tile's centre's own road point, (100, 135) for a centre at (300, 475).
         assertEquals(60f, inverse.visualWidth, .001f)
         assertEquals(70f, inverse.visualHeight, .001f)
+        // The sample is measured at the card's own size, not the visual measure
+        // (27.b.8.10.20): the lens as drawn wears the grow's scale a second time, so
+        // at the visual measure it would cover only the scale's share of the
+        // standing place.
+        assertEquals(300f, inverse.sampleWidth, .001f)
+        assertEquals(350f, inverse.sampleHeight, .001f)
         assertEquals(-80f, inverse.offsetX, .001f)
         assertEquals(-200f, inverse.offsetY, .001f)
         // The column's centre in the card's own frame: the inverse layer's pivot.
@@ -89,5 +95,22 @@ class FolderOpeningTest {
         assertEquals(.976f, stepped.scale, .001f)
         assertEquals(-6f, stepped.translationX, .001f)
         assertEquals(-10.8f, stepped.translationY, .001f)
+    }
+
+    @Test fun `the glass sample is measured at the card's own size at every stand of the road`() {
+        // At every stand the drawn lens takes the grow's scale once more, so the
+        // sample's measure is the card's own — the visual measure with the scale
+        // divided back out — and the drawn lens covers the standing place whole.
+        for (progress in listOf(0f, .25f, .5f, .75f)) {
+            val inverse = folderGrowInverse(progress, 0f, false, tile, panel, card)!!
+            assertEquals(300f, inverse.sampleWidth, .001f)
+            assertEquals(350f, inverse.sampleHeight, .001f)
+            assertEquals(inverse.scale * 300f, inverse.visualWidth, .001f)
+            assertEquals(inverse.scale * 350f, inverse.visualHeight, .001f)
+        }
+        // And with no tile, on the nominal share's road, the same measure stands.
+        val halfway = folderGrowInverse(.5f, 0f, false, null, panel, card)!!
+        assertEquals(300f, halfway.sampleWidth, .001f)
+        assertEquals(350f, halfway.sampleHeight, .001f)
     }
 }

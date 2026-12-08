@@ -104,6 +104,16 @@ object GlassLab {
      *  no part: its frames are the finger's, not the spring's. */
     const val BAKED_FOLDER_SPEED = 1.0f
 
+    /** The folder panel glass's strike interval, a lab word since 27.b.8.10.20: the
+     *  lens is struck once in this many frames while one of the panel's springs rolls
+     *  the travel (the glass gate of 27.b.8.10.4), the frames between replaying the
+     *  strike. Two is the stand the gate was struck at — every other frame; one
+     *  strikes every frame, the sample never stale; a greater word spends less on
+     *  the lens and leaves the sample staler under its frost 17. The gate's other
+     *  words stand untouched: a finger's frames never raise it, and the spring's
+     *  end lowers it for one last live strike at the seat. */
+    const val BAKED_FOLDER_LENS_STRIKE_INTERVAL = 2
+
     private const val PREFS = "glass_lab"
     private var loaded = false
     private var appContext: Context? = null
@@ -178,6 +188,10 @@ object GlassLab {
      *  measure until the lab says otherwise, exactly as the grow's word does. */
     var folderSpeed by mutableStateOf(BAKED_FOLDER_SPEED)
         private set
+    /** The lens strike interval (27.b.8.10.20): stands at its baked measure until
+     *  the lab says otherwise, exactly as the speed's word does. */
+    var folderLensStrikeInterval by mutableStateOf(BAKED_FOLDER_LENS_STRIKE_INTERVAL)
+        private set
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -204,6 +218,7 @@ object GlassLab {
         folderGrowPathStart = prefs.getFloat("folder_grow_path", BAKED_FOLDER_GROW_PATH_START)
         folderPanelTintAlpha = prefs.getFloat("folder_panel_tint_alpha", BAKED_FOLDER_PANEL_TINT_ALPHA)
         folderSpeed = prefs.getFloat("folder_speed", BAKED_FOLDER_SPEED)
+        folderLensStrikeInterval = prefs.getInt("folder_lens_strike_interval", BAKED_FOLDER_LENS_STRIKE_INTERVAL).coerceIn(1, 8)
     }
 
     private fun save(key: String, value: Any) {
@@ -212,6 +227,7 @@ object GlassLab {
         when (value) {
             is Boolean -> editor.putBoolean(key, value)
             is Float -> editor.putFloat(key, value)
+            is Int -> editor.putInt(key, value)
         }
         editor.apply()
     }
@@ -237,6 +253,7 @@ object GlassLab {
     fun applyFolderGrowPathStart(value: Float) { folderGrowPathStart = value; save("folder_grow_path", value) }
     fun applyFolderPanelTintAlpha(value: Float) { folderPanelTintAlpha = value; save("folder_panel_tint_alpha", value) }
     fun applyFolderSpeed(value: Float) { folderSpeed = value; save("folder_speed", value) }
+    fun applyFolderLensStrikeInterval(value: Int) { val struck = value.coerceIn(1, 8); folderLensStrikeInterval = struck; save("folder_lens_strike_interval", struck) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -260,6 +277,7 @@ object GlassLab {
         applyFolderGrowPathStart(BAKED_FOLDER_GROW_PATH_START)
         applyFolderPanelTintAlpha(BAKED_FOLDER_PANEL_TINT_ALPHA)
         applyFolderSpeed(BAKED_FOLDER_SPEED)
+        applyFolderLensStrikeInterval(BAKED_FOLDER_LENS_STRIKE_INTERVAL)
     }
 }
 
@@ -296,7 +314,12 @@ internal class GlassRecipe(val blurDp: Float, val bandDp: Float, val strengthDp:
      *  grow's word: the lab's while the lab is on, its baked measure otherwise. The
      *  panel's springs — the opening's and the close's — read it; no other spring
      *  does, and the predictive swipe's frames are not a spring's to scale. */
-    val folderSpeed: Float = GlassLab.BAKED_FOLDER_SPEED)
+    val folderSpeed: Float = GlassLab.BAKED_FOLDER_SPEED,
+    /** The folder panel glass's strike interval (27.b.8.10.20), riding beside the
+     *  speed's word: the lab's while the lab is on, its baked measure otherwise. The
+     *  panel's glass gate reads it for its cadence alone — the gate's other words,
+     *  when it stands and when it lowers, do not move with it. */
+    val folderLensStrikeInterval: Int = GlassLab.BAKED_FOLDER_LENS_STRIKE_INTERVAL)
 
 @Composable
 internal fun rememberGlassRecipe(): GlassRecipe {
@@ -306,7 +329,8 @@ internal fun rememberGlassRecipe(): GlassRecipe {
         if (GlassLab.fanMode) GlassLab.railFanStrength else 0f, GlassLab.railGlowStrength, GlassLab.railGlowSize,
         GlassLab.panelTint, GlassLab.panelOpacity, GlassLab.panelBrightness, GlassLab.panelFanStrength,
         GlassLab.panelTopLight, GlassLab.panelGlowStrength, folderGrowPathStart = GlassLab.folderGrowPathStart,
-        folderPanelTintAlpha = GlassLab.folderPanelTintAlpha, folderSpeed = GlassLab.folderSpeed)
+        folderPanelTintAlpha = GlassLab.folderPanelTintAlpha, folderSpeed = GlassLab.folderSpeed,
+        folderLensStrikeInterval = GlassLab.folderLensStrikeInterval)
     else GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
 }
 
