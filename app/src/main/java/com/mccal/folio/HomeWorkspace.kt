@@ -234,6 +234,10 @@ internal fun ExpandedWorkspace(
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().testTag("expanded-workspace")) {
+        // The window's width, taken here at the box's own scope: the leading pane's
+        // content stands nested inside keyed, state-keeping and box scopes, where this
+        // scope's maxWidth can no longer be read through an implicit receiver.
+        val windowMaxWidth = maxWidth
         if (showDiscover && !leftPageIsToday) {
             key("discover-pane") {
                 Box(Modifier.place(-1, -viewportWidth).fillMaxSize()) { leftPageContent(
@@ -249,7 +253,7 @@ internal fun ExpandedWorkspace(
                     Box(Modifier.place(-1, leadingX).clearOfMargin(-1, leadingX).width((geometry.gridWidth + 16f).dp).fillMaxHeight()
                         .testTag("expanded-leading-home")) {
                         if (besideContent != null) besideContent(Modifier.fillMaxSize())
-                        else if (leftPageIsToday) CompositionLocalProvider(LocalTodayGeometryWidth provides maxWidth) {
+                        else if (leftPageIsToday) CompositionLocalProvider(LocalTodayGeometryWidth provides windowMaxWidth) {
                             // The widget page in the leading pane's seat (27.b.8.11.10): the
                             // pane is a Home pane in every measure the lane keeps — its width,
                             // its place, its clearing and its state keeping — and the page
