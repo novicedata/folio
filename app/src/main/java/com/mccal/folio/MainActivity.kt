@@ -459,22 +459,28 @@ class MainActivity : ComponentActivity() {
                 // Whether Home's own folder's blurred copy stands whole over the sharp Home
                 // (27.b.8.10.17): the copy standing under exactly the guards its own stand
                 // below keeps, a panel's share not standing, and the folder's level at or
-                // past the head of the close fade's span — the level the fade drive itself
-                // calls whole (HomeFolderFieldFade.FADE_FULL), where the copy's alpha is
-                // exactly one and the sharp Home under it shows nothing at all. A derived
-                // word, so the draw below wakes only on the span's two crossings and never
-                // on the travel's frames between them. A carry out of the folder is outside
-                // the span by the folder's own hand: its registered level is the panel's
-                // growth times its carry fade, which falls to nothing as the carry starts,
-                // so the level leaves the span and Home stands sharp again before the copy
-                // has thinned — the carried app rides Home's own tree, over the sharp Home,
-                // exactly as it did while the sharp Home was drawn on every frame.
+                // past the head of the copy's opening ramp (HomeFolderFieldFade.RAMP_FULL)
+                // — the level from which the fade drive's product stands whole in either
+                // direction: the ramp climbed and the close's fade not yet begun on the
+                // way down, its span's head still below. There the copy's alpha is exactly
+                // one and the sharp Home under it shows nothing at all; below it, on the
+                // rise, the sharp Home is the copy's own mixture and must be drawn for
+                // the blur to sink into, and on the way down the sharp Home is drawn
+                // again from there, ahead of the fade's first thinning at its own head —
+                // early, never late. A derived word, so the draw below wakes only on the
+                // span's two crossings and never on the travel's frames between them. A
+                // carry out of the folder is outside the span by the folder's own hand:
+                // its registered level is the panel's growth times its carry fade, which
+                // falls to nothing as the carry starts, so the level leaves the span and
+                // Home stands sharp again before the copy has thinned — the carried app
+                // rides Home's own tree, over the sharp Home, exactly as it did while
+                // the sharp Home was drawn on every frame.
                 val homeFieldCoversHome = androidx.compose.runtime.remember {
                     androidx.compose.runtime.derivedStateOf {
                         overlayProgress <= .02f && SettingsPeek.value == null &&
                             !LauncherPages.isOpen(this@MainActivity) && (!panelSession || panelSnapshotFailed) &&
                             FolderBlur.isOpen(this@MainActivity) && FolderBlur.isHome(this@MainActivity) &&
-                            FolderBlur.level(this@MainActivity) >= HomeFolderFieldFade.FADE_FULL
+                            FolderBlur.level(this@MainActivity) >= HomeFolderFieldFade.RAMP_FULL
                     }
                 }
                 androidx.compose.runtime.SideEffect { closeFolderPanel = { homeOverlays.folder = null } }
@@ -539,14 +545,14 @@ class MainActivity : ComponentActivity() {
                         // drawn at all (27.b.8.10.17): it is composited on every frame of
                         // the travel under a copy that hides it whole, a full-screen
                         // texture spent on nothing the eye can reach. The record above
-                        // still runs — the copy strikes from this layer, and the strike
-                        // at the fade's head must hold the Home the fade is about to
+                        // still runs — the copy strikes from this layer, and its strikes
+                        // over the covered span must hold the Home the fade is about to
                         // uncover — and the word is derived, so this draw wakes only as
-                        // the level crosses the fade's head in either direction: the
-                        // frame the close's fade begins is the frame the sharp Home is
-                        // drawn again, recorded fresh in the same pass, so no frame of
-                        // the leave shows the copy thinning over nothing, and none shows
-                        // it whole over a Home that arrives late.
+                        // the level crosses the ramp's head in either direction: on the
+                        // way down the sharp Home is drawn again from there, ahead of
+                        // the fade's first thinning, recorded fresh in the same pass, so
+                        // no frame of the leave shows the copy thinning over nothing,
+                        // and none shows it whole over a Home that arrives late.
                         if (!homeFieldCoversHome.value) drawLayer(homeLayer)
                     } else androidx.compose.ui.Modifier)) {
                 LauncherScreen(state, model, widgets, homeRequests.intValue, homeFromFront = homeFromFront.value,
@@ -1150,7 +1156,11 @@ internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, sett
  * (9.3 ms against 3.3) under the second full-field composite, so the mixture stands
  * down in 27.b.8.10.17 at the owner's word and the one copy stands alone again,
  * exactly as the switches-off read of 27.b.8.10.15 crowned it. The folder speed word
- * the same build struck in the Glass Lab stands untouched.
+ * the same build struck in the Glass Lab stands untouched. The one copy takes an
+ * opening ramp in the same build, at the owner's word — its alpha climbing with the
+ * level over the rise's first half, struck in the fade drive itself as a second
+ * share beside the close's fade (see HomeFolderFieldFade), on this wrapper alone:
+ * the layer under it reads nothing that moves, as it never has.
  */
 @androidx.compose.runtime.Composable
 private fun HomeFolderFieldCopy(

@@ -337,15 +337,16 @@ internal class FolderFieldBlur {
  * at its struck fixed radius, over the sharp Home itself — so as the folder leaves, the copy
  * can fade by alpha over the level's last span and the field's sharpness leaves with the dim
  * instead of standing whole until the level reaches nothing and clearing in a single frame,
- * the step the owner read on the device. The rise keeps 27.b.8.10.6's struck entrance whole:
- * a folder that has not yet stood open in this standing reads the copy at its whole alpha
- * from the first frame its level stands, the dim hiding the switch as it always has. Once
- * the folder has stood at the span's head the copy follows the span both ways — a back swipe
- * that drags the level into the span and lets go fades and returns on the one curve, with no
- * step at the turn — and a level that reaches nothing resets the standing, so the next
- * opening enters whole again. One drive per activity window, held by MainActivity and read
- * where its layer is drawn, off the level itself rather than a state of it, as
- * [FolderFieldBlur] is.
+ * the step the owner read on the device. The rise kept 27.b.8.10.6's struck entrance whole
+ * until 27.b.8.10.17 — a folder that had not yet stood open in this standing read the copy
+ * at its whole alpha from the first frame its level stands, the dim hiding the switch as
+ * it always has — and climbs a ramp of its own from that build (see the last paragraph).
+ * Once the folder has stood at the span's head the copy follows the span both ways — a
+ * back swipe that drags the level into the span and lets go fades and returns on the one
+ * curve, with no step at the turn — and a level that reaches nothing resets the standing,
+ * so the next opening climbs from nothing again. One drive per activity window, held by
+ * MainActivity and read where its layer is drawn, off the level itself rather than a
+ * state of it, as [FolderFieldBlur] is.
  *
  * The span's shape is struck again in 27.b.8.10.10, at the owner's device read and the frame
  * stepping that followed it. The first shape ran the fade linearly over the level's whole
@@ -357,27 +358,50 @@ internal class FolderFieldBlur {
  * early, while the panel and the dim still stand: whole at the span's head, squared down
  * through it, and nothing at all from a tenth of the level down, so the tail crawls with no
  * film on it and the copy's standing down at no level takes nothing visible with it.
+ *
+ * The rise takes a ramp in 27.b.8.10.17, at the owner's word: until this build the copy
+ * stood whole from the first frame of the rise, so the field snapped from sharp to fully
+ * blurred behind the dim while the panel was still small. The copy's alpha is the product
+ * of two shares now — the close's fade above and an opening ramp: the level's own share
+ * of [RAMP_FULL], linear, climbed while the folder has not yet stood at the ramp's head
+ * in this standing, and whole ever after until the level reaches nothing and resets it.
+ * The sharp Home shows through the climbing copy, so the field reads as the blur sinking
+ * in over the rise's first half and stands whole before the panel settles; the close
+ * never sees the ramp, its share standing whole the whole way down, and the predictive
+ * swipe — the same level under the finger — climbs and falls on the same product. The
+ * ramp moves the copy's alpha alone, on the wrapper that already carries it: the blurred
+ * layer under the wrapper reads nothing that moves and is restruck no more than it ever
+ * was, the isolation 27.b.8.10.15 struck holding whole.
  */
 internal class HomeFolderFieldFade {
     private var armed = false
+    private var risen = false
 
-    /** The blurred copy's alpha at [level]: whole above the span, the squared share of the span inside it, nothing from [FADE_GONE] down. */
+    /** The blurred copy's alpha at [level]: the opening ramp's share times the close
+     *  fade's — the ramp linear over the level's first [RAMP_FULL] until the folder has
+     *  stood at its head in this standing, the fade whole above its span, squared down
+     *  through it, and nothing from [FADE_GONE] down. */
     fun alpha(level: Float): Float {
         val now = level.coerceIn(0f, 1f)
-        if (now <= 0f) { armed = false; return 0f }
+        if (now <= 0f) { armed = false; risen = false; return 0f }
         if (now >= FADE_FULL) armed = true
-        if (!armed) return 1f
+        if (now >= RAMP_FULL) risen = true
+        val ramp = if (risen) 1f else now / RAMP_FULL
+        if (!armed) return ramp
         if (now <= FADE_GONE) return 0f
         val share = (now - FADE_GONE) / (FADE_FULL - FADE_GONE)
-        return share * share
+        return ramp * share * share
     }
 
     companion object {
-        /** The head of the folder level's fade span: at and above it the field's blurred copy stands whole. */
+        /** The head of the folder level's fade span: at and above it the close's fade stands whole. */
         const val FADE_FULL = .3f
 
         /** The foot of the fade span: at and below it the copy is already gone, while the panel and the dim still stand. */
         const val FADE_GONE = .1f
+
+        /** The head of the opening ramp (27.b.8.10.17): the level by which the rising copy's alpha stands whole — and, both shares standing whole there, the level from which the copy covers the sharp Home entirely in either direction. */
+        const val RAMP_FULL = .5f
     }
 }
 
