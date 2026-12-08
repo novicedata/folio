@@ -165,16 +165,33 @@ internal fun rememberHomeGeometry(
     libraryShown: Boolean
 ): HomeGeometryResult {
 val classScale = androidx.compose.ui.platform.LocalConfiguration.current.classScale
-val wide = maxWidth.value * classScale >= EXPANDED_HOME_MIN_WIDTH_DP && maxHeight.value * classScale >= HOME_REGULAR_MIN_HEIGHT_DP
-val layoutScreen = layoutScreenFor(maxWidth.value, maxHeight.value, classScale)
-val boxHeightDp = maxHeight.value
-val preset = duoRuntimePreset(state.presetFor(layoutScreen), maxWidth.value, maxHeight.value, classScale)
 val density = LocalDensity.current
+// The keyboard's freeze (27.b.8.11.16): the window is set to resize, so while the keyboard
+// stands the box this strike reads stands shorter by the keyboard's own height, and a strike
+// read off the shortened box falls out of the Duo's measured windows into the fit — the grid
+// re-centres on the shorter screen and every icon and widget steps down and across, while
+// the wallpaper, the rail and the capsule, which never read this strike, stand where they
+// stood (the owner's captures: the icons down some 21 dp and across some 8 with the keyboard
+// up, the rest unmoved, and all of it back the moment the keyboard closes). So while the
+// keyboard is truly up — judged on the keyboard's own word alone, so a window made small
+// any other way, split screen above all, still strikes as small as it is — the strike is
+// read off the box's height with the keyboard's height added back: the height the box stood
+// at before the keyboard rose, held for exactly as long as the keyboard stands. The window's
+// soft-input mode and the screen's own composition are untouched, and the keyboard still
+// draws over the page's foot as it always did; what changes is only that the page no longer
+// lays itself out again underneath it.
+val imeBottomDp = with(density) { WindowInsets.ime.getBottom(density).toDp().value }
+val imeUp = WindowInsets.isImeVisible || WindowInsets.imeAnimationTarget.getBottom(density) > 0
+val struckHeightDp = if (imeUp) maxHeight.value + imeBottomDp else maxHeight.value
+val wide = maxWidth.value * classScale >= EXPANDED_HOME_MIN_WIDTH_DP && struckHeightDp * classScale >= HOME_REGULAR_MIN_HEIGHT_DP
+val layoutScreen = layoutScreenFor(maxWidth.value, struckHeightDp, classScale)
+val boxHeightDp = struckHeightDp
+val preset = duoRuntimePreset(state.presetFor(layoutScreen), maxWidth.value, struckHeightDp, classScale)
 val inLibrary = libraryShown
 // While an app is dragged toward a full dock that can still grow, it shows one open place at the end: drop there
 // and the dock becomes a place bigger. Gone again as soon as the drag ends.
 // A tall window has room for more dock places than a short one (see dockCapacity).
-val dockPlaces = dockCapacity(maxHeight.value, preset.iconSize, preset.dockSize)
+val dockPlaces = dockCapacity(struckHeightDp, preset.iconSize, preset.dockSize)
 SideEffect { model.dockCapacity = dockPlaces }
 val dockOpenPlace = drag.active && drag.source?.appId != null && drag.source?.target !is DropTarget.Dock &&
     state.dock.size < dockPlaces && state.dock.none { it == null }
@@ -187,7 +204,7 @@ val caseFitInset = when (caseFit) {
     "generous" -> 8.dp
     else -> 0.dp
 }
-val windowHeightDp = maxHeight.value
+val windowHeightDp = struckHeightDp
 // The window's own bars above and below this box (the box is padded by them, so they sit outside its
 // height): a Duo-balanced page centers on the screen the person sees, bars included. The box's
 // padding is the safe drawing area union the hidden camera's keep-out, so the balance hears about
@@ -204,7 +221,7 @@ val rightInset = with(density) { maxOf(safeDrawing.getRight(density, layoutDirec
 // under it, while the app grid keeps its own lane clear of the bar (see homeGeometry's gridWidth).
 // The bar stands in every state (27.b.8.7.66), so its height is always counted here: the switch
 // that used to zero it keeps the window's status mode only, never the layout.
-val geometry = homeGeometry(maxWidth.value, maxHeight.value, preset, state.labels, dockSlots = shownDock.size,
+val geometry = homeGeometry(maxWidth.value, struckHeightDp, preset, state.labels, dockSlots = shownDock.size,
     statusHeight = statusHeight + 22f,
     labelHeight = with(density) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp().value } + 6f, inLibrary = inLibrary,
     homeBottomSpace = if (isDefaultHome) 44f else 88f,
@@ -217,9 +234,9 @@ val geometry = homeGeometry(maxWidth.value, maxHeight.value, preset, state.label
     widgetsFillRows = fillRows,
     foldAtCenter = hinge?.vertical == true, fillSpace = state.homeRows == 0, shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
     duoSpacing = duoSpacing, topInset = topInset, bottomInset = bottomInset, leftInset = leftInset, rightInset = rightInset)
-DuoBalanceDebug.line = "geo=${maxWidth.value.toInt()}x${maxHeight.value.toInt()} in=${topInset.toInt()}/${bottomInset.toInt()}" +
+DuoBalanceDebug.line = "geo=${maxWidth.value.toInt()}x${struckHeightDp.toInt()} in=${topInset.toInt()}/${bottomInset.toInt()}" +
     " top=${geometry.contentTop.toInt()} span=${(geometry.widgetHeight + 18f + homeAppRows * geometry.rowHeight - geometry.rowGap).toInt()}" +
-    " clamp=${(maxHeight.value - (if (isDefaultHome) 44f else 88f) - (geometry.widgetHeight + 18f + homeAppRows * geometry.rowHeight - geometry.rowGap)).toInt()} fit=${geometry.fitAppRows}"
+    " clamp=${(struckHeightDp - (if (isDefaultHome) 44f else 88f) - (geometry.widgetHeight + 18f + homeAppRows * geometry.rowHeight - geometry.rowGap)).toInt()} fit=${geometry.fitAppRows}"
 // Half folded like a laptop: the status (information) stays above the hinge and the dock (controls) goes
 // below it, like Folio's other fold-aware panels; the dock scrolls if the lower half is short.
 val tableHinge = hinge?.takeIf { it.active && !it.vertical }
@@ -237,11 +254,11 @@ val statusXOffsetShown = 0f
 val dockTopShown = if (hingeBottom != null && !geometry.horizontalDock && geometry.dockTop < hingeBottom + 8f)
     hingeBottom + 8f else geometry.dockTop
 val dockHeightShown = if (dockTopShown != geometry.dockTop)
-    minOf(geometry.dockHeight, (maxHeight.value - dockTopShown - 12f).coerceAtLeast(56f)) else geometry.dockHeight
+    minOf(geometry.dockHeight, (struckHeightDp - dockTopShown - 12f).coerceAtLeast(56f)) else geometry.dockHeight
 // More rows (Automatic): remember how many rows fit this screen, so both screens can show the same number.
 // Only the full-screen Home counts: not split-screen or pop-up windows, short windows, or two-column pages
 // (micro covers never get here).
-val measuresRows = !geometry.splitColumns && maxHeight.value * classScale >= HOME_REGULAR_MIN_HEIGHT_DP &&
+val measuresRows = !geometry.splitColumns && struckHeightDp * classScale >= HOME_REGULAR_MIN_HEIGHT_DP &&
     !launcherActivity.isInMultiWindowMode
 LaunchedEffect(measuresRows, layoutScreen, geometry.fitAppRows) { if (measuresRows) model.recordHomeFit(layoutScreen, geometry.fitAppRows) }
 SideEffect {

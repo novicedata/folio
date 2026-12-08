@@ -174,7 +174,29 @@ internal fun ExpandedWorkspace(
         // the widget page is the pager's current page. Discover's crossing, whose segment
         // is a true crossing, keeps the travel it has always had.
         val logical = (physicalPosition - firstHome).let { if (leftPageIsToday) it.coerceAtLeast(0f) else it }
-        return outerGapPx * (page - logical).coerceIn(0f, 1f)
+        val travel = page - logical
+        // The ramp's seat (27.b.8.11.16): the extra used to be read across the whole of a
+        // pane's turn in — shed steadily from the parked place to the seat — so through a
+        // turn between Home pages the incoming pane and the one beyond it, both standing in
+        // the window together, drew apart by the whole gap as they travelled: the outer
+        // pane drifted off the window's edge on a widening spacing, where a turn the other
+        // way, and the widget page's own crossing, keep every spacing the stride struck.
+        // The ramp now runs only over the first share of the turn in — the share in which
+        // the next pane out still stands past the window's right edge, its parked edge not
+        // yet crossed into the window — so by the time that pane enters, the spacing it
+        // keeps to its neighbour is already the spacing of the rest it is travelling to,
+        // and every pane standing in the window rides at the stride's spacing, stuck to
+        // its neighbours, for the whole of the travel that shows. The ramp's floor is the
+        // travel at which the next pane's parked edge crosses the window's right edge —
+        // (viewport - origin - gap) of travel past the seat, less the one stride the next
+        // pane stands out — and where the window is too narrow for any such share, or so
+        // wide the next pane stands past the edge for the whole turn, the ramp keeps the
+        // whole turn it always had. Nothing at rest moves: at a whole page the reading is
+        // the parked place or the seat exactly as it was struck in 27.b.8.7.62, and the
+        // margin's and the lane's rest-only clearing reads the same rests it always did.
+        val rampFloor = (viewportWidth - initialHomeOrigin - outerGapPx) / stride - 1f
+        return if (rampFloor >= 1f) outerGapPx * travel.coerceIn(0f, 1f)
+            else outerGapPx * ((travel - rampFloor.coerceAtLeast(0f)) / (1f - rampFloor.coerceAtLeast(0f))).coerceIn(0f, 1f)
     }
     val stateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     // The widget page's size word (27.b.8.11.12): true while the pager is still turning — a
@@ -214,6 +236,16 @@ internal fun ExpandedWorkspace(
     val paneLiftTopPx = with(density) { maxOf(paneBarInsets.getTop(density), paneCameraInsets.getTop(density)) }
     val paneLiftBottomPx = with(density) { maxOf(paneBarInsets.getBottom(density), paneCameraInsets.getBottom(density)) }
     val paneLift = PagerWindowLift(with(density) { paneLiftTopPx.toDp() }, with(density) { paneLiftBottomPx.toDp() })
+    // The pane's card strike (27.b.8.11.16, see duoWidgetCardStrike in LayoutModel): the
+    // geometry handed to the page in the pane carries the folded page's own widget height
+    // and row pitch where the page's cell is a measured one, so the sizes its hosts publish
+    // are the folded page's sizes to the decimal — the frame a provider draws for the page
+    // is then the one frame in every stand. Home's own panes keep the handed geometry
+    // exactly as it was struck; only the copy the page is given changes, and only in the
+    // two heights the card strike reads.
+    val paneGeometry = duoWidgetCardStrike(geometry.cellWidth)?.let { strike ->
+        geometry.copy(widgetHeight = strike.first, rowHeight = strike.second)
+    } ?: geometry
     // The spread's scroll at the seat a position rests at. The widget page stands in the
     // leading pane beside Home at rest — a page of the spread, already there — so its turn
     // travels nothing (27.b.8.11.12): the pager's word still turns (the page becomes current,
@@ -335,7 +367,7 @@ internal fun ExpandedWorkspace(
                 stateHolder.SaveableStateProvider("expanded-leading-home") {
                     Box(Modifier.placeWidgetPane(leadingX).clearOfMargin(-1, leadingX).width((geometry.gridWidth + 16f).dp).fillMaxHeight()
                         .testTag("expanded-leading-home")) {
-                        CompositionLocalProvider(LocalTodayGeometryWidth provides with(density) { viewportWidth.toDp() }, LocalWidgetSizePublishHold provides todaySizePublishHeld, LocalTodayHomeGeometry provides geometry, LocalPagerWindowLift provides paneLift) {
+                        CompositionLocalProvider(LocalTodayGeometryWidth provides with(density) { viewportWidth.toDp() }, LocalWidgetSizePublishHold provides todaySizePublishHeld, LocalTodayHomeGeometry provides paneGeometry, LocalPagerWindowLift provides paneLift) {
                             // The widget page in the leading pane's seat (27.b.8.11.10): the
                             // pane is a Home pane in every measure the lane keeps — its width,
                             // its place, its clearing and its state keeping — and the page

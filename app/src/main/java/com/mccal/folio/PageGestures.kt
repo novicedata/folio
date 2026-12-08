@@ -72,8 +72,27 @@ internal class PageGestureLimits(private val pager: PagerState) : NestedScrollCo
     }
     override fun calculateTargetPage(startPage: Int, suggestedTargetPage: Int, velocity: Float,
         pageSize: Int, pageSpacing: Int): Int =
-        if (editing) suggestedTargetPage else boundedPagePosition(suggestedTargetPage.toFloat(), anchor ?: startPage, pager.pageCount, minPage).toInt()
+        if (editing) suggestedTargetPage else bandFloored(boundedPagePosition(suggestedTargetPage.toFloat(), anchor ?: startPage, pager.pageCount, minPage).toInt(),
+            this, anchor ?: startPage)
 }
+
+/**
+ * The band page's floor (27.b.8.11.16): where the spread's left end is a band page (see
+ * [PageGestureLimits.leadingBandPage]), a gesture anchored there may band, but it may never
+ * commit below the seat — the widget page already stands in view beside Home, so there is no
+ * page past the end to land on. 27.b.8.11.14 held the drag itself at the seat but still read
+ * the release's commit from the finger's own travel, so a pull past the end landed the pager
+ * on the widget page after all: the picture never moved (the spread is one picture), yet the
+ * pager's word had turned, and the way back cost a second swipe spent undoing a turn nothing
+ * showed. Every road that strikes a release target for such a gesture — the release measure,
+ * its fling and the caught settle's nearest page — is floored here at the band page, so the
+ * settle home is the seat itself and the band winds down over it (see settleFeel's band
+ * floor). Everywhere the band stands at the pager's first page, or nowhere (the folded
+ * postures, Discover), the floor is at or under every lawful target and nothing changes.
+ */
+internal fun bandFloored(target: Int, limits: PageGestureLimits, anchor: Int): Int =
+    if (limits.leadingBandPage >= 0 && anchor == limits.leadingBandPage)
+        target.coerceAtLeast(limits.leadingBandPage) else target
 
 internal fun boundedPagePosition(position: Float, anchor: Int, count: Int, minPage: Int = 0): Float {
     val low = maxOf(anchor - 1, minPage, 0).coerceAtMost(count - 1).coerceAtLeast(0)
@@ -354,7 +373,11 @@ internal fun Modifier.onePageGestures(
                                             val adjacent = (anchor + releaseDirection).coerceIn(limits.minPage.coerceAtMost(pager.pageCount - 1), pager.pageCount - 1)
                                             val releaseStride = currentMotion?.stride(anchor, adjacent)
                                                 ?.takeIf { it > 0f } ?: stride()
-                                            val target = if (canceled) position().roundToInt() else releasePage(
+                                            // The band page's floor (27.b.8.11.16, see bandFloored): a pull
+                                            // anchored at the spread's left end bands there and settles back
+                                            // onto the seat — its commit is never read as a landing on the
+                                            // widget page the finger's travel named, fling included.
+                                            val target = bandFloored(if (canceled) position().roundToInt() else releasePage(
                                                 position(), anchor, pager.pageCount, velocity, 250f * density,
                                                 distanceThreshold = minOf(.2f, 72f * density / releaseStride), minPage = limits.minPage,
                                                 // A caught gesture's anchor is the settle's destination, a page
@@ -364,7 +387,7 @@ internal fun Modifier.onePageGestures(
                                                 // measured from the finger's own travel (see bandRequested).
                                                 displacement = if (bandRequested != null) bandRequested - anchor
                                                     else position() - if (caught) downPosition else anchor.toFloat()
-                                            )
+                                            ), limits, anchor)
                                             trace?.release(position(), velocity, target, canceled)
                                             with(pager) { updateTargetPage(target) }
                                             // What lives past an end opens on the release decision, while the
@@ -429,8 +452,11 @@ internal fun Modifier.onePageGestures(
                         // Caught and let go without a swipe: the pages go to the nearest page, as on iOS.
                         motionJob = launch(start = CoroutineStart.UNDISPATCHED) {
                             limits.holdStretch = false
-                            val target = PagerFeel.caughtPage(pager.currentPage + pager.currentPageOffsetFraction,
-                                pager.pageCount, limits.minPage)
+                            // The band page's floor (27.b.8.11.16, see bandFloored): a settle caught
+                            // at the spread's seat and let go settles back onto the seat, never onto
+                            // the widget page its midway place stood nearest.
+                            val target = bandFloored(PagerFeel.caughtPage(pager.currentPage + pager.currentPageOffsetFraction,
+                                pager.pageCount, limits.minPage), limits, anchor)
                             // Let go nearest the library's slot, the pages land there: that is an entry, the
                             // same as a release aimed at it, so what lives past the end opens as they settle.
                             if (target == pager.pageCount - 1) currentTrailingOverscroll?.invoke()

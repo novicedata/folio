@@ -79,33 +79,55 @@ internal fun HomeBackground(
         // as a dark, cool band some 17–25 dp wide. Clamping repeats the edge pixel instead, and the
         // frost reaches the window's edge uniform, the way the Duo's does. The part-window layers
         // (the page strip, the dock) keep their decal: their edge fade is inside their own design.
+        // The widget page's frost (27.b.8.11.14) stands inside the recorded layer since
+        // 27.b.8.11.16 — see its note below — so the wallpaper layer is struck once here,
+        // in the one shape both stands of it share, and the library's live blur wraps the
+        // whole of it where it runs.
+        val wallpaperLayer: @Composable () -> Unit = {
+            Box(Modifier.layerBackdrop(wallpaperBackdrop)) {
+                DuneWallpaper(Modifier.foldMotionWallpaper())
+                // The widget page's frost (27.b.8.11.14): a second copy of the wallpaper
+                // over the sharp one, blurred at the folder panel's struck radius
+                // (FOLDER_PANEL_BLUR_DP — the owner's word: the page's frost at the
+                // folder's own strength) and faded in by the turn toward the page, the
+                // Duo's Today View ground. The copy is a still picture, so its blurred
+                // layer is struck once — when the layer is first drawn as the turn
+                // begins, and again only when the wallpaper or the window's size changes
+                // — and the fade is a draw-phase read of the pager's place: no frame of
+                // the turn, and no frame of the column's scroll over it, strikes the blur
+                // again; a frame pays only the compositing of a struck layer. It is
+                // composed only while the pager stands in the page's segment at all, so
+                // Home at rest carries none of it.
+                // 27.b.8.11.16: the copy stands inside the recorded wallpaper layer now,
+                // not outside it. Outside, the ground the glass samples stayed sharp, so
+                // on the folded widget page the whole screen frosted except the ground
+                // under the Side Bar — the rail's own strip of wallpaper read clear
+                // through its glass while everything around it stood frosted (the owner's
+                // word). Recorded with the layer, the frost is the ground the rail, the
+                // dock and the folder's tiles all sample, at the fade the page itself
+                // shows; the library's blur above keeps its own stand outside, untouched,
+                // and where the frost is not composed — Home at rest above all — the
+                // recording is the sharp wallpaper exactly as it was, so no glass on Home
+                // reads anything new. A folder opened as a turn toward Home runs out
+                // samples the fading frost for the turn's own length and no longer: the
+                // fade is the turn's, and it is gone by the rest the folder opens into.
+                if (todayBlurAlpha != null) {
+                    val todayBlurRadiusPx = with(LocalDensity.current) { FOLDER_PANEL_BLUR_DP.dp.toPx() }
+                    val todayBlurShown by remember(nativePager, todayBlurAlpha) {
+                        derivedStateOf { todayBlurAlpha() > 0f }
+                    }
+                    if (todayBlurShown) Box(Modifier.graphicsLayer {
+                        alpha = todayBlurAlpha()
+                        renderEffect = BlurEffect(todayBlurRadiusPx, todayBlurRadiusPx, TileMode.Clamp)
+                    }) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
+                }
+            }
+        }
         if (liveBlurRadius != null) Box(Modifier.graphicsLayer {
             val radius = liveBlurRadius()
             renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Clamp) else null
-        }) { Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) } }
-        else Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
-        // The widget page's frost (27.b.8.11.14): a second copy of the wallpaper over the
-        // sharp one, blurred at the folder panel's struck radius (FOLDER_PANEL_BLUR_DP —
-        // the owner's word: the page's frost at the folder's own strength) and faded in by
-        // the turn toward the page, the Duo's Today View ground. The copy is a still
-        // picture, so its blurred layer is struck once — when the layer is first drawn as
-        // the turn begins, and again only when the wallpaper or the window's size changes —
-        // and the fade is a draw-phase read of the pager's place: no frame of the turn, and
-        // no frame of the column's scroll over it, strikes the blur again or records
-        // anything; a frame pays only the compositing of a struck layer. The layer stands
-        // outside the recorded layer, like the library's blur, so the ground the glass
-        // samples stays sharp. It is composed only while the pager stands in the page's
-        // segment at all, so Home at rest carries none of it.
-        if (todayBlurAlpha != null) {
-            val todayBlurRadiusPx = with(LocalDensity.current) { FOLDER_PANEL_BLUR_DP.dp.toPx() }
-            val todayBlurShown by remember(nativePager, todayBlurAlpha) {
-                derivedStateOf { todayBlurAlpha() > 0f }
-            }
-            if (todayBlurShown) Box(Modifier.graphicsLayer {
-                alpha = todayBlurAlpha()
-                renderEffect = BlurEffect(todayBlurRadiusPx, todayBlurRadiusPx, TileMode.Clamp)
-            }) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
-        }
+        }) { wallpaperLayer() }
+        else wallpaperLayer()
     }
     else {
         if (backgroundMoves) SystemWallpaperParallax(nativePager)

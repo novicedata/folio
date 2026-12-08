@@ -83,6 +83,32 @@ internal fun duoGridCoordinates(windowWidth: Float, windowHeight: Float): DuoGri
     else -> null
 }
 
+/**
+ * The card strike the widget page keeps in the unfolded pane (27.b.8.11.16): the page's card
+ * heights — the widget height and the row pitch [todayCardSize] reads them by — struck off the
+ * measured table's folded stand of the same cell, never off the pane's own window. The pane's
+ * handed geometry is Home's strike for the unfolded window, whose asking is the fit's (its
+ * capped flag is the thinnest of the three windows, and a tall controls space drops it in the
+ * re-layout pass), so its widget height and row pitch came out of the fit's arithmetic — close
+ * to the folded page's, never equal, and unsteady between two strikes of the same stand
+ * (174.4 against 175.0 on the owner's trail, the pitch 96.2 against 96.5, where the cover
+ * strikes 178.2 and 98.1 every time). A provider told the pane's measure draws the pane's
+ * frame — the gallery's cloud against the folded page's rectangle — so where the page's cell
+ * is a measured cell, its heights are the folded stand's own: the cover's row where the cell
+ * is the cover's (87.7: the widget 178.2, the pitch 98.1), the upright screen's where the
+ * cell is its (105.2: 215.8 and 116.9, its own page's strike). The widget height follows the
+ * struck rows' own rule, two pitches less the rows' rest (2 * pitch − 18, see filledWidget).
+ * Null where the cell is no measured cell: the pane keeps the handed strike untouched.
+ */
+internal fun duoWidgetCardStrike(cellWidth: Float): Pair<Float, Float>? {
+    // The folded stands of the page on the measured windows, read off the table itself: the
+    // cover and the upright inner screen. The unfolded row is the pane's own stand — the one
+    // stand this strike is never read from.
+    val foldedRows = listOf(duoGridCoordinates(475f, 751f), duoGridCoordinates(704f, 932f))
+    val row = foldedRows.filterNotNull().firstOrNull { kotlin.math.abs(it.columnPitch - cellWidth) <= .01f } ?: return null
+    return (2f * row.rowPitch - 18f) to row.rowPitch
+}
+
 /** The last home geometry's balance inputs, kept so the settings banner can show them while the Duo balance is tuned. */
 internal object DuoBalanceDebug {
     @Volatile var line: String = ""
