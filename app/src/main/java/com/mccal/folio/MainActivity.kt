@@ -1100,7 +1100,7 @@ internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, sett
  */
 @androidx.compose.runtime.Composable
 private fun HomeFolderFieldCopy(
-    homeLayer: androidx.compose.ui.graphics.GraphicsLayer,
+    homeLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     blur: androidx.compose.ui.graphics.RenderEffect?,
     level: () -> Float,
     alpha: () -> Float,
@@ -1108,7 +1108,7 @@ private fun HomeFolderFieldCopy(
     val plate = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val book = androidx.compose.runtime.remember { HomeFieldPlateBook() }
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
-        .graphicsLayer { renderEffect = blur; alpha = alpha() }
+        .graphicsLayer { renderEffect = blur; this.alpha = alpha() }
         .drawWithContent {
             val settled = level() >= .995f
             if (!book.recorded || book.size != size || (settled && !book.settled)) {
