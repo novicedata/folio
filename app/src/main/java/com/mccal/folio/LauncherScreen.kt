@@ -731,10 +731,11 @@ internal fun LauncherScreen(
             topPadding = topStart,
             railLane = railLane)
     }
+    // Unfolded, the widget page stands as the leftmost page like it does upright (27.b.8.11.9): the stored
+    // todayUnfolded word is no longer read here, so a page saved as BESIDE or OFF stands as a page too.
     val leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit = { railLane, topStart, pageModifier ->
         when {
             !todayMode -> DiscoverContent(pageModifier.padding(start = FolioSpace.LARGE.dp, top = FolioSpace.LARGE.dp, bottom = FolioSpace.LARGE.dp))
-            expandedWorkspace && state.todayUnfolded != "PAGE" -> Box(pageModifier)
             else -> todayContent(railLane, topStart, pageModifier)
         }
     }
@@ -1144,13 +1145,10 @@ internal fun LauncherScreen(
             val dockTopShown = homeGeometryResult.dockTopShown
             val dockHeightShown = homeGeometryResult.dockHeightShown
             SideEffect { expandedWorkspace = geometry.expanded }
-            // Unfolded with Today View beside Home (or off), there's nothing to the left of Home: spring back.
-            val noLeftPageUnfolded = todayMode && geometry.expanded && state.todayUnfolded != "PAGE"
-            // Stop the swipe itself (not just spring back): the Today View is already on screen beside Home.
-            SideEffect { pageGestures.minPage = if (noLeftPageUnfolded) firstHome else 0 }
-            LaunchedEffect(noLeftPageUnfolded, pager.settledPage) {
-                if (noLeftPageUnfolded && pager.settledPage < 0) pager.animateScrollToPage(0)
-            }
+            // Unfolded, the widget page stands as the leftmost page now (27.b.8.11.9), whatever the stored
+            // todayUnfolded word says, so there is always a page left of Home to swipe to: the gesture floor
+            // and the spring-back that stood here while Today could sit beside Home (or off) are gone, and
+            // pageGestures.minPage keeps the 0 it starts with.
             LaunchedEffect(geometry.expanded) {
                 if (!geometry.expanded) {
                     val sessionTargetsLeading = widgetSession?.let { session ->

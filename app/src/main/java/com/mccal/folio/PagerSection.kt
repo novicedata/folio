@@ -497,7 +497,8 @@ internal fun PagerSection(
                     onMove = { id, offset -> if (focusLock != null) onLockNotice() else model.move(id, offset) },
                     onProblem = onProblem,
                     leftPageContent = leftPageContent,
-                    besideContent = if (todayMode && state.todayUnfolded == "BESIDE") ({ m: Modifier -> todayContent(0.dp, geometry.contentTop.dp, m) }) else null,
+                    // No besideContent (27.b.8.11.9): the widget page stands in the pager, so the leading
+                    // pane takes the Home page it takes whenever nothing stands beside Home.
                     tileBackdrop = wallpaperBackdrop,
                 )
             }

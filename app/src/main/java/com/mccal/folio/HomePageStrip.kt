@@ -140,9 +140,10 @@ internal fun BoxScope.HomePageStrip(
     // phase off the pager's own position, so the strip's composition never turns for it. Its laid-out
     // height never changes — the height reported back is struck from the layout, not the layer — so
     // the controls space the geometry was laid out for stands in every state, the same keeping the
-    // dock's step-aside (dockAwayForToday) strikes. The unfolded workspace keeps its strip (its
-    // widget pane stands beside Home; that posture is a later pass), and a Discover page keeps it.
-    val onWidgetPage = firstHome > 0 && !geometry.expanded && state.leftPage == "TODAY"
+    // dock's step-aside (dockAwayForToday) strikes. The unfolded widget page is the leftmost page
+    // since 27.b.8.11.9, so the strip steps aside there too, its travel read off the same pager
+    // position the workspace rides; a Discover page keeps it.
+    val onWidgetPage = firstHome > 0 && state.leftPage == "TODAY"
     val todayTravel = remember(nativePager, firstHome, onWidgetPage) {
         derivedStateOf {
             if (!onWidgetPage) 0f
