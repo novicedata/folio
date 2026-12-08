@@ -294,6 +294,28 @@ class TodayViewTest {
         assertEquals(list, TodayWidgets.resize(list, 42, WidgetSpan(4, 4)))
         assertEquals(setOf(1, 2, 3), TodayWidgets.retained(list + w(CLOCK_WIDGET, WidgetSpan(2, 2))))
     }
+
+    @Test fun sizeListNamesExtraLargeWithItsReasonWhereTheWidgetStopsIt() {
+        // A widget whose own limits reach six rows: Home's list stands as it stood, the
+        // Extra Large row present and choosable, struck by the shared list alone.
+        val open = todaySizeChoices(WidgetSpan(2, 2), constraintsKnown = true) { w, h -> w in 1..4 && h in 1..6 }
+        assertEquals(open, widgetSizeChoices(2, 2, true) { w, h -> w in 1..4 && h in 1..6 })
+        val openXl = open.single { it.shape == WidgetShape.EXTRA_LARGE }
+        assertTrue(openXl.enabled); assertTrue(!openXl.selected)
+        // A widget whose own limit stops at five rows: the size stands in the list all the
+        // same, after the named three, dimmed and unchoosable — the page keeps no cap of
+        // its own that stops a 4 x 6, so the stop is seen to be the widget's.
+        val capped = todaySizeChoices(WidgetSpan(2, 2), constraintsKnown = true) { w, h -> w in 1..4 && h in 1..5 }
+        val xl = capped.single { it.shape == WidgetShape.EXTRA_LARGE }
+        assertEquals(WidgetSpan(4, 6), WidgetSpan(xl.width, xl.height))
+        assertTrue(!xl.enabled); assertTrue(!xl.selected)
+        assertEquals(3, capped.indexOf(xl))
+        // The widget standing at 4 x 6 already: the shared list names it as its own
+        // current size, and the page adds nothing beside it.
+        val standing = todaySizeChoices(WidgetSpan(4, 6), constraintsKnown = true) { w, h -> w in 1..4 && h in 1..5 }
+        assertEquals(standing, widgetSizeChoices(4, 6, true) { w, h -> w in 1..4 && h in 1..5 })
+        assertTrue(standing.single { it.shape == WidgetShape.EXTRA_LARGE }.selected)
+    }
 }
 
 class SoftBadgeTest {

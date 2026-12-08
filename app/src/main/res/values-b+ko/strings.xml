@@ -1285,6 +1285,7 @@
     <string name="remove_widget_2">위젯 제거</string>
     <string name="widget_size_dimensions">%1$d × %2$d</string>
     <string name="widget_size_extra_large">특대</string>
+    <string name="widget_size_extra_large_blocked">특대 — 이 위젯이 허용하는 최대 크기보다 큼</string>
     <string name="move_to_page">페이지로 이동</string>
     <string name="edit_stack">스택 편집</string>
     <string name="widget_page_full">그 페이지에는 이 위젯을 놓을 공간이 없습니다</string>
@@ -2889,6 +2890,7 @@
     <string name="glass_folder_grow">폴더 커지기 경로 시작</string>
     <string name="glass_folder_panel_tint">폴더 판 틴트</string>
     <string name="glass_folder_speed">폴더 열기 속도</string>
+    <string name="glass_today_flow_speed">위젯 페이지 흐름 속도</string>
     <string name="glass_folder_lens_interval">폴더 유리 찍기 간격</string>
     <string name="glass_folder_lens_interval_value">%1$d프레임마다</string>
     <string name="glass_lab_duo_library">듀오 — 보관함</string>

@@ -119,6 +119,17 @@ object GlassLab {
      *  end lowers it for one last live strike at the seat. */
     const val BAKED_FOLDER_LENS_STRIKE_INTERVAL = 2
 
+    /** The Today page's flow speed, a lab word since 27.b.8.11.7: a plain multiplier
+     *  on the stiffness of the springs that carry the page's tiles to their new seats
+     *  when the masonry re-packs — a widget carried over them, a size chosen, one
+     *  added or taken away — in the house's own measure, the same word the folder's
+     *  speed speaks (stiffness scaled by the factor, the damping left whole). The
+     *  spring it scales is struck calm on purpose, at the owner's word that the flow
+     *  must not be quick: one is that spring exactly as struck, and the span runs
+     *  from half its stiffness to twice. A carried tile takes no part: it is at the
+     *  finger, and the spring only takes it up where the finger lets go. */
+    const val BAKED_TODAY_FLOW_SPEED = 1.0f
+
     private const val PREFS = "glass_lab"
     private var loaded = false
     private var appContext: Context? = null
@@ -197,6 +208,10 @@ object GlassLab {
      *  the lab says otherwise, exactly as the speed's word does. */
     var folderLensStrikeInterval by mutableStateOf(BAKED_FOLDER_LENS_STRIKE_INTERVAL)
         private set
+    /** The Today page's flow speed multiplier (27.b.8.11.7): stands at its baked
+     *  measure until the lab says otherwise, exactly as the folder speed's word does. */
+    var todayFlowSpeed by mutableStateOf(BAKED_TODAY_FLOW_SPEED)
+        private set
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -224,6 +239,7 @@ object GlassLab {
         folderPanelTintAlpha = prefs.getFloat("folder_panel_tint_alpha", BAKED_FOLDER_PANEL_TINT_ALPHA)
         folderSpeed = prefs.getFloat("folder_speed", BAKED_FOLDER_SPEED)
         folderLensStrikeInterval = prefs.getInt("folder_lens_strike_interval", BAKED_FOLDER_LENS_STRIKE_INTERVAL).coerceIn(1, 8)
+        todayFlowSpeed = prefs.getFloat("today_flow_speed", BAKED_TODAY_FLOW_SPEED)
     }
 
     private fun save(key: String, value: Any) {
@@ -259,6 +275,7 @@ object GlassLab {
     fun applyFolderPanelTintAlpha(value: Float) { folderPanelTintAlpha = value; save("folder_panel_tint_alpha", value) }
     fun applyFolderSpeed(value: Float) { folderSpeed = value; save("folder_speed", value) }
     fun applyFolderLensStrikeInterval(value: Int) { val struck = value.coerceIn(1, 8); folderLensStrikeInterval = struck; save("folder_lens_strike_interval", struck) }
+    fun applyTodayFlowSpeed(value: Float) { todayFlowSpeed = value; save("today_flow_speed", value) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -283,6 +300,7 @@ object GlassLab {
         applyFolderPanelTintAlpha(BAKED_FOLDER_PANEL_TINT_ALPHA)
         applyFolderSpeed(BAKED_FOLDER_SPEED)
         applyFolderLensStrikeInterval(BAKED_FOLDER_LENS_STRIKE_INTERVAL)
+        applyTodayFlowSpeed(BAKED_TODAY_FLOW_SPEED)
     }
 }
 
@@ -324,7 +342,12 @@ internal class GlassRecipe(val blurDp: Float, val bandDp: Float, val strengthDp:
      *  speed's word: the lab's while the lab is on, its baked measure otherwise. The
      *  panel's glass gate reads it for its cadence alone — the gate's other words,
      *  when it stands and when it lowers, do not move with it. */
-    val folderLensStrikeInterval: Int = GlassLab.BAKED_FOLDER_LENS_STRIKE_INTERVAL)
+    val folderLensStrikeInterval: Int = GlassLab.BAKED_FOLDER_LENS_STRIKE_INTERVAL,
+    /** The Today page's flow speed multiplier (27.b.8.11.7), riding beside the
+     *  folder speed's word: the lab's while the lab is on, its baked measure
+     *  otherwise. The springs that carry the widget page's tiles to their new
+     *  seats read it; a tile at the finger does not, and no other spring does. */
+    val todayFlowSpeed: Float = GlassLab.BAKED_TODAY_FLOW_SPEED)
 
 @Composable
 internal fun rememberGlassRecipe(): GlassRecipe {
@@ -335,7 +358,7 @@ internal fun rememberGlassRecipe(): GlassRecipe {
         GlassLab.panelTint, GlassLab.panelOpacity, GlassLab.panelBrightness, GlassLab.panelFanStrength,
         GlassLab.panelTopLight, GlassLab.panelGlowStrength, folderGrowPathStart = GlassLab.folderGrowPathStart,
         folderPanelTintAlpha = GlassLab.folderPanelTintAlpha, folderSpeed = GlassLab.folderSpeed,
-        folderLensStrikeInterval = GlassLab.folderLensStrikeInterval)
+        folderLensStrikeInterval = GlassLab.folderLensStrikeInterval, todayFlowSpeed = GlassLab.todayFlowSpeed)
     else GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
 }
 

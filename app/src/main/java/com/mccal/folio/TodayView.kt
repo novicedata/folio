@@ -1,5 +1,6 @@
 package com.mccal.folio
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -115,6 +116,19 @@ import kotlin.math.roundToInt
  * iPhone way: hold and drag it, and the rest flow through the masonry out of its way as it
  * travels, settling into the order the drop leaves — the drag, once begun, owns the finger
  * against the page's scroll and the pager's turn, as a carry on Home does.
+ *
+ * The tiles flow to their seats, and the size list is honest about a size it cannot give
+ * (27.b.8.11.7). A re-pack once moved every tile in the very frame it was struck: the ground
+ * a carry travelled over rearranged itself in jumps, and a size chosen in a menu landed the
+ * whole page at once. A tile's drawn place runs on a spring now, from wherever it was drawn
+ * last to the seat the masonry gives it — struck calm, its speed a word in the glass lab
+ * beside the folder's — while a carried tile stays at the finger, its spring taking it up
+ * only from the place the finger let go. And where the size list never named Extra Large,
+ * the stop was never the page's: the page caps no count of widgets anywhere, a saved span
+ * can name nine rows, and the list's own naming stops at six rows, which a 4 x 6 is — what
+ * stopped it was the widget's own declared limit (its provider's largest height, read in
+ * this grid's rows, or a built-in card's own). The size stands in the list now, dimmed,
+ * with that reason on it, instead of vanishing and leaving the page looking capped.
  */
 
 /**
@@ -162,6 +176,15 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
     var dragId by remember { mutableStateOf<Int?>(null) }
     var dragSeat by remember { mutableStateOf<TodayMasonryTile?>(null) }
     var dragTravel by remember { mutableStateOf(Offset.Zero) }
+    // Where the finger last let a carried widget go, in the ground's own dp (27.b.8.11.7):
+    // the dropped tile's spring starts there, not at the seat it was lifted from. The tile
+    // itself reads and clears it as its spring takes it up.
+    var droppedFrom by remember { mutableStateOf<Pair<Int, Offset>?>(null) }
+    // The flow's speed, the glass lab's word beside the folder's (27.b.8.11.7): a multiplier
+    // on the stiffness of the springs that carry the tiles to their seats. Read through an
+    // updated state so a tile's spring takes the word as it stands when its run starts,
+    // without the word's changing restarting every run on the page.
+    val flowSpeedState = rememberUpdatedState(rememberGlassRecipe().todayFlowSpeed)
     val tileBounds = remember { mutableStateMapOf<Int, Rect>() }
     val openMenu: (Int) -> Unit = { menuFor = it }
     // The pager's full-bleed measure, where this page stands in the lifted pager (27.b.8.11.4):
@@ -318,7 +341,39 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                         state.todayWidgets.forEach { widget ->
                             val carried = widget.id == dragId
                             val seat = if (carried) dragSeat else seatOf[widget.id]
+                            // The place the finger leaves this widget at, in the ground's own
+                            // dp: kept as the drop (or the cancel) lands, so the tile's spring
+                            // starts from the very place it was drawn last (27.b.8.11.7).
+                            val letGo: () -> Unit = {
+                                dragSeat?.let { from ->
+                                    droppedFrom = widget.id to Offset(from.xDp + with(density) { dragTravel.x.toDp().value },
+                                        from.yDp + with(density) { dragTravel.y.toDp().value })
+                                }
+                            }
                             if (seat != null) key(widget.id) {
+                                // The tile's drawn place (27.b.8.11.7): the seat is where the
+                                // masonry stands it, and a calm spring carries the tile there
+                                // from wherever it was drawn last, so a re-pack — the ground
+                                // flowing round a carry, a size chosen in a menu, a widget
+                                // added or taken away — reads as the page flowing, never as
+                                // tiles jumping. A carried tile is not on its spring: it is
+                                // drawn at the finger below, and its spring takes it up only
+                                // from the place the finger let go (droppedFrom). The place
+                                // is read in the layout's own pass, so a run of the spring
+                                // re-lays the ground out without re-drawing the tiles' cards.
+                                val flow = remember { Animatable(Offset(seat.xDp, seat.yDp), Offset.VectorConverter) }
+                                LaunchedEffect(carried, seat.xDp, seat.yDp, droppedFrom) {
+                                    if (carried) flow.stop()
+                                    else {
+                                        droppedFrom?.takeIf { it.first == widget.id }?.let {
+                                            flow.snapTo(it.second)
+                                            droppedFrom = null
+                                        }
+                                        flow.animateTo(Offset(seat.xDp, seat.yDp),
+                                            FolioMotion.spring(FolioMotion.Settle.first to
+                                                FolioMotion.Settle.second * flowSpeedState.value, Offset(0.5f, 0.5f)))
+                                    }
+                                }
                                 TodayWidgetTile(widget, widgets, seat.slotWidthDp.dp, seat.cardHeightDp.dp, geometry.labelGap.dp, edit,
                                     canMoveUp = state.todayWidgets.first() != widget, canMoveDown = state.todayWidgets.last() != widget,
                                     onRemove = { onRemove(widget.id) }, onMove = { onMove(widget.id, it) },
@@ -328,17 +383,22 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                                         dragId = widget.id
                                         dragSeat = fullMasonry.tiles.firstOrNull { it.widget.id == widget.id }
                                         dragTravel = Offset.Zero
+                                        droppedFrom = null
                                     },
                                     onDrag = { dragTravel += it },
                                     onDragEnd = {
+                                        letGo()
                                         val order = state.todayWidgets.filter { it.id != widget.id }.toMutableList()
                                         order.add(dragTarget.coerceIn(0, order.size), widget)
                                         if (order != state.todayWidgets) widgets.setTodayWidgets(order)
                                         dragId = null; dragSeat = null; dragTravel = Offset.Zero
                                     },
-                                    onDragCancel = { dragId = null; dragSeat = null; dragTravel = Offset.Zero },
-                                    modifier = Modifier.absoluteOffset(x = seat.xDp.dp + if (carried) with(density) { dragTravel.x.toDp() } else 0.dp,
-                                        y = seat.yDp.dp + if (carried) with(density) { dragTravel.y.toDp() } else 0.dp)
+                                    onDragCancel = { letGo(); dragId = null; dragSeat = null; dragTravel = Offset.Zero },
+                                    modifier = Modifier.absoluteOffset {
+                                            if (carried) IntOffset(seat.xDp.dp.roundToPx() + dragTravel.x.roundToInt(),
+                                                seat.yDp.dp.roundToPx() + dragTravel.y.roundToInt())
+                                            else IntOffset(flow.value.x.dp.roundToPx(), flow.value.y.dp.roundToPx())
+                                        }
                                         .zIndex(if (carried) 2f else 0f))
                             }
                         }
@@ -448,9 +508,33 @@ internal fun todayInsertionIndex(tiles: List<TodayMasonryTile>, centreXDp: Float
 }
 
 /**
+ * The Today page's size list (27.b.8.11.7): Home's own list ([widgetSizeChoices]) with one
+ * stand of the page's own. Home's list names Extra Large (4 x 6) only where a widget can
+ * stand it, so where the widget's own limit — its provider's declared largest height, read
+ * in this grid's rows the way the picker reads it, or a built-in card's own declared reach —
+ * stops short of six rows, the size never appeared at all, and the page read as if it kept
+ * a cap of its own. It keeps none that stops a 4 x 6: no count of widgets is capped anywhere
+ * on the page, a saved span can name nine rows ([GRID_ROWS], see [parseTodaySpan]), and the
+ * list's own naming stops at six ([TODAY_MENU_MAX_ROWS]), which a 4 x 6 is. The size stands
+ * in the list now where the widget's own limit is what stops it, dimmed and unchoosable,
+ * with its reason on its row in the menu, so the stop is seen to be the widget's, not the
+ * page's. Where the widget can stand it, Home's list stands exactly as it stood.
+ */
+internal fun todaySizeChoices(span: WidgetSpan, constraintsKnown: Boolean, fits: (Int, Int) -> Boolean): List<WidgetSizeChoice> {
+    val choices = widgetSizeChoices(span.width, span.height, constraintsKnown, fits)
+    if (choices.any { it.shape == WidgetShape.EXTRA_LARGE }) return choices
+    val named = choices.takeWhile {
+        it.shape == WidgetShape.SMALL || it.shape == WidgetShape.MEDIUM || it.shape == WidgetShape.LARGE
+    }
+    return choices.toMutableList().apply {
+        add(named.size, WidgetSizeChoice(WidgetShape.EXTRA_LARGE, GRID_COLUMNS, TODAY_MENU_MAX_ROWS, enabled = false, selected = false))
+    }
+}
+
+/**
  * A held widget's small menu, in the widget menu's own surface and rows ([MenuRow] on
- * [FolioColors.PopoverSurface]): Edit goes into editing, Size opens Home's own size list
- * ([widgetSizeChoices], within the widget's own limits — 27.b.8.11.6), Remove takes the widget
+ * [FolioColors.PopoverSurface]): Edit goes into editing, Size opens the page's size list
+ * ([todaySizeChoices], within the widget's own limits — 27.b.8.11.6, 27.b.8.11.7), Remove takes the widget
  * off the page. The rest of the full widget menu belongs to Home's placements — its pages and
  * stacks have no Today counterparts — so the page keeps this form of it.
  */
@@ -510,12 +594,16 @@ private fun TodayWidgetMenu(bounds: Rect?, span: WidgetSpan, constraintsKnown: B
                     MenuRow(stringResource(R.string.size), Icons.AutoMirrored.Rounded.KeyboardArrowLeft, maxLines = Int.MAX_VALUE,
                         tag = "today-widget-menu-size-back") { showSizes = false }
                     MenuDivider()
-                    widgetSizeChoices(span.width, span.height, constraintsKnown, fits).forEach { choice ->
+                    todaySizeChoices(span, constraintsKnown, fits).forEach { choice ->
                         val label = when (choice.shape) {
                             WidgetShape.SMALL -> stringResource(R.string.small)
                             WidgetShape.MEDIUM -> stringResource(R.string.medium)
                             WidgetShape.LARGE -> stringResource(R.string.large)
-                            WidgetShape.EXTRA_LARGE -> stringResource(R.string.widget_size_extra_large)
+                            // A dimmed Extra Large is the page's own stand (see
+                            // todaySizeChoices): the size the widget's own limit stops,
+                            // named with its reason instead of vanishing.
+                            WidgetShape.EXTRA_LARGE -> stringResource(
+                                if (choice.enabled) R.string.widget_size_extra_large else R.string.widget_size_extra_large_blocked)
                             WidgetShape.TINY -> stringResource(R.string.widget_shape_tiny)
                             WidgetShape.ROW -> stringResource(R.string.widget_shape_row)
                             WidgetShape.COLUMN -> stringResource(R.string.widget_shape_column)

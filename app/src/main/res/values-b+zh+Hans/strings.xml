@@ -1248,6 +1248,7 @@
     <string name="remove_widget_2">移除小组件</string>
     <string name="widget_size_dimensions">%1$d × %2$d</string>
     <string name="widget_size_extra_large">超大</string>
+    <string name="widget_size_extra_large_blocked">超大 — 超出此小组件允许的最大尺寸</string>
     <string name="move_to_page">移到页面</string>
     <string name="edit_stack">编辑叠放</string>
     <string name="widget_page_full">该页面没有放置此小组件的空间</string>
@@ -2867,6 +2868,7 @@
     <string name="glass_folder_grow">文件夹放大路径起始</string>
     <string name="glass_folder_panel_tint">文件夹面板色调</string>
     <string name="glass_folder_speed">文件夹打开速度</string>
+    <string name="glass_today_flow_speed">小组件页面流动速度</string>
     <string name="glass_folder_lens_interval">文件夹玻璃拍摄间隔</string>
     <string name="glass_folder_lens_interval_value">每 %1$d 帧</string>
     <string name="glass_lab_duo_library">Duo — 资料库</string>

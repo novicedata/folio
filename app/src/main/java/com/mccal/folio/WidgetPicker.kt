@@ -242,7 +242,9 @@ internal fun VisualWidgetPicker(
     placement: PickerPlacement? = null,
     /** Adds a widget (a provider, or one of Folio's by id) at a Home cell and size chosen on the page map. */
     onAddAt: (AppWidgetProviderInfo?, Int?, Int, WidgetSpan) -> Unit = { _, _, _, _ -> },
-    /** Told the size chosen in the second step just before [onTap] or [onBuiltin] starts choosing the spot on Home itself (the placement mode). */
+    /** Told the size chosen in the second step just before [onTap] or [onBuiltin] runs: the placement mode reads it
+     *  for the spot on Home itself, and an add with no page map (the Today View above all) reads it for the span the
+     *  widget stands at there (27.b.8.11.7). */
     onPlaceSize: (WidgetSpan) -> Unit = {},
 ) {
     val wide = LocalConfiguration.current.screenWidthDp >= WIDE_PICKER_MIN_DP
@@ -308,14 +310,20 @@ internal fun VisualWidgetPicker(
             onBack = { chosen = null },
             onAdd = { index, span ->
                 chosen = null
-                if (placement != null && index != null) onAddAt(chosenEntry.provider, null, index, span) else onTap(chosenEntry.provider)
+                // Off the page map (the Today View, a stack, a replacement the map cannot
+                // draw) the chosen size travels by [onPlaceSize], as it does for the place
+                // button below: [onTap] had no other way to hear it, and a size picked here
+                // was dropped on the floor (27.b.8.11.7).
+                if (placement != null && index != null) onAddAt(chosenEntry.provider, null, index, span)
+                else { onPlaceSize(span); onTap(chosenEntry.provider) }
             }, onPlace = { span -> chosen = null; onPlaceSize(span); onTap(chosenEntry.provider) }) { size -> WidgetProviderPreview(chosenEntry, size, Modifier.fillMaxSize()) }
         else if (chosenBuiltin != null) WidgetDetail(chosenBuiltin.second, folioLabel, "", builtinWidgetConstraints(chosenBuiltin.first),
             builtinDefaultSpan(chosenBuiltin.first), placement,
             onBack = { chosen = null },
             onAdd = { index, span ->
                 chosen = null
-                if (placement != null && index != null) onAddAt(null, chosenBuiltin.first, index, span) else onBuiltin(chosenBuiltin.first)
+                if (placement != null && index != null) onAddAt(null, chosenBuiltin.first, index, span)
+                else { onPlaceSize(span); onBuiltin(chosenBuiltin.first) }
             }, onPlace = { span -> chosen = null; onPlaceSize(span); onBuiltin(chosenBuiltin.first) }) { BuiltinLivePreview(chosenBuiltin.first, Modifier.fillMaxSize()) }
         else Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.folioSafeTop).navigationBarsPadding().padding(horizontal = 18.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = FolioSpace.SNUG.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -697,16 +705,27 @@ internal fun WidgetPicker(
         onBack = widgetPickerBack,
         onTap = tap@{ provider ->
             if (picker.toToday) {
-                // The provider's own preferred span, kept whole: the page folded it into one of
-                // three grades once, and a widget that declared a small start and a large reach
-                // stood at the small one for good (27.b.8.11.6).
-                val span = widgets.sizing(provider, pickerSizing)?.preferred ?: WidgetSpan(GRID_COLUMNS, 2)
+                // A size chosen in the detail step stands here, as it does on Home: the
+                // detail's Add carried its span no further than the sheet's own callbacks
+                // once, so a size picked there — a Gallery widget's 4 x 6 among them — was
+                // dropped and the widget stood at its preference however it was asked for
+                // (27.b.8.11.7). Unchosen, the provider's own preferred span stands, kept
+                // whole as 27.b.8.11.6 struck it; a chosen size the widget's own limits
+                // refuse falls back to that preference, as on Home.
+                val constraints = widgets.sizing(provider, pickerSizing)
+                val chosenSpan = placeSpan?.takeIf { constraints == null || constraints.accepts(it) }
+                placeSpan = null
+                val span = chosenSpan ?: constraints?.preferred ?: WidgetSpan(GRID_COLUMNS, 2)
                 widgets.addToToday(provider, span, pickerSizing,
                     todayCardSize(geometry.cellWidth, geometry.widgetHeight, geometry.rowHeight, span))
                 picker.toToday = false; sheet = ""; picker.packageName = null
                 return@tap
             }
             picker.stackSlot?.let { stackSlot ->
+                // A stack keeps the footprint it stands at, so a size chosen in the detail
+                // step has no meaning here; it is spent all the same, so it can never leak
+                // into a later add (27.b.8.11.7).
+                placeSpan = null
                 val placement = model.placement(stackSlot)
                 val min = widgets.sizing(provider, pickerSizing)?.minimum
                 if (placement == null || (min != null && (min.width > placement.spanX || min.height > placement.spanY))) {
@@ -757,8 +776,20 @@ internal fun WidgetPicker(
             }
         },
         onBuiltin = builtin@{ builtinId ->
-            if (picker.toToday) { model.addTodayWidget(builtinId, builtinDefaultSpan(builtinId)); picker.toToday = false; sheet = ""; return@builtin }
+            if (picker.toToday) {
+                // The detail step's chosen size stands here too, within the card's own
+                // limits (27.b.8.11.7); unchosen, the card starts at its own default, as
+                // it did. A chosen size its limits refuse falls back to that default.
+                val limits = builtinWidgetConstraints(builtinId)
+                val chosenSpan = placeSpan?.takeIf { limits == null || limits.accepts(it) }
+                placeSpan = null
+                model.addTodayWidget(builtinId, chosenSpan ?: builtinDefaultSpan(builtinId))
+                picker.toToday = false; sheet = ""; return@builtin
+            }
             picker.stackSlot?.let { stackSlot ->
+                // As with a provider's stack above: the footprint is the stack's own, and
+                // the detail step's size is spent so it cannot leak (27.b.8.11.7).
+                placeSpan = null
                 model.addToStack(stackSlot, builtinId); picker.stackSlot = null; sheet = ""; picker.packageName = null
                 return@builtin
             }
