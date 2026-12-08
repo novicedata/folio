@@ -92,8 +92,10 @@ object GlassLab {
      *  end (L 81), where the .05 of 27.b.8.10.8 read ≈1.04 and the palette stack
      *  the panel left read 1.48. The slider's span covers both: nothing stands at
      *  the Duo's own 1.03, and its head (.6) reads ≈1.50 at the band's middle,
-     *  the old stack's measure. */
-    const val BAKED_FOLDER_PANEL_TINT_ALPHA = .32f
+     *  the old stack's measure. The owner ran the knob again on the device and
+     *  settled it at 47, so the baked stand follows his settled word again in
+     *  27.b.8.10.21; the knob and its span do not move. */
+    const val BAKED_FOLDER_PANEL_TINT_ALPHA = .47f
 
     /** The folder opening's speed, a lab word since 27.b.8.10.16: a plain multiplier
      *  on the stiffness of the panel's own springs — the opening's and the close's
@@ -101,8 +103,11 @@ object GlassLab {
      *  Animation Speed speaks to every spring through MotionSpeed (stiffness scaled
      *  by the factor, the damping left whole). One is the springs exactly as struck;
      *  the span runs from half that stiffness to twice. The predictive swipe takes
-     *  no part: its frames are the finger's, not the spring's. */
-    const val BAKED_FOLDER_SPEED = 1.0f
+     *  no part: its frames are the finger's, not the spring's. The baked stand
+     *  stood at one until the owner ran the knob on the device and settled it at
+     *  a half, so it follows his settled word in 27.b.8.10.21; the knob and its
+     *  span do not move. */
+    const val BAKED_FOLDER_SPEED = 0.5f
 
     /** The folder panel glass's strike interval, a lab word since 27.b.8.10.20: the
      *  lens is struck once in this many frames while one of the panel's springs rolls
