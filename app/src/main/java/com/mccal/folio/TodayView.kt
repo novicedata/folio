@@ -29,11 +29,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -59,11 +61,28 @@ import kotlin.math.roundToInt
  */
 
 /**
+ * The rows keep Home's downward rhythm too, and the scroll's run is the screen's whole height in
+ * fact (27.b.8.11.3). A widget row once stood directly on the next, its name resting straight on
+ * the card below, where an app's name on Home keeps the geometry's own space under it first —
+ * the rows are spaced by that space now ([HomeGeometry.rowGap]), struck by the very derivation
+ * Home's rows are struck by, so the asking below takes the inputs Home's takes whole. And the
+ * list stands in a box the window's bars pad — the safe drawing area and the hidden camera's
+ * keep-out — so a list that merely filled the box was still cut where the bars end, at the
+ * camera's height above and the gesture area below, however clean the cut: the list is laid out
+ * past the box by the bars' own measure instead, its viewport the window itself, with the same
+ * measure added to the first widget's rest so its seat never moves and the padding is a rest,
+ * never a wall. The run is the pager's page on an upright window: the unfolded workspace clips
+ * its panes to the box it fills, and the landscape windows keep the run they have.
+ */
+
+/**
  * The room the last widget keeps above the screen's bottom edge when the list rests at its end
  * (27.b.8.11.1): the page controls step aside on this page now (see HomePageStrip), so the list
  * runs to the edge as the App Library's does and only this breathing room remains. The Add / Done
  * bar keeps the caller's [TODAY_BOTTOM_PADDING_DP] clearance — that reserve is the bar's, not the
- * list's end any more.
+ * list's end any more. Since 27.b.8.11.3 the edge this names is the screen's own where the list
+ * runs past the box (see the note at the head of this file); where it does not, the room is kept
+ * above the box's foot as it was.
  */
 private val TODAY_SCROLL_END_ROOM = FolioSpace.XXL.dp
 
@@ -95,14 +114,35 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
 
     ProvideJiggle(edit) {
         BoxWithConstraints(modifier.testTag("today-view")) {
+            // The window's own bars, read the way Home's geometry reads them (see
+            // rememberHomeGeometry): the box this page stands in is padded by them, so they are
+            // the measure of how far the screen's own edges stand outside the box on every side.
+            val density = LocalDensity.current
+            val layoutDirection = LocalLayoutDirection.current
+            val safeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+            val cameraInsets = rememberHiddenCameraInsets()
+            val windowTop = with(density) { maxOf(safeDrawing.getTop(density), cameraInsets.getTop(density)).toDp() }
+            val windowBottom = with(density) { maxOf(safeDrawing.getBottom(density), cameraInsets.getBottom(density)).toDp() }
+            val windowLeft = with(density) { maxOf(safeDrawing.getLeft(density, layoutDirection), cameraInsets.getLeft(density, layoutDirection)).toDp() }
+            val windowRight = with(density) { maxOf(safeDrawing.getRight(density, layoutDirection), cameraInsets.getRight(density, layoutDirection)).toDp() }
             // Home's own grid for this window, struck by the very derivation Home lays out from, so a
             // widget here stands at the measure of a widget there: four columns at Home's cell width.
-            val classScale = LocalConfiguration.current.classScale
+            // The asking takes the inputs Home's own takes — the label's height at the person's text
+            // size, the two gates, the window's bars — because the space under a row's label is
+            // struck inside it (on a measured window from the struck coordinates themselves), and
+            // an abridged asking would strike a different space than the one Home's rows keep.
+            val configuration = LocalConfiguration.current
+            val classScale = configuration.classScale
             val preset = duoRuntimePreset(state.presetFor(layoutScreenFor(maxWidth.value, maxHeight.value, classScale)),
                 maxWidth.value, maxHeight.value, classScale)
             val geometry = homeGeometry(maxWidth.value, maxHeight.value, preset, state.labels,
                 dockSlots = state.dock.size, classScale = classScale, appRows = state.homeRows,
-                fillSpace = state.homeRows == 0, shrinkIconsForRows = state.homeRows > BASE_APP_ROWS)
+                fillSpace = state.homeRows == 0, shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
+                labelHeight = with(density) { (LocalLabelSize.current.lineSp * glanceFontFactor(density.fontScale)).sp.toDp().value } + 6f,
+                widgetsFillRows = rememberGateOpen(FeatureGate.WIDGETS_FILL_ROWS),
+                duoSpacing = rememberGateOpen(FeatureGate.DUO_SPACING),
+                topInset = windowTop.value, bottomInset = windowBottom.value,
+                leftInset = windowLeft.value, rightInset = windowRight.value)
             val cell = geometry.cellWidth.dp
             val gridWidth = cell * GRID_COLUMNS
             // One Today row stands two Home columns tall, so a small widget is square as it was on the
@@ -118,6 +158,15 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
             // grid's own edges. With no side lane (a bottom dock, the unfolded panes) the column
             // centres on the page, as Home's grid centres there.
             val besideRail = railLane > 0.dp
+            // The list's run past the box to the screen's own edges (27.b.8.11.3, see the note at
+            // the head of this file): the bars' measure above and below, or nothing where the
+            // page does not stand as a page of the pager on an upright window — beside Home in
+            // the unfolded workspace, whose panes are clipped to the box they fill, and in the
+            // landscape windows, whose left panel is the next stage's work.
+            val edgeToEdge = configuration.screenHeightDp > configuration.screenWidthDp &&
+                state.todayUnfolded != "BESIDE" && !geometry.expanded
+            val topOverflow = if (edgeToEdge) windowTop else 0.dp
+            val bottomOverflow = if (edgeToEdge) windowBottom else 0.dp
             Box(Modifier.fillMaxSize()) {
                 // The scroll fills the whole height, as the App Library's list does: the first widget
                 // starts at Home's content top, and the last runs to the screen's bottom edge with
@@ -128,13 +177,28 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                 // owner's eye read as a wall standing in the page — the library's own fade sits on
                 // its panelled list, under its header, and reads as the panel's edge, but on this
                 // open page a widget is cut by the screen's edge itself, whole until it is gone.
-                Column(Modifier.fillMaxSize().verticalScroll(todayScroll)
+                // The height it fills is the window's, not the box's (27.b.8.11.3): the layout
+                // below measures the column taller than the box by the bars' measure and stands
+                // it that far above the box's top, so the scroll's viewport — and with it the
+                // cut — is the screen itself; the first widget's rest at the top carries the
+                // same measure, so its seat is the seat it always kept.
+                Column(Modifier.fillMaxSize()
+                    .layout { measurable, constraints ->
+                        val fullHeight = constraints.maxHeight + topOverflow.roundToPx() + bottomOverflow.roundToPx()
+                        val placeable = measurable.measure(constraints.copy(minHeight = fullHeight, maxHeight = fullHeight))
+                        layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(0, -topOverflow.roundToPx()) }
+                    }
+                    .verticalScroll(todayScroll)
                     .pointerInput(Unit) { detectTapGestures(onLongPress = { if (!edit.active) edit.start() }) }
                     .padding(start = if (besideRail && !state.leftHanded) TODAY_PANE_MARGIN else 0.dp,
-                        top = topPadding, bottom = TODAY_SCROLL_END_ROOM),
+                        top = topPadding + topOverflow, bottom = TODAY_SCROLL_END_ROOM),
                     horizontalAlignment = if (!besideRail) Alignment.CenterHorizontally
                         else if (state.leftHanded) Alignment.End else Alignment.Start) {
-                    Column(Modifier.width(gridWidth)) {
+                    // The rows keep the space Home's rows keep under a name (27.b.8.11.3): the
+                    // geometry's own row gap between one row and the next, where the rows once
+                    // stood directly on one another. The columns already share the grid's pitch
+                    // and the card's rest inside its slot, and stand as they were.
+                    Column(Modifier.width(gridWidth), verticalArrangement = Arrangement.spacedBy(geometry.rowGap.dp)) {
                         todayRows(state.todayWidgets).forEach { row ->
                             Row {
                                 row.forEach { widget ->
