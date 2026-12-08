@@ -52,6 +52,15 @@ internal class PageGestureLimits(private val pager: PagerState) : NestedScrollCo
     var holdStretch = false
     /** Whether the first page may stretch; off while Discover owns the pull from the first page. */
     var leadingStretch = true
+    /**
+     * The physical page the leading rubber band engages at, where that page is not the pager's first
+     * (27.b.8.11.14): unfolded, the widget page stands in the spread beside Home, so the spread's left
+     * end — Home's own seat — is where a pull past it bands, and a drag anchored there is held at the
+     * seat while its travel past it becomes the band, instead of spending a whole turn travelling to a
+     * page that already stands in view. -1 keeps the band at the first page, as everywhere else.
+     * Set by the gesture claim that owns the stand, the way [leadingStretch] is.
+     */
+    var leadingBandPage = -1
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         val start = anchor ?: return Offset.Zero
         if (!pointerDown || editing || source != NestedScrollSource.UserInput || available.x == 0f) return Offset.Zero
@@ -110,6 +119,9 @@ internal fun Modifier.onePageGestures(
     onTrailingOverscroll: (() -> Unit)? = null,
     /** New motion: whether the first page stretches past its edge (not while Discover opens from there). */
     leadingStretch: Boolean = true,
+    /** The physical page a leading pull bands at where the spread's left end is not the pager's first
+     *  page (27.b.8.11.14, see [PageGestureLimits.leadingBandPage]); -1 keeps the band at the first page. */
+    leadingBandPage: Int = -1,
     /** The App Library's claim (27.b.8.6.5): the arbitration stays open past the first sample.
      *  A swipe that begins on the library's own list reaches this claim already contested — the
      *  list's detectors have the stream in the main pass, and a thumb's arc on the wide inner
@@ -130,6 +142,7 @@ internal fun Modifier.onePageGestures(
     val currentLeadingOverscroll by rememberUpdatedState(onLeadingOverscroll)
     val currentTrailingOverscroll by rememberUpdatedState(onTrailingOverscroll)
     val currentLeadingStretch by rememberUpdatedState(leadingStretch)
+    val currentLeadingBandPage by rememberUpdatedState(leadingBandPage)
     val currentPatientAxis by rememberUpdatedState(patientAxis)
     // New motion's pager feel: catching a settling page is feedback, so it stays under Reduce Motion; the rubber band
     // and the overshoot are spatial, so Reduce Motion keeps today's hard stop.
@@ -194,6 +207,7 @@ internal fun Modifier.onePageGestures(
                 }
                 val feel = currentFeel
                 limits.leadingStretch = currentLeadingStretch
+                limits.leadingBandPage = currentLeadingBandPage
                 var carried = 0f
                 if (caught) {
                     carried = limits.stretch
@@ -300,20 +314,39 @@ internal fun Modifier.onePageGestures(
                                             val dragStartVisualOffset = visualOffset()
                                             // A caught stretch carries on from where it was, without a jump.
                                             val feelStartVisualOffset = dragStartVisualOffset + PagerFeel.excessFor(carried, size.width.toFloat())
+                                            var lastDragPosition = 0f
                                             for (dragPosition in channel) {
+                                                lastDragPosition = dragPosition
                                                 if (dragPosition != 0f) with(pager) { updateTargetPage((anchor - sign(dragPosition).toInt()).coerceIn(limits.minPage.coerceAtMost(pager.pageCount - 1), pager.pageCount - 1)) }
                                                 if (feel) placeFeel(pager, currentMotion, limits, feelStartVisualOffset - dragPosition, size.width.toFloat(), stretchy = true) {
-                                                    boundedPagePosition(it, anchor, pager.pageCount, limits.minPage)
+                                                    val bounded = boundedPagePosition(it, anchor, pager.pageCount, limits.minPage)
+                                                    // The spread's left end (27.b.8.11.14): where the band
+                                                    // stands at Home's seat, a pull anchored there is held
+                                                    // at the seat — the pager does not travel into the
+                                                    // widget page's segment, a page that already stands in
+                                                    // view — and the travel past the seat is the band's
+                                                    // from the first pull (see placeFeel's stretch side).
+                                                    if (limits.leadingBandPage >= 0 && anchor == limits.leadingBandPage)
+                                                        bounded.coerceAtLeast(limits.leadingBandPage.toFloat()) else bounded
                                                 }
                                                 else moveBy(dragStartVisualOffset - dragPosition - visualOffset())
                                             }
                                             val velocity = if (canceled) 0f else releaseVelocity
+                                            // The banded pull's own measure (27.b.8.11.14): held at the seat
+                                            // through the pull, the pager never shows how far the finger
+                                            // travelled, so where a band stood the turn's commit is read
+                                            // from the position the finger asked for — the very travel the
+                                            // pages would have shown had they followed it into the segment.
+                                            val bandRequested = if (feel && !caught && limits.leadingBandPage >= 0 && anchor == limits.leadingBandPage)
+                                                currentMotion?.position(feelStartVisualOffset - lastDragPosition) else null
                                             // A relaxed thumb swipe should commit even if the finger
                                             // slows before lifting. Cap the distance on the unfolded
                                             // display so it never requires a half-screen hand stretch.
                                             val releaseDirection = when {
                                                 position() > anchor -> 1
                                                 position() < anchor -> -1
+                                                bandRequested != null && bandRequested < anchor.toFloat() -> -1
+                                                bandRequested != null && bandRequested > anchor.toFloat() -> 1
                                                 velocity < 0f -> 1
                                                 velocity > 0f -> -1
                                                 else -> 0
@@ -327,7 +360,10 @@ internal fun Modifier.onePageGestures(
                                                 // A caught gesture's anchor is the settle's destination, a page
                                                 // the finger never rested on: how far the release commits is
                                                 // measured from where the finger caught the pages instead.
-                                                displacement = position() - if (caught) downPosition else anchor.toFloat()
+                                                // A banded pull's pages stood at the seat: its commit is
+                                                // measured from the finger's own travel (see bandRequested).
+                                                displacement = if (bandRequested != null) bandRequested - anchor
+                                                    else position() - if (caught) downPosition else anchor.toFloat()
                                             )
                                             trace?.release(position(), velocity, target, canceled)
                                             with(pager) { updateTargetPage(target) }
@@ -439,7 +475,8 @@ private fun ScrollScope.placeFeel(pager: PagerState, motion: WorkspacePageMotion
     val clamped = clampTo(requested)
     if (clamped != requested && DuoMotionTrace.enabled) DuoMotionTrace.event("place_clamp",
         "requested=$requested clamped=$clamped current=$current")
-    val side = if (stretchy) PagerFeel.stretchSide(requested, clamped, pager.pageCount, limits.minPage, limits.leadingStretch) else 0
+    val side = if (stretchy) PagerFeel.stretchSide(requested, clamped, pager.pageCount, limits.minPage, limits.leadingStretch,
+        bandPage = limits.leadingBandPage, anchor = limits.anchor ?: -1) else 0
     limits.stretch = if (side == 0) 0f else PagerFeel.rubberBand(desired - (motion?.offset(clamped) ?: (clamped * stride)), width)
     scrollBy((clamped - current) * stride)
 }
@@ -460,12 +497,33 @@ private suspend fun ScrollScope.settleFeel(pager: PagerState, motion: WorkspaceP
     val startPosition = positionAt(start)
     val targetVisual = visualAt(target.toFloat())
     val initialVelocity = (-velocity).coerceIn(-stride() * 5f, stride() * 5f)
+    // The band's two ways home where it stands at the spread's seat (27.b.8.11.14). A settle
+    // back onto the band page with a band standing is clamped at that page, not at the
+    // pager's first: the band the pull left stands in the segment below the seat, and only a
+    // clamp at the seat lets placeFeel take the shown travel up as the band again, frame by
+    // frame, so it springs home with the settle instead of standing cut off at its first
+    // frame. A settle that commits past the seat to the widget page instead bleeds the band
+    // off over the same spring: the shown travel there is inside the pager's own bounds, so
+    // no position rule would ever read it as a band, and the word is wound down with the
+    // spring's own progress. A settle with no band standing — an ordinary turn onto the
+    // seat among them — keeps the pager's own ends and travel, exactly as it always did.
+    val entryStretch = limits.stretch
+    val bandFloor = limits.leadingBandPage >= 0 && target == limits.leadingBandPage && entryStretch != 0f
+    val bandBleed = limits.leadingBandPage >= 0 && target < limits.leadingBandPage && entryStretch != 0f
+    val settleClamp: (Float) -> Float = { shown ->
+        if (bandFloor) shown.coerceIn(limits.leadingBandPage.toFloat(), last)
+        else shown.coerceIn(first, last)
+    }
     val frame: (Float, Float) -> Unit = { value, _ ->
         val shown = PagerFeel.settlePosition(positionAt(start + value), startPosition, target, pager.pageCount, limits.minPage)
-        placeFeel(pager, motion, limits, visualAt(shown), width, stretchy) { it.coerceIn(first, last) }
+        placeFeel(pager, motion, limits, visualAt(shown), width, stretchy, settleClamp)
+        if (bandBleed) {
+            val whole = targetVisual - start
+            limits.stretch = if (whole != 0f) entryStretch * (1f - value / whole) else 0f
+        }
     }
     if (spring == null) animate(0f, targetVisual - start, initialVelocity = initialVelocity, block = frame)
     else animate(0f, targetVisual - start, initialVelocity = initialVelocity, animationSpec = FolioMotion.spring(spring), block = frame)
     limits.stretch = 0f
-    placeFeel(pager, motion, limits, targetVisual, width, stretchy = false) { it.coerceIn(first, last) }
+    placeFeel(pager, motion, limits, targetVisual, width, stretchy = false, settleClamp)
 }

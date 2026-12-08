@@ -80,8 +80,17 @@ internal object PagerFeel {
      * Which way a [requested] position spills past a true end, given where it was [clamped]: -1 before the first page,
      * 1 past the last, 0 when it is inside or only meets the one-page-per-swipe bound (that one stays a hard stop).
      * [leading] is off while Discover owns the pull from the first page.
+     *
+     * [bandPage] is the spread's left end where that end is not the pager's first page (27.b.8.11.14):
+     * unfolded, the widget page stands in the spread beside Home, so the end a pull past it bands at
+     * is Home's own seat — but only for a pull anchored there. A pull anchored on a later page meets
+     * that seat as an ordinary page on its road, and the one-page bound there stays the hard stop it
+     * has always been; the anchor is what tells the two apart. -1 (and an anchor that is not the
+     * band page) keeps the band at the first page, as everywhere else.
      */
-    fun stretchSide(requested: Float, clamped: Float, count: Int, minPage: Int, leading: Boolean, trailing: Boolean = true): Int = when {
+    fun stretchSide(requested: Float, clamped: Float, count: Int, minPage: Int, leading: Boolean, trailing: Boolean = true,
+        bandPage: Int = -1, anchor: Int = -1): Int = when {
+        requested < clamped && leading && bandPage >= 0 && anchor == bandPage && clamped <= bandPage.toFloat() -> -1
         requested < clamped && leading && clamped <= firstPage(count, minPage) -> -1
         requested > clamped && trailing && clamped >= lastPage(count) -> 1
         else -> 0

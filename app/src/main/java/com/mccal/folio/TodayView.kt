@@ -278,7 +278,8 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
             val duoSpacingGate = rememberGateOpen(FeatureGate.DUO_SPACING)
             // Home's own geometry where the workspace hands it down (the unfolded pane,
             // see LocalTodayHomeGeometry); the page's own strike everywhere else.
-            val geometry = LocalTodayHomeGeometry.current ?: homeGeometry(strikeWidth.value, boxHeight.value, preset, state.labels,
+            val handedGeometry = LocalTodayHomeGeometry.current
+            val geometry = handedGeometry ?: homeGeometry(strikeWidth.value, boxHeight.value, preset, state.labels,
                 dockSlots = state.dock.size, classScale = classScale, appRows = state.homeRows,
                 fillSpace = state.homeRows == 0, shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
                 labelHeight = with(density) { (LocalLabelSize.current.lineSp * glanceFontFactor(density.fontScale)).sp.toDp().value } + 6f,
@@ -286,6 +287,14 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                 duoSpacing = duoSpacingGate,
                 topInset = windowTop.value, bottomInset = windowBottom.value,
                 leftInset = windowLeft.value, rightInset = windowRight.value)
+            // TEMPORARY (27.b.8.11.14): the frame inquiry's second measure — the strike this
+            // page lays its cards from, noted as it changes, so one reading on the device in
+            // each stand can be set against the sizes the hosts publish (the measure in
+            // ZeroPaddingWidgetHost). Both go when the frame's cause is struck. (english-only)
+            LaunchedEffect(geometry.cellWidth, geometry.widgetHeight, geometry.rowHeight) {
+                Diagnostics.event("Today strike: expanded=${geometry.expanded} pane=${handedGeometry != null}" +
+                    " cell=${diagDp(geometry.cellWidth)} widgetH=${diagDp(geometry.widgetHeight)} rowH=${diagDp(geometry.rowHeight)}")
+            }
             val cell = geometry.cellWidth.dp
             val gridWidth = cell * GRID_COLUMNS
             // The name's line in dp, the measure the masonry counts under every card (the tile

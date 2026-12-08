@@ -448,6 +448,11 @@ internal fun PagerSection(
         // Discover opens with a pull from the first page (and is a live window when it is a page), so that
         // edge keeps today's stop.
         leadingStretch = !(firstHome == 0 && discoverMode),
+        // The spread's left end (27.b.8.11.14): unfolded with the widget page standing beside
+        // Home, a pull past the spread bands at Home's seat, not at the pager's first page a
+        // whole turn further on — the page is already in view, so the turn is not the pull's
+        // to spend. Every other stand keeps the band at the first page.
+        leadingBandPage = if (geometry.expanded && todayMode) firstHome else -1,
     ).then(if (liveBlurRadius != null) Modifier.graphicsLayer {
         val radius = liveBlurRadius()
         // Clamped, not decal, like the wallpaper copy's layer (27.b.8.7.7, rim spec 10.2): a

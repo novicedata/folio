@@ -44,6 +44,19 @@ class PagerFeelTest {
         assertEquals(0, PagerFeel.stretchSide(2.5f, 2.5f, count = 5, minPage = 0, leading = true))
     }
 
+    @Test fun `the spread's left end bands at Home's seat, for a pull anchored there only`() {
+        // Five pages: the widget page at 0, Home's seat at 1. A pull anchored at the seat,
+        // held there while the finger asks for the segment below it, bands at the seat
+        // (27.b.8.11.14) — the page past the seat already stands in view.
+        assertEquals(-1, PagerFeel.stretchSide(.6f, 1f, count = 5, minPage = 0, leading = true, bandPage = 1, anchor = 1))
+        // The same spill met from a later page is the one-page-per-swipe bound: a hard stop, as today.
+        assertEquals(0, PagerFeel.stretchSide(.6f, 1f, count = 5, minPage = 0, leading = true, bandPage = 1, anchor = 2))
+        // A pull anchored at the seat that never spills past it bands nothing.
+        assertEquals(0, PagerFeel.stretchSide(1.4f, 1.4f, count = 5, minPage = 0, leading = true, bandPage = 1, anchor = 1))
+        // With no band page struck, the seat is an ordinary page: the same spill is a hard stop.
+        assertEquals(0, PagerFeel.stretchSide(.6f, 1f, count = 5, minPage = 0, leading = true, anchor = 1))
+    }
+
     @Test fun `Discover keeps the first page's stop, and Today beside Home moves the first page`() {
         assertEquals(0, PagerFeel.stretchSide(-.3f, 0f, count = 5, minPage = 0, leading = false))
         assertEquals(1, PagerFeel.stretchSide(4.3f, 4f, count = 5, minPage = 0, leading = false))

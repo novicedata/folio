@@ -683,6 +683,19 @@ internal fun LauncherScreen(
     }
     val libraryLiveBlur: (() -> Float)? =
         if (isRenderEffectSupported()) libraryLiveBlurRadius else null
+    // The widget page's frost (27.b.8.11.14): how far the pager stands turned toward the
+    // widget page, read in the draw phase by the blurred copy in HomeBackground. The
+    // folded stands only — unfolded, the page stands in the spread beside Home and the
+    // ground stays sharp — and only where the page is the pager's own left page. The
+    // word is a share of the one turn, so the frost rises with the swipe and stands full
+    // on the page, over the column's scroll too, which never moves the pager.
+    val todayBlurAlpha: () -> Float = {
+        if (todayMode && firstHome > 0 && !expandedWorkspace)
+            (firstHome - (nativePager.currentPage + nativePager.currentPageOffsetFraction)).coerceIn(0f, 1f)
+        else 0f
+    }
+    val todayBlur: (() -> Float)? =
+        if (isRenderEffectSupported()) todayBlurAlpha else null
     // Back never closes the App Library (27.b.8.6.3, Yeonwoo's call): the library is a page of the
     // pager, and the way back is the page swipe that brought it in — the edge-swipe Back that used to
     // close it (a predictive-back handler of its own until this build) is gone, share state and all.
@@ -1087,7 +1100,7 @@ internal fun LauncherScreen(
                 if (panelsOn && !homeEdit.active) { app: AppEntry -> haptic.perform(FolioHaptic.Open); overlays.panel = app.id } else null
             }) {
         val backdrops = HomeBackground(copyInHand, launcherActivity.showsWallpaper, nativePager, dim, removedIcons,
-            liveBlurRadius = libraryLiveBlur)
+            liveBlurRadius = libraryLiveBlur, todayBlurAlpha = todayBlur)
         val pagerBackdrop = backdrops.pager
         val homeBackdrop = backdrops.home
         // The dock's own recorded layer, and the library ground's backdrop over Home's

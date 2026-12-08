@@ -5,11 +5,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -39,7 +44,13 @@ internal fun HomeBackground(
      *  covers the whole window. The layer stands outside the recorded layer, so the recording
      *  the glass samples stays sharp — only the copy on screen blurs, and only while the
      *  library's entry is travelling. */
-    liveBlurRadius: (() -> Float)? = null
+    liveBlurRadius: (() -> Float)? = null,
+    /** The widget page's frost (27.b.8.11.14): the alpha the wallpaper's blurred copy stands
+     *  at, read in the draw phase — the share of the turn toward the widget page, struck by
+     *  the caller, which keeps it at nothing wherever the page does not stand as a page of
+     *  the folded pager (unfolded above all, where the page stands in the spread beside
+     *  Home and the ground stays sharp). Null on a runtime without render effects. */
+    todayBlurAlpha: (() -> Float)? = null
 ): HomeBackdrops {
     // Android's wallpaper is the background: drawn from Folio's kept copy of it, or showing through the
     // window itself. A see-through window with nothing behind it shows every earlier frame (#12, #35), so
@@ -73,6 +84,28 @@ internal fun HomeBackground(
             renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Clamp) else null
         }) { Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) } }
         else Box(Modifier.layerBackdrop(wallpaperBackdrop)) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
+        // The widget page's frost (27.b.8.11.14): a second copy of the wallpaper over the
+        // sharp one, blurred at the folder panel's struck radius (FOLDER_PANEL_BLUR_DP —
+        // the owner's word: the page's frost at the folder's own strength) and faded in by
+        // the turn toward the page, the Duo's Today View ground. The copy is a still
+        // picture, so its blurred layer is struck once — when the layer is first drawn as
+        // the turn begins, and again only when the wallpaper or the window's size changes —
+        // and the fade is a draw-phase read of the pager's place: no frame of the turn, and
+        // no frame of the column's scroll over it, strikes the blur again or records
+        // anything; a frame pays only the compositing of a struck layer. The layer stands
+        // outside the recorded layer, like the library's blur, so the ground the glass
+        // samples stays sharp. It is composed only while the pager stands in the page's
+        // segment at all, so Home at rest carries none of it.
+        if (todayBlurAlpha != null) {
+            val todayBlurRadiusPx = with(LocalDensity.current) { FOLDER_PANEL_BLUR_DP.dp.toPx() }
+            val todayBlurShown by remember(nativePager, todayBlurAlpha) {
+                derivedStateOf { todayBlurAlpha() > 0f }
+            }
+            if (todayBlurShown) Box(Modifier.graphicsLayer {
+                alpha = todayBlurAlpha()
+                renderEffect = BlurEffect(todayBlurRadiusPx, todayBlurRadiusPx, TileMode.Clamp)
+            }) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
+        }
     }
     else {
         if (backgroundMoves) SystemWallpaperParallax(nativePager)
