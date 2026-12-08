@@ -388,6 +388,23 @@ internal fun PagerSection(
         }
         else launcherActivity.openSystemShade(panel)
     }
+    // Where the widget page's pane is drawn in this box, in pixels (27.b.8.11.13): in the
+    // unfolded spread the page stands beside Home whether or not the pager calls it current,
+    // so the shade's arbitration below has to read the finger's seat, not the pager's word.
+    // The seat is struck from the measures this section already keeps: one stride in from
+    // Home's origin, a pane wide (the grid and its margin), less the scroll the spread rests
+    // at — and panelWidth already carries the left-handed mirror, the spread being centred
+    // the other way when the bar stands at the start edge.
+    val widgetPaneSeat: (Offset) -> Boolean = { point ->
+        val motionNow = workspaceMotion
+        if (motionNow == null) false else {
+            val position = nativePager.currentPage + nativePager.currentPageOffsetFraction
+            val rest = motionNow.offset(position).coerceAtLeast(0f)
+            val left = with(density) { (panelWidth - homeStride).toPx() } - rest
+            val right = left + with(density) { (geometry.gridWidth + 16f).dp.toPx() }
+            point.x >= left && point.x < right
+        }
+    }
     Box(Modifier.fillMaxSize().onGloballyPositioned {
         gestureOriginInRoot = it.boundsInRoot().topLeft
         gestureOriginInWindow = it.boundsInWindow().topLeft
@@ -404,6 +421,11 @@ internal fun PagerSection(
             // down, a downward drag scrolls the library.
             if (inLibrary) point.y < libraryPullZone
             else if (pager.currentPage !in 0 until visibleHomePages) false
+            // The widget page's own ground in the unfolded spread (27.b.8.11.13): a downward
+            // drag that starts on its pane is the page's scroll, not the shade's — the page
+            // stands there beside Home even while Home is the pager's current page, and the
+            // claim that read only the pager's word took the drag for search.
+            else if (geometry.expanded && todayMode && widgetPaneSeat(point)) false
             else {
                 val region = drag.hit(point + gestureOriginInRoot, eligibleDragPages)
                 val rootOnScreen = IntArray(2).also(launcherRootView::getLocationOnScreen)
@@ -480,7 +502,13 @@ internal fun PagerSection(
             // New motion's rubber band at the first and last page: the pages slide as a drawn layer, read only
             // while drawing, so a stretch never relayouts Home. It comes after the bounds Discover's frame is measured from, so
             // a stretch does not move that frame.
-            .then(if (FolioMotion.v2) Modifier.graphicsLayer { translationX = -pageGestures.stretch } else Modifier)
+            .then(if (FolioMotion.v2) Modifier.graphicsLayer {
+                // Where the widget page stands in the spread, its panes draw the band's
+                // share themselves (27.b.8.11.13, see ExpandedWorkspace's spreadScroll), so
+                // the layer does not slide it a second time under them; every other stand
+                // — the folded pages, Discover's pane — keeps the layer's slide as it was.
+                translationX = if (geometry.expanded && todayMode) 0f else -pageGestures.stretch
+            } else Modifier)
             // Recorded for the rail's glass (step 5): the pager and everything in it, nothing above it.
             .layerBackdrop(pagerBackdrop)
         if (geometry.expanded) {
@@ -490,7 +518,7 @@ internal fun PagerSection(
                 HorizontalPager(nativePager, Modifier.fillMaxSize(), userScrollEnabled = false,
                     key = { if (it < firstHome) "discover" else if (it - firstHome == librarySlotPage) "library-slot" else "home-${it - firstHome}" }) { }
                 ExpandedWorkspace(
-                    nativePager = nativePager, motion = workspaceMotion!!, firstHome = firstHome,
+                    nativePager = nativePager, motion = workspaceMotion!!, gestures = pageGestures, firstHome = firstHome,
                     leftPageIsToday = todayMode,
                     visibleHomePages = visibleHomePages, panelWidth = panelWidth,
                     railLaneWidth = if (state.leftHanded) 0.dp else railLane.dp,

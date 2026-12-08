@@ -137,7 +137,11 @@ import kotlin.math.roundToInt
  * keeps. The workspace hands the window's own width down ([LocalTodayGeometryWidth]) and
  * the page strikes its grid for the window exactly as it did when it filled the window,
  * while its column stands in the pane the workspace seats it in. Nowhere else is the word
- * given, and there the page strikes for the box it fills, as it always has.
+ * given, and there the page strikes for the box it fills, as it always has. Since
+ * 27.b.8.11.13 the workspace hands Home's own geometry for the window down with the width
+ * ([LocalTodayHomeGeometry]) and the page lays out from that instead: its own asking, from
+ * its abridged inputs, struck widget and row heights on the unfolded window that were not
+ * Home's, and a tall widget's provider was told a size the folded page never tells it.
  */
 
 /**
@@ -155,6 +159,22 @@ internal val LocalTodayGeometryWidth = compositionLocalOf<Dp?> { null }
  * always has.
  */
 internal val LocalWidgetSizePublishHold = compositionLocalOf<State<Boolean>?> { null }
+
+/**
+ * Home's own geometry for this window, handed down where the page stands in a pane of the
+ * unfolded spread (27.b.8.11.13): there the page lays out from it instead of striking a
+ * geometry of its own. The page's own asking takes an abridged set of inputs — no status
+ * height, no controls space, the saved rows raw where Home takes its fitted ones — so on
+ * the unfolded window the widget and row heights it strikes are not the heights Home
+ * gives the same span on the same window, and the size a tall widget's provider is told
+ * there is not the size the folded page tells it. A provider that chooses its drawing by
+ * the size it is told — the Galaxy gallery chooses its frame so — chooses differently in
+ * the pane: the cloud, where the folded stands draw its rectangle. Struck from Home's
+ * geometry, the card in the pane is Home's own card for the span, as it is on Home and as
+ * the folded page strikes it. Null everywhere else: the page strikes for its own box
+ * there, as it always has.
+ */
+internal val LocalTodayHomeGeometry = compositionLocalOf<HomeGeometry?> { null }
 
 /**
  * The room the last widget keeps above the screen's bottom edge when the list rests at its end
@@ -254,12 +274,16 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
             val classScale = configuration.classScale
             val preset = duoRuntimePreset(state.presetFor(layoutScreenFor(strikeWidth.value, boxHeight.value, classScale)),
                 strikeWidth.value, boxHeight.value, classScale)
-            val geometry = homeGeometry(strikeWidth.value, boxHeight.value, preset, state.labels,
+            val fillRowsGate = rememberGateOpen(FeatureGate.WIDGETS_FILL_ROWS)
+            val duoSpacingGate = rememberGateOpen(FeatureGate.DUO_SPACING)
+            // Home's own geometry where the workspace hands it down (the unfolded pane,
+            // see LocalTodayHomeGeometry); the page's own strike everywhere else.
+            val geometry = LocalTodayHomeGeometry.current ?: homeGeometry(strikeWidth.value, boxHeight.value, preset, state.labels,
                 dockSlots = state.dock.size, classScale = classScale, appRows = state.homeRows,
                 fillSpace = state.homeRows == 0, shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
                 labelHeight = with(density) { (LocalLabelSize.current.lineSp * glanceFontFactor(density.fontScale)).sp.toDp().value } + 6f,
-                widgetsFillRows = rememberGateOpen(FeatureGate.WIDGETS_FILL_ROWS),
-                duoSpacing = rememberGateOpen(FeatureGate.DUO_SPACING),
+                widgetsFillRows = fillRowsGate,
+                duoSpacing = duoSpacingGate,
                 topInset = windowTop.value, bottomInset = windowBottom.value,
                 leftInset = windowLeft.value, rightInset = windowRight.value)
             val cell = geometry.cellWidth.dp

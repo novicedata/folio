@@ -139,6 +139,38 @@ internal fun Modifier.onePageGestures(
     return nestedScroll(limits).pointerInput(pager, limits) {
         coroutineScope {
             var motionJob: Job? = null
+            var stretchReturnJob: Job? = null
+            // The rubber band's way home when its owner never brings it (27.b.8.11.13). A
+            // settle cut short — caught by the next touch, cancelled, or yielded to a
+            // downward swipe — could leave the stretch standing on the layer with nothing
+            // left that would ever absorb it, so the pages stayed pulled until a reverse
+            // swipe happened to take it up. Now a stretch left without an owner is sprung
+            // back to nothing on the band's own settle spring, so a residue cannot outlive
+            // the gesture that made it. The sweep stands down while a touch holds the band
+            // (a catch carries it onward), while a motion job is driving it, or while a
+            // sweep is already running; and where the band itself would not run (New motion
+            // off, Reduce Motion), the word is simply cleared, as an interrupted settle
+            // cleared it before. Called as this layer stands up, at every gesture's end,
+            // and wherever a cut-short settle used to clear the word outright.
+            fun returnStretch() {
+                if (limits.stretch == 0f || limits.holdStretch || limits.pointerDown ||
+                    motionJob?.isActive == true || stretchReturnJob?.isActive == true) return
+                if (!currentFeel) { limits.stretch = 0f; return }
+                val from = limits.stretch
+                stretchReturnJob = launch {
+                    try {
+                        animate(from, 0f, animationSpec = FolioMotion.spring(PagerFeel.PageSpring)) { value, _ ->
+                            limits.stretch = value
+                        }
+                        limits.stretch = 0f
+                    } catch (failure: CancellationException) {
+                        // A new gesture takes the band over from here; its own finish
+                        // answers for the word, as does the next stand of this layer.
+                        throw failure
+                    }
+                }
+            }
+            returnStretch()
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val gestureEnabled = currentEnabled && currentCanStartGesture(down.position)
@@ -167,6 +199,7 @@ internal fun Modifier.onePageGestures(
                     carried = limits.stretch
                     limits.holdStretch = true
                     motionJob?.cancel()
+                    stretchReturnJob?.cancel()
                     down.consume()
                 }
                 limits.anchor = anchor
@@ -236,6 +269,7 @@ internal fun Modifier.onePageGestures(
                                     break
                                 }
                                 motionJob?.cancel()
+                                stretchReturnJob?.cancel()
                                 // Pointer input can outpace layout on a busy frame. Keep the
                                 // latest absolute drag position rather than queueing and replaying
                                 // every stale delta after the finger has already moved on.
@@ -332,7 +366,7 @@ internal fun Modifier.onePageGestures(
                                         trace?.motionCompleted(position(), visualOffset())
                                     } catch (failure: CancellationException) {
                                         trace?.motionCanceled(position(), visualOffset())
-                                        if (!limits.holdStretch) limits.stretch = 0f
+                                        if (!limits.holdStretch) returnStretch()
                                         throw failure
                                     }
                                 }
@@ -371,11 +405,15 @@ internal fun Modifier.onePageGestures(
                                         spring = PagerFeel.settleSpring(0f, 1f, limits.stretch != 0f, reduce = !feel))
                                 }
                             } catch (failure: CancellationException) {
-                                if (!limits.holdStretch) limits.stretch = 0f
+                                if (!limits.holdStretch) returnStretch()
                                 throw failure
                             }
                         }
                     }
+                    // Whatever the gesture left standing: a caught settle launched above
+                    // owns the band while it runs (the sweep stands down for it); anything
+                    // else left over is swept home here.
+                    returnStretch()
                     val finalCancelReason = cancelReason
                     if (finalCancelReason != null) {
                         trace?.cancel(finalCancelReason, pager.currentPage + pager.currentPageOffsetFraction)
