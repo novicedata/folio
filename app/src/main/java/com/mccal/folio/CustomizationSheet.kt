@@ -956,7 +956,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                     CrashReportsCard()
                     PerformanceCard()
-                    FolderStrikeCard()
                 }
                 CustomizationPage.MARKET -> {
                     Text(stringResource(R.string.market_page_intro),
@@ -1654,9 +1653,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.motion_pass to CustomizationPage.ACCESSIBILITY,
     R.string.performance_copy to CustomizationPage.ADVANCED,
     R.string.performance_share to CustomizationPage.ADVANCED,
-    R.string.folder_strike_diag to CustomizationPage.ADVANCED,
-    R.string.folder_field_copy_strike to CustomizationPage.ADVANCED,
-    R.string.folder_column_plate to CustomizationPage.ADVANCED,
     R.string.suggest_a_feature to CustomizationPage.COMING_SOON,
 )
 

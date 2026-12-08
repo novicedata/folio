@@ -1366,10 +1366,6 @@
     <string name="performance_status_running">Recording: %1$d min, %2$d readings</string>
     <string name="performance_status_done">Stopped: %1$d min recorded</string>
     <string name="performance_note">While on, this reads Folio\'s CPU use, memory, frame times and the battery every few seconds, and stops by itself after 6 hours. Nothing leaves the phone unless you copy or share the report.</string>
-    <string name="folder_strike_diag">Folder opening diagnosis</string>
-    <string name="folder_field_copy_strike">Strike the field copy</string>
-    <string name="folder_column_plate">Strike the panel column</string>
-    <string name="folder_strike_diag_note">For measuring the folder opening. Both off is how the folder stood in 27.b.8.10.11; turn one on at a time and compare the Performance log after each.</string>
     <string name="the_report_couldn_t_be_opened">The report couldn\'t be opened. Settings › Help › Report a Bug has it too.</string>
     <string name="whats_new_in_1_s">New in %1$s</string>
     <string name="what_s_new">What\'s New</string>

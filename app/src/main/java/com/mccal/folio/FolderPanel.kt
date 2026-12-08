@@ -91,19 +91,6 @@ internal fun FolderPanel(
     // recorded whole, and the book its parity is read from.
     val plateLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val plateBook = remember(folder.id) { PlateBook() }
-    // The column's own plate (27.b.8.10.12): the gate throttles the lens alone, and the
-    // rest of the column — the title, the cells, the trim — was drawn again on every
-    // frame of the travel besides, which the owner's PerfLog read of 27.b.8.10.11
-    // priced with the field's share (the opening's median frame at 55.5 ms). While one
-    // of the panel's own springs rolls, the whole column is struck into this plate on
-    // the gate's own cadence and replayed between strikes under the column's live
-    // transform below, and it stands live again on the frame the spring ends, struck
-    // at the very seat it came to rest in. A page turned inside the panel mid-spring
-    // stands in the struck picture for the spring's length — a hand has no room to
-    // reach it in that span — and the predictive swipe raises no spring, so the
-    // finger's frames stay live whole, as the lens's do.
-    val columnLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-    val columnBook = remember(folder.id) { PlateBook() }
     var closing by remember(folder.id) { mutableStateOf(false) }
     // True from the moment an app is carried past the card's edge: the panel is drawn at zero opacity but stays, because
     // it is the window that has the finger and has to keep receiving it until the app is let go.
@@ -320,31 +307,6 @@ internal fun FolderPanel(
                         // With the pass the tile cross-fades into the panel over the first fifth, then only the contents fade.
                         alpha = if (pass) (p / FolderOpening.HANDOVER).coerceIn(0f, 1f) else (p * 1.8f).coerceIn(0f, 1f)
                     }
-                }
-            }
-            // The column's plate (27.b.8.10.12, the book is kept with the glass's
-            // above): inside the column's own layer, so the plate is struck
-            // untransformed and the grow's transform above replays it live, the
-            // glass gate's own arrangement. Off the spring count read here, in the
-            // draw, so the plate follows the springs without a recomposition.
-            .drawWithContent {
-                // The plate stands behind its diagnosis switch (27.b.8.10.14,
-                // FolderStrikeDiag): off, the column is drawn live on every frame,
-                // exactly as it stood in 27.b.8.10.11, springs or none.
-                if (springRuns.intValue <= 0 || !FolderStrikeDiag.columnOn()) { columnBook.recorded = false; drawContent() }
-                else {
-                    // This scope's own size, named outright as the glass gate names
-                    // its own: the bare word in this lambda binds to the panel's
-                    // folder size, not the draw scope's.
-                    val plateSize = this.size
-                    val strike = !columnBook.recorded || plateSize != columnBook.size ||
-                        columnBook.frames % 2 == 0
-                    columnBook.frames++
-                    if (strike) {
-                        columnLayer.record { this@drawWithContent.drawContent() }
-                        columnBook.recorded = true; columnBook.size = plateSize
-                    }
-                    drawLayer(columnLayer)
                 }
             }) {
         // Just the title now (27.b.8.7.78): the options button that kept the row's right end — and

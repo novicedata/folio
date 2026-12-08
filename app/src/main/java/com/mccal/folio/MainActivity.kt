@@ -155,7 +155,6 @@ class MainActivity : ComponentActivity() {
         status = DeviceStatusMonitor(this).also { lifecycle.addObserver(it) }
         lifecycle.addObserver(TriggerSignals.Observer(this))
         PrivateRecording.load(this)
-        FolderStrikeDiag.load(this)
         // One notice when the private view goes on, none when it goes off (everything just returns).
         lifecycleScope.launch {
             PrivateRecording.started.collect { FolioNotice.show(this@MainActivity, getString(R.string.recording_private_view_on), toastFallback = false) }
@@ -547,14 +546,12 @@ class MainActivity : ComponentActivity() {
                 // whole radius over Home itself is the field. The copy's radius never moves
                 // — the fixed effect at the thinned depth — and only its alpha moves, over
                 // the close's last span, so no frame of the leave takes the field's
-                // sharpness in one step. The copy itself is struck into a plate of its own
-                // since 27.b.8.10.12 (see HomeFolderFieldCopy below): drawn live it was
-                // redrawn on every frame of the travel under its effect, and the blur ran
-                // with every redraw, whatever the fixed radius was supposed to cache.
+                // sharpness in one step. The copy is drawn live under its effect (see
+                // HomeFolderFieldCopy below): its blur stands on a layer that itself
+                // never moves through the travel, so the fixed radius caches as struck.
                 if (FolderBlur.isOpen(this@MainActivity) && FolderBlur.isHome(this@MainActivity) && backdropBlurPx >= 2f &&
                     !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null && (!panelSession || panelSnapshotFailed))
                     HomeFolderFieldCopy(homeLayer, homeFolderBackdropBlur,
-                        level = { FolderBlur.level(this@MainActivity) },
                         alpha = { if (overlayProgress > .02f) 0f
                             else homeFolderFieldFade.alpha(FolderBlur.level(this@MainActivity)) })
                 if (FolderBlur.isOpen(this@MainActivity)) androidx.compose.foundation.layout.Box(
@@ -1087,27 +1084,18 @@ internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, sett
 
 /**
  * Home's own folder's field: the blurred copy of Home's recorded layer that stands over
- * the sharp Home under the folder's dim (27.b.8.10.7), struck into a plate of its own
- * since 27.b.8.10.12. The copy drew the recorded layer live, and the layer under it was
- * re-recorded on every frame of the folder's travel — the folder's tile handing over to
- * its panel sees to that — so the copy was redrawn under its fixed effect on every one
- * of those frames and the whole-screen blur ran with every redraw: the owner's PerfLog
- * read of 27.b.8.10.11 put the folder opening's median frame at 55.5 ms against the
- * 8.3 ms budget, the excess spread through the whole travel, where the fixed radius
- * was supposed to have the RenderThread cache the struck blur. The copy is struck the
- * panel gate's way now (27.b.8.10.4): recorded into the plate once as the folder opens
- * and once more as it settles — the second strike so the standing field is the settled
- * Home's, its tile handed over whole — and replayed on every frame between, so the
- * blur is struck on those frames alone and the travel replays a finished picture. What
- * Home itself does while a folder stands — a live clock's tick, a badge's change —
- * stands under the field's deep frost and the dim and does not read through either, so
- * no further strike is owed it; a change of the room's own size restruck the plate by
- * its size guard. The close's fade (27.b.8.10.10) rides the plate's layer as alpha, as
- * it rode the live copy's, and the predictive swipe replays the same plate: the
- * finger's frames move the level and the alpha, never the picture. The strike stands
- * behind a diagnosis switch since 27.b.8.10.14 (FolderStrikeDiag): the owner's read of
- * the struck stand was worse than the live one's, and the switch off is the live copy
- * of 27.b.8.10.11 whole, so one stand can price the strike against its absence.
+ * the sharp Home under the folder's dim (27.b.8.10.7), drawn live under its fixed
+ * effect. The owner's PerfLog read of 27.b.8.10.11 put the folder opening's median
+ * frame at 55.5 ms against the 8.3 ms budget, the excess spread through the whole
+ * travel, where the fixed radius was supposed to have the RenderThread cache the
+ * struck blur. A plate of the copy's own was struck against it in 27.b.8.10.12 —
+ * recorded once as the folder opens and once more as it settles, replayed between —
+ * and priced by the diagnosis switches of 27.b.8.10.14 on the owner's device: the
+ * struck stand read worse (the replay itself redrew on nearly every frame of the
+ * travel), so the plate and its switches stand down in 27.b.8.10.16 and the live
+ * copy stands alone, carrying the two passes below. The close's fade (27.b.8.10.10)
+ * rides the copy's wrapper as alpha, and the predictive swipe moves the level and
+ * the alpha the same way.
  *
  * Two more passes since 27.b.8.10.15, at the survey that followed the switches: the
  * fade's alpha stands on a wrapper of its own now, apart from the blurred layer —
@@ -1119,18 +1107,14 @@ internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, sett
  * at the field's radius the full picture holds no detail the frost would keep, so
  * Home is recorded into the copy at half, blurred there at the radius's own half and
  * laid back at twice the size — the blur's bill and the composite's fall to a quarter
- * of theirs, and the field shown is the same field. The strike's switch keeps its
- * word over both: off, the half copy is drawn live; on, it is struck and replayed.
+ * of theirs, and the field shown is the same field.
  */
 @androidx.compose.runtime.Composable
 private fun HomeFolderFieldCopy(
     homeLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     blur: androidx.compose.ui.graphics.RenderEffect?,
-    level: () -> Float,
     alpha: () -> Float,
 ) {
-    val plate = androidx.compose.ui.graphics.rememberGraphicsLayer()
-    val book = androidx.compose.runtime.remember { HomeFieldPlateBook() }
     // The fade's alpha on its own wrapper (27.b.8.10.15, see the note above): the
     // blurred layer under it stands still through the travel, so its fixed radius
     // can cache as it was struck to.
@@ -1149,32 +1133,8 @@ private fun HomeFolderFieldCopy(
                 }
                 .drawWithContent {
                     PerfCounters.noteFieldCopyDraw()
-                    // The strike stands behind its diagnosis switch (27.b.8.10.14,
-                    // FolderStrikeDiag): off, the copy is drawn live on every frame under
-                    // its fixed effect, exactly as it stood in 27.b.8.10.11, and the book
-                    // is cleared so the switch's turning on strikes afresh.
-                    if (!FolderStrikeDiag.fieldCopyOn()) {
-                        book.recorded = false; book.settled = false
-                        scale(.5f, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(homeLayer) }
-                    } else {
-                        val settled = level() >= .995f
-                        if (!book.recorded || book.size != size || (settled && !book.settled)) {
-                            plate.record { scale(.5f, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(homeLayer) } }
-                            book.recorded = true; book.size = size
-                            if (settled) book.settled = true
-                        }
-                        drawLayer(plate)
-                    }
+                    scale(.5f, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(homeLayer) }
                 })
         }
     }
-}
-
-/** The field plate's book: whether the plate holds a struck copy, the size it was struck
- *  at, and whether the settled strike has been taken. Plain fields — the draw pass alone
- *  reads and writes them. */
-private class HomeFieldPlateBook {
-    var recorded = false
-    var settled = false
-    var size = androidx.compose.ui.geometry.Size.Zero
 }
