@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.8.11] - Unreleased
+
+### Changed
+- **The widget page keeps only its widgets:** (27.b.8.11.0) the page left of Home is struck again as the Duo's Today View, at the owner's word. The search capsule, the date and the suggestions row are gone: the page is widgets alone, and nothing on it is searched or suggested. The widgets stand on Home's own four-column grid now, struck by the same derivation Home lays out from and centred on the page clear of the rail's lane, where a separate two-column measure (390 dp at its widest) stood before: a small widget spans two columns, a medium and a large four, a large stands two rows tall — a stored widget keeps its name and its size word and simply stands at the new measure, so no saved list changes hands. Every widget wears its name under its card, bold and centred, as the Duo's page names them. The list scrolls freely over the screen's whole height, from its top edge to its bottom edge, as the App Library's list does: what has not been scrolled to continues from what has, with no page cuts and no snap. Editing is reached by holding, as on Home: empty ground starts it, a widget opens a small menu in the widget menu's own surface — Edit into editing, Remove off the page — and the Add / Done bar floats at the page's foot only while editing lasts, the standing Edit pill gone. The unfolded screen in landscape keeps the stand it had; its own panel is a later pass. Nothing else moves: the widget host, the picker, the stacks and the built-in cards, Home's grid, the dock, the folder and Spotlight stand exactly as 27.b.8.10.21 left them, the suggestions machinery the library and the smart widgets read is untouched, and the page's own suggestions switch in Settings keeps its saved word — it simply has no row left to govern, a leftover the cleanup pass will strike. <!-- beta 0 -->
+
 ## [27.b.8.10] - Unreleased
 
 ### Changed

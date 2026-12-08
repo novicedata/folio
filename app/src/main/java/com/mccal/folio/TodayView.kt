@@ -1,10 +1,10 @@
 package com.mccal.folio
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -12,116 +12,132 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import kotlin.math.roundToInt
+
+/** The rest between a widget's card and its name, and the name's own line (27.b.8.11.0). */
+private val TODAY_LABEL_GAP = 6.dp
+private val TODAY_LABEL_HEIGHT = 22.dp
 
 /**
- * iOS Today View, the page left of Home: search, the date, app suggestions and a two-column grid of
- * widgets (small = one column, medium = full width, large = full width and double height).
+ * The widget page left of Home, the Duo's Today View: widgets alone, on Home's own four-column grid,
+ * centred on the page, each with its name under it, scrolling freely over the screen's whole height —
+ * the scroll runs from the screen's top edge to its bottom edge, and what has not been scrolled to
+ * simply continues from what has. Search, the date and the suggestions row stood here once; they are
+ * gone (27.b.8.11.0). Editing is reached by holding: empty ground starts it, a widget opens its own
+ * small menu (Edit, or Remove), and the Add / Done bar stands only while editing lasts.
  */
 @Composable
 internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier: Modifier = Modifier,
-    onSearch: () -> Unit, onLaunch: (AppEntry) -> Unit, onAddWidget: () -> Unit,
+    onAddWidget: () -> Unit,
     onRemove: (Int) -> Unit, onMove: (Int, Int) -> Unit, bottomPadding: Dp = TODAY_BOTTOM_PADDING_DP.dp,
     /** Where the column starts: Home's content top, so the page begins where Home's apps begin (step 13f). */
     topPadding: Dp = FolioSpace.MEDIUM.dp,
     /** Width of the floating Side Bar's lane to keep clear on the bar's side, as Home's grid and the App Library
      * keep it (0 = the column centres in the whole width, as before). */
     railLane: Dp = 0.dp) {
-    val context = LocalContext.current
     val edit = remember { HomeEditMode() }
     androidx.activity.compose.BackHandler(edit.active) { edit.stop() }
-    val tick by rememberMinuteTick()
-    val today = remember(tick) { LocalDate.now() }
-    val apps = remember(state.apps, state.hiddenApps) { state.apps.filter { it.id !in state.hiddenApps } }
-    // Off means no row and no usage query either.
-    val cleared by SuggestionsHistory.generation.collectAsStateWithLifecycle()
-    val suggestions by produceState(emptyList<AppEntry>(), apps, state.todaySuggestions, cleared) {
-        value = if (!state.todaySuggestions) emptyList() else withContext(Dispatchers.IO) {
-            Suggestions.forNow(context, apps)
-        }
-    }
+    var menuFor by remember { mutableStateOf<Int?>(null) }
+    val tileBounds = remember { mutableStateMapOf<Int, Rect>() }
+    val openMenu: (Int) -> Unit = { menuFor = it }
 
     ProvideJiggle(edit) {
         BoxWithConstraints(modifier.testTag("today-view")) {
-            val wide = maxWidth - railLane > TODAY_TWO_COLUMN_MIN_WIDTH_DP.dp
-            // iPad-like column: small widgets stay about 180dp wide even on the unfolded screen. With the rail
-            // floating, the column also stops at the bar's lane instead of running underneath it.
-            val columnsWidth = minOf(maxWidth - 32.dp - railLane, 390.dp).coerceAtLeast(0.dp)
-            val gap = 14.dp
-            val cell = (columnsWidth - gap) / 2
+            // Home's own grid for this window, struck by the very derivation Home lays out from, so a
+            // widget here stands at the measure of a widget there: four columns, centred on the page,
+            // clear of the rail's lane on the bar's side.
+            val classScale = LocalConfiguration.current.classScale
+            val preset = duoRuntimePreset(state.presetFor(layoutScreenFor(maxWidth.value, maxHeight.value, classScale)),
+                maxWidth.value, maxHeight.value, classScale)
+            val geometry = homeGeometry(maxWidth.value, maxHeight.value, preset, state.labels,
+                dockSlots = state.dock.size, classScale = classScale, appRows = state.homeRows,
+                fillSpace = state.homeRows == 0, shrinkIconsForRows = state.homeRows > BASE_APP_ROWS)
+            val cell = geometry.cellWidth.dp
+            val gridWidth = cell * GRID_COLUMNS
+            // One Today row stands two Home columns tall, so a small widget is square as it was on the
+            // two-column grid this page wore before, and a large one is two such rows.
+            val rowUnit = cell * 2
             val todayScroll = rememberScrollState()
-            // Widgets scroll under Home's page controls, so the bottom edge fades toward them rather than running through the icons.
-            Column(Modifier.fillMaxSize().edgeFade(todayScroll).verticalScroll(todayScroll)
-                // The floating bar is a wall (step 13e): its lane comes off the bar's side and the column
-                // centres in what remains, instead of hugging the opposite edge.
-                .padding(start = if (state.leftHanded) railLane else 0.dp, end = if (state.leftHanded) 0.dp else railLane)
-                .padding(horizontal = FolioSpace.LARGE.dp).padding(top = topPadding, bottom = bottomPadding), // clear of Home's page controls, and of the Preview bar before Folio is Home
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
-                Column(Modifier.width(columnsWidth), verticalArrangement = Arrangement.spacedBy(gap)) {
-                    // Search capsule
-                    val ink = LocalHomeInk.current
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(FolioRadius.CARD.dp)).background(Color.White.copy(alpha = if (ink.dark) .5f else .16f))
-                        .clickable(onClickLabel = stringResource(R.string.search), onClick = onSearch).padding(horizontal = FolioSpace.COMFY.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Search, null, tint = ink.secondary, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.search), color = ink.secondary, fontSize = FolioType.BODY.sp)
-                    }
-                    Column(Modifier.padding(start = FolioSpace.TINY.dp, top = FolioSpace.SNUG.dp)) {
-                        Text(today.format(DateTimeFormatter.ofPattern("EEEE")).uppercase(), color = FolioColors.Red, fontSize = FolioType.FOOTNOTE.sp,
-                            fontWeight = FontWeight.SemiBold, letterSpacing = .6.sp)
-                        Text(today.format(DateTimeFormatter.ofPattern(stringResource(R.string.mmmm_d))), color = LocalHomeInk.current.primary, fontSize = if (wide) 36.sp else 30.sp,
-                            fontWeight = FontWeight.Bold, lineHeight = if (wide) 40.sp else 34.sp)
-                    }
-                    if (suggestions.isNotEmpty() && !edit.active) TodaySuggestions(suggestions, 4, onLaunch)
-
-                    // Widget grid, packed two columns at a time.
-                    todayRows(state.todayWidgets).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            row.forEach { widget ->
-                                val width = if (widget.size.columns == 2) columnsWidth else cell
-                                val height = if (widget.size.rows == 2) cell * 2 + gap else cell
-                                TodayWidgetTile(widget, widgets, width, height, edit,
-                                    canMoveUp = state.todayWidgets.first() != widget, canMoveDown = state.todayWidgets.last() != widget,
-                                    onRemove = { onRemove(widget.id) }, onMove = { onMove(widget.id, it) })
+            Box(Modifier.fillMaxSize()) {
+                // The scroll fills the whole height, as the App Library's list does: the first widget
+                // starts at Home's content top and the last stops above Home's page controls, and
+                // between those the list runs edge to edge under the fading ends.
+                Column(Modifier.fillMaxSize().edgeFade(todayScroll).verticalScroll(todayScroll)
+                    .pointerInput(Unit) { detectTapGestures(onLongPress = { if (!edit.active) edit.start() }) }
+                    .padding(start = if (state.leftHanded) railLane else 0.dp, end = if (state.leftHanded) 0.dp else railLane)
+                    .padding(top = topPadding, bottom = bottomPadding),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.width(gridWidth)) {
+                        todayRows(state.todayWidgets).forEach { row ->
+                            Row {
+                                row.forEach { widget ->
+                                    // TodaySize counts in half-grid columns (small 1, medium 2), the count
+                                    // its stored name has always carried: on the four-column grid a card
+                                    // spans twice that in columns, and its rows in the row unit above.
+                                    val slotWidth = cell * (widget.size.columns * 2)
+                                    val slotHeight = rowUnit * widget.size.rows
+                                    TodayWidgetTile(widget, widgets, slotWidth, slotHeight, edit,
+                                        canMoveUp = state.todayWidgets.first() != widget, canMoveDown = state.todayWidgets.last() != widget,
+                                        onRemove = { onRemove(widget.id) }, onMove = { onMove(widget.id, it) },
+                                        onHoldMenu = openMenu,
+                                        onBounds = { tileBounds[widget.id] = it })
+                                }
                             }
                         }
-                    }
-                    if (state.todayWidgets.isEmpty()) Text(stringResource(R.string.add_widgets_for_the_things_you_check_mos), color = LocalHomeInk.current.secondary,
-                        fontSize = FolioType.SUBHEAD.sp, modifier = Modifier.padding(FolioSpace.TINY.dp))
-
-                    // Edit / Add / Done, like the bottom of iOS's Today View
-                    Row(Modifier.fillMaxWidth().padding(top = FolioSpace.SNUG.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        if (edit.active) {
-                            JigglePill(stringResource(R.string.add_widget_2), Icons.Rounded.Add, description = stringResource(R.string.add_widget)) { onAddWidget() }
-                            Spacer(Modifier.width(12.dp))
-                            JigglePill(stringResource(R.string.done), emphasized = true) { edit.stop() }
-                        } else JigglePill(stringResource(R.string.edit)) { edit.start() }
+                        if (state.todayWidgets.isEmpty()) Text(stringResource(R.string.add_widgets_for_the_things_you_check_mos), color = LocalHomeInk.current.secondary,
+                            fontSize = FolioType.SUBHEAD.sp, modifier = Modifier.padding(FolioSpace.TINY.dp))
                     }
                 }
+                // Editing's bar, floating at the page's foot where the last widget stops: the only
+                // furniture the page keeps, and only while editing lasts.
+                if (edit.active) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    JigglePill(stringResource(R.string.add_widget_2), Icons.Rounded.Add, description = stringResource(R.string.add_widget)) { onAddWidget() }
+                    Spacer(Modifier.width(12.dp))
+                    JigglePill(stringResource(R.string.done), emphasized = true) { edit.stop() }
+                }
             }
+            val held = menuFor?.let { id -> state.todayWidgets.firstOrNull { it.id == id } }
+            if (held != null) TodayWidgetMenu(tileBounds[held.id],
+                onEdit = { menuFor = null; edit.start() },
+                onRemove = { menuFor = null; onRemove(held.id) },
+                onClose = { menuFor = null })
         }
     }
 }
@@ -138,58 +154,113 @@ internal fun todayRows(list: List<TodayWidget>): List<List<TodayWidget>> {
     return rows
 }
 
+/**
+ * A held widget's small menu, in the widget menu's own surface and rows ([MenuRow] on
+ * [FolioColors.PopoverSurface]): Edit goes into editing, Remove takes the widget off the page.
+ * The full widget menu belongs to Home's placements — its sizes, pages and stacks have no Today
+ * counterparts — so the page keeps this two-row form of it.
+ */
 @Composable
-private fun TodaySuggestions(apps: List<AppEntry>, columns: Int, onLaunch: (AppEntry) -> Unit) {
-    val ink = LocalHomeInk.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = if (ink.dark) .45f else .14f))
-        .border(FolioGlass.edge, RoundedCornerShape(22.dp)).padding(horizontal = FolioSpace.COMPACT.dp, vertical = FolioSpace.MEDIUM.dp)) {
-        Text(stringResource(R.string.suggestions), color = ink.secondary, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = FolioSpace.SNUG.dp, bottom = FolioSpace.SMALL.dp))
-        Row(Modifier.fillMaxWidth()) {
-            apps.take(columns).forEach { app ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(FolioRadius.CARD.dp)).clickable { onLaunch(app) }.padding(vertical = FolioSpace.TINY.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    AppIcon(app, app.label, Modifier.size(52.dp), shape = TileIconShape, badge = false)
-                    Text(app.label, color = ink.primary, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
+private fun TodayWidgetMenu(bounds: Rect?, onEdit: () -> Unit, onRemove: () -> Unit, onClose: () -> Unit) {
+    val density = LocalDensity.current
+    Dialog(onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val view = LocalView.current
+        LaunchedEffect(view) {
+            (view.parent as? DialogWindowProvider)?.window?.let { w ->
+                w.setDimAmount(0f)
+                androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply {
+                    systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
                 }
             }
-            repeat((columns - apps.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
+        }
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        var menuH by remember { mutableIntStateOf(0) }
+        BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() }
+            .background(Color.Black.copy(alpha = .28f))
+            .clickable(remember { MutableInteractionSource() }, null, onClickLabel = stringResource(R.string.close_widget_options), onClick = onClose)) {
+            val screenW = with(density) { maxWidth.toPx() }
+            val screenH = with(density) { maxHeight.toPx() }
+            val menuW = with(density) { 260.dp.toPx() }
+            val gap = with(density) { 10.dp.toPx() }
+            val wLeft = (bounds?.left ?: (screenW - menuW) / 2f) - origin.x
+            val wTop = (bounds?.top ?: screenH / 3f) - origin.y
+            val wRight = (bounds?.right ?: (screenW + menuW) / 2f) - origin.x
+            val wBottom = (bounds?.bottom ?: screenH / 3f + menuH) - origin.y
+            val safeTop = with(density) { 56.dp.toPx() }
+            val safeBottom = with(density) { 32.dp.toPx() }
+            val placeBelow = wBottom + gap + menuH <= screenH - safeBottom || screenH - safeBottom - (wBottom + gap) >= wTop - gap - menuH - safeTop
+            val menuLeft = popupLeft((wLeft + wRight) / 2f, menuW, screenW, gap)
+            Column(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset {
+                    IntOffset(menuLeft.roundToInt(), if (placeBelow) (wBottom + gap).roundToInt() else (wTop - gap - menuH).roundToInt())
+                }
+                .onGloballyPositioned { menuH = it.size.height }
+                .width(260.dp)
+                .clip(RoundedCornerShape(FolioRadius.FLOATING.dp))
+                .background(FolioColors.PopoverSurface)
+                .border(FolioGlass.edge, RoundedCornerShape(FolioRadius.FLOATING.dp))
+                .clickable(remember { MutableInteractionSource() }, null) {}) {
+                MenuRow(stringResource(R.string.edit), Icons.Rounded.Edit, maxLines = Int.MAX_VALUE,
+                    tag = "today-widget-menu-edit") { onEdit() }
+                MenuDivider()
+                MenuRow(stringResource(R.string.remove_widget_2), Icons.Rounded.RemoveCircleOutline,
+                    destructive = true, maxLines = Int.MAX_VALUE, tag = "today-widget-menu-remove") { onRemove() }
+            }
         }
     }
 }
 
 @Composable
-private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, width: Dp, height: Dp, edit: HomeEditMode,
-    canMoveUp: Boolean, canMoveDown: Boolean, onRemove: () -> Unit, onMove: (Int) -> Unit) {
-    Box(Modifier.size(width, height).then(if (widget.id < 0) Modifier.jiggle("today-${widget.id}", .5f) else Modifier)) {
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp))) {
-            // A tap on a clock or a date opens its app, as on Home; holding a card starts editing, as Edit below does.
-            if (widget.id < 0) {
-                val hold = remember(edit) { { edit.start() } }
-                CompositionLocalProvider(LocalWidgetHold provides hold) {
-                    BuiltinWidgetCard(widget.id, -1, opensApp = true) { if (!edit.active) edit.start() }
-                }
-            } else {
-                val info = rememberWidgetInfo(widgets.manager, widget.id)
-                if (info == null) Box(Modifier.fillMaxSize().background(Glass.copy(alpha = .2f)), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.widget_unavailable), color = Color.White.copy(alpha = .8f), fontSize = FolioType.FOOTNOTE.sp)
-                        TextButton(onClick = onRemove) { Text(stringResource(R.string.remove), color = Color.White, fontSize = FolioType.FOOTNOTE.sp) }
+private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slotWidth: Dp, slotHeight: Dp, edit: HomeEditMode,
+    canMoveUp: Boolean, canMoveDown: Boolean, onRemove: () -> Unit, onMove: (Int) -> Unit,
+    onHoldMenu: (Int) -> Unit, onBounds: (Rect) -> Unit) {
+    val cardHeight = (slotHeight - TODAY_LABEL_GAP - TODAY_LABEL_HEIGHT).coerceAtLeast(0.dp)
+    // Home's widget measure: the card stands 5 dp in from its slot on every side, so two cards side
+    // by side stand 10 dp apart, as two widgets on Home do.
+    val cardWidth = (slotWidth - 10.dp).coerceAtLeast(0.dp)
+    Column(Modifier.width(slotWidth).height(slotHeight), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.width(cardWidth).height(cardHeight)
+            .onGloballyPositioned { val at = it.positionOnScreen(); onBounds(Rect(at, Size(it.size.width.toFloat(), it.size.height.toFloat()))) }
+            .then(if (widget.id < 0) Modifier.jiggle("today-${widget.id}", .5f) else Modifier)
+            // A hold anywhere on the card opens the widget's menu. A built-in card takes the hold
+            // itself (below) and consumes it, so this never fires twice; a hosted view's hold lands
+            // here, the card's parent, as the finger's press is offered to the page first.
+            .then(if (!edit.active) Modifier.pointerInput(widget.id) {
+                detectTapGestures(onLongPress = { onHoldMenu(widget.id) })
+            } else Modifier)) {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp))) {
+                // A tap on a clock or a date opens its app, as on Home; holding a card opens its menu.
+                if (widget.id < 0) {
+                    CompositionLocalProvider(LocalWidgetHold provides { onHoldMenu(widget.id) }) {
+                        BuiltinWidgetCard(widget.id, -1, opensApp = true) { if (!edit.active) edit.start() }
                     }
-                } else key(widget.id) {
-                    AndroidView(factory = { widgets.host.createView(it, widget.id, info) },
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)))
+                } else {
+                    val info = rememberWidgetInfo(widgets.manager, widget.id)
+                    if (info == null) Box(Modifier.fillMaxSize().background(Glass.copy(alpha = .2f)), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.widget_unavailable), color = Color.White.copy(alpha = .8f), fontSize = FolioType.FOOTNOTE.sp)
+                            TextButton(onClick = onRemove) { Text(stringResource(R.string.remove), color = Color.White, fontSize = FolioType.FOOTNOTE.sp) }
+                        }
+                    } else key(widget.id) {
+                        AndroidView(factory = { widgets.host.createView(it, widget.id, info) },
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)))
+                    }
+                }
+            }
+            if (edit.active) {
+                JiggleRemoveButton(stringResource(R.string.remove_widget), inset = (-6).dp, onRemove = onRemove)
+                Row(Modifier.align(Alignment.BottomEnd).padding(FolioSpace.SMALL.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f))) {
+                    if (canMoveUp) TodayArrow(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.move_up)) { onMove(-1) }
+                    if (canMoveDown) TodayArrow(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.move_down)) { onMove(1) }
                 }
             }
         }
-        if (edit.active) {
-            JiggleRemoveButton(stringResource(R.string.remove_widget), inset = (-6).dp, onRemove = onRemove)
-            Row(Modifier.align(Alignment.BottomEnd).padding(FolioSpace.SMALL.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f))) {
-                if (canMoveUp) TodayArrow(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.move_up)) { onMove(-1) }
-                if (canMoveDown) TodayArrow(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.move_down)) { onMove(1) }
-            }
-        }
+        // The widget's name under its card, as the Duo's Today page names every widget.
+        Text(widgetLabel(LocalContext.current, widget.id, widgets), color = LocalHomeInk.current.primary,
+            fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().padding(top = TODAY_LABEL_GAP).height(TODAY_LABEL_HEIGHT))
     }
 }
 

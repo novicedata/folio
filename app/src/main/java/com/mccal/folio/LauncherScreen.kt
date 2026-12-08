@@ -725,7 +725,6 @@ internal fun LauncherScreen(
     // (the dockWidth + 28 the App Library keeps) and stops its column at it; beside Home it keeps the full pane.
     val todayContent: @Composable (Dp, Dp, Modifier) -> Unit = { railLane, topStart, pageModifier ->
         TodayView(state, widgets, pageModifier,
-            onSearch = { launcherActivity.openSpotlight() }, onLaunch = onLaunch,
             onAddWidget = { picker.toToday = true; picker.anyApp(); sheet = "widgets" },
             onRemove = model::removeTodayWidget, onMove = model::moveTodayWidget,
             bottomPadding = todayBottomPadding(isDefaultHome, bottomControlsHeight.value).dp,
