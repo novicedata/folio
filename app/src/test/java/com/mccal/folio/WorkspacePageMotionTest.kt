@@ -52,6 +52,23 @@ class WorkspacePageMotionTest {
         }
     }
 
+    @Test fun `the widget page advances by the one pane stride like every other page`() {
+        // Struck with the pane stride for its left page (27.b.8.11.10): the widget page
+        // stands in the spread, so its turn is one pane, and the mapping stays its own
+        // inverse through the boundary at Home.
+        val widget = WorkspacePageMotion(1, 3, 1000f, 500f, leftPageStride = 500f)
+        assertEquals(-500f, widget.offset(0f), 0f)
+        assertEquals(0f, widget.offset(1f), 0f)
+        assertEquals(500f, widget.offset(2f), 0f)
+        assertEquals(0f, widget.position(-500f), 0f)
+        assertEquals(1f, widget.position(0f), 0f)
+        for (step in -1000..4000) {
+            val position = step / 1000f
+            assertEquals(position, widget.position(widget.offset(position)), .00001f)
+        }
+        assertEquals(500f, widget.stride(0, 1), 0f)
+    }
+
     @Test fun `workspace without discover starts at physical page zero`() {
         val noDiscover = WorkspacePageMotion(0, 3, 1000f, 500f)
         assertEquals(0f, noDiscover.offset(0f), 0f)

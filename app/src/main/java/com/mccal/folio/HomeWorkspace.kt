@@ -108,6 +108,10 @@ internal fun ExpandedWorkspace(
     motion: WorkspacePageMotion,
     firstHome: Int,
     leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
+    /** Whether the page before Home is the widget page (Today), as against Discover: the
+     *  widget page stands in the spread in the leading pane's seat (27.b.8.11.10), where
+     *  Discover keeps its full-width pane before Home. */
+    leftPageIsToday: Boolean = false,
     /** iPad-style Today View kept beside Home in place of the unfolded-only page. */
     besideContent: (@Composable (Modifier) -> Unit)? = null,
     visibleHomePages: Int,
@@ -229,8 +233,8 @@ internal fun ExpandedWorkspace(
                 leadingX - scroll + homePaneWidth > -24f
         }
     }
-    Box(Modifier.fillMaxSize().clipToBounds().testTag("expanded-workspace")) {
-        if (showDiscover) {
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().testTag("expanded-workspace")) {
+        if (showDiscover && !leftPageIsToday) {
             key("discover-pane") {
                 Box(Modifier.place(-1, -viewportWidth).fillMaxSize()) { leftPageContent(
                     // No lane for the floating bar: the widget page's column centres on the whole screen,
@@ -244,7 +248,22 @@ internal fun ExpandedWorkspace(
                 stateHolder.SaveableStateProvider("expanded-leading-home") {
                     Box(Modifier.place(-1, leadingX).clearOfMargin(-1, leadingX).width((geometry.gridWidth + 16f).dp).fillMaxHeight()
                         .testTag("expanded-leading-home")) {
-                        if (besideContent != null) besideContent(Modifier.fillMaxSize()) else HomePagePane(
+                        if (besideContent != null) besideContent(Modifier.fillMaxSize())
+                        else if (leftPageIsToday) CompositionLocalProvider(LocalTodayGeometryWidth provides maxWidth) {
+                            // The widget page in the leading pane's seat (27.b.8.11.10): the
+                            // pane is a Home pane in every measure the lane keeps — its width,
+                            // its place, its clearing and its state keeping — and the page
+                            // stands in it the way a Home page stands in its pane, its column
+                            // on the pane's own margin, while down its height it keeps the
+                            // run it has always kept here, the pane's whole height with no
+                            // fence under it, cut only where the window itself ends. The
+                            // lane word is the pane's own width: the page reads it only as
+                            // the sign that its column stands in a pane, never centred on
+                            // the screen, and the window's width goes with it so the grid
+                            // is struck for the window it belongs to, not for the pane.
+                            leftPageContent((geometry.gridWidth + 16f).dp, geometry.contentTop.dp, Modifier.fillMaxSize())
+                        }
+                        else HomePagePane(
                             -1, state, previewSlots, previewLeadingSlots, previewWidgetPlacements, appsById, geometry, contentHeight, bottomSpace,
                             widgets, drag, target, insertionTarget, showLargeWidget = true,
                             onLaunch = onLaunchFrom, onActions = onActions, onWidget = onWidget,

@@ -130,7 +130,22 @@ import kotlin.math.roundToInt
  * stopped it was the widget's own declared limit (its provider's largest height, read in
  * this grid's rows, or a built-in card's own). The size stands in the list now, dimmed,
  * with that reason on it, instead of vanishing and leaving the page looking capped.
+ *
+ * Unfolded, the page stands in a pane of the spread (27.b.8.11.10): the pane is one grid
+ * wide, so a grid struck for the pane's own width would be struck as a small screen's —
+ * another screen class, another preset, another cell — and stand at measures no Home page
+ * keeps. The workspace hands the window's own width down ([LocalTodayGeometryWidth]) and
+ * the page strikes its grid for the window exactly as it did when it filled the window,
+ * while its column stands in the pane the workspace seats it in. Nowhere else is the word
+ * given, and there the page strikes for the box it fills, as it always has.
  */
+
+/**
+ * The width this page strikes its grid's geometry for, where the box it stands in is not
+ * the window it belongs to (see the note at the head of this file): the unfolded
+ * workspace's pane. Null everywhere else — the page strikes for its own box there.
+ */
+internal val LocalTodayGeometryWidth = compositionLocalOf<Dp?> { null }
 
 /**
  * The room the last widget keeps above the screen's bottom edge when the list rests at its end
@@ -222,11 +237,15 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
             // window taller than the one there is — its fit, its capped balance and its struck
             // coordinates all read off a screen that does not exist.
             val boxHeight = if (pagerLift != null) (maxHeight - pagerLift.top - pagerLift.bottom).coerceAtLeast(0.dp) else maxHeight
+            // The width the grid is struck for: this box's own, or the window's where the
+            // workspace seats the page in a pane of the spread (see LocalTodayGeometryWidth).
+            // The height is the box's either way — a pane stands the box's whole height.
+            val strikeWidth = LocalTodayGeometryWidth.current ?: maxWidth
             val configuration = LocalConfiguration.current
             val classScale = configuration.classScale
-            val preset = duoRuntimePreset(state.presetFor(layoutScreenFor(maxWidth.value, boxHeight.value, classScale)),
-                maxWidth.value, boxHeight.value, classScale)
-            val geometry = homeGeometry(maxWidth.value, boxHeight.value, preset, state.labels,
+            val preset = duoRuntimePreset(state.presetFor(layoutScreenFor(strikeWidth.value, boxHeight.value, classScale)),
+                strikeWidth.value, boxHeight.value, classScale)
+            val geometry = homeGeometry(strikeWidth.value, boxHeight.value, preset, state.labels,
                 dockSlots = state.dock.size, classScale = classScale, appRows = state.homeRows,
                 fillSpace = state.homeRows == 0, shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
                 labelHeight = with(density) { (LocalLabelSize.current.lineSp * glanceFontFactor(density.fontScale)).sp.toDp().value } + 6f,

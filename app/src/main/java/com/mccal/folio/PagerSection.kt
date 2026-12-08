@@ -346,8 +346,15 @@ internal fun PagerSection(
     // dock bar at the very bottom. Editing keeps today's stack: the bar stays over the edit shelf
     // and the dock's drag handle keeps reading the geometry's dock.
     val dockUnderControls = uprightInner && !homeEdit.active
-    val workspaceMotion = if (geometry.expanded) remember(firstHome, visibleHomePages, pagerWidth, homeStride, density) {
-        WorkspacePageMotion(firstHome, visibleHomePages, with(density) { pagerWidth.toPx() }, with(density) { homeStride.toPx() })
+    // The unfolded mapping (27.b.8.11.10): the page before Home crosses the full pager width
+    // while it is Discover, but the widget page stands in the spread, so its turn advances by
+    // the one pane stride like every other page's — a mapping of its own for that stand, struck
+    // here where the mode is known. Discover's mapping is the default the class keeps.
+    val workspaceMotion = if (geometry.expanded) remember(firstHome, visibleHomePages, pagerWidth, homeStride, density, todayMode) {
+        val pageWidthPx = with(density) { pagerWidth.toPx() }
+        val homeStridePx = with(density) { homeStride.toPx() }
+        WorkspacePageMotion(firstHome, visibleHomePages, pageWidthPx, homeStridePx,
+            leftPageStride = if (todayMode) homeStridePx else pageWidthPx)
     } else null
     val dockScroll = rememberScrollState()
     var gestureOriginInRoot by remember { mutableStateOf(Offset.Zero) }
@@ -484,6 +491,7 @@ internal fun PagerSection(
                     key = { if (it < firstHome) "discover" else if (it - firstHome == librarySlotPage) "library-slot" else "home-${it - firstHome}" }) { }
                 ExpandedWorkspace(
                     nativePager = nativePager, motion = workspaceMotion!!, firstHome = firstHome,
+                    leftPageIsToday = todayMode,
                     visibleHomePages = visibleHomePages, panelWidth = panelWidth,
                     railLaneWidth = if (state.leftHanded) 0.dp else railLane.dp,
                     contentHeight = contentHeight, bottomSpace = bottomSpace, geometry = geometry,
