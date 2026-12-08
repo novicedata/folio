@@ -179,8 +179,16 @@ val density = LocalDensity.current
 // at before the keyboard rose, held for exactly as long as the keyboard stands. The window's
 // soft-input mode and the screen's own composition are untouched, and the keyboard still
 // draws over the page's foot as it always did; what changes is only that the page no longer
-// lays itself out again underneath it.
-val imeBottomDp = with(density) { WindowInsets.ime.getBottom(density).toDp().value }
+// lays itself out again underneath it. The height added back is the keyboard's own, read the
+// sheet's way (keyboardDpOverSheet, 27.b.8.11.17): the raw IME inset counts the navigation
+// bar's height over the same ground, and the first stand of the freeze read it raw — so the
+// strike was read off a box taller than the one the keyboard rose over by the bar's whole
+// height, and the grid, struck off the taller box, sank by some half of it (some 5 to 12 dp)
+// in every posture for as long as the keyboard stood, the owner's word on 27.b.8.11.16. The
+// bar is left out now, and the frozen strike is the height the box truly stood at; while no
+// keyboard stands the addition is never taken, and the strike is the box's own height,
+// exactly as it was struck before the freeze.
+val imeBottomDp = keyboardDpOverSheet()
 val imeUp = WindowInsets.isImeVisible || WindowInsets.imeAnimationTarget.getBottom(density) > 0
 val struckHeightDp = if (imeUp) maxHeight.value + imeBottomDp else maxHeight.value
 val wide = maxWidth.value * classScale >= EXPANDED_HOME_MIN_WIDTH_DP && struckHeightDp * classScale >= HOME_REGULAR_MIN_HEIGHT_DP

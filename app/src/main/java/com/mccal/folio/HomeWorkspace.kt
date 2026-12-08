@@ -175,28 +175,29 @@ internal fun ExpandedWorkspace(
         // is a true crossing, keeps the travel it has always had.
         val logical = (physicalPosition - firstHome).let { if (leftPageIsToday) it.coerceAtLeast(0f) else it }
         val travel = page - logical
-        // The ramp's seat (27.b.8.11.16): the extra used to be read across the whole of a
-        // pane's turn in — shed steadily from the parked place to the seat — so through a
-        // turn between Home pages the incoming pane and the one beyond it, both standing in
-        // the window together, drew apart by the whole gap as they travelled: the outer
-        // pane drifted off the window's edge on a widening spacing, where a turn the other
-        // way, and the widget page's own crossing, keep every spacing the stride struck.
-        // The ramp now runs only over the first share of the turn in — the share in which
-        // the next pane out still stands past the window's right edge, its parked edge not
-        // yet crossed into the window — so by the time that pane enters, the spacing it
-        // keeps to its neighbour is already the spacing of the rest it is travelling to,
-        // and every pane standing in the window rides at the stride's spacing, stuck to
-        // its neighbours, for the whole of the travel that shows. The ramp's floor is the
-        // travel at which the next pane's parked edge crosses the window's right edge —
-        // (viewport - origin - gap) of travel past the seat, less the one stride the next
-        // pane stands out — and where the window is too narrow for any such share, or so
-        // wide the next pane stands past the edge for the whole turn, the ramp keeps the
-        // whole turn it always had. Nothing at rest moves: at a whole page the reading is
-        // the parked place or the seat exactly as it was struck in 27.b.8.7.62, and the
+        // The overshoot's two sides (27.b.8.11.17): the reading above is the right side's —
+        // a pane standing out to the right covers the extra as it comes and gains it as it
+        // goes, across the whole of the turn, as it has since 27.b.8.7.62. 27.b.8.11.16
+        // compressed that ramp into the turn's first share, so every pane in the window
+        // rode stuck to its neighbours at the stride's spacing; the owner's word is that
+        // this is not the spacing he struck — the spacing is the overshoot itself, the one
+        // the turn one way has always kept, and the turn the other way is to keep it too.
+        // The ramp runs the whole turn again. And the left side takes its share of the
+        // same rule at last: it never had one — a pane standing out to the left kept the
+        // plain stride however far out it stood, so the widget page rode stuck to Home
+        // through the whole of the turn that carries it off the window's left edge, where
+        // a pane going off the right edge draws away from its neighbour by the whole gap
+        // as it goes. A pane a full page or more out at the left now gains the same extra
+        // on its own side, read off how far past the one page out it stands — so the pane
+        // beside the seat keeps the stride at the seat itself — and the widget page, no
+        // exception, covers the gap as it comes back and gains it as it goes out: far
+        // past the screen while it stands out, attached as it arrives, the mirror of the
+        // right side's pane. At a whole page the seat and every pane standing in the
+        // window keep the rests they always had; a pane a full page out at the left
+        // stands the extra further out, wholly off the window as it stood, and the
         // margin's and the lane's rest-only clearing reads the same rests it always did.
-        val rampFloor = (viewportWidth - initialHomeOrigin - outerGapPx) / stride - 1f
-        return if (rampFloor >= 1f) outerGapPx * travel.coerceIn(0f, 1f)
-            else outerGapPx * ((travel - rampFloor.coerceAtLeast(0f)) / (1f - rampFloor.coerceAtLeast(0f))).coerceIn(0f, 1f)
+        val outLeft = (logical - page - 1f).coerceIn(0f, 1f)
+        return outerGapPx * travel.coerceIn(0f, 1f) - outerGapPx * outLeft
     }
     val stateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     // The widget page's size word (27.b.8.11.12): true while the pager is still turning — a
