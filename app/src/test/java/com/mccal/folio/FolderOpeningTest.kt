@@ -27,4 +27,67 @@ class FolderOpeningTest {
         assertEquals(1f, FolderOpening.homeScale(1f), 0f)
         assertEquals(1f, FolderOpening.homeScale(1.05f), 0f)
     }
+
+    // The glass sample's inverse seat (27.b.8.10.18): the column stands at (100, 200) at
+    // 400 × 600, its centre (300, 500); the card at (150, 300) at 300 × 350; the tile at
+    // (60, 100) at 80 × 80, its centre (100, 140) — a fifth of the panel's width.
+    private val panel = androidx.compose.ui.geometry.Rect(100f, 200f, 500f, 800f)
+    private val card = androidx.compose.ui.geometry.Rect(150f, 300f, 450f, 650f)
+    private val tile = android.graphics.Rect(60, 100, 140, 180)
+
+    @Test fun `the glass inverse is the identity at the seat and wherever it cannot be struck`() {
+        // The whole progress: the scale is whole and there is no translation to return.
+        assertEquals(null, folderGrowInverse(1f, 0f, false, tile, panel, card))
+        // Reduce Motion's still stand wears no grow to undo.
+        assertEquals(null, folderGrowInverse(.5f, 0f, true, tile, panel, card))
+        // The bounds not yet measured.
+        assertEquals(null, folderGrowInverse(.5f, 0f, false, tile,
+            androidx.compose.ui.geometry.Rect.Zero, card))
+        assertEquals(null, folderGrowInverse(.5f, 0f, false, tile, panel,
+            androidx.compose.ui.geometry.Rect.Zero))
+    }
+
+    @Test fun `the glass inverse seats the sample on the card's standing place at the road's head`() {
+        val inverse = folderGrowInverse(0f, 0f, false, tile, panel, card)!!
+        // The grow at the road's head: the tile's share of the panel, a fifth, and the
+        // centre's whole ride to the tile's centre.
+        assertEquals(.2f, inverse.scale, .001f)
+        assertEquals(-200f, inverse.translationX, .001f)
+        assertEquals(-360f, inverse.translationY, .001f)
+        // The card's standing place: its head carried by the grow — its centre lands on
+        // the tile's centre's own road point, (100, 135) for a centre at (300, 475).
+        assertEquals(60f, inverse.visualWidth, .001f)
+        assertEquals(70f, inverse.visualHeight, .001f)
+        assertEquals(-80f, inverse.offsetX, .001f)
+        assertEquals(-200f, inverse.offsetY, .001f)
+        // The column's centre in the card's own frame: the inverse layer's pivot.
+        assertEquals(150f, inverse.pivotX, .001f)
+        assertEquals(200f, inverse.pivotY, .001f)
+        // The two transforms cancel: the visual head, run through the inverse and then
+        // the grow, stands where it stands — and the inverse alone sets it back on the
+        // card's own head, (150, 300).
+        val headX = 150f + inverse.offsetX; val headY = 300f + inverse.offsetY
+        val invX = 300f + (headX - inverse.translationX - 300f) / inverse.scale
+        val invY = 500f + (headY - inverse.translationY - 500f) / inverse.scale
+        assertEquals(150f, invX, .001f)
+        assertEquals(300f, invY, .001f)
+        val backX = 300f + inverse.scale * (invX - 300f) + inverse.translationX
+        val backY = 500f + inverse.scale * (invY - 500f) + inverse.translationY
+        assertEquals(headX, backX, .001f)
+        assertEquals(headY, backY, .001f)
+    }
+
+    @Test fun `the glass inverse follows the road in and the step-in word`() {
+        // Halfway along the whole road with no tile: the nominal share, no ride.
+        val halfway = folderGrowInverse(.5f, 0f, false, null, panel, card)!!
+        assertEquals(.6f, halfway.scale, .001f)
+        assertEquals(0f, halfway.translationX, 0f)
+        assertEquals(60f, halfway.offsetX, .001f)
+        assertEquals(80f, halfway.offsetY, .001f)
+        // The lab's step-in at .97: the grow barely begun, its inverse barely struck.
+        val stepped = folderGrowInverse(0f, .97f, false, tile, panel, card)!!
+        assertEquals(.976f, stepped.scale, .001f)
+        assertEquals(-6f, stepped.translationX, .001f)
+        assertEquals(-10.8f, stepped.translationY, .001f)
+    }
 }
