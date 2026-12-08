@@ -37,7 +37,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -50,9 +49,14 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import kotlin.math.roundToInt
 
-/** The rest between a widget's card and its name, and the name's own line (27.b.8.11.0). */
-private val TODAY_LABEL_GAP = 6.dp
-private val TODAY_LABEL_HEIGHT = 22.dp
+/**
+ * A widget's name is dressed as an app's name is (27.b.8.11.2): the page once kept its own measure
+ * for the label — its own size, a bold weight, no shadow, its own rest under the card — and the
+ * owner's eye read every one of them as off Home's. The tile now takes the label's size and line
+ * from [LocalLabelSize] at the glance factor, its shadow from the home ink, its plain weight, and
+ * its rest from the geometry's own label gap for this window — Home's recipe whole, nothing of
+ * the page's own left in it.
+ */
 
 /**
  * The room the last widget keeps above the screen's bottom edge when the list rests at its end
@@ -118,8 +122,13 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                 // The scroll fills the whole height, as the App Library's list does: the first widget
                 // starts at Home's content top, and the last runs to the screen's bottom edge with
                 // only the end room to spare — the controls' reserve that fenced it in is gone, the
-                // page controls themselves stepping aside on this page (27.b.8.11.1).
-                Column(Modifier.fillMaxSize().edgeFade(todayScroll).verticalScroll(todayScroll)
+                // page controls themselves stepping aside on this page (27.b.8.11.1). And the cut is
+                // the screen's own (27.b.8.11.2): the soft edge this column wore since 27.b.8.11.0
+                // dissolved a widget over the last 28 dp before either edge, a band of fog the
+                // owner's eye read as a wall standing in the page — the library's own fade sits on
+                // its panelled list, under its header, and reads as the panel's edge, but on this
+                // open page a widget is cut by the screen's edge itself, whole until it is gone.
+                Column(Modifier.fillMaxSize().verticalScroll(todayScroll)
                     .pointerInput(Unit) { detectTapGestures(onLongPress = { if (!edit.active) edit.start() }) }
                     .padding(start = if (besideRail && !state.leftHanded) TODAY_PANE_MARGIN else 0.dp,
                         top = topPadding, bottom = TODAY_SCROLL_END_ROOM),
@@ -134,7 +143,7 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                                     // spans twice that in columns, and its rows in the row unit above.
                                     val slotWidth = cell * (widget.size.columns * 2)
                                     val slotHeight = rowUnit * widget.size.rows
-                                    TodayWidgetTile(widget, widgets, slotWidth, slotHeight, edit,
+                                    TodayWidgetTile(widget, widgets, slotWidth, slotHeight, geometry.labelGap.dp, edit,
                                         canMoveUp = state.todayWidgets.first() != widget, canMoveDown = state.todayWidgets.last() != widget,
                                         onRemove = { onRemove(widget.id) }, onMove = { onMove(widget.id, it) },
                                         onHoldMenu = openMenu,
@@ -234,10 +243,15 @@ private fun TodayWidgetMenu(bounds: Rect?, onEdit: () -> Unit, onRemove: () -> U
 }
 
 @Composable
-private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slotWidth: Dp, slotHeight: Dp, edit: HomeEditMode,
+private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slotWidth: Dp, slotHeight: Dp, labelGap: Dp, edit: HomeEditMode,
     canMoveUp: Boolean, canMoveDown: Boolean, onRemove: () -> Unit, onMove: (Int) -> Unit,
     onHoldMenu: (Int) -> Unit, onBounds: (Rect) -> Unit) {
-    val cardHeight = (slotHeight - TODAY_LABEL_GAP - TODAY_LABEL_HEIGHT).coerceAtLeast(0.dp)
+    // The name's line at Home's measure (see the note at the head of this file): the label size's
+    // own line height at the glance factor, the same strike the folder panel reads.
+    val density = LocalDensity.current
+    val labelFactor = glanceFontFactor(density.fontScale)
+    val labelLine = with(density) { (LocalLabelSize.current.lineSp * labelFactor).sp.toDp() }
+    val cardHeight = (slotHeight - labelGap - labelLine).coerceAtLeast(0.dp)
     // Home's widget measure: the card stands 5 dp in from its slot on every side, so two cards side
     // by side stand 10 dp apart, as two widgets on Home do.
     val cardWidth = (slotWidth - 10.dp).coerceAtLeast(0.dp)
@@ -278,11 +292,16 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
                 }
             }
         }
-        // The widget's name under its card, as the Duo's Today page names every widget.
-        Text(widgetLabel(LocalContext.current, widget.id, widgets), color = LocalHomeInk.current.primary,
-            fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(top = TODAY_LABEL_GAP).height(TODAY_LABEL_HEIGHT))
+        // The widget's name under its card, as the Duo's Today page names every widget — dressed
+        // as an app's name on Home (27.b.8.11.2): the label size at the glance factor, the ink's
+        // own shadow under it, no weight of its own.
+        val ink = LocalHomeInk.current
+        Text(widgetLabel(LocalContext.current, widget.id, widgets), color = ink.primary,
+            fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
+            lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp,
+            textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = androidx.compose.ui.text.TextStyle(shadow = ink.labelShadow),
+            modifier = Modifier.fillMaxWidth().padding(top = labelGap).height(labelLine))
     }
 }
 

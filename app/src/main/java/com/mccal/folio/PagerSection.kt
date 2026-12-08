@@ -470,9 +470,14 @@ internal fun PagerSection(
                     // The widget page centres in the width the Side Bar leaves free where there is one
                     // (the cover, step 13e); with a bottom dock there is no side lane, so it centres on
                     // the whole screen (step 13c). Unfolded landscape centres whole-screen in its pane.
+                    // The page takes Home's centre shift as well as the screen's (27.b.8.11.2): Home's
+                    // pages ride both, and the shift the struck coordinates give the grid (some 2 dp
+                    // on the cover) never reached this page, so its column stood that far off the
+                    // grid's seat even after it took the pane's margin — the owner's eye caught the
+                    // rests still uneven. With both shifts the column stands where the grid stands.
                     leftPageContent(if (!geometry.horizontalDock) (preset.dockWidth + 28f).dp else 0.dp,
                         geometry.contentTop.dp,
-                        Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift))
+                        Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift))
                 } else if (page == librarySlotPage) {
                     // The library's seat: a real page to the pager and nothing to Home — no pane,
                     // no tiles, nothing a hold can pick up. The library's overlay draws over it.

@@ -184,7 +184,7 @@ class PageEffectsTest {
         val calls = Regex("""\.pageEffect\(pageEffect, nativePager, physicalPage\)""").findAll(screen).count()
         assertEquals("Discover and Home should each turn", 2, calls)
         assertTrue("the page on Home's left should turn",
-            ".fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift))" in screen)
+            ".fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift))" in screen)
         // The layer wraps the pane, not the full-width Row: a cube pivoting on the Row would hinge on the window
         // edge whenever the grid is centred and narrower than the window.
         assertTrue("Home's effect should wrap the pane, not the Row",
