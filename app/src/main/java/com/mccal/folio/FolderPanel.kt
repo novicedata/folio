@@ -109,9 +109,16 @@ internal fun FolderPanel(
     // slider's new word the next time it stands — and its baked measure otherwise,
     // the road's head, where the grow stands on its tile whole.
     val growPathStart = rememberGlassRecipe().folderGrowPathStart
+    // The opening's speed (27.b.8.10.16): the lab's multiplier on the stiffness of
+    // the panel's own two springs — the opening's below and the close's here — read
+    // in composition like the grow's word, so a slider's new word is taken the next
+    // time the panel stands. The house's own measure (MotionSpeed's): stiffness
+    // scaled by the factor, the damping whole. The predictive swipe's spring back
+    // takes no part — its frames are the finger's.
+    val folderSpeed = rememberGlassRecipe().folderSpeed
     val close: () -> Unit = {
         if (!closing) { closing = true; scope.launch {
-            runAppear(0f, FolioMotion.spring(FolioMotion.Firm)); onDismiss()
+            runAppear(0f, FolioMotion.spring(FolioMotion.Firm.first to FolioMotion.Firm.second * folderSpeed)); onDismiss()
         } }
     }
     val tile = remember(folder.id) { IconBounds.of(folder.id) }
@@ -124,7 +131,7 @@ internal fun FolderPanel(
     // The folder's own opening runs at full damping (27.b.8.8.3, the owner's word): the shared
     // Appear token's .78 overshot the panel's standing size by a percent or two at the end of
     // the grow, so the panel swelled once more before it settled. Appear's stiffness, no bounce.
-    LaunchedEffect(folder.id) { runAppear(1f, FolioMotion.spring(1f to 400f)) }
+    LaunchedEffect(folder.id) { runAppear(1f, FolioMotion.spring(1f to 400f * folderSpeed)) }
     // Home reads how far this folder has opened: its tile hands over to the panel (FolderOpening).
     DisposableEffect(folder.id) {
         FolderOpening.id = folder.id

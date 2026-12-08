@@ -2941,6 +2941,7 @@
     <string name="glass_panel_glow_strength">Panel glow strength</string>
     <string name="glass_folder_grow">Folder grow path start</string>
     <string name="glass_folder_panel_tint">Folder panel tint</string>
+    <string name="glass_folder_speed">Folder opening speed</string>
     <string name="glass_lab_duo_library">Duo — App Library</string>
     <string name="glass_lab_duo_home">Duo — Home</string>
     <string name="glass_lab_folio">Folio — live</string>

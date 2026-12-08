@@ -95,6 +95,15 @@ object GlassLab {
      *  the old stack's measure. */
     const val BAKED_FOLDER_PANEL_TINT_ALPHA = .32f
 
+    /** The folder opening's speed, a lab word since 27.b.8.10.16: a plain multiplier
+     *  on the stiffness of the panel's own springs — the opening's and the close's
+     *  alike, so the pair move as one — in the house's own measure, the same word
+     *  Animation Speed speaks to every spring through MotionSpeed (stiffness scaled
+     *  by the factor, the damping left whole). One is the springs exactly as struck;
+     *  the span runs from half that stiffness to twice. The predictive swipe takes
+     *  no part: its frames are the finger's, not the spring's. */
+    const val BAKED_FOLDER_SPEED = 1.0f
+
     private const val PREFS = "glass_lab"
     private var loaded = false
     private var appContext: Context? = null
@@ -165,6 +174,10 @@ object GlassLab {
      *  measure until the lab says otherwise, exactly as the grow's word does. */
     var folderPanelTintAlpha by mutableStateOf(BAKED_FOLDER_PANEL_TINT_ALPHA)
         private set
+    /** The folder opening's speed multiplier (27.b.8.10.16): stands at its baked
+     *  measure until the lab says otherwise, exactly as the grow's word does. */
+    var folderSpeed by mutableStateOf(BAKED_FOLDER_SPEED)
+        private set
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -190,6 +203,7 @@ object GlassLab {
         panelGlowStrength = prefs.getFloat("panel_glow_strength", BAKED_PANEL_GLOW_STRENGTH)
         folderGrowPathStart = prefs.getFloat("folder_grow_path", BAKED_FOLDER_GROW_PATH_START)
         folderPanelTintAlpha = prefs.getFloat("folder_panel_tint_alpha", BAKED_FOLDER_PANEL_TINT_ALPHA)
+        folderSpeed = prefs.getFloat("folder_speed", BAKED_FOLDER_SPEED)
     }
 
     private fun save(key: String, value: Any) {
@@ -222,6 +236,7 @@ object GlassLab {
     fun applyPanelGlowStrength(value: Float) { panelGlowStrength = value; save("panel_glow_strength", value) }
     fun applyFolderGrowPathStart(value: Float) { folderGrowPathStart = value; save("folder_grow_path", value) }
     fun applyFolderPanelTintAlpha(value: Float) { folderPanelTintAlpha = value; save("folder_panel_tint_alpha", value) }
+    fun applyFolderSpeed(value: Float) { folderSpeed = value; save("folder_speed", value) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -244,6 +259,7 @@ object GlassLab {
         applyPanelGlowStrength(BAKED_PANEL_GLOW_STRENGTH)
         applyFolderGrowPathStart(BAKED_FOLDER_GROW_PATH_START)
         applyFolderPanelTintAlpha(BAKED_FOLDER_PANEL_TINT_ALPHA)
+        applyFolderSpeed(BAKED_FOLDER_SPEED)
     }
 }
 
@@ -275,7 +291,12 @@ internal class GlassRecipe(val blurDp: Float, val bandDp: Float, val strengthDp:
      *  grow's word: the lab's while the lab is on, its baked measure otherwise. The
      *  panel's glass lays it at its own surface alone — no other surface reads it,
      *  and the palette and the recipe keep theirs. */
-    val folderPanelTintAlpha: Float = GlassLab.BAKED_FOLDER_PANEL_TINT_ALPHA)
+    val folderPanelTintAlpha: Float = GlassLab.BAKED_FOLDER_PANEL_TINT_ALPHA,
+    /** The folder opening's speed multiplier (27.b.8.10.16), riding beside the
+     *  grow's word: the lab's while the lab is on, its baked measure otherwise. The
+     *  panel's springs — the opening's and the close's — read it; no other spring
+     *  does, and the predictive swipe's frames are not a spring's to scale. */
+    val folderSpeed: Float = GlassLab.BAKED_FOLDER_SPEED)
 
 @Composable
 internal fun rememberGlassRecipe(): GlassRecipe {
@@ -285,7 +306,7 @@ internal fun rememberGlassRecipe(): GlassRecipe {
         if (GlassLab.fanMode) GlassLab.railFanStrength else 0f, GlassLab.railGlowStrength, GlassLab.railGlowSize,
         GlassLab.panelTint, GlassLab.panelOpacity, GlassLab.panelBrightness, GlassLab.panelFanStrength,
         GlassLab.panelTopLight, GlassLab.panelGlowStrength, folderGrowPathStart = GlassLab.folderGrowPathStart,
-        folderPanelTintAlpha = GlassLab.folderPanelTintAlpha)
+        folderPanelTintAlpha = GlassLab.folderPanelTintAlpha, folderSpeed = GlassLab.folderSpeed)
     else GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
 }
 

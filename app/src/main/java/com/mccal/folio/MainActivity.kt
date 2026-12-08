@@ -294,6 +294,14 @@ class MainActivity : ComponentActivity() {
                 val px = FolderBackdrop.homeFieldBlurPx(backdropBlurPx) / 2f
                 androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
             }
+            // The same field at half its depth (27.b.8.10.16): the copy stands in two
+            // struck depths and the folder's level mixes their alphas, so the field
+            // reads as deepening while neither radius ever moves — a moving radius
+            // is the one road back to the per-frame blur this thread struck off.
+            val homeFolderBackdropBlurSoft = androidx.compose.runtime.remember(backdropBlurPx) {
+                val px = FolderBackdrop.homeFieldBlurPx(backdropBlurPx) / 4f
+                androidx.compose.ui.graphics.BlurEffect(px, px, androidx.compose.ui.graphics.TileMode.Clamp)
+            }
             // Which of the folder field's blurs stands while its share is the only one over Home: the level's own
             // share of the radius as it rises (27.b.8.7.97) and as it leaves (27.b.8.7.96), the struck fixed
             // effect itself once the share stands whole. Home's own folder reads the fixed effect itself since
@@ -551,7 +559,8 @@ class MainActivity : ComponentActivity() {
                 // never moves through the travel, so the fixed radius caches as struck.
                 if (FolderBlur.isOpen(this@MainActivity) && FolderBlur.isHome(this@MainActivity) && backdropBlurPx >= 2f &&
                     !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null && (!panelSession || panelSnapshotFailed))
-                    HomeFolderFieldCopy(homeLayer, homeFolderBackdropBlur,
+                    HomeFolderFieldCopy(homeLayer, homeFolderBackdropBlurSoft, homeFolderBackdropBlur,
+                        level = { FolderBlur.level(this@MainActivity) },
                         alpha = { if (overlayProgress > .02f) 0f
                             else homeFolderFieldFade.alpha(FolderBlur.level(this@MainActivity)) })
                 if (FolderBlur.isOpen(this@MainActivity)) androidx.compose.foundation.layout.Box(
@@ -1108,33 +1117,68 @@ internal fun panelBackdropSnapshotWanted(blurPx: Float, pagesOpen: Boolean, sett
  * Home is recorded into the copy at half, blurred there at the radius's own half and
  * laid back at twice the size — the blur's bill and the composite's fall to a quarter
  * of theirs, and the field shown is the same field.
+ *
+ * The field's depth follows the folder's level since 27.b.8.10.16 — by mixture, not
+ * by radius: the copy stands struck at two depths, the field's whole radius and its
+ * half, each on a layer that never moves through the travel, and two wrappers mix
+ * their alphas by the level, the shallow copy whole at the level's foot and the deep
+ * one whole at its head, so the field reads as the blur deepening while no radius
+ * ever moves and no frame re-runs a blur for the travel's sake. The close runs the
+ * same mixture backwards under the fade's own curve on the outer wrapper, the two
+ * composed: by the level where the fade begins its last span the mixture has already
+ * settled shallow, and the fade takes the shallow copy out whole — no frame of the
+ * leave changes the field's sharpness in one step, the snap 27.b.8.10.10 struck off
+ * staying struck off.
  */
 @androidx.compose.runtime.Composable
 private fun HomeFolderFieldCopy(
     homeLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    blurSoft: androidx.compose.ui.graphics.RenderEffect?,
     blur: androidx.compose.ui.graphics.RenderEffect?,
+    level: () -> Float,
     alpha: () -> Float,
 ) {
     // The fade's alpha on its own wrapper (27.b.8.10.15, see the note above): the
-    // blurred layer under it stands still through the travel, so its fixed radius
-    // can cache as it was struck to.
+    // blurred layers under it stand still through the travel, so their fixed radii
+    // can cache as they were struck to. Inside it the two struck depths are mixed
+    // by the folder's level (27.b.8.10.16): each depth's own wrapper carries only
+    // its share of the mixture, read as it draws, and the layers under those
+    // wrappers move no more than the one copy did — the mixture is two alphas,
+    // never a radius.
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
         .graphicsLayer { this.alpha = alpha() }) {
-        // The copy at half size (27.b.8.10.15): a room half as wide and half as tall,
-        // its layer blurred there and scaled back by two as it is laid, from the
-        // room's own head corner.
-        BoxWithConstraints(androidx.compose.ui.Modifier.fillMaxSize()) {
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier
-                .size(maxWidth / 2, maxHeight / 2)
-                .graphicsLayer {
-                    renderEffect = blur
-                    scaleX = 2f; scaleY = 2f
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
-                }
-                .drawWithContent {
-                    PerfCounters.noteFieldCopyDraw()
-                    scale(.5f, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(homeLayer) }
-                })
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
+            .graphicsLayer { this.alpha = 1f - level().coerceIn(0f, 1f) }) {
+            HomeFieldHalfCopy(homeLayer, blurSoft)
         }
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
+            .graphicsLayer { this.alpha = level().coerceIn(0f, 1f) }) {
+            HomeFieldHalfCopy(homeLayer, blur)
+        }
+    }
+}
+
+/** One struck depth of the field's copy (27.b.8.10.15's half-size room, 27.b.8.10.16's
+ *  pair): Home recorded at half, blurred on that layer at the effect handed in, and
+ *  laid back at twice the size from the room's own head corner. The layer's word
+ *  never changes through the travel — its effect is fixed and it reads nothing that
+ *  moves — so the blur struck on it caches the way the fixed radius was struck to. */
+@androidx.compose.runtime.Composable
+private fun HomeFieldHalfCopy(
+    homeLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    blur: androidx.compose.ui.graphics.RenderEffect?,
+) {
+    BoxWithConstraints(androidx.compose.ui.Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier
+            .size(maxWidth / 2, maxHeight / 2)
+            .graphicsLayer {
+                renderEffect = blur
+                scaleX = 2f; scaleY = 2f
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+            }
+            .drawWithContent {
+                PerfCounters.noteFieldCopyDraw()
+                scale(.5f, pivot = androidx.compose.ui.geometry.Offset.Zero) { drawLayer(homeLayer) }
+            })
     }
 }

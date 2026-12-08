@@ -709,6 +709,10 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             // so the panel's brightness is settled by opening folders on
                             // Home; no other surface takes this tint.
                             CustomizationSlider(stringResource(R.string.glass_folder_panel_tint), "${(GlassLab.folderPanelTintAlpha * 100).toInt()}%", GlassLab.folderPanelTintAlpha, 0f..0.6f, GlassLab.BAKED_FOLDER_PANEL_TINT_ALPHA, peek = true) { GlassLab.applyFolderPanelTintAlpha(it) }
+                            // The folder opening's speed (27.b.8.10.16): a multiplier on the
+                            // stiffness of the panel's opening and closing springs both, so
+                            // the pair are settled together by opening folders on Home.
+                            CustomizationSlider(stringResource(R.string.glass_folder_speed), "×%.1f".format(GlassLab.folderSpeed), GlassLab.folderSpeed, 0.5f..2f, GlassLab.BAKED_FOLDER_SPEED, peek = true) { GlassLab.applyFolderSpeed(it) }
                             // The per-target knobs live on the comparison bench (GlassLabPreview.kt): a
                             // full-screen room of its own, the Duo's frame beside Folio's live glass.
                             var comparing by remember { mutableStateOf(false) }
@@ -1503,6 +1507,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.glass_tint to CustomizationPage.STATUS,
     R.string.glass_folder_grow to CustomizationPage.STATUS,
     R.string.glass_folder_panel_tint to CustomizationPage.STATUS,
+    R.string.glass_folder_speed to CustomizationPage.STATUS,
     R.string.glass_fan to CustomizationPage.STATUS,
     R.string.glass_glow_strength to CustomizationPage.STATUS,
     R.string.glass_glow_size to CustomizationPage.STATUS,
