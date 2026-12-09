@@ -2261,7 +2261,7 @@ internal fun NotificationIconGrid(items: List<NotificationItem>, ink: Color, onO
     // doc above). The distinct apps are counted after the cut, so a running app's icon
     // never takes a cell from an app with a real alert.
     val apps = remember(items) {
-        items.filter { !it.ongoing && it.category != android.app.Notification.CATEGORY_MEDIA &&
+        items.filter { !it.ongoing && it.category != android.app.Notification.CATEGORY_TRANSPORT &&
             it.category != android.app.Notification.CATEGORY_SYSTEM }.distinctBy { it.packageName }
     }
     if (apps.isEmpty()) return
