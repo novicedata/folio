@@ -125,6 +125,7 @@
     <string name="show_app_names">Show app names</string>
     <string name="status">Status</string>
     <string name="show_status_in_the_rail">Show the status bar</string>
+    <string name="status_one_pull_needs_gestures">With the status bar hidden, one pull from the top edge opens the shade only while %1$s is on in Accessibility settings — otherwise the first pull just brings the bar back.</string>
     <string name="icon_style">Icon style</string>
     <string name="time">Time</string>
     <string name="date">Date</string>

@@ -1375,6 +1375,9 @@ internal fun LauncherScreen(
             // holds back for the system's shade — so turning it off to let a swipe down reach
             // the shade at once no longer takes the stack, or the lane Home reserves for it,
             // away with it.
+            // The notifications' own marks under the ring: the shade's small icons, two across,
+            // a tap anywhere on them opening the phone's Notification Center.
+            val railNotifications = IslandListenerService.notifications.collectAsStateWithLifecycle().value
             StatusRail(deviceStatus,
                 Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset)
                     .offset(x = statusXOffsetShown.dp, y = statusTopShown.dp)
@@ -1384,6 +1387,9 @@ internal fun LauncherScreen(
                     },
                 compact = contentHeight < COMPACT_DOCK_MAX_HEIGHT_DP.dp, iconSize = dockIconSize(geometry.iconSize).dp,
                 focus = state.focusModes.firstOrNull { it.id == state.activeFocus },
+                island = if (homeEdit.active || drag.active) null else ({ ink ->
+                    NotificationIconGrid(railNotifications, ink) { launcherActivity.openAndroidShade(ShadePanel.NOTIFICATIONS) }
+                }),
                 // A tap opens the system's Quick Settings, always: Folio's own panels never
                 // stand in for it here, whatever their setting says (and not while Home is
                 // being edited or an icon is dragged).

@@ -132,6 +132,7 @@
     <string name="show_app_names">显示 App 名称</string>
     <string name="status">状态</string>
     <string name="show_status_in_the_rail">显示状态栏</string>
+    <string name="status_one_pull_needs_gestures">隐藏状态栏后，从顶部下拉一次即可打开通知栏，但需在无障碍设置中开启 %1$s，否则第一次下拉只会重新显示状态栏。</string>
     <string name="icon_style">图标样式</string>
     <string name="time">时间</string>
     <string name="date">日期</string>

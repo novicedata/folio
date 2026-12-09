@@ -115,6 +115,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
 
     private data class Settings(val buttons: ButtonBarSettings = ButtonBarSettings(),
         val reduceMotion: Boolean = false, val shadePull: Boolean = false, val shadeOverApps: Boolean = false, val folioPanels: Boolean = true,
+        val verticalStatus: Boolean = true,
         val pullTarget: PullTarget = PullTarget.BOTH, val crackgate: Boolean = false, val shadePullTab: Boolean = true)
     /** Buttons in Every App (Settings › In Every App). */
     internal data class ButtonBarSettings(val on: Boolean = false, val height: Float = 52f, val width: Float = .5f,
@@ -235,6 +236,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
                 j.optBoolean(SettingKeys.BUTTON_BAR_FADE, true)),
             j.optBoolean("reduceMotion", false),
             j.optBoolean("shadePull", false), j.optBoolean("shadeOverApps", false), j.optBoolean("folioPanels", true),
+            j.optBoolean("verticalStatus", true),
             pullTargetFrom(j.optString("pullTarget").ifEmpty { null }),
             crackgate = j.optJSONObject("duet")?.optBoolean("crackgate", false) == true, shadePullTab = j.optBoolean("shadePullTab", true))
     }.getOrDefault(Settings())
@@ -249,8 +251,13 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
             if (!s.crackgate || !FeatureGate.CRACKGATE.isOpen(service)) CrackgateOwner.stop() else CrackgateOwner.onFolioReduceMotion(s.reduceMotion)
         }
         val pullPossible = pullStripWanted(s.shadePull, s.shadeOverApps, s.folioPanels, SafeMode.active, home, false)
+        // Over Home the strip stands on the status switch alone (27.b.8.11.27): the bar is hidden
+        // there, so without it the first pull from the top edge is spent revealing the bar and
+        // only the second opens the shade. The strip catches that first pull. It never reaches
+        // Home through the pull switch above — that rule keeps Folio's own Home out on purpose.
+        val homeStrip = home && homeStripWanted(s.verticalStatus, SafeMode.active)
         watchFullScreen(!home && (s.buttons.on || pullPossible))
-        if (pullPossible && !fullScreen) pullStrip.add() else pullStrip.remove()
+        if ((pullPossible && !fullScreen) || homeStrip) pullStrip.add() else pullStrip.remove()
         // Where the app is full screen the system keeps the swipe from the top, so two small tabs stand in for the strip.
         if (pullTabWanted(pullPossible, s.shadePullTab, fullScreen)) pullTabs.add() else pullTabs.remove()
         // The bar presses the same buttons the system's does, so it steps aside where the system's bar does.

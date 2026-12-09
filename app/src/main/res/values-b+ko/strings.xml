@@ -130,6 +130,7 @@
     <string name="show_app_names">앱 이름 표시</string>
     <string name="status">상태</string>
     <string name="show_status_in_the_rail">상태 막대 표시</string>
+    <string name="status_one_pull_needs_gestures">상태 막대를 숨기면 맨 위를 한 번 내렸을 때 알림창이 열리려면 접근성 설정에서 %1$s가 켜져 있어야 해 — 꺼져 있으면 첫 내리기는 상태 막대만 다시 보여줘.</string>
     <string name="icon_style">아이콘 스타일</string>
     <string name="time">시간</string>
     <string name="date">날짜</string>

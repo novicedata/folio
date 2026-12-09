@@ -221,6 +221,12 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
     }
     var settingsQuery by rememberSaveable { mutableStateOf("") }
     var namingBackup by remember { mutableStateOf(false) }
+    // Whether the gestures service runs is read fresh each time Settings is reopened: the
+    // one-pull note under the status switch must not linger after the service is turned on.
+    var gesturesTick by remember { mutableIntStateOf(0) }
+    val sheetLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(sheetLifecycle) { sheetLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { gesturesTick++ } }
+    val gesturesOn = remember(gesturesTick) { SystemShadeAccessibilityService.isConnected() }
     val title = when (page) {
         CustomizationPage.FOCUS_MODE -> state.focusModes.firstOrNull { it.id == focusId }?.name
         CustomizationPage.TWEAK, CustomizationPage.LIBRARY_TWEAK, CustomizationPage.FOLD_TWEAK -> TweakFeatures.firstOrNull { it.id == tweakId }?.name
@@ -689,6 +695,9 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     }
                     if (page == CustomizationPage.STATUS) SettingsCard(stringResource(R.string.status)) {
                         SettingsSwitch(stringResource(R.string.show_status_in_the_rail), state.verticalStatus, model::setVerticalStatus, "status-switch")
+                        // One pull from the top edge opens the shade only while the gestures service
+                        // runs (27.b.8.11.27); without it the first pull is spent revealing the bar.
+                        if (state.verticalStatus && !gesturesOn) CardNote(stringResource(R.string.status_one_pull_needs_gestures, stringResource(R.string.shade_service_label)))
                         // The ring's look is fixed now (the Duo's own stack, struck 2026-12-06):
                         // there is nothing left here to choose.
                     }

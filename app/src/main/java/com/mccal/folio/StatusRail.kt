@@ -1,6 +1,7 @@
 package com.mccal.folio
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,6 +61,15 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -1783,7 +1793,7 @@ fun StatusRail(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     iconSize: Dp = 40.dp,
-    island: (@Composable () -> Unit)? = null,
+    island: (@Composable (Color) -> Unit)? = null,
     /** The Focus that's on: its icon sits above the mode icon, as iPhone shows it beside the clock. */
     focus: FocusMode? = null,
     /** A tap on the rail, as on the iPhone Duo's status control: Home passes the one that opens the system shade. Null leaves the rail plain. */
@@ -1923,7 +1933,9 @@ fun StatusRail(
             Spacer(Modifier.height(5.5.dp))
             DuoRing(status = status, wifiVisual = wifiVisual, cellularVisual = cellularVisual,
                 ink = ink, onLight = onLight, batteryColor = batteryColor, still = still)
-            if (island != null) { Spacer(Modifier.height(8.dp)); island() }
+            // The island is handed the stack's ink: only the rail knows what the ink is on this
+    // background, and the island's marks are tinted in it.
+    island?.let { Spacer(Modifier.height(8.dp)); it(ink) }
         }
     }
 }
@@ -2035,40 +2047,29 @@ private fun DuoRing(
         searching -> RingGlyph.Searching
         else -> RingGlyph.None
     }
-    // The seat's figures, measured ahead: the halo below is struck from the very layout the
-    // digits render from — its size and baseline place the platform path that is the glyphs
-    // themselves — so the clearing fits the figures whatever they read.
-    val seatText = status.battery?.toString() ?: "—"
-    val seatDensity = LocalDensity.current
-    val seatMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val seatTextStyle = TextStyle(fontFamily = FolioFonts.Rounded, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-        fontFeatureSettings = "tnum", lineHeight = 12.sp)
-    val seatLayout = remember(seatText, seatTextStyle, seatDensity) { seatMeasurer.measure(seatText, seatTextStyle) }
-    // The figures' own outline, struck from the platform's text path (27.b.8.11.26): the
-    // layout's getPathForRange is the selection's bounds — a rectangle — never the glyphs,
-    // which is the black box the last build wore on the device. The platform's Paint,
-    // standing on the same face at the same size with the same tabular figures, draws the
-    // glyphs themselves; its path is struck at the very baseline the composed figures
-    // stand on. Null until the faces are installed: then the seat draws its figures with
-    // no halo rather than a rectangle's.
-    val seatTypeface = FolioFonts.roundedTypeface(FontWeight.SemiBold)
-    val seatPaint = remember(seatDensity, seatTypeface) {
-        android.graphics.Paint().apply {
-            typeface = seatTypeface
-            textSize = with(seatDensity) { 12.sp.toPx() }
-            fontFeatureSettings = "tnum"
-            isAntiAlias = true
-        }
-    }
+    // The seat's figures carry their own halo now (27.b.8.11.27): each figure clears its
+    // own path as it rolls, inside RollingNumber — a clearing struck once at the seat's
+    // rest position stays behind while a figure slides, which is the dot the last build
+    // wore inside the 9. The figures' own outline is struck from the platform's text path
+    // (27.b.8.11.26): the layout's getPathForRange is the selection's bounds — a rectangle
+    // — never the glyphs, which is the black box the last build wore on the device. The
+    // platform's Paint, standing on the same face at the same size with the same tabular
+    // figures, draws the glyphs themselves. Null until the faces are installed: then the
+    // seat draws its figures with no halo rather than a rectangle's.
     val seatMarks = status.charging || status.powerSave
     // The ring's own layer (27.b.8.11.26): the empty graphicsLayer that stood here never
     // opened one — a layer only stands when a property asks for it — so the seat's Clear
     // cut straight through to the window and read black on the device. The saveLayer below
     // is the layer, struck by hand: the band and the seat draw into it, the seat's Clear
     // cuts the band inside it, and the layer then stands over the ground uncoloured.
+    // The layer stands 5.5 dp past the ring box's top (27.b.8.11.27): the seat's figures hang
+    // 1.8 dp past that top, and the charging bolt's halo 4.6 dp — the box alone cut both off
+    // at its edge — while the clock above ends 3.3 dp higher still (its ink bottom 29.3 dp
+    // above the ring's centre), so the layer never reaches the time.
     Box(Modifier.size(DUO_RING_DIAMETER).drawWithContent {
         drawIntoCanvas { canvas ->
-            canvas.saveLayer(Rect(Offset.Zero, size), Paint())
+            val layerTop = -5.5.dp.toPx()
+            canvas.saveLayer(Rect(Offset(0f, layerTop), Size(size.width, size.height - layerTop)), Paint())
             drawContent()
             canvas.restore()
         }
@@ -2148,39 +2149,30 @@ private fun DuoRing(
         // below its box's centre in the shipped face, the relation 27.b.8.11.24 measured, and
         // the rounded face keeps the same vertical measures.) The band runs unbroken under
         // them all (see DUO_RING_TOP_GAP), so what keeps the figures readable is the halo:
-        // the ring box stands in its own layer (the saveLayer at its head), and the seat
-        // first clears the band in the figures' own silhouette, fattened by the halo stroke,
-        // then draws the figures into the clearing — the hole shows the ground through the
-        // layer, uncoloured, exactly as the Duo's figures cut the band, and it fits "1" and
-        // "100" alike because it is struck from the figures' own glyphs. The marks clear
-        // their own paths the same way, inside BatterySeatGlyph. (27.b.8.11.26: the last
-        // build's halo cut a black box, not the figures — two faults, both struck here: the
-        // layout's getPathForRange is the selection's bounds, a rectangle, never the glyphs,
-        // and the empty graphicsLayer that stood at the ring's head never opened a layer, so
-        // the Clear cut straight through to the window. The path now comes from the
-        // platform's Paint over the same face, and the layer is a saveLayer.)
+        // the ring box stands in its own layer (the saveLayer at its head), and each figure
+        // first clears the band in its own silhouette, fattened by the halo stroke, then
+        // draws itself into the clearing — the hole shows the ground through the layer,
+        // uncoloured, exactly as the Duo's figures cut the band, and it fits "1" and "100"
+        // alike because it is struck from the figures' own glyphs. The marks clear their
+        // own paths the same way, inside BatterySeatGlyph. (27.b.8.11.26: the last build's
+        // halo cut a black box, not the figures — two faults, both struck here: the layout's
+        // getPathForRange is the selection's bounds, a rectangle, never the glyphs, and the
+        // empty graphicsLayer that stood at the ring's head never opened a layer, so the
+        // Clear cut straight through to the window. The path now comes from the platform's
+        // Paint over the same face, and the layer is a saveLayer. 27.b.8.11.27: the clearing
+        // rides on each figure itself, inside RollingNumber — the figures roll when the
+        // charge changes, and a clearing struck once at the seat's rest position stays
+        // behind while a figure slides, twelve dp of slide against a stroke that reaches
+        // 2.4, which is the dot the last build wore inside the 9, a frame of the roll
+        // caught still. A figure's clearing is struck from the same layout its Text draws
+        // from, digit by digit, so it lands where the ink stands and travels with it.)
         Box(Modifier.align(Alignment.Center)
-            .offset(y = if (seatMarks) (-17.8).dp else (-16.3).dp)
-            .then(if (seatMarks) Modifier else Modifier.drawWithContent {
-                if (seatTypeface != null) {
-                    val layout = seatLayout
-                    val originX = (size.width - layout.size.width) / 2f
-                    val originY = (size.height - layout.size.height) / 2f
-                    val androidPath = android.graphics.Path()
-                    seatPaint.getTextPath(seatText, 0, seatText.length,
-                        originX, originY + layout.firstBaseline, androidPath)
-                    val figures = androidPath.asComposePath()
-                    drawPath(figures, Color.Black, style = Stroke(width = DUO_SEAT_HALO_DP.dp.toPx(),
-                        cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.Clear)
-                    drawPath(figures, Color.Black, blendMode = BlendMode.Clear)
-                }
-                drawContent()
-            }),
+            .offset(y = if (seatMarks) (-17.8).dp else (-16.3).dp),
             contentAlignment = Alignment.Center) {
             when {
                 status.charging -> BatterySeatGlyph(bolt = true, tint = ink)
                 status.powerSave -> BatterySeatGlyph(bolt = false, tint = batteryColor)
-                else -> RollingNumber(status.battery, batteryColor, 12.sp, still, FontWeight.SemiBold, lineHeight = 12.sp)
+                else -> RollingNumber(status.battery, batteryColor, 12.sp, still, FontWeight.SemiBold, lineHeight = 12.sp, halo = true)
             }
         }
     }
@@ -2197,6 +2189,94 @@ private fun DuoRing(
  * to (4.2, 12.4), and the underside running out to the left point at the figure's very edge,
  * a breath past halfway down (0, 10.6) — from where the long top edge climbs back to the tip.
  */
+/**
+ * Fills the counter holes of a glyph outline with Clear (27.b.8.11.27): a "0", "6", "8" or
+ * "9" carries its bowl as a contour inside its outline, and neither the fill — the winding
+ * leaves the bowl a hole — nor the halo stroke, which reaches only 2.4 dp in from the outline,
+ * clears a bowl wider than that. Each contour whose bounds sit inside another's is a bowl;
+ * it is filled out of its own sampled outline, so the band can never show through a digit's
+ * middle whatever the figure reads. The stroke still covers the bowl's rim, where the
+ * sampled polygon's chords fall a hair inside the true curve.
+ */
+private fun DrawScope.clearGlyphHoles(androidPath: android.graphics.Path) {
+    val measure = android.graphics.PathMeasure(androidPath, false)
+    val contours = mutableListOf<Pair<android.graphics.RectF, android.graphics.Path>>()
+    do {
+        val length = measure.length
+        if (length > 0f) {
+            val poly = android.graphics.Path()
+            val pos = FloatArray(2); val tan = FloatArray(2)
+            var d = 0f
+            var first = true
+            while (d < length) {
+                measure.getPosTan(d, pos, tan)
+                if (first) { poly.moveTo(pos[0], pos[1]); first = false } else poly.lineTo(pos[0], pos[1])
+                d += 1f
+            }
+            measure.getPosTan(0f, pos, tan)
+            poly.lineTo(pos[0], pos[1])
+            poly.close()
+            val bounds = android.graphics.RectF()
+            poly.computeBounds(bounds, true)
+            contours += bounds to poly
+        }
+    } while (measure.nextContour())
+    for ((bounds, poly) in contours) {
+        val isHole = contours.any { (other, _) -> other !== bounds && other.contains(bounds) }
+        if (isHole) drawPath(poly.asComposePath(), Color.Black, blendMode = BlendMode.Clear)
+    }
+}
+
+/**
+ * The notifications' own marks under the ring (27.b.8.11.27): the small icons of the apps
+ * with something in the shade, two across, tinted in the stack's ink the way the status bar
+ * tints its own — the marks are white templates — four at most, and a "+N" cell for the
+ * rest. A tap anywhere on the grid opens the phone's Notification Center; the marks
+ * themselves open nothing. Nothing shows when the shade is empty. The population is the
+ * badge's own (see [IslandListenerService.currentNotifications]): title or text, no group
+ * summary, no Samsung overflow stand-in.
+ */
+@Composable
+internal fun NotificationIconGrid(items: List<NotificationItem>, ink: Color, onOpen: () -> Unit) {
+    val apps = remember(items) { items.distinctBy { it.packageName } }
+    if (apps.isEmpty()) return
+    val shown = apps.take(4)
+    val overflow = apps.size - shown.size
+    val cells: List<@Composable () -> Unit> = buildList {
+        shown.forEach { item -> add { NotificationAppMark(item, ink) } }
+        if (overflow > 0) add {
+            Box(Modifier.height(18.dp), contentAlignment = Alignment.Center) {
+                Text("+$overflow", color = ink, fontSize = if (overflow < 10) 12.sp else 10.sp,
+                    fontWeight = FontWeight.SemiBold, fontFamily = FolioFonts.Rounded,
+                    textAlign = TextAlign.Center, maxLines = 1)
+            }
+        }
+    }
+    Column(Modifier.clickable(onClickLabel = stringResource(R.string.notifications), role = Role.Button, onClick = onOpen),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        cells.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                row.forEach { it() }
+                if (row.size < 2) Spacer(Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/** One app's small icon, tinted in the stack's ink; a blank 18 dp cell while it loads, or when the notification carries no icon. */
+@Composable
+private fun NotificationAppMark(item: NotificationItem, ink: Color) {
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(null, item.smallIcon) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { item.smallIcon?.loadDrawable(context)?.toBitmap(48, 48)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+        bitmap?.let { Image(it, contentDescription = null, colorFilter = ColorFilter.tint(ink), modifier = Modifier.fillMaxSize()) }
+    }
+}
+
 private fun duoBoltPath(ux: Float, uy: Float): Path = Path().apply {
     moveTo(7.3f * ux, 0f)
     lineTo(4.6f * ux, 8.2f * uy)
@@ -2304,11 +2384,62 @@ private fun DrawScope.drawDuoSearchingFan(box: Float, center: Offset, phase: Flo
  * clock wears the same face for the same reason (see [FolioFonts.Rounded]).
  */
 @Composable
+/**
+ * One figure's own halo (27.b.8.11.27): the figure clears the band in its own silhouette —
+ * the fill, then the halo stroke fattening it, then the bowls of 0, 6, 8 and 9 filled out
+ * of their own outlines — before it draws itself into the clearing, all in the figure's
+ * own draw, so the clearing travels with the figure while it rolls. The path is struck
+ * from the same layout the Text draws from (its own measurement, its own baseline), so it
+ * lands where the ink stands. It cuts the ring box's own layer (the saveLayer at the
+ * ring's head), never the window: a Clear outside that layer would read black.
+ */
+@Composable
+private fun seatDigitHalo(digit: String, measurer: androidx.compose.ui.text.TextMeasurer,
+    paint: android.graphics.Paint, style: TextStyle): Modifier {
+    val androidPath = remember(digit, style, paint) {
+        val layout = measurer.measure(digit, style)
+        android.graphics.Path().also { paint.getTextPath(digit, 0, digit.length, 0f, layout.firstBaseline, it) }
+    }
+    return Modifier.drawWithContent {
+        val figures = androidPath.asComposePath()
+        drawPath(figures, Color.Black, style = Stroke(width = DUO_SEAT_HALO_DP.dp.toPx(),
+            cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.Clear)
+        drawPath(figures, Color.Black, blendMode = BlendMode.Clear)
+        // The bowls are holes the fill never clears: the stroke alone leaves their centres
+        // standing when the hole is wider than the stroke reaches. Each hole is filled out
+        // of its own outline below.
+        clearGlyphHoles(androidPath)
+        drawContent()
+    }
+}
+
 private fun RollingNumber(value: Int?, color: Color, fontSize: androidx.compose.ui.unit.TextUnit, still: Boolean, weight: FontWeight = FontWeight.SemiBold,
-    lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified) {
+    lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified, halo: Boolean = false) {
     val textStyle = TextStyle(fontFamily = FolioFonts.Rounded, fontFeatureSettings = "tnum", lineHeight = lineHeight)
+    // The halo, when the seat asks for it (27.b.8.11.27): each figure clears its own path
+    // before it draws itself, struck from the same style its Text draws from, so the
+    // clearing lands where the ink stands — and it rides the figure's own draw, so it
+    // travels with it while it rolls. The paint stands on the same face at the same size
+    // with the same tabular figures; null until the faces are installed, and then the
+    // figures draw with no halo rather than a rectangle's.
+    val haloMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val haloDensity = LocalDensity.current
+    val haloTypeface = if (halo) FolioFonts.roundedTypeface(weight) else null
+    val haloPaint = remember(haloTypeface, fontSize, haloDensity) {
+        haloTypeface?.let {
+            android.graphics.Paint().apply {
+                typeface = it
+                textSize = with(haloDensity) { fontSize.toPx() }
+                fontFeatureSettings = "tnum"
+                isAntiAlias = true
+            }
+        }
+    }
+    val haloStyle = TextStyle(fontFamily = FolioFonts.Rounded, fontSize = fontSize, fontWeight = weight,
+        fontFeatureSettings = "tnum", lineHeight = lineHeight)
     if (value == null) {
-        Text("—", color = color, fontSize = fontSize, fontWeight = weight, style = textStyle, maxLines = 1, softWrap = false)
+        Text("—", color = color, fontSize = fontSize, fontWeight = weight, style = textStyle, maxLines = 1, softWrap = false,
+            modifier = if (halo && haloPaint != null) seatDigitHalo("—", haloMeasurer, haloPaint, haloStyle) else Modifier)
         return
     }
     var previous by remember { mutableIntStateOf(value) }
@@ -2329,7 +2460,8 @@ private fun RollingNumber(value: Int?, color: Color, fontSize: androidx.compose.
                                 (androidx.compose.animation.slideOutVertically(tween(320, easing = ease)) { if (rising) -it else it } + androidx.compose.animation.fadeOut(tween(140)))
                         }
                     }) { d ->
-                    Text(d.toString(), color = color, fontSize = fontSize, fontWeight = weight, style = textStyle, maxLines = 1, softWrap = false)
+                    Text(d.toString(), color = color, fontSize = fontSize, fontWeight = weight, style = textStyle, maxLines = 1, softWrap = false,
+                        modifier = if (halo && haloPaint != null) seatDigitHalo(d.toString(), haloMeasurer, haloPaint, haloStyle) else Modifier)
                 }
             }
         }

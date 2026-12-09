@@ -28,11 +28,13 @@ data class NotificationItem(val key: String, val packageName: String,
     /** For badge numbers (see [UnreadCount]): a count Folio can trust for this notification alone, 0 when it cannot tell. Never message text. */
     val unread: Int = 0,
     /** An ongoing one (a download, a call, "running in the background") is not an unread item; see [BadgeTally.of]. */
-    val ongoing: Boolean = false)
+    val ongoing: Boolean = false,
+    /** The small icon, which the rail's grid draws tinted in the stack's ink (27.b.8.11.27). */
+    val smallIcon: android.graphics.drawable.Icon? = null)
 
 /**
  * Folio's notification listener, kept for one job: counting what each app's badge should say. It publishes the
- * active notifications cut down to [NotificationItem]'s seven fields; Folio no longer shows, opens, answers or
+ * active notifications cut down to [NotificationItem]'s eight fields; Folio no longer shows, opens, answers or
  * dismisses a notification anywhere — the system's own shade does that now. Nothing is stored or sent anywhere.
  */
 class IslandListenerService : NotificationListenerService() {
@@ -109,7 +111,8 @@ class IslandListenerService : NotificationListenerService() {
             NotificationItem(sbn.key, sbn.packageName, user = sbn.user,
                 group = sbn.groupKey.takeIf { sbn.isGroup }, groupUnread = summaryCounts[sbn.groupKey] ?: 0,
                 unread = UnreadCount.of(n),
-                ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0)
+                ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0,
+                smallIcon = n.smallIcon)
         }
     }
 
