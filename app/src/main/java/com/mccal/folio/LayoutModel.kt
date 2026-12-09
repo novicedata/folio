@@ -81,7 +81,9 @@ const val DUO_CAPPED_ORIGIN_DROP_DP = 1f
  * unread on those two windows (see statusXOffsetShown in HomeGeometry).
  * 27.b.8.11.29, on the owner's strike, the whole stack grows 1.2 times — the mode mark to
  * 22.5 dp in a 24 dp seat, the clock to 19.2 sp, the ring to 49.2 dp — and the tops above stand:
- * the column's top never moves, so the stack grows downward only.
+ * the column's top never moves, so the stack grows downward only. 27.b.8.11.30 restrikes it
+ * at 1.1 times: the mark to 20.625 dp in a 22 dp seat, the clock to 17.6 sp, the ring to
+ * 45.1 dp.
  */
 internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Float, val columnPitch: Float, val centreDx: Float,
     val statusTopDy: Float, val dockCentreDy: Float, val statusDx: Float)
