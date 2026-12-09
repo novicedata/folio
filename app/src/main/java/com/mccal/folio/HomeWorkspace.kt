@@ -481,19 +481,6 @@ internal fun HomePagePane(
         homeCellShown(index, geometry.appRows) && state.layout.slotAt(index) == null && state.widgetPlacements.none { index in it.coveredIndices() }
     } ?: pageStart
     val verticalEdge = with(LocalDensity.current) { 42.dp.toPx() }
-    LaunchedEffect(drag.active, page, paneBounds) {
-        while (drag.active) {
-            val pointer = drag.pointer
-            val amount = when {
-                !paneBounds.contains(pointer) -> 0f
-                pointer.y < paneBounds.top + verticalEdge && homeScroll.canScrollBackward -> -18f
-                pointer.y > paneBounds.bottom - verticalEdge && homeScroll.canScrollForward -> 18f
-                else -> 0f
-            }
-            if (amount != 0f) homeScroll.scrollBy(amount)
-            delay(16)
-        }
-    }
     val edit = LocalHomeEdit.current
     val context = LocalContext.current
     val doubleTapAction = FolioAction.entries.firstOrNull { it.name == state.triggerActions[FolioTrigger.DOUBLE_TAP.name] } ?: FolioAction.NONE
@@ -548,6 +535,24 @@ internal fun HomePagePane(
             (if (geometry.splitColumns) maxOf(geometry.widgetHeight + 18f + 2f * geometry.rowHeight, 3f * geometry.rowHeight)
             else geometry.widgetHeight + 18f + geometry.appRows * geometry.rowHeight) - geometry.rowGap - trailingLabelSpace
         val pageScrolls = pageVisibleEnd > (contentHeight - bottomSpace).value + 0.5f
+        // The drag auto-scroll only runs on a page that scrolls (27.b.8.11.36): a ScrollState with no scroll
+        // modifier attached reads as able to scroll forward (its maximum is unbounded), so without this gate
+        // a drag with the finger in the bottom zone would pile up a stale offset that jumps the page if it
+        // ever starts scrolling in the same pane. The effect restarts on pageScrolls so it always reads the
+        // current gate, not the one it launched with.
+        LaunchedEffect(drag.active, page, paneBounds, pageScrolls) {
+            while (drag.active) {
+                val pointer = drag.pointer
+                val amount = when {
+                    !paneBounds.contains(pointer) -> 0f
+                    pointer.y < paneBounds.top + verticalEdge && pageScrolls && homeScroll.canScrollBackward -> -18f
+                    pointer.y > paneBounds.bottom - verticalEdge && pageScrolls && homeScroll.canScrollForward -> 18f
+                    else -> 0f
+                }
+                if (amount != 0f) homeScroll.scrollBy(amount)
+                delay(16)
+            }
+        }
         // The page was pushed down by the edit room, so its last row would sit under the page controls at rest. The page gets that much
         // more height (the controls below are small in edit mode), instead of a bottom row cut off until you scroll.
         Column(Modifier.layout { measurable, constraints ->
