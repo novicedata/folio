@@ -362,7 +362,7 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
         Text(title, color = labelColor, fontSize = FolioType.GROUP_LABEL.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
             // Over the library's field the Duo's white titles carry the same soft shadow Home's labels do;
             // on a panel there is no ground to read against, so the flat card keeps none.
-            style = TextStyle(shadow = if (backdrop != null) HomeInk(dark = false).labelShadow else null),
+            style = TextStyle(fontFamily = FolioFonts.Text, shadow = if (backdrop != null) HomeInk(dark = false).labelShadow else null),
             // The label's rest above it stands its ink at the Duo's distance under
             // the box (the spec's labelTop, 27.b.8.4.10): the frame's old 12 dp rest
             // put the ink about 18 dp under the box against the Duo's about 8,
@@ -750,7 +750,7 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                                 // the wide blur bands behind a long name on the panel's frost.
                                 val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
                                 Text(app.label, color = Color.White, fontSize = (LocalLabelSize.current.sp * labelFactor).sp, lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = TextStyle(shadow = LocalHomeInk.current.folderLabelShadow),
+                                    style = TextStyle(fontFamily = FolioFonts.Text, shadow = LocalHomeInk.current.folderLabelShadow),
                                     modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
                                 // A clone sits beside its original with the same name, as in the A to Z list.
                                 if (app.kind == ProfileKind.CLONE && app.iconFrom == null) Text(profileName(app), color = Color.White.copy(alpha = .6f), style = androidx.compose.material3.MaterialTheme.typography.labelSmall,

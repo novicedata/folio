@@ -142,7 +142,7 @@ private fun RemovedIconView(icon: RemovedIcon, origin: Offset, onDone: () -> Uni
             val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
             Text(icon.label, color = ink.primary, fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
                 lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                style = TextStyle(shadow = ink.labelShadow),
+                style = TextStyle(fontFamily = FolioFonts.Text, shadow = ink.labelShadow),
                 modifier = Modifier.wrapContentSize(unbounded = true, align = Alignment.TopCenter).offset(y = icon.size + FolioSpace.TINY.dp))
         }
     }

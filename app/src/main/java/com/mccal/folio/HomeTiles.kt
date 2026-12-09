@@ -460,7 +460,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
         if (labels) Text(folder.title, color = LocalHomeInk.current.primary, fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
             lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = labelGap),
-            style = TextStyle(shadow = LocalHomeInk.current.labelShadow))
+            style = TextStyle(fontFamily = FolioFonts.Text, shadow = LocalHomeInk.current.labelShadow))
     }
 }
 
@@ -548,7 +548,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
             // A11Y-13: an icon's label is glanceable chrome in a cell that cannot grow, as on iOS; it follows the font scale to 130%.
             val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
             Text(app.label, color = ink.primary, fontSize = (LocalLabelSize.current.sp * labelFactor).sp, lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = TextStyle(shadow = ink.labelShadow))
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = TextStyle(fontFamily = FolioFonts.Text, shadow = ink.labelShadow))
         }
     }
 }

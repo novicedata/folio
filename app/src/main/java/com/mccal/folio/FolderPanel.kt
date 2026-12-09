@@ -847,7 +847,7 @@ private fun FolderChild(
                 Text(app.label, Modifier.padding(top = FolioSpace.SNUG.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
                     lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp,
-                    style = androidx.compose.ui.text.TextStyle(shadow = LocalHomeInk.current.folderLabelShadow))
+                    style = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Text, shadow = LocalHomeInk.current.folderLabelShadow))
                 if (app.isWork || !app.available) Text(if (app.available) profileName(app) else stringResource(R.string.text_1_s_unavailable, profileName(app)),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
             }

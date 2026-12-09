@@ -60,11 +60,11 @@ class PinWidgetActivity : ComponentActivity() {
             ?: runCatching { provider.loadIcon(this, resources.displayMetrics.densityDpi)?.toBitmap() }.getOrNull()
         setContent {
             var error by remember { mutableStateOf<String?>(null) }
-            PinCard(onCancel = ::finish, error = error, addLabel = stringResource(R.string.add_to_home_screen), tag = "pin-widget", onAdd = { error = add(request, provider) ?: run { finish(); null } }) {
+            FolioFontScope { PinCard(onCancel = ::finish, error = error, addLabel = stringResource(R.string.add_to_home_screen), tag = "pin-widget", onAdd = { error = add(request, provider) ?: run { finish(); null } }) {
                 preview?.let { Image(it.asImageBitmap(), null, Modifier.heightIn(max = 180.dp).clip(RoundedCornerShape(FolioRadius.GROUPED_CARD.dp))) }
                 Text(label, color = Color.White, fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 Text(if (label != app) app else stringResource(R.string.widget), color = Color.White.copy(alpha = .6f), fontSize = FolioType.SUBHEAD.sp)
-            }
+            } }
         }
     }
 
@@ -76,7 +76,7 @@ class PinWidgetActivity : ComponentActivity() {
         val icon = runCatching { getSystemService(LauncherApps::class.java).getShortcutIconDrawable(info, resources.displayMetrics.densityDpi)?.toBitmap(192, 192) }.getOrNull()
         setContent {
             var error by remember { mutableStateOf<String?>(null) }
-            PinCard(onCancel = ::finish, error = error, addLabel = stringResource(R.string.add_to_home_screen), tag = "pin-shortcut", onAdd = {
+            FolioFontScope { PinCard(onCancel = ::finish, error = error, addLabel = stringResource(R.string.add_to_home_screen), tag = "pin-shortcut", onAdd = {
                 val model = FolioSettingsBridge.liveModel?.get()
                 when {
                     model == null -> error = this@PinWidgetActivity.getString(R.string.open_folio_once_then_try_again)
@@ -90,7 +90,7 @@ class PinWidgetActivity : ComponentActivity() {
                 icon?.let { Image(it.asImageBitmap(), null, Modifier.size(72.dp).clip(RoundedCornerShape(18.dp))) }
                 Text(label, color = Color.White, fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 if (app.isNotEmpty()) Text(app, color = Color.White.copy(alpha = .6f), fontSize = FolioType.SUBHEAD.sp)
-            }
+            } }
         }
     }
 

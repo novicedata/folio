@@ -1900,7 +1900,7 @@ fun StatusRail(
             }
             Spacer(Modifier.height(3.dp))
             Text(now.format(timeFormatter), color = ink, fontSize = timeSize, fontWeight = FontWeight.SemiBold,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                style = TextStyle(fontFamily = FolioFonts.Text, fontFeatureSettings = "tnum"),
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
             Spacer(Modifier.height(5.5.dp))
             DuoRing(status = status, wifiVisual = wifiVisual, cellularVisual = cellularVisual,
@@ -2182,7 +2182,7 @@ private fun DrawScope.drawDuoSearchingFan(box: Float, center: Offset, phase: Flo
 @Composable
 private fun RollingNumber(value: Int?, color: Color, fontSize: androidx.compose.ui.unit.TextUnit, still: Boolean, weight: FontWeight = FontWeight.SemiBold,
     lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified) {
-    val textStyle = TextStyle(fontFeatureSettings = "tnum", lineHeight = lineHeight)
+    val textStyle = TextStyle(fontFamily = FolioFonts.Text, fontFeatureSettings = "tnum", lineHeight = lineHeight)
     if (value == null) {
         Text("—", color = color, fontSize = fontSize, fontWeight = weight, style = textStyle, maxLines = 1, softWrap = false)
         return

@@ -764,7 +764,7 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
             fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
             lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp,
             textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = androidx.compose.ui.text.TextStyle(shadow = ink.labelShadow),
+            style = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Text, shadow = ink.labelShadow),
             modifier = Modifier.fillMaxWidth().padding(top = labelGap).height(labelLine))
     }
 }

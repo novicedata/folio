@@ -676,7 +676,7 @@ private fun LibraryIndexStrip(sections: List<Pair<String, Int>>, ink: Color,
                         val lift = 2.5.sp.roundToPx() - if (hangul) 0 else 1.5.dp.roundToPx()
                         androidx.compose.ui.unit.IntOffset(0, -lift)
                     },
-                    style = androidx.compose.ui.text.TextStyle(lineHeight = 13.sp,
+                    style = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Text, lineHeight = 13.sp,
                         platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
                         lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
                             androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,

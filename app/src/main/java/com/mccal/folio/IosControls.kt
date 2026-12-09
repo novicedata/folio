@@ -84,7 +84,7 @@ internal fun IosChip(selected: Boolean, onClick: () -> Unit, label: @Composable 
     Box(modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(FolioRadius.CONTROL.dp)).background(background)
         .selectable(selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = FolioSpace.COMFY.dp, vertical = FolioSpace.SMALL.dp),
         contentAlignment = Alignment.Center) {
-        androidx.compose.material3.ProvideTextStyle(TextStyle(color = if (selected) Color.Black else Color.White, fontSize = FolioType.COMPACT.sp,
+        androidx.compose.material3.ProvideTextStyle(TextStyle(color = if (selected) Color.Black else Color.White, fontSize = FolioType.COMPACT.sp, fontFamily = FolioFonts.Text,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)) { label() }
     }
 }

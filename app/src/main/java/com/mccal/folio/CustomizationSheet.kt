@@ -2360,7 +2360,7 @@ internal val LocalDeviceStatus = androidx.compose.runtime.compositionLocalOf { D
                                 else if (folder != null) PreviewFolder(folder, apps, iconSize)
                                 if (labels) Text(app?.label ?: folder?.title.orEmpty(), color = ink.primary, fontSize = (LocalLabelSize.current.sp * glanceFontFactor(LocalDensity.current.fontScale)).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp),
-                                    style = androidx.compose.ui.text.TextStyle(shadow = ink.labelShadow))
+                                    style = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Text, shadow = ink.labelShadow))
                             }
                         }
                     }

@@ -110,7 +110,9 @@ internal fun clockFontFamily(face: String, weight: Int): FontFamily? = when (fac
     "SERIF" -> FontFamily.Serif
     "MONO" -> FontFamily.Monospace
     "ROUNDED" -> runCatching { FontFamily(Typeface.create(Typeface.create("sans-serif-rounded", Typeface.NORMAL), weight.coerceIn(100, 900), false)) }.getOrNull()
-    else -> null
+    // The face of the clock's own — neither Serif, Mono nor Rounded was picked — is the app's display face
+    // (27.b.8.11.22): the three picked faces above stand exactly as they stood.
+    else -> FolioFonts.Display
 }
 
 // ---- contrast math, ported from the Mockup Lab's adaptive-clock.js (same WCAG relative-luminance formula) ----
