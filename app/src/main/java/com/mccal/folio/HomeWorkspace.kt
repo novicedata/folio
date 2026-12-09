@@ -367,7 +367,8 @@ internal fun ExpandedWorkspace(
             key("expanded-leading-home") {
                 stateHolder.SaveableStateProvider("expanded-leading-home") {
                     Box(Modifier.placeWidgetPane(leadingX).clearOfMargin(-1, leadingX).width((geometry.gridWidth + 16f).dp).fillMaxHeight()
-                        .testTag("expanded-leading-home")) {
+                        .testTag("expanded-leading-home")
+                        .onGloballyPositioned { KbGeoBounds.widgetPane = KbGeoBounds.seat(it.boundsInWindow(), density); KbGeoBounds.emit() }) {
                         CompositionLocalProvider(LocalTodayGeometryWidth provides with(density) { viewportWidth.toDp() }, LocalWidgetSizePublishHold provides todaySizePublishHeld, LocalTodayHomeGeometry provides paneGeometry, LocalPagerWindowLift provides paneLift) {
                             // The widget page in the leading pane's seat (27.b.8.11.10): the
                             // pane is a Home pane in every measure the lane keeps — its width,
@@ -473,6 +474,7 @@ internal fun HomePagePane(
     tileBackdrop: Backdrop? = null,
 ) {
     val homeOptionsLabel = stringResource(R.string.home_options)
+    val density = LocalDensity.current
     val homeScroll = rememberScrollState()
     var paneBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val pageStart = homeCellIndex(page, 0)
@@ -515,7 +517,8 @@ internal fun HomePagePane(
                 !drag.active
             }
         }
-        .onGloballyPositioned { paneBounds = it.boundsInRoot() }
+        .onGloballyPositioned { paneBounds = it.boundsInRoot()
+            if (page == 0) { KbGeoBounds.homePane = KbGeoBounds.seat(it.boundsInWindow(), density); KbGeoBounds.emit() } }
         .width((geometry.gridWidth + 16f).dp)
         .height((contentHeight - bottomSpace).coerceAtLeast(0.dp))) {
         Box(Modifier.width(16.dp).fillMaxHeight().testTag("home-options-margin-$page")
@@ -703,7 +706,9 @@ internal fun SharedHomeGrid(
                     onDoubleClick = onEmptyDoubleTap?.takeIf { savedId == null && !edit.active && !drag.active })
                 .background(if (highlighted) Glass.copy(alpha = .25f) else Color.Transparent, RoundedCornerShape(FolioRadius.GROUP.dp))
                 .border(if (highlighted) 2.dp else 0.dp,
-                    if (highlighted) Color.White.copy(alpha = .8f) else Color.Transparent, RoundedCornerShape(FolioRadius.GROUP.dp)),
+                    if (highlighted) Color.White.copy(alpha = .8f) else Color.Transparent, RoundedCornerShape(FolioRadius.GROUP.dp))
+                .then(if (page == 0 && localIndex == 0) Modifier.onGloballyPositioned {
+                    KbGeoBounds.firstCell = KbGeoBounds.seat(it.boundsInWindow(), density); KbGeoBounds.emit() } else Modifier),
                 contentAlignment = Alignment.TopCenter) {
                 if (showsDropHint(drag.active, drag.source?.appId != null, gap, previewId, globalIndex in widgetCells)) Box(
                     Modifier.size(iconSize.dp).testTag(if (gap) "drag-gap-home-$globalIndex" else "empty-home-slot-$globalIndex")

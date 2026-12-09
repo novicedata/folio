@@ -306,6 +306,11 @@ internal fun PagerSection(
     // page box and the rows in it agree; the Preview bar gets a clear gap above it.
     val controlsSpace = homeControlsSpace(isDefaultHome, bottomControlsHeight.value).dp
     val bottomSpace = controlsSpace + if (geometry.horizontalDock) (geometry.dockBarHeight + 16f).dp else 0.dp
+    // Verification measures (27.b.8.11.19, see KbGeoBounds): this asking's inputs, written as struck.
+    KbGeoBounds.inputs = "leftInset=${leftInset.toInt()} rightInset=${rightInset.toInt()}" +
+        " bottomControlsHeight=${bottomControlsHeight.value.toInt()} controlsSpace=${controlsSpace.value.toInt()}" +
+        " bottomSpace=${bottomSpace.value.toInt()} contentHeight=${contentHeight.value.toInt()} panelWidth=${panelWidth.value.toInt()}"
+    SideEffect { KbGeoBounds.emit() }
     // The upright inner screen (step 13b): the Duo centers its page, its bottom bar and its page
     // controls on the whole screen, not on this box. The box is padded by the hidden camera's
     // keep-out on one side (37 dp on the Fold8 upright), so what centers in the box lands that
@@ -408,6 +413,8 @@ internal fun PagerSection(
     Box(Modifier.fillMaxSize().onGloballyPositioned {
         gestureOriginInRoot = it.boundsInRoot().topLeft
         gestureOriginInWindow = it.boundsInWindow().topLeft
+        KbGeoBounds.workspaceBox = KbGeoBounds.seat(it.boundsInWindow(), density)
+        KbGeoBounds.emit()
     }.onePageGestures(
         nativePager,
         pageGestures,

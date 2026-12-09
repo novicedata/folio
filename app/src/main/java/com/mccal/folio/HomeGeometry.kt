@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -193,7 +194,7 @@ val windowHeightDp = maxHeight.value
 // padding is the safe drawing area union the hidden camera's keep-out, so the balance hears about
 // both — on the unfolded screen the camera's keep-out pads the top by some 37dp the system bars
 // never report, and a balance struck without it lands that much low.
-val safeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+val safeDrawing = safeDrawingWithoutIme()
 val cameraInsets = rememberHiddenCameraInsets()
 val topInset = with(density) { maxOf(safeDrawing.getTop(density), cameraInsets.getTop(density)).toDp().value }
 val bottomInset = with(density) { maxOf(safeDrawing.getBottom(density), cameraInsets.getBottom(density)).toDp().value }
@@ -282,4 +283,34 @@ LaunchedEffect(geometry.gridWidth, geometry.widgetHeight, geometry.rowHeight) { 
         leftInset = leftInset, rightInset = rightInset, geometry = geometry,
         statusTopShown = statusTopShown, statusXOffsetShown = statusXOffsetShown,
         dockTopShown = dockTopShown, dockHeightShown = dockHeightShown)
+}
+
+/**
+ * Verification measures (27.b.8.11.19, this build only — they come out with the repair they
+ * strike): the seats the keyboard's remaining travel could still hide in, kept the way
+ * [DuoBalanceDebug] keeps its line. The pager section writes the asking's inputs as it strikes
+ * them (the side bars, the controls' measured height and the spaces struck off it, the content
+ * height and the pane's width); the workspace's box, the widget pane, the first Home pane and
+ * its first cell write their window seats as they are laid out. [emit] puts one trail line
+ * together out of the two halves and writes it only when it changes, so a keyboard opened and
+ * closed once in each posture shows which layer's seat moved and which input moved with it —
+ * the repair after this one is struck off those figures, not guessed at. The widget pane's
+ * seat is the unfolded spread's; a folded stand never writes it and the field keeps its dash.
+ */
+internal object KbGeoBounds {
+    @Volatile var inputs: String = "-"
+    @Volatile var workspaceBox: String = "-"
+    @Volatile var widgetPane: String = "-"
+    @Volatile var homePane: String = "-"
+    @Volatile var firstCell: String = "-"
+    private var lastLine: String = ""
+
+    @Synchronized fun emit() {
+        val line = "KbGeo2: $inputs box=$workspaceBox widget=$widgetPane home=$homePane cell=$firstCell"
+        if (line != lastLine) { lastLine = line; Diagnostics.event(line) }
+    }
+
+    /** A laid-out seat read as the whole dp it stands at: across, then down. */
+    fun seat(bounds: Rect, density: Density): String =
+        with(density) { "${bounds.left.toDp().value.toInt()},${bounds.top.toDp().value.toInt()}" }
 }

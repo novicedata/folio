@@ -1124,7 +1124,7 @@ internal fun LauncherScreen(
         var homeBoxTop by remember { mutableFloatStateOf(0f) }
         val hinge = LocalHinge.current
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { homeBoxTop = it.positionInWindow().y }
-            .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime).union(rememberHiddenCameraInsets()))) {
+            .windowInsetsPadding(safeDrawingWithoutIme().union(rememberHiddenCameraInsets()))) {
             // Tier C: a tiny cover screen gets the focused Home instead of a full page shrunk past tappable sizes.
             // Settings still opens over the regular screen below.
             if (isMicroWindow(maxWidth.value, maxHeight.value) && sheet.isEmpty()) {

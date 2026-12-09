@@ -247,7 +247,7 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
             // the measure of how far the screen's own edges stand outside the box on every side.
             val density = LocalDensity.current
             val layoutDirection = LocalLayoutDirection.current
-            val safeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+            val safeDrawing = safeDrawingWithoutIme()
             val cameraInsets = rememberHiddenCameraInsets()
             val windowTop = with(density) { maxOf(safeDrawing.getTop(density), cameraInsets.getTop(density)).toDp() }
             val windowBottom = with(density) { maxOf(safeDrawing.getBottom(density), cameraInsets.getBottom(density)).toDp() }
