@@ -280,9 +280,9 @@ class ScreenCoverageTest {
         // re-struck off the slots in 27.b.8.7.58). The widget row
         // keeps riding the pitch (two pitches less 18), never its own pin.
         val table = listOf(
-            floatArrayOf(475f, 751f, 98.1f, -253.2f, 87.7f, -44.1f, 147.1f),
-            floatArrayOf(704f, 932f, 116.9f, -360.1f, 105.2f, 0.6f, 61.9f),
-            floatArrayOf(932f, 704f, 98f, -249.3f, 87.7f, -41.9f, 90.1f))
+            floatArrayOf(475f, 751f, 98.1f, -253.2f, 87.7f, -44.1f, 109.7f),
+            floatArrayOf(704f, 932f, 116.9f, -360.1f, 105.2f, 0.6f, 9.5f),
+            floatArrayOf(932f, 704f, 98f, -249.3f, 87.7f, -41.9f, 36.4f))
         for (row in table) {
             val w = row[0]; val h = row[1]; val pitch = row[2]; val firstDy = row[3]; val colPitch = row[4]; val centreDx = row[5]
             val statusTop = row[6]
@@ -297,7 +297,9 @@ class ScreenCoverageTest {
             org.junit.Assert.assertEquals("$tag centre", centreDx, g.contentCenterDx, 0.01f)
             // The rail column's placed top: the table's status top for the window, restruck in
             // 27.b.8.7.65 off fresh scans of the Duo's captures so the ring's centre lands on
-            // the Duo's measured centre displacement.
+            // the Duo's measured centre displacement, and restruck again in 27.b.8.11.20 off the
+            // owner's clean stills (the .65 readings stood on recordings, whose mark pushed every
+            // top down), which raised every top here by the stills' differences.
             org.junit.Assert.assertEquals("$tag status top", statusTop, g.statusTop, 0.01f)
             org.junit.Assert.assertEquals("$tag widget rides the pitch", 2f * pitch - 18f, g.widgetHeight, 0.01f)
             for (k in 0..5) {
@@ -317,9 +319,9 @@ class ScreenCoverageTest {
         // was not the struck four; 27.b.8.7.51 strikes the asking back.)
         // (window w, window h, top inset, bottom inset, left inset, pitch, first row dy, status top)
         val boxed = listOf(
-            floatArrayOf(475f, 751f, 38f, 24f, 0f, 98.1f, -253.2f, 109.1f),
-            floatArrayOf(704f, 932f, 37f, 20f, 0f, 116.9f, -360.1f, 24.9f),
-            floatArrayOf(932f, 704f, 24f, 0f, 37f, 98f, -249.3f, 66.1f))
+            floatArrayOf(475f, 751f, 38f, 24f, 0f, 98.1f, -253.2f, 71.7f),
+            floatArrayOf(704f, 932f, 37f, 20f, 0f, 116.9f, -360.1f, -27.5f),
+            floatArrayOf(932f, 704f, 24f, 0f, 37f, 98f, -249.3f, 12.4f))
         for (row in boxed) {
             val w = row[0]; val h = row[1]; val top = row[2]; val bottom = row[3]; val left = row[4]
             val pitch = row[5]; val firstDy = row[6]; val statusTop = row[7]
