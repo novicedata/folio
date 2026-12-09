@@ -71,7 +71,6 @@ import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TileMode
@@ -85,7 +84,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
@@ -2252,7 +2250,7 @@ internal fun NotificationIconGrid(items: List<NotificationItem>, ink: Color, onO
             }
         }
     }
-    Column(Modifier.clickable(onClickLabel = stringResource(R.string.notifications), role = Role.Button, onClick = onOpen),
+    Column(Modifier.clickable(onClickLabel = stringResource(R.string.notifications_title), role = Role.Button, onClick = onOpen),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         cells.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2375,16 +2373,6 @@ private fun DrawScope.drawDuoSearchingFan(box: Float, center: Offset, phase: Flo
 }
 
 /**
- * The ring's number, with each digit rolling on its own: only the digits that changed move, upward when the charge rises and
- * downward when it falls, clipped to the number's own box. Stands still when motion is reduced.
- *
- * The face is the rounded one (27.b.8.11.25): the owner's Duo stills, set against renders of the two faces,
- * read rounded in the stack's figures — the 7's corner and the 4's apex rounded off, the 0 plump, every
- * terminal soft — where the plain face the rest of the app wears reads angular beside them. The stack's
- * clock wears the same face for the same reason (see [FolioFonts.Rounded]).
- */
-@Composable
-/**
  * One figure's own halo (27.b.8.11.27): the figure clears the band in its own silhouette —
  * the fill, then the halo stroke fattening it, then the bowls of 0, 6, 8 and 9 filled out
  * of their own outlines — before it draws itself into the clearing, all in the figure's
@@ -2413,6 +2401,16 @@ private fun seatDigitHalo(digit: String, measurer: androidx.compose.ui.text.Text
     }
 }
 
+/**
+ * The ring's number, with each digit rolling on its own: only the digits that changed move, upward when the charge rises and
+ * downward when it falls, clipped to the number's own box. Stands still when motion is reduced.
+ *
+ * The face is the rounded one (27.b.8.11.25): the owner's Duo stills, set against renders of the two faces,
+ * read rounded in the stack's figures — the 7's corner and the 4's apex rounded off, the 0 plump, every
+ * terminal soft — where the plain face the rest of the app wears reads angular beside them. The stack's
+ * clock wears the same face for the same reason (see [FolioFonts.Rounded]).
+ */
+@Composable
 private fun RollingNumber(value: Int?, color: Color, fontSize: androidx.compose.ui.unit.TextUnit, still: Boolean, weight: FontWeight = FontWeight.SemiBold,
     lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified, halo: Boolean = false) {
     val textStyle = TextStyle(fontFamily = FolioFonts.Rounded, fontFeatureSettings = "tnum", lineHeight = lineHeight)
