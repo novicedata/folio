@@ -30,6 +30,13 @@ import java.io.File
  * [install] decodes them once into the app's own files, where a [FontFamily] can stand on the files themselves.
  * This object is the one place that names a font file: the faces are replaced by replacing the assets and this
  * list, and every surface follows, because nothing else in the app knows a font's name.
+ *
+ * One more face stands apart since 27.b.8.11.25: SF Pro Rounded, in the same Latin subset and at the same
+ * weights, for the status stack's own figures — the clock and the ring's percentage. The owner's Duo stills
+ * read rounded there where the rest of the Duo's type is the plain face (the comparison is struck in
+ * StatusRail's history), so the stack alone takes [Rounded] and every other surface keeps [Text]. The stack
+ * draws digits and the colon alone, so the Rounded faces ship without the Hangul merge: a Korean glyph in
+ * the stack would fall back to the device's fonts per glyph, as Chinese does everywhere.
  */
 internal object FolioFonts {
 
@@ -49,6 +56,13 @@ internal object FolioFonts {
         Face("fonts/sf_pro_display_bold.b64", "folio_display_bold.ttf", FontWeight.W700, 2496952),
     )
 
+    private val roundedFaces = listOf(
+        Face("fonts/sf_pro_rounded_regular.b64", "folio_rounded_regular.otf", FontWeight.W400, 217284),
+        Face("fonts/sf_pro_rounded_medium.b64", "folio_rounded_medium.otf", FontWeight.W500, 273200),
+        Face("fonts/sf_pro_rounded_semibold.b64", "folio_rounded_semibold.otf", FontWeight.W600, 276952),
+        Face("fonts/sf_pro_rounded_bold.b64", "folio_rounded_bold.otf", FontWeight.W700, 266736),
+    )
+
     /** The decoded Text faces by weight value, for the rare surface that draws through a platform view. */
     private val textFiles = mutableMapOf<Int, File>()
     private val typefaceCache = mutableMapOf<Int, Typeface>()
@@ -61,6 +75,10 @@ internal object FolioFonts {
 
     /** The face for large figures: the big clock's own, and any number drawn at display size. */
     var Display: FontFamily = FontFamily.Default
+        private set
+
+    /** The rounded face of the status stack's figures alone: its clock and the ring's percentage. */
+    var Rounded: FontFamily = FontFamily.Default
         private set
 
     /**
@@ -86,6 +104,7 @@ internal object FolioFonts {
                 })
                 Text = family(textFaces)
                 Display = family(displayFaces)
+                Rounded = family(roundedFaces)
                 textFaces.forEach { face -> textFiles[face.weight.weight] = File(dir, face.file) }
             }
             installed = true

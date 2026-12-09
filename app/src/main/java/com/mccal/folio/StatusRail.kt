@@ -163,10 +163,10 @@ enum class StatusGlyph(@androidx.annotation.StringRes val label: Int) {
 
 /**
  * How far each half of the Duo ring is filled, in degrees, for a battery level from 0 to 1. The left half fills
- * first, climbing from the bottom break's left end up the left side to the top break, so half a charge is the
- * left half dark; the right then fills from the top break down the right side to the bottom break's right
- * end — the fill runs from the one end of the bottom break around to the other, so a falling charge empties
- * the ring from its right end first (27.b.8.7.66).
+ * first, climbing from the bottom break's left end up the left side to the top, where the halves meet, so half
+ * a charge is the left half dark; the right then fills from the top down the right side to the bottom break's
+ * right end — the fill runs from the one end of the bottom break around to the other, so a falling charge
+ * empties the ring from its right end first (27.b.8.7.66).
  */
 internal fun gaugeSweeps(level: Float, side: Float = duoRing().side): Pair<Float, Float> {
     val halves = level.coerceIn(0f, 1f) * 2f
@@ -177,17 +177,22 @@ internal fun gaugeSweeps(level: Float, side: Float = duoRing().side): Pair<Float
 internal const val DUO_RING_BOTTOM_GAP = 108f
 
 /**
- * The break over the top of the Duo's ring, where the percentage stands (27.b.8.11.20, off the
- * owner's clean stills: the ring stood closed over the top until this restrike, with the
- * percentage under it — the stills read an 83° opening above and a 108° break below, where the
- * closed-top reading had the one 120° break).
+ * The break over the top of the Duo's ring: there is none (27.b.8.11.25). The stills read in
+ * 27.b.8.11.20 seemed to show an 83° opening where the percentage stands, and the ring was
+ * struck open to match — but set beside the Duo on the device, a full "100" still crowded the
+ * opening's ends, and the owner's reading of his own close-ups struck the true account: the
+ * Duo's band runs unbroken over the top, and the opening the percentage seems to stand in is
+ * the percentage's own work — the digits are laid over the band with a thick halo cleared
+ * around them, so the band shows as two ends flanking the figures (see the seat in [DuoRing]).
+ * The constant stands at zero so the angle arithmetic and its tests keep their shape; the two
+ * halves of the band meet exactly at the top now.
  */
-internal const val DUO_RING_TOP_GAP = 83f
+internal const val DUO_RING_TOP_GAP = 0f
 
 /**
- * The Duo's ring, as angles: open over the top, where the percentage stands in the opening, and
- * open at the bottom, where the dots ride. Angles are Compose's: 0 is 3 o'clock and they grow
- * clockwise.
+ * The Duo's ring, as angles: the band unbroken over the top, where the percentage stands over
+ * it, and open at the bottom, where the dots ride. Angles are Compose's: 0 is 3 o'clock and
+ * they grow clockwise.
  */
 internal fun duoRing(): GaugeRing {
     val side = (360f - DUO_RING_TOP_GAP - DUO_RING_BOTTOM_GAP) / 2f
@@ -210,6 +215,13 @@ internal const val DUO_RING_STROKE_DP = 3.3f
 internal const val DUO_RING_GLYPH_FRACTION = .62f
 /** The four dots' places on the track inside the bottom break, left to right: the outer dots ride higher, as the circle carries them. */
 internal val DUO_RING_DOT_ANGLES = listOf(120.5f, 100.2f, 79.8f, 59.5f)
+/**
+ * The halo the seat's figures clear around themselves in the band (27.b.8.11.25): the width of
+ * the clearing stroke, centred on the figures' own outline, so the band falls back half of it —
+ * 2.4 dp — from the ink on every side, the clearance the owner's Duo stills read between the
+ * "100" and the band standing beside it.
+ */
+internal const val DUO_SEAT_HALO_DP = 4.8f
 
 /**
  * The liquid-glass recipe shared by the rail's capsule and the dock (floating-rail patch, step 6): a
@@ -1903,7 +1915,7 @@ fun StatusRail(
             }
             Spacer(Modifier.height(3.dp))
             Text(now.format(timeFormatter), color = ink, fontSize = timeSize, fontWeight = FontWeight.SemiBold,
-                style = TextStyle(fontFamily = FolioFonts.Text, fontFeatureSettings = "tnum"),
+                style = TextStyle(fontFamily = FolioFonts.Rounded, fontFeatureSettings = "tnum"),
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
             Spacer(Modifier.height(5.5.dp))
             DuoRing(status = status, wifiVisual = wifiVisual, cellularVisual = cellularVisual,
@@ -1972,8 +1984,9 @@ private fun RingerModeIcon(mode: Int, tint: Color, modifier: Modifier = Modifier
 }
 
 /**
- * The Duo's ring: a 41 pt circle open over the top, where the percentage stands in the opening,
- * and broken at the bottom, where four dots ride the track and read the cellular strength. The
+ * The Duo's ring: a 41 pt circle unbroken over the top, where the percentage stands over the
+ * band in a halo of its own clearing, and broken at the bottom, where four dots ride the track
+ * and read the cellular strength. The
  * battery fills it from the bottom break's left end, up the left half and down the right, so a
  * falling charge empties it from the right end; inside stands the connection — the control
  * centre's own Wi-Fi and cellular marks, or the airplane while Airplane Mode is on — in a box
@@ -2019,7 +2032,16 @@ private fun DuoRing(
         searching -> RingGlyph.Searching
         else -> RingGlyph.None
     }
-    Box(Modifier.size(DUO_RING_DIAMETER), contentAlignment = Alignment.Center) {
+    // The seat's figures, measured ahead: the halo below is struck from the very layout the
+    // digits render from, so the clearing fits the figures whatever they read.
+    val seatText = status.battery?.toString() ?: "—"
+    val seatDensity = LocalDensity.current
+    val seatMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val seatTextStyle = TextStyle(fontFamily = FolioFonts.Rounded, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = "tnum", lineHeight = 12.sp)
+    val seatLayout = remember(seatText, seatTextStyle, seatDensity) { seatMeasurer.measure(seatText, seatTextStyle) }
+    val seatMarks = status.charging || status.powerSave
+    Box(Modifier.size(DUO_RING_DIAMETER).graphicsLayer { }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val strokePx = DUO_RING_STROKE_DP.dp.toPx() * (if (look === RingLook.STRONG) RingLook.GAUGE_SCALE else 1f)
@@ -2077,22 +2099,37 @@ private fun DuoRing(
                 RingGlyph.None -> Box(Modifier.fillMaxSize())
             }
         }
-        // The seat in the ring's top opening (27.b.8.11.20, off the owner's clean stills):
-        // the percentage stands there — digits alone, no % sign, at 12 sp semibold, centred
-        // 17 dp above the ring's centre — where until this restrike it stood in a row under
-        // the ring. While charging, a bolt stands in its place at the same seat (a breath
-        // higher, 18 dp: the mark 27.b.8.7.67 took away from beside the old row, restored
-        // where the Duo wears it), and in Low Power Mode a battery-saver leaf stands there
-        // instead — the battery's own order, charging over power save, the order its colour
-        // already keeps, and both marks read that colour. 27.b.8.11.24, on the owner's word:
-        // the seat drops 1.5 dp (the percentage to 15.5, the marks to 16.5), so the digits
-        // nestle closer to the opening's ends — struck so a full "100" still cannot touch
-        // the band: its ink, three tabular digits of the shipped face (an 8.9 dp half-span,
-        // a 4.5 dp half-height at most), keeps its lower corners some 3.5 dp inside the
-        // band's inner radius and some 2 dp clear of the ends' round caps, and even the
-        // digits' whole advance boxes (a 12.0 dp half-span) stay inside that radius.
+        // The seat over the ring's top (27.b.8.11.20, off the owner's clean stills): the
+        // percentage stands there — digits alone, no % sign, at 12 sp semibold — where until
+        // that restrike it stood in a row under the ring. While charging, a bolt stands in
+        // its place (the mark 27.b.8.7.67 took away from beside the old row, restored where
+        // the Duo wears it), and in Low Power Mode a battery-saver leaf stands there instead
+        // — the battery's own order, charging over power save, the order its colour already
+        // keeps, and both marks read that colour.
+        //
+        // The seat is struck off the Duo stills again in 27.b.8.11.25: the percentage's ink
+        // centre stands 15.5 dp above the ring's centre, which lays the figures' top on the
+        // band's own centreline (18.85 dp) — they hang from the band's crown into the ring —
+        // and the marks' centre stands at 17.8 dp, a breath inside that centreline. (The
+        // figures' box stands 0.8 dp further out than their ink: the ink rides that much
+        // below its box's centre in the shipped face, the relation 27.b.8.11.24 measured, and
+        // the rounded face keeps the same vertical measures.) The band runs unbroken under
+        // them all (see DUO_RING_TOP_GAP), so what keeps the figures readable is the halo:
+        // the ring box stands in its own layer (the graphicsLayer at its head), and the seat
+        // first clears the band in the figures' own silhouette, fattened by the halo stroke,
+        // then draws the figures into the clearing — the hole shows the ground through the
+        // layer, uncoloured, exactly as the Duo's figures cut the band, and it fits "1" and
+        // "100" alike because it is struck from the figures' own layout. The marks clear
+        // their own paths the same way, inside BatterySeatGlyph.
         Box(Modifier.align(Alignment.Center)
-            .offset(y = if (status.charging || status.powerSave) (-16.5).dp else (-15.5).dp),
+            .offset(y = if (seatMarks) (-17.8).dp else (-16.3).dp)
+            .then(if (seatMarks) Modifier else Modifier.drawWithContent {
+                val figures = seatLayout.getPathForRange(0, seatText.length)
+                drawPath(figures, Color.Black, style = Stroke(width = DUO_SEAT_HALO_DP.dp.toPx(),
+                    cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.Clear)
+                drawPath(figures, Color.Black, blendMode = BlendMode.Clear)
+                drawContent()
+            }),
             contentAlignment = Alignment.Center) {
             when {
                 status.charging -> BatterySeatGlyph(bolt = true, tint = batteryColor)
@@ -2104,36 +2141,61 @@ private fun DuoRing(
 }
 
 /**
+ * The bolt's figure on its ten-by-twenty grid, struck off the owner's Duo still of the charging
+ * stack (27.b.8.11.25, re-struck: the figure 27.b.8.11.24 laid read as a kite on the device —
+ * its left point too low, its notch too shallow, the whole upper body one straight slant). The
+ * still's own outline, read row by row: the tip high at the right (7.3 across), the right edge
+ * falling to a step at two-fifths of the height, the step running out to the figure's widest
+ * point, its right corner (10 across, 8.8 down); the step's underside falling to the tail's
+ * right edge (7.7, 12.6) and the long slant to the tail's point (3.1, 20); the notch cut back
+ * to (4.2, 12.4), and the underside running out to the left point at the figure's very edge,
+ * a breath past halfway down (0, 10.6) — from where the long top edge climbs back to the tip.
+ */
+private fun duoBoltPath(ux: Float, uy: Float): Path = Path().apply {
+    moveTo(7.3f * ux, 0f)
+    lineTo(4.6f * ux, 8.2f * uy)
+    lineTo(10f * ux, 8.8f * uy)
+    lineTo(7.7f * ux, 12.6f * uy)
+    lineTo(3.1f * ux, 20f * uy)
+    lineTo(4.2f * ux, 12.4f * uy)
+    lineTo(0f, 10.6f * uy)
+    close()
+}
+
+/** The battery-saver leaf's blade on the same grid: its outline, which its vein then crosses. */
+private fun duoLeafBladePath(ux: Float, uy: Float): Path = Path().apply {
+    moveTo(1f * ux, 19f * uy)
+    cubicTo(.5f * ux, 9f * uy, 3.5f * ux, 3f * uy, 9f * ux, 1f * uy)
+    cubicTo(9.5f * ux, 11f * uy, 6.5f * ux, 17f * uy, 1f * ux, 19f * uy)
+    close()
+}
+
+/**
  * The mark that stands in the percentage's seat while the battery is not simply standing
  * (27.b.8.11.20): the bolt while charging, the battery-saver leaf in Low Power Mode, at the
  * seat's measured 6.5 by 9.8 dp, traced on the bolt's own ten-by-twenty grid — the flash
- * mark's figure for the one, a blade and its vein for the other. The bolt's figure is the
- * iPhone's own from 27.b.8.11.24, struck off the owner's Duo still of the charging stack:
- * the tip high at the right, the long slant down to the elbow at three-fifths of its height,
- * the notch cut back across the middle and the tail falling to its point left of centre —
- * where the figure before it was a plainer zigzag with a flat left side.
+ * mark's figure for the one, a blade and its vein for the other. Each mark first clears its
+ * own halo in the band, the percentage's treatment (27.b.8.11.25, see the seat in [DuoRing]):
+ * the silhouette and its fattened outline struck out of the ring's layer before the mark
+ * itself is drawn into the clearing.
  */
 @Composable
 private fun BatterySeatGlyph(bolt: Boolean, tint: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(width = 6.5.dp, height = 9.8.dp)) {
         val ux = size.width / 10f
         val uy = size.height / 20f
+        fun halo(path: Path) {
+            drawPath(path, Color.Black, blendMode = BlendMode.Clear)
+            drawPath(path, Color.Black, style = Stroke(width = DUO_SEAT_HALO_DP.dp.toPx(),
+                cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.Clear)
+        }
         if (bolt) {
-            drawPath(Path().apply {
-                moveTo(7.6f * ux, 0f)
-                lineTo(10f * ux, 8.4f * uy)
-                lineTo(5.3f * ux, 9.8f * uy)
-                lineTo(2.9f * ux, 20f * uy)
-                lineTo(0.2f * ux, 12.2f * uy)
-                close()
-            }, tint)
+            val figure = duoBoltPath(ux, uy)
+            halo(figure)
+            drawPath(figure, tint)
         } else {
-            val blade = Path().apply {
-                moveTo(1f * ux, 19f * uy)
-                cubicTo(.5f * ux, 9f * uy, 3.5f * ux, 3f * uy, 9f * ux, 1f * uy)
-                cubicTo(9.5f * ux, 11f * uy, 6.5f * ux, 17f * uy, 1f * ux, 19f * uy)
-                close()
-            }
+            val blade = duoLeafBladePath(ux, uy)
+            halo(blade)
             drawPath(blade, tint, style = Stroke(1.4f * ux, cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawLine(tint, Offset(2.2f * ux, 16.8f * uy), Offset(7.2f * ux, 4.2f * uy),
                 strokeWidth = 1.2f * ux, cap = StrokeCap.Round)
@@ -2189,11 +2251,16 @@ private fun DrawScope.drawDuoSearchingFan(box: Float, center: Offset, phase: Flo
 /**
  * The ring's number, with each digit rolling on its own: only the digits that changed move, upward when the charge rises and
  * downward when it falls, clipped to the number's own box. Stands still when motion is reduced.
+ *
+ * The face is the rounded one (27.b.8.11.25): the owner's Duo stills, set against renders of the two faces,
+ * read rounded in the stack's figures — the 7's corner and the 4's apex rounded off, the 0 plump, every
+ * terminal soft — where the plain face the rest of the app wears reads angular beside them. The stack's
+ * clock wears the same face for the same reason (see [FolioFonts.Rounded]).
  */
 @Composable
 private fun RollingNumber(value: Int?, color: Color, fontSize: androidx.compose.ui.unit.TextUnit, still: Boolean, weight: FontWeight = FontWeight.SemiBold,
     lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified) {
-    val textStyle = TextStyle(fontFamily = FolioFonts.Text, fontFeatureSettings = "tnum", lineHeight = lineHeight)
+    val textStyle = TextStyle(fontFamily = FolioFonts.Rounded, fontFeatureSettings = "tnum", lineHeight = lineHeight)
     if (value == null) {
         Text("—", color = color, fontSize = fontSize, fontWeight = weight, style = textStyle, maxLines = 1, softWrap = false)
         return

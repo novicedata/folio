@@ -35,16 +35,18 @@ class GaugeSweepTest {
     }
 }
 
-/** The Duo ring stands open over the top, where its percentage stands, and broken at the bottom, where its dots ride. */
+/** The Duo ring runs unbroken over the top — the percentage stands over the band and cuts its own opening through it — and broken at the bottom, where its dots ride. */
 class DuoRingTest {
-    @Test fun `the ring stands open over the top, centred on 12 o'clock`() {
+    @Test fun `the band runs unbroken over the top, its halves meeting at 12 o'clock`() {
         val ring = duoRing()
         assertEquals(DUO_RING_TOP_GAP, ring.topGap, .001f)
-        // The opening's two ends mirror each other about the top.
+        assertEquals(0f, ring.topGap, .001f)
+        // The two halves meet exactly at the top: the left half's end is the right half's start.
         assertEquals(270f, (ring.leftStart + ring.side + ring.rightStart) / 2f, .001f)
+        assertEquals(ring.leftStart + ring.side, ring.rightStart, .001f)
     }
 
-    @Test fun `the two arcs and the two breaks make up the whole circle`() {
+    @Test fun `the two arcs and the breaks make up the whole circle`() {
         val ring = duoRing()
         assertEquals(360f, ring.side * 2f + DUO_RING_TOP_GAP + DUO_RING_BOTTOM_GAP, .001f)
         // The break is centred on 6 o'clock.
