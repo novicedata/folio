@@ -104,14 +104,6 @@ internal fun duoGridCoordinates(windowWidth: Float, windowHeight: Float): DuoGri
 }
 
 /**
- * The measured unfolded window alone (932 x 704, the same key [duoGridCoordinates] judges it by):
- * the one window whose capped flag the re-layout pass at the foot of [homeGeometry] drops, so the
- * one window the capped verdict is carried into that pass for (27.b.8.11.18).
- */
-internal fun isDuoUnfoldedWindow(windowWidth: Float, windowHeight: Float): Boolean =
-    kotlin.math.abs(windowWidth - 932f) <= 2f && kotlin.math.abs(windowHeight - 704f) <= 2f
-
-/**
  * The measured upright window alone (704 x 932, the same key [duoGridCoordinates] judges it by):
  * the one window whose ring keeps the table's own sideways figure — on the cover and unfolded
  * the owner's 27.b.8.11.24 strike puts the ring back on the rail lane's centre instead.
@@ -677,16 +669,7 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
      *  is the measure the struck coordinates are judged on. */
     leftInset: Float = 0f,
     /** See [leftInset]. */
-    rightInset: Float = 0f,
-    /**
-     * The capped verdict struck on the measured unfolded window by the pass that laid it out at its base
-     * bottom space, handed down to the re-layout pass at the foot of this function (27.b.8.11.18): that
-     * pass reads the fit off the controls' real space, where the unfolded window's fit no longer clears
-     * five rows, so its capped flag — the thinnest of the three windows — falls there and takes the
-     * struck coordinates with it. Only that pass is ever handed the verdict, and only for that window;
-     * every other call leaves it down and the flag is judged on the fit alone, exactly as before.
-     */
-    cappedHeld: Boolean = false): HomeGeometry {
+    rightInset: Float = 0f): HomeGeometry {
     val bottomSpaceIn = homeBottomSpace
     val baseBottomSpace = bottomSpaceIn
     val p = duoSizedPreset(preset.sanitized(), true, width, height, classScale)
@@ -843,11 +826,7 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // upright inner screen (tallRegular) keeps its tape-measured portrait pitch. A capped page follows the Duo
     // balance over a pinned page top: the cover's own default preset pins its page to the top, and leaving the
     // pin in charge would leave every Duo rule below unapplied on exactly the screen it was measured on.
-    // cappedHeld is the re-layout pass's share of this verdict (see its word at the signature): on the
-    // measured unfolded window the flag struck at the base space is held through that pass, whose own
-    // fit — read off the controls' real space — would let it fall.
-    val duoCapped = fillSpace && !splitColumns && !tallRegular && layoutRows == BASE_APP_ROWS &&
-        (fitRows > BASE_APP_ROWS || cappedHeld)
+    val duoCapped = fillSpace && !splitColumns && !tallRegular && layoutRows == BASE_APP_ROWS && fitRows > BASE_APP_ROWS
     // The upright inner screen's counterpart: its Automatic page is not capped (the tall window spends its free
     // height on the portrait pitch below, not on margins alone), but a pinned page top would leave the fill and
     // the pitch gain unapplied and the page stuck to the top with the free height empty below it, so an upright
@@ -1067,12 +1046,7 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     if (controlsSpace > baseBottomSpace && shownEnd > height - controlsSpace - dockExtra + 0.5f) {
         return homeGeometry(width, height, preset, labels, statusHeight, labelHeight, inLibrary, controlsSpace, railControls, homeRailControls,
             classScale, appRows, foldAtCenter, fillSpace, dockSlots, widgetsFillRows, shrinkIconsForRows, duoSpacing, controlsSpace = 0f,
-            topInset = topInset, bottomInset = bottomInset, leftInset = leftInset, rightInset = rightInset,
-            // The unfolded window's capped verdict is handed down with the call (27.b.8.11.18): this
-            // pass's fit is read off the space just claimed by the controls, where the thinnest of the
-            // three windows' flags falls — the cover's and the upright screen's fits clear it, and no
-            // other window is handed anything.
-            cappedHeld = duoCapped && isDuoUnfoldedWindow(width + leftInset + rightInset, height + topInset + bottomInset))
+            topInset = topInset, bottomInset = bottomInset, leftInset = leftInset, rightInset = rightInset)
     }
     return laidOut
 }
