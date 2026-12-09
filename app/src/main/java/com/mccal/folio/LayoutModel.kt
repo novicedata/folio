@@ -97,11 +97,19 @@ internal fun duoGridCoordinates(windowWidth: Float, windowHeight: Float): DuoGri
     kotlin.math.abs(windowWidth - 475f) <= 2f && kotlin.math.abs(windowHeight - 751f) <= 2f ->
         DuoGridCoordinates(98.1f, -253.2f, 87.7f, -44.1f, -283.8f, 44.4f, 185.0f) // the cover (the Duo at 466 x 678); the stack raised 5 px (1.9 dp) in 27.b.8.7.67 at the owner's strike, restruck off his clean stills in 27.b.8.11.20, and struck again in 27.b.8.11.24 (see the note on [statusTopDy] above)
     kotlin.math.abs(windowWidth - 704f) <= 2f && kotlin.math.abs(windowHeight - 932f) <= 2f ->
-        DuoGridCoordinates(116.9f, -360.1f, 105.2f, 0.6f, -404.1f, 417.8f, 286.5f) // the inner screen upright (the Duo at 669 x 951)
+        DuoGridCoordinates(116.9f, -376.1f, 105.2f, 0.6f, -404.1f, 417.8f, 286.5f) // the inner screen upright (the Duo at 669 x 951); 27.b.8.11.33: the first row stands a swipe bar higher, on the owner's word — the Duo's own measure gives way here, the rail and the paddle standing exactly where they stood
     kotlin.math.abs(windowWidth - 932f) <= 2f && kotlin.math.abs(windowHeight - 704f) <= 2f ->
-        DuoGridCoordinates(98f, -249.3f, 87.7f, -41.9f, -261.9f, 45.8f, 428.1f) // the inner screen unfolded (the Duo at 951 x 669)
+        DuoGridCoordinates(98.1f, -253.2f, 87.7f, -41.9f, -283.8f, 45.8f, 428.1f) // the inner screen unfolded (the Duo at 951 x 669); 27.b.8.11.33: the cover's own figures — the pitch, the first row and the rail top — so the opened screen reads as the cover
     else -> null
 }
+
+/**
+ * The measured unfolded window alone (932 x 704, the same key [duoGridCoordinates] judges it by):
+ * the one window whose capped flag the re-layout pass at the foot of [homeGeometry] drops, so the
+ * one window the capped verdict is carried into that pass for (27.b.8.11.18).
+ */
+internal fun isDuoUnfoldedWindow(windowWidth: Float, windowHeight: Float): Boolean =
+    kotlin.math.abs(windowWidth - 932f) <= 2f && kotlin.math.abs(windowHeight - 704f) <= 2f
 
 /**
  * The measured upright window alone (704 x 932, the same key [duoGridCoordinates] judges it by):
@@ -557,9 +565,14 @@ internal fun duoSizedPreset(p: LayoutPreset, floating: Boolean, width: Float, he
     val defaults = LayoutPreset()
     if (p.iconSize != defaults.iconSize && p.dockWidth != defaults.dockWidth) return p
     val inner = fitsRegularHomeLayout(width, height, classScale)
+    // 27.b.8.11.33: the unfolded window wears the cover's icon. Its window is regular, but its grid,
+    // its ring and its row pitch are struck off the cover's table now, so the icon is the cover's 60,
+    // not the inner 60.5 — the upright window keeps the inner figure, and a wide window that is not
+    // regular was the phone figure already. The dock keeps its own width either way (see below).
+    val innerLandscape = inner && width > height
     var out = p
     if (p.iconSize == defaults.iconSize) out = out.copy(iconSize =
-        (if (inner) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP).coerceIn(40f, 68f))
+        (if (innerLandscape) DUO_PHONE_ICON_DP else if (inner) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP).coerceIn(40f, 68f))
     if (p.dockWidth == defaults.dockWidth) out = out.copy(dockWidth =
         (if (inner) DUO_INNER_DOCK_WIDTH_DP else DUO_PHONE_DOCK_WIDTH_DP).coerceIn(56f, MAX_DOCK_WIDTH))
     return out
@@ -669,7 +682,16 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
      *  is the measure the struck coordinates are judged on. */
     leftInset: Float = 0f,
     /** See [leftInset]. */
-    rightInset: Float = 0f): HomeGeometry {
+    rightInset: Float = 0f,
+    /**
+     * The capped verdict struck on the measured unfolded window by the pass that laid it out at its base
+     * bottom space, handed down to the re-layout pass at the foot of this function (27.b.8.11.18): that
+     * pass reads the fit off the controls' real space, where the unfolded window's fit no longer clears
+     * five rows, so its capped flag — the thinnest of the three windows — falls there and takes the
+     * struck coordinates with it. Only that pass is ever handed the verdict, and only for that window;
+     * every other call leaves it down and the flag is judged on the fit alone, exactly as before.
+     */
+    cappedHeld: Boolean = false): HomeGeometry {
     val bottomSpaceIn = homeBottomSpace
     val baseBottomSpace = bottomSpaceIn
     val p = duoSizedPreset(preset.sanitized(), true, width, height, classScale)
@@ -826,7 +848,11 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     // upright inner screen (tallRegular) keeps its tape-measured portrait pitch. A capped page follows the Duo
     // balance over a pinned page top: the cover's own default preset pins its page to the top, and leaving the
     // pin in charge would leave every Duo rule below unapplied on exactly the screen it was measured on.
-    val duoCapped = fillSpace && !splitColumns && !tallRegular && layoutRows == BASE_APP_ROWS && fitRows > BASE_APP_ROWS
+    // cappedHeld is the re-layout pass's share of this verdict (see its word at the signature): on the
+    // measured unfolded window the flag struck at the base space is held through that pass, whose own
+    // fit — read off the controls' real space — would let it fall.
+    val duoCapped = fillSpace && !splitColumns && !tallRegular && layoutRows == BASE_APP_ROWS &&
+        (fitRows > BASE_APP_ROWS || cappedHeld)
     // The upright inner screen's counterpart: its Automatic page is not capped (the tall window spends its free
     // height on the portrait pitch below, not on margins alone), but a pinned page top would leave the fill and
     // the pitch gain unapplied and the page stuck to the top with the free height empty below it, so an upright
@@ -1046,7 +1072,12 @@ fun homeGeometry(width: Float, height: Float, preset: LayoutPreset, labels: Bool
     if (controlsSpace > baseBottomSpace && shownEnd > height - controlsSpace - dockExtra + 0.5f) {
         return homeGeometry(width, height, preset, labels, statusHeight, labelHeight, inLibrary, controlsSpace, railControls, homeRailControls,
             classScale, appRows, foldAtCenter, fillSpace, dockSlots, widgetsFillRows, shrinkIconsForRows, duoSpacing, controlsSpace = 0f,
-            topInset = topInset, bottomInset = bottomInset, leftInset = leftInset, rightInset = rightInset)
+            topInset = topInset, bottomInset = bottomInset, leftInset = leftInset, rightInset = rightInset,
+            // The unfolded window's capped verdict is handed down with the call (27.b.8.11.18): this
+            // pass's fit is read off the space just claimed by the controls, where the thinnest of the
+            // three windows' flags falls — the cover's and the upright screen's fits clear it, and no
+            // other window is handed anything.
+            cappedHeld = duoCapped && isDuoUnfoldedWindow(width + leftInset + rightInset, height + topInset + bottomInset))
     }
     return laidOut
 }

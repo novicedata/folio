@@ -538,9 +538,15 @@ internal fun HomePagePane(
         // The page scrolls only when its visible rows really run past the pane. A page that merely ends in its own
         // trailing gap — a capped Duo page, whose last row's label space may sit over the controls' padding — would
         // otherwise drift a few dp under a swipe and fade at both edges for nothing.
+        // The last row's label space is that trailing gap, so the page's end for this gate is the last row's icon
+        // foot, not its label foot: the label space is the row's height less its gap and its icon (20 dp on every
+        // Duo window — the row stands an icon plus its label, never less than 48). A page that merely ends in it
+        // no longer scrolls for it (27.b.8.11.33: the unfolded page, whose Duo-placed end runs some 5 dp past the
+        // viewport's foot, stands inside it now).
+        val trailingLabelSpace = (geometry.rowHeight - geometry.rowGap - geometry.iconSize).coerceAtLeast(0f)
         val pageVisibleEnd = geometry.contentTop + editRoom.value +
             (if (geometry.splitColumns) maxOf(geometry.widgetHeight + 18f + 2f * geometry.rowHeight, 3f * geometry.rowHeight)
-            else geometry.widgetHeight + 18f + geometry.appRows * geometry.rowHeight) - geometry.rowGap
+            else geometry.widgetHeight + 18f + geometry.appRows * geometry.rowHeight) - geometry.rowGap - trailingLabelSpace
         val pageScrolls = pageVisibleEnd > (contentHeight - bottomSpace).value + 0.5f
         // The page was pushed down by the edit room, so its last row would sit under the page controls at rest. The page gets that much
         // more height (the controls below are small in edit mode), instead of a bottom row cut off until you scroll.

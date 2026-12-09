@@ -540,7 +540,10 @@ internal fun CategoryFolder(title: String, apps: List<AppEntry>, onDismiss: () -
                 val panelHeight = if (folderScreen == LayoutScreen.COVER) 353.5.dp else 348.dp
                 val width = minOf(maxWidth, panelWidth)
                 val columns = 3
-                val folderIcon = (if (folderScreen == LayoutScreen.COVER) DUO_PHONE_ICON_DP else DUO_INNER_ICON_DP).dp
+                // 27.b.8.11.33: the unfolded window wears the cover's icon, as Home's grid does — a
+                // regular inner window wider than tall takes the phone figure, the upright one keeping the inner.
+                val folderIcon = (if (folderScreen == LayoutScreen.COVER ||
+                    (folderScreen == LayoutScreen.INNER && configuration.screenWidthDp > configuration.screenHeightDp)) DUO_PHONE_ICON_DP else DUO_INNER_ICON_DP).dp
                 // The grid's side padding, struck so the first icon stands 28 pt in from the
                 // panel's edge, as the Duo's does: padding + (cell − icon) / 2 = 28.
                 val gridPadH = if (folderScreen == LayoutScreen.COVER) 12.8.dp else 14.1.dp

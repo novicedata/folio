@@ -257,7 +257,7 @@ class ScreenCoverageTest {
         val cover = homeGeometry(475f, 751f, LayoutPreset(), true, statusHeight = 160f)
         org.junit.Assert.assertEquals(listOf(350.8f, 87.7f, 60f, 170.4f, 0f), listOf(cover.gridWidth, cover.cellWidth, cover.iconSize, cover.widgetHeight, cover.columnsInset))
         val inner = homeGeometry(932f, 704f, LayoutPreset(), true, statusHeight = 160f)
-        org.junit.Assert.assertEquals(listOf(350.8f, 87.7f, 60.5f, 170.4f, 0f), listOf(inner.gridWidth, inner.cellWidth, inner.iconSize, inner.widgetHeight, inner.columnsInset))
+        org.junit.Assert.assertEquals(listOf(350.8f, 87.7f, 60f, 170.4f, 0f), listOf(inner.gridWidth, inner.cellWidth, inner.iconSize, inner.widgetHeight, inner.columnsInset))
         val upright = homeGeometry(704f, 932f, LayoutPreset(), true, statusHeight = 160f)
         org.junit.Assert.assertEquals(dockIconSize(upright.iconSize) + 22f, upright.dockPitch)
         // Closer columns narrow the cells (the grid area stays put); wider ones shrink the icons.
@@ -278,11 +278,13 @@ class ScreenCoverageTest {
         // displacement from the window's own centre), with the cover's row pitch re-struck at 98.1 off
         // the centre-nearest row (-57.6 held, the rest of the chain re-spaced from it; the whole table
         // re-struck off the slots in 27.b.8.7.58). The widget row
-        // keeps riding the pitch (two pitches less 18), never its own pin.
+        // keeps riding the pitch (two pitches less 18), never its own pin. 27.b.8.11.33: the unfolded
+        // row wears the cover's own figures (pitch, first row, rail top), and the upright first row
+        // stands a swipe bar (16 dp) higher on the owner's word, its rail top unmoved.
         val table = listOf(
             floatArrayOf(475f, 751f, 98.1f, -253.2f, 87.7f, -44.1f, 91.7f),
-            floatArrayOf(704f, 932f, 116.9f, -360.1f, 105.2f, 0.6f, 61.9f),
-            floatArrayOf(932f, 704f, 98f, -249.3f, 87.7f, -41.9f, 90.1f))
+            floatArrayOf(704f, 932f, 116.9f, -376.1f, 105.2f, 0.6f, 61.9f),
+            floatArrayOf(932f, 704f, 98.1f, -253.2f, 87.7f, -41.9f, 68.2f))
         for (row in table) {
             val w = row[0]; val h = row[1]; val pitch = row[2]; val firstDy = row[3]; val colPitch = row[4]; val centreDx = row[5]
             val statusTop = row[6]
@@ -323,8 +325,8 @@ class ScreenCoverageTest {
         // (window w, window h, top inset, bottom inset, left inset, pitch, first row dy, status top)
         val boxed = listOf(
             floatArrayOf(475f, 751f, 38f, 24f, 0f, 98.1f, -253.2f, 53.7f),
-            floatArrayOf(704f, 932f, 37f, 20f, 0f, 116.9f, -360.1f, 24.9f),
-            floatArrayOf(932f, 704f, 24f, 0f, 37f, 98f, -249.3f, 66.1f))
+            floatArrayOf(704f, 932f, 37f, 20f, 0f, 116.9f, -376.1f, 24.9f),
+            floatArrayOf(932f, 704f, 24f, 0f, 37f, 98.1f, -253.2f, 44.2f))
         for (row in boxed) {
             val w = row[0]; val h = row[1]; val top = row[2]; val bottom = row[3]; val left = row[4]
             val pitch = row[5]; val firstDy = row[6]; val statusTop = row[7]

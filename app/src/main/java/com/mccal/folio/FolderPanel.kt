@@ -436,7 +436,10 @@ internal fun FolderPanel(
             // A card dragged wider than the Duo's, or a chosen column count, keeps the adaptive
             // grid it always had.
             val duoCells = folderLook.columns <= 0 && folderW <= 400f
-            val folderIconDp = if (regular) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP
+            // 27.b.8.11.33: the unfolded window wears the cover's icon, as Home's grid does — a regular
+            // window wider than tall takes the phone figure, the upright one keeping the inner.
+            val folderIconDp = if (regular && config.screenWidthDp > config.screenHeightDp) DUO_PHONE_ICON_DP
+                else if (regular) DUO_INNER_ICON_DP else DUO_PHONE_ICON_DP
             val gridPadH = (28f - (folderW - 56f - 3f * folderIconDp) / 4f).dp
             // The label's line is Home's own label line (27.b.8.7.79): the folder's names take the
             // same LabelSize measure as Home's tiles, so the row counts the line the way
