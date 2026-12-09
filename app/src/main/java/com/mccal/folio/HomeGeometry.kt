@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -73,9 +72,6 @@ import com.kyant.backdrop.shadow.Shadow as BackdropShadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -229,41 +225,27 @@ val hingeBottom = tableHinge?.let { with(density) { (it.endPx - homeBoxTop).toDp
 val statusTopShown = if (hingeTop != null && geometry.statusTop + statusHeight > hingeTop - 8f)
     maxOf(16f, hingeTop - 8f - statusHeight) else geometry.statusTop
 // The ring's sideways place: the column stands in its lane — the 12 dp edge and the preset's
-// width, the very seat the dock's rail stands in below it — and centres on that lane, with no
-// sideways shift at all (27.b.8.7.66). The coordinate table carried a sideways figure of its
-// own for the ring until 27.b.8.11.18; the owner's strike takes the figure out of the table
-// altogether, so the ring's centre is the rail bar's centre by the lane the two columns share
-// — the same parent, the same alignment, the same edge and the same width, the ring centred
-// in its column and the rail's glass filling its own — and the two cannot drift apart again.
-val statusXOffsetShown = 0f
+// width, the very seat the dock's rail stands in below it — and the column shifts sideways by
+// the difference between the lane's centre and the ring's own centre as the table strikes it.
+// 27.b.8.7.66 centred the ring on the lane and 27.b.8.11.18 struck the table's figure out on
+// that reading; the owner's clean Duo stills (27.b.8.11.20) measure the Duo's ring off the
+// lane's centre — inside it on the cover, outside it unfolded — so the figure stands again and
+// the shift is struck off it, the dock keeping its lane exactly as it stood. The rail's own
+// asking (the two gates and the table, as homeGeometry reads them) decides where the figure
+// holds; everywhere else the column keeps its lane unshifted.
+val statusTableRow = if (duoSpacing && fillRows)
+    duoGridCoordinates(maxWidth.value + leftInset + rightInset, maxHeight.value + topInset + bottomInset) else null
+val statusXOffsetShown = if (statusTableRow != null) {
+    val targetCentre = (maxWidth.value - leftInset + rightInset) / 2f +
+        if (state.leftHanded) -statusTableRow.statusDx else statusTableRow.statusDx
+    val laneCentre = if (state.leftHanded) 12f + caseFitInset.value + preset.dockWidth / 2f
+        else maxWidth.value - 12f - caseFitInset.value - preset.dockWidth / 2f
+    targetCentre - laneCentre
+} else 0f
 val dockTopShown = if (hingeBottom != null && !geometry.horizontalDock && geometry.dockTop < hingeBottom + 8f)
     hingeBottom + 8f else geometry.dockTop
 val dockHeightShown = if (dockTopShown != geometry.dockTop)
     minOf(geometry.dockHeight, (maxHeight.value - dockTopShown - 12f).coerceAtLeast(56f)) else geometry.dockHeight
-// Verification measures (27.b.8.11.18, this build only — they come out in the next): one trail
-// line, written only when its values change, carrying everything the keyboard's two failed
-// repairs guessed at and the unfolded table's hit besides. imeUp is the keyboard's own word
-// (visible, or on its way to its target); imeRaw the IME inset whole, navigation bar and all;
-// imeOverSheet the same height read the sheet's way, the bar left out; navBottom the bar
-// itself; box the height this strike was handed and struck the height it read — one figure
-// twice since the freeze came out, the pair kept so the trail of the frozen builds reads
-// against this one; top and bottom the bars outside the box; key the whole window the table
-// is judged on; 표 whether the grid struck the table (its coordinate mode) and 레일표 whether
-// the rail's own asking found its row. With the keyboard opened and closed once in each
-// posture the resting line and the keyboard line read side by side, and the next repair is
-// struck off the device's own figures instead of a third guess.
-val kbImeUp = WindowInsets.isImeVisible || WindowInsets.imeAnimationTarget.getBottom(density) > 0
-val kbImeRawDp = with(density) { WindowInsets.ime.getBottom(this).toDp().value }
-val kbNavBottomDp = with(density) { WindowInsets.navigationBars.getBottom(this).toDp().value }
-val kbTableRow = duoGridCoordinates(maxWidth.value + leftInset + rightInset, maxHeight.value + topInset + bottomInset)
-val kbGeoLine = "KbGeo: imeUp=${if (kbImeUp) 1 else 0} imeRaw=${kbImeRawDp.toInt()} imeOverSheet=${keyboardDpOverSheet().toInt()}" +
-    " navBottom=${kbNavBottomDp.toInt()} box=${maxHeight.value.toInt()} struck=${maxHeight.value.toInt()}" +
-    " top=${topInset.toInt()} bottom=${bottomInset.toInt()}" +
-    " key=${(maxWidth.value + leftInset + rightInset).toInt()}x${(maxHeight.value + topInset + bottomInset).toInt()}" +
-    " 표=${if (geometry.coordinateMode) 1 else 0} 레일표=${if (duoSpacing && fillRows && kbTableRow != null) 1 else 0}" +
-    " contentTop=${geometry.contentTop.toInt()} statusTop=${statusTopShown.toInt()} cell=${geometry.cellWidth.toInt()}"
-val kbGeoLast = remember { mutableStateOf("") }
-SideEffect { if (kbGeoLine != kbGeoLast.value) { kbGeoLast.value = kbGeoLine; Diagnostics.event(kbGeoLine) } }
 // More rows (Automatic): remember how many rows fit this screen, so both screens can show the same number.
 // Only the full-screen Home counts: not split-screen or pop-up windows, short windows, or two-column pages
 // (micro covers never get here).
@@ -283,34 +265,4 @@ LaunchedEffect(geometry.gridWidth, geometry.widgetHeight, geometry.rowHeight) { 
         leftInset = leftInset, rightInset = rightInset, geometry = geometry,
         statusTopShown = statusTopShown, statusXOffsetShown = statusXOffsetShown,
         dockTopShown = dockTopShown, dockHeightShown = dockHeightShown)
-}
-
-/**
- * Verification measures (27.b.8.11.19, this build only — they come out with the repair they
- * strike): the seats the keyboard's remaining travel could still hide in, kept the way
- * [DuoBalanceDebug] keeps its line. The pager section writes the asking's inputs as it strikes
- * them (the side bars, the controls' measured height and the spaces struck off it, the content
- * height and the pane's width); the workspace's box, the widget pane, the first Home pane and
- * its first cell write their window seats as they are laid out. [emit] puts one trail line
- * together out of the two halves and writes it only when it changes, so a keyboard opened and
- * closed once in each posture shows which layer's seat moved and which input moved with it —
- * the repair after this one is struck off those figures, not guessed at. The widget pane's
- * seat is the unfolded spread's; a folded stand never writes it and the field keeps its dash.
- */
-internal object KbGeoBounds {
-    @Volatile var inputs: String = "-"
-    @Volatile var workspaceBox: String = "-"
-    @Volatile var widgetPane: String = "-"
-    @Volatile var homePane: String = "-"
-    @Volatile var firstCell: String = "-"
-    private var lastLine: String = ""
-
-    @Synchronized fun emit() {
-        val line = "KbGeo2: $inputs box=$workspaceBox widget=$widgetPane home=$homePane cell=$firstCell"
-        if (line != lastLine) { lastLine = line; Diagnostics.event(line) }
-    }
-
-    /** A laid-out seat read as the whole dp it stands at: across, then down. */
-    fun seat(bounds: Rect, density: Density): String =
-        with(density) { "${bounds.left.toDp().value.toInt()},${bounds.top.toDp().value.toInt()}" }
 }

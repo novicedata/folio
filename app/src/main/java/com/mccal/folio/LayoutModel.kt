@@ -61,13 +61,20 @@ const val DUO_CAPPED_ORIGIN_DROP_DP = 1f
  * table's earlier rail values having stood a whole island's height too high (they were struck when
  * the column still opened with the capsule's furniture) with the stack stretched by its old spacing.
  * The values carry the column's top as the R4 stack now stands — its mode seat, its spacing and its
- * ring — and the stack above and below it follows at the stack's own struck spacing. The ring's
- * sideways centre is not among them: the table carried a figure of its own for it until
- * 27.b.8.11.18, and the owner's strike takes it out — the ring stands on the rail bar's own centre
- * (see statusXOffsetShown in HomeGeometry), so there is no second figure for it to drift from.
+ * ring — and the stack above and below it follows at the stack's own struck spacing.
+ * [statusDx] is the ring's own sideways centre. The table carried such a figure until 27.b.8.11.18
+ * struck it out on the reading that the ring centred on the rail bar's lane by construction; the
+ * clean Duo captures the owner brought in 27.b.8.11.20 (stills, not recordings) measure the ring
+ * off that lane — a breath inside it on the cover, a breath outside it unfolded — so the figure
+ * stands in the table again and the column shifts by the difference (see statusXOffsetShown in
+ * HomeGeometry), while the dock keeps its lane untouched. The same stills restruck [statusTopDy]:
+ * the .65 values were read off screen recordings, whose recording mark stands in the Duo's own
+ * status area and pushed every reading down by its height — the stills put the stack some
+ * 37 dp (cover) to 54 dp (unfolded) higher, and the tops below are the old ones raised by exactly
+ * the stills' differences, the stack's own inside spacing untouched.
  */
 internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Float, val columnPitch: Float, val centreDx: Float,
-    val statusTopDy: Float, val dockCentreDy: Float)
+    val statusTopDy: Float, val dockCentreDy: Float, val statusDx: Float)
 
 /**
  * The measured windows whose Home grid is placed by [DuoGridCoordinates] instead of by the fit: the
@@ -76,11 +83,11 @@ internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Floa
  */
 internal fun duoGridCoordinates(windowWidth: Float, windowHeight: Float): DuoGridCoordinates? = when {
     kotlin.math.abs(windowWidth - 475f) <= 2f && kotlin.math.abs(windowHeight - 751f) <= 2f ->
-        DuoGridCoordinates(98.1f, -253.2f, 87.7f, -44.1f, -228.4f, 44.4f) // the cover (the Duo at 466 x 678); the stack raised 5 px (1.9 dp) in 27.b.8.7.67 at the owner's strike
+        DuoGridCoordinates(98.1f, -253.2f, 87.7f, -44.1f, -265.8f, 44.4f, 185.0f) // the cover (the Duo at 466 x 678); the stack raised 5 px (1.9 dp) in 27.b.8.7.67 at the owner's strike, and restruck off his clean stills in 27.b.8.11.20
     kotlin.math.abs(windowWidth - 704f) <= 2f && kotlin.math.abs(windowHeight - 932f) <= 2f ->
-        DuoGridCoordinates(116.9f, -360.1f, 105.2f, 0.6f, -404.1f, 417.8f) // the inner screen upright (the Duo at 669 x 951)
+        DuoGridCoordinates(116.9f, -360.1f, 105.2f, 0.6f, -456.5f, 417.8f, 286.5f) // the inner screen upright (the Duo at 669 x 951)
     kotlin.math.abs(windowWidth - 932f) <= 2f && kotlin.math.abs(windowHeight - 704f) <= 2f ->
-        DuoGridCoordinates(98f, -249.3f, 87.7f, -41.9f, -261.9f, 45.8f) // the inner screen unfolded (the Duo at 951 x 669)
+        DuoGridCoordinates(98f, -249.3f, 87.7f, -41.9f, -315.6f, 45.8f, 428.1f) // the inner screen unfolded (the Duo at 951 x 669)
     else -> null
 }
 

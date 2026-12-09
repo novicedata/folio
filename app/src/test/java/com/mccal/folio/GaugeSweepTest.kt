@@ -35,15 +35,18 @@ class GaugeSweepTest {
     }
 }
 
-/** The Duo ring is closed over the top and broken only at the bottom, where its dots ride. */
+/** The Duo ring stands open over the top, where its percentage stands, and broken at the bottom, where its dots ride. */
 class DuoRingTest {
-    @Test fun `the ring is closed over the top`() {
-        assertEquals(0f, duoRing().topGap, .001f)
+    @Test fun `the ring stands open over the top, centred on 12 o'clock`() {
+        val ring = duoRing()
+        assertEquals(DUO_RING_TOP_GAP, ring.topGap, .001f)
+        // The opening's two ends mirror each other about the top.
+        assertEquals(270f, (ring.leftStart + ring.side + ring.rightStart) / 2f, .001f)
     }
 
-    @Test fun `the two arcs and the bottom break make up the whole circle`() {
+    @Test fun `the two arcs and the two breaks make up the whole circle`() {
         val ring = duoRing()
-        assertEquals(360f, ring.side * 2f + DUO_RING_BOTTOM_GAP, .001f)
+        assertEquals(360f, ring.side * 2f + DUO_RING_TOP_GAP + DUO_RING_BOTTOM_GAP, .001f)
         // The break is centred on 6 o'clock.
         assertEquals(90f, ring.leftStart - DUO_RING_BOTTOM_GAP / 2f, .001f)
     }
