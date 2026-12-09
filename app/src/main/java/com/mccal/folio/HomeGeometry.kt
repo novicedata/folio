@@ -230,12 +230,16 @@ val statusTopShown = if (hingeTop != null && geometry.statusTop + statusHeight >
 // 27.b.8.7.66 centred the ring on the lane and 27.b.8.11.18 struck the table's figure out on
 // that reading; the owner's clean Duo stills (27.b.8.11.20) measure the Duo's ring off the
 // lane's centre — inside it on the cover, outside it unfolded — so the figure stands again and
-// the shift is struck off it, the dock keeping its lane exactly as it stood. The rail's own
-// asking (the two gates and the table, as homeGeometry reads them) decides where the figure
-// holds; everywhere else the column keeps its lane unshifted.
+// the shift is struck off it, the dock keeping its lane exactly as it stood. 27.b.8.11.24, on
+// the owner's judgement of the ring on his own device: the ring goes back onto the lane's centre
+// on the cover and unfolded — the shift holds on the upright screen alone, the one window with
+// no rail lane of its own to centre on. The rail's own asking (the two gates and the table, as
+// homeGeometry reads them) decides where the figure holds; everywhere else the column keeps
+// its lane unshifted.
 val statusTableRow = if (duoSpacing && fillRows)
     duoGridCoordinates(maxWidth.value + leftInset + rightInset, maxHeight.value + topInset + bottomInset) else null
-val statusXOffsetShown = if (statusTableRow != null) {
+val statusXOffsetShown = if (statusTableRow != null &&
+    isDuoUprightWindow(maxWidth.value + leftInset + rightInset, maxHeight.value + topInset + bottomInset)) {
     val targetCentre = (maxWidth.value - leftInset + rightInset) / 2f +
         if (state.leftHanded) -statusTableRow.statusDx else statusTableRow.statusDx
     val laneCentre = if (state.leftHanded) 12f + caseFitInset.value + preset.dockWidth / 2f

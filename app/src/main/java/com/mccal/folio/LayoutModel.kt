@@ -72,6 +72,13 @@ const val DUO_CAPPED_ORIGIN_DROP_DP = 1f
  * status area and pushed every reading down by its height — the stills put the stack some
  * 37 dp (cover) to 54 dp (unfolded) higher, and the tops below are the old ones raised by exactly
  * the stills' differences, the stack's own inside spacing untouched.
+ * 27.b.8.11.24, on the owner's judgement of the stack on his own device: the upright and unfolded
+ * tops go back to the .65 figures the stills had replaced, the cover's top is struck anew — so
+ * the mode mark's top edge, at the size that build enlarges it to, stands on the first row's top
+ * edge (firstRowDy less the icon's half, less the mark's seat allowance) — and the ring goes back
+ * onto the rail lane's own centre on the cover and unfolded, so [statusDx] holds on the upright
+ * screen alone now; its cover and unfolded figures stand in the table as the stills' record,
+ * unread on those two windows (see statusXOffsetShown in HomeGeometry).
  */
 internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Float, val columnPitch: Float, val centreDx: Float,
     val statusTopDy: Float, val dockCentreDy: Float, val statusDx: Float)
@@ -83,11 +90,11 @@ internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Floa
  */
 internal fun duoGridCoordinates(windowWidth: Float, windowHeight: Float): DuoGridCoordinates? = when {
     kotlin.math.abs(windowWidth - 475f) <= 2f && kotlin.math.abs(windowHeight - 751f) <= 2f ->
-        DuoGridCoordinates(98.1f, -253.2f, 87.7f, -44.1f, -265.8f, 44.4f, 185.0f) // the cover (the Duo at 466 x 678); the stack raised 5 px (1.9 dp) in 27.b.8.7.67 at the owner's strike, and restruck off his clean stills in 27.b.8.11.20
+        DuoGridCoordinates(98.1f, -253.2f, 87.7f, -44.1f, -283.8f, 44.4f, 185.0f) // the cover (the Duo at 466 x 678); the stack raised 5 px (1.9 dp) in 27.b.8.7.67 at the owner's strike, restruck off his clean stills in 27.b.8.11.20, and struck again in 27.b.8.11.24 (see the note on [statusTopDy] above)
     kotlin.math.abs(windowWidth - 704f) <= 2f && kotlin.math.abs(windowHeight - 932f) <= 2f ->
-        DuoGridCoordinates(116.9f, -360.1f, 105.2f, 0.6f, -456.5f, 417.8f, 286.5f) // the inner screen upright (the Duo at 669 x 951)
+        DuoGridCoordinates(116.9f, -360.1f, 105.2f, 0.6f, -404.1f, 417.8f, 286.5f) // the inner screen upright (the Duo at 669 x 951)
     kotlin.math.abs(windowWidth - 932f) <= 2f && kotlin.math.abs(windowHeight - 704f) <= 2f ->
-        DuoGridCoordinates(98f, -249.3f, 87.7f, -41.9f, -315.6f, 45.8f, 428.1f) // the inner screen unfolded (the Duo at 951 x 669)
+        DuoGridCoordinates(98f, -249.3f, 87.7f, -41.9f, -261.9f, 45.8f, 428.1f) // the inner screen unfolded (the Duo at 951 x 669)
     else -> null
 }
 
@@ -98,6 +105,14 @@ internal fun duoGridCoordinates(windowWidth: Float, windowHeight: Float): DuoGri
  */
 internal fun isDuoUnfoldedWindow(windowWidth: Float, windowHeight: Float): Boolean =
     kotlin.math.abs(windowWidth - 932f) <= 2f && kotlin.math.abs(windowHeight - 704f) <= 2f
+
+/**
+ * The measured upright window alone (704 x 932, the same key [duoGridCoordinates] judges it by):
+ * the one window whose ring keeps the table's own sideways figure — on the cover and unfolded
+ * the owner's 27.b.8.11.24 strike puts the ring back on the rail lane's centre instead.
+ */
+internal fun isDuoUprightWindow(windowWidth: Float, windowHeight: Float): Boolean =
+    kotlin.math.abs(windowWidth - 704f) <= 2f && kotlin.math.abs(windowHeight - 932f) <= 2f
 
 /**
  * The card strike the widget page keeps in the unfolded pane (27.b.8.11.16): the page's card

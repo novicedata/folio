@@ -1890,12 +1890,15 @@ fun StatusRail(
             // for vibrate — One UI's own three, traced off the owner's captures. The
             // seat keeps its height; the mark stood enlarged to 22.5 dp from 27.b.8.7.66 (the
             // owner's strike then, 1.8 times the arrow's own measure), and his clean stills
-            // restrike it in 27.b.8.11.20 at the Duo's own 12.5 dp again. A change of mode is
+            // restrike it in 27.b.8.11.20 at the Duo's own 12.5 dp again. 27.b.8.11.24, on the
+            // owner's word: the mark grows by half again, to 18.75 dp, inside the same seat —
+            // and the cover's stack top in the table is struck against this size, so the
+            // mark's top edge stands on the first row's top edge there. A change of mode is
             // never a hard swap — the old mark fades and shrinks as the new one grows in.
             Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
                 AnimatedContent(targetState = status.ringerMode, transitionSpec = { statusGlyphTransition(still) },
                     contentAlignment = Alignment.Center, label = "ringer mode") { mode -> // english-only
-                    RingerModeIcon(mode, ink, Modifier.size(12.5.dp))
+                    RingerModeIcon(mode, ink, Modifier.size(18.75.dp))
                 }
             }
             Spacer(Modifier.height(3.dp))
@@ -2081,9 +2084,15 @@ private fun DuoRing(
         // higher, 18 dp: the mark 27.b.8.7.67 took away from beside the old row, restored
         // where the Duo wears it), and in Low Power Mode a battery-saver leaf stands there
         // instead — the battery's own order, charging over power save, the order its colour
-        // already keeps, and both marks read that colour.
+        // already keeps, and both marks read that colour. 27.b.8.11.24, on the owner's word:
+        // the seat drops 1.5 dp (the percentage to 15.5, the marks to 16.5), so the digits
+        // nestle closer to the opening's ends — struck so a full "100" still cannot touch
+        // the band: its ink, three tabular digits of the shipped face (an 8.9 dp half-span,
+        // a 4.5 dp half-height at most), keeps its lower corners some 3.5 dp inside the
+        // band's inner radius and some 2 dp clear of the ends' round caps, and even the
+        // digits' whole advance boxes (a 12.0 dp half-span) stay inside that radius.
         Box(Modifier.align(Alignment.Center)
-            .offset(y = if (status.charging || status.powerSave) (-18).dp else (-17).dp),
+            .offset(y = if (status.charging || status.powerSave) (-16.5).dp else (-15.5).dp),
             contentAlignment = Alignment.Center) {
             when {
                 status.charging -> BatterySeatGlyph(bolt = true, tint = batteryColor)
@@ -2098,7 +2107,11 @@ private fun DuoRing(
  * The mark that stands in the percentage's seat while the battery is not simply standing
  * (27.b.8.11.20): the bolt while charging, the battery-saver leaf in Low Power Mode, at the
  * seat's measured 6.5 by 9.8 dp, traced on the bolt's own ten-by-twenty grid — the flash
- * mark's figure for the one, a blade and its vein for the other.
+ * mark's figure for the one, a blade and its vein for the other. The bolt's figure is the
+ * iPhone's own from 27.b.8.11.24, struck off the owner's Duo still of the charging stack:
+ * the tip high at the right, the long slant down to the elbow at three-fifths of its height,
+ * the notch cut back across the middle and the tail falling to its point left of centre —
+ * where the figure before it was a plainer zigzag with a flat left side.
  */
 @Composable
 private fun BatterySeatGlyph(bolt: Boolean, tint: Color, modifier: Modifier = Modifier) {
@@ -2107,13 +2120,11 @@ private fun BatterySeatGlyph(bolt: Boolean, tint: Color, modifier: Modifier = Mo
         val uy = size.height / 20f
         if (bolt) {
             drawPath(Path().apply {
-                moveTo(0f, 0f)
-                lineTo(0f, 11f * uy)
-                lineTo(3f * ux, 11f * uy)
-                lineTo(3f * ux, 20f * uy)
-                lineTo(10f * ux, 8f * uy)
-                lineTo(6f * ux, 8f * uy)
-                lineTo(10f * ux, 0f)
+                moveTo(7.6f * ux, 0f)
+                lineTo(10f * ux, 8.4f * uy)
+                lineTo(5.3f * ux, 9.8f * uy)
+                lineTo(2.9f * ux, 20f * uy)
+                lineTo(0.2f * ux, 12.2f * uy)
                 close()
             }, tint)
         } else {
