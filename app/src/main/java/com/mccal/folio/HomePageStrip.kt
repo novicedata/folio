@@ -150,13 +150,18 @@ internal fun BoxScope.HomePageStrip(
             else (firstHome - (nativePager.currentPage + nativePager.currentPageOffsetFraction)).coerceIn(0f, 1f)
         }
     }
+    // The unfolded landscape dots sit at the cover's centre-relative height (27.b.8.11.35): at rest the
+    // strip drops by the Duo-struck [DUO_UNFOLDED_DOTS_DROP_DP], so the dots centre reads the cover's
+    // +329.5 from the screen centre there too. In edit mode the controls drop below takes over instead —
+    // the two never stack, or the dots would ride off the bottom of the screen.
+    val dotsDropAtRest = if (geometry.expanded && geometry.coordinateMode && kotlin.math.abs(pagerWidth.value - 932f) <= 2f) DUO_UNFOLDED_DOTS_DROP_DP.dp else 0.dp
     Column(Modifier.align(if (state.leftHanded) Alignment.BottomEnd else Alignment.BottomStart).width(pagerWidth - stripRailLane)
         .offset(x = screenCenterShift + (if (state.leftHanded) -stripAxisDelta else stripAxisDelta).dp)
         .onSizeChanged { onBottomControlsHeightChange(with(density) { it.height.toDp() } - stripDockRoom) }
         // In edit mode the page is pushed down for the bar, so these controls drop a little to stay clear of the last row.
         // Not on a window whose page scrolls: the last row is reached by scrolling, and a dropped shelf would run into the
         // system gesture bar and sit under a widget's remove badge.
-        .offset(y = animateDpAsState(if (!homeEdit.active || geometry.controlShelf) 0.dp else if (geometry.expanded) JIGGLE_BAR_CONTROLS_DROP else JIGGLE_BAR_CONTROLS_DROP_FOLDED, label = "controls drop").value)
+        .offset(y = animateDpAsState(if (!homeEdit.active || geometry.controlShelf) dotsDropAtRest else if (geometry.expanded) JIGGLE_BAR_CONTROLS_DROP else JIGGLE_BAR_CONTROLS_DROP_FOLDED, label = "strip drop").value)
         // The controls ride down with the dock bar on the library's entry (upright), and ride out
         // altogether as the pager travels to the widget page (27.b.8.11.1): a full height down and
         // faded away at the page itself, so nothing of the strip stands over Today's widgets or

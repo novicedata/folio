@@ -558,7 +558,10 @@ internal fun HomePagePane(
                 layout(placeable.width, placeable.height.coerceIn(constraints.minHeight, constraints.maxHeight)) { placeable.placeRelative(0, 0) }
             }.offset(x = 16.dp).width(geometry.gridWidth.dp).fillMaxHeight()
             // A page taller than its window (a flip's cover) fades at the edge it scrolls toward, instead of ending in a hard cut.
-            .then(if (pageScrolls) Modifier.edgeFade(homeScroll) else Modifier).verticalScroll(homeScroll, enabled = pageScrolls).padding(top = geometry.contentTop.dp + editRoom, bottom = FolioSpace.SMALL.dp)) {
+            // The scroll modifier clips the page to its pane, so a page that does not scroll must not carry it: the last
+            // row's label space — which the gate lets sit over the controls' padding — would be cut at the pane's foot
+            // instead of drawing over that padding (27.b.8.11.35: 5.3 dp on the unfolded page).
+            .then(if (pageScrolls) Modifier.edgeFade(homeScroll).verticalScroll(homeScroll) else Modifier).padding(top = geometry.contentTop.dp + editRoom, bottom = FolioSpace.SMALL.dp)) {
             val (pageIcon, pageLabels) = (state.pageStyles[page] ?: PageStyle()).apply(geometry, state.labels)
             SharedHomeGrid(page, state.homeSlots, state.leadingSlots, previewSlots, previewLeadingSlots, previewWidgetPlacements,
                 appsById, geometry.copy(iconSize = pageIcon), pageLabels, widgets, drag, target,

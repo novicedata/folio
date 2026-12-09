@@ -104,6 +104,15 @@ internal fun duoGridCoordinates(windowWidth: Float, windowHeight: Float): DuoGri
 }
 
 /**
+ * How far the unfolded landscape page dots sit below the cover's centre-relative height (27.b.8.11.35):
+ * the dots stand 30 dp above the box foot on every window (6 dp SNUG + half the 48 dp row), so the cover's
+ * dots centre reads +329.5 from the screen centre (735 − 30 − 375.5) and the unfolded's +306 (688 − 30 − 352);
+ * the difference is half the screens' height difference, (751 − 704) / 2. The strip drops by this much at
+ * rest on the unfolded window only, so the dots centre reads the cover's +329.5 there too.
+ */
+const val DUO_UNFOLDED_DOTS_DROP_DP = 23.5f
+
+/**
  * The measured unfolded window alone (932 x 704, the same key [duoGridCoordinates] judges it by):
  * the one window whose capped flag the re-layout pass at the foot of [homeGeometry] drops, so the
  * one window the capped verdict is carried into that pass for (27.b.8.11.18).
