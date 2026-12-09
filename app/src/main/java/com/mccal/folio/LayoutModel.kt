@@ -79,6 +79,9 @@ const val DUO_CAPPED_ORIGIN_DROP_DP = 1f
  * onto the rail lane's own centre on the cover and unfolded, so [statusDx] holds on the upright
  * screen alone now; its cover and unfolded figures stand in the table as the stills' record,
  * unread on those two windows (see statusXOffsetShown in HomeGeometry).
+ * 27.b.8.11.29, on the owner's strike, the whole stack grows 1.2 times — the mode mark to
+ * 22.5 dp in a 24 dp seat, the clock to 19.2 sp, the ring to 49.2 dp — and the tops above stand:
+ * the column's top never moves, so the stack grows downward only.
  */
 internal data class DuoGridCoordinates(val rowPitch: Float, val firstRowDy: Float, val columnPitch: Float, val centreDx: Float,
     val statusTopDy: Float, val dockCentreDy: Float, val statusDx: Float)

@@ -214,9 +214,13 @@ internal fun duoRing(): GaugeRing {
 /** Where the ring's two arcs begin and how long they are, in degrees (0 is 3 o'clock, growing clockwise). */
 internal data class GaugeRing(val topGap: Float, val side: Float, val leftStart: Float, val rightStart: Float)
 
-/** The Duo ring's own measures, struck off its captures: a 41 pt circle, its stroke 3.3 pt of it. */
-internal val DUO_RING_DIAMETER = 41.dp
-internal const val DUO_RING_STROKE_DP = 3.3f
+/**
+ * The Duo ring's own measures, struck off its captures: a 41 pt circle, its stroke 3.3 pt of
+ * it — worn 1.2 times larger here (27.b.8.11.29, the owner's strike: every element of the
+ * stack grows by that much, the stack's top edge standing where it stood).
+ */
+internal val DUO_RING_DIAMETER = 49.2.dp
+internal const val DUO_RING_STROKE_DP = 3.96f
 /**
  * The box the connection mark inside stands in, as a share of the circle: 62% (restruck off the
  * Duo's captures in 27.b.8.7.65, where the box had stood at 46% and the mark came out a quarter
@@ -229,10 +233,10 @@ internal val DUO_RING_DOT_ANGLES = listOf(120.5f, 100.2f, 79.8f, 59.5f)
 /**
  * The halo the seat's figures clear around themselves in the band (27.b.8.11.25): the width of
  * the clearing stroke, centred on the figures' own outline, so the band falls back half of it —
- * 2.4 dp — from the ink on every side, the clearance the owner's Duo stills read between the
- * "100" and the band standing beside it.
+ * 2.88 dp — from the ink on every side, the clearance the owner's Duo stills read between the
+ * "100" and the band standing beside it (5.76 dp at the stack's 1.2 times in 27.b.8.11.29).
  */
-internal const val DUO_SEAT_HALO_DP = 4.8f
+internal const val DUO_SEAT_HALO_DP = 5.76f
 
 /**
  * The liquid-glass recipe shared by the rail's capsule and the dock (floating-rail patch, step 6): a
@@ -1816,8 +1820,9 @@ fun StatusRail(
     val low = if (onLight) BatteryLowOnLight else BatteryLow
     // Ticker, not a loop of its own: one clock for the whole app, stopped while nothing is watching (DYN-14).
     val now = displayNow(rememberMinuteTick().value)
-    val format = if (android.text.format.DateFormat.is24HourFormat(LocalContext.current)) "HH:mm" else "h:mm"
-    val timeFormatter = remember(format) { DateTimeFormatter.ofPattern(format) }
+    // The stack's clock is 24-hour, zero-padded (27.b.8.11.29, the owner's strike): "08:10",
+    // never "8:10" — whatever the phone's own 12/24-hour setting says.
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val longDate = stringResource(R.string.eeee_mmmm_d)
     val longDateFormatter = remember(longDate) { DateTimeFormatter.ofPattern(longDate) }
     val description = listOfNotNull(
@@ -1897,15 +1902,18 @@ fun StatusRail(
         .then(if (onOpen != null) Modifier.clickable(interactionSource = press, indication = null, onClickLabel = openLabel, role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen) else Modifier)
         .semantics(mergeDescendants = true) { contentDescription = description }) {
         val availableWidth = (maxWidth - 16.dp).coerceAtLeast(28.dp)
-        val timeSize = minOf(16f, availableWidth.value / (2.5f * fontScale)).sp
+        // The clock at 1.2 times (27.b.8.11.29): 19.2 sp, and the width it is capped by is
+        // struck off the five figures of a 24-hour reading — "08:10" spans 2.644 em in the
+        // shipped face, so the divisor stands at 2.65 (the 2.5 before it was struck off "8:10").
+        val timeSize = minOf(19.2f, availableWidth.value / (2.65f * fontScale)).sp
         Column(Modifier.fillMaxWidth()
             .then(if (pressShade > 0f) Modifier.background(ink.copy(alpha = pressShade), stackShape) else Modifier)
             .graphicsLayer { translationY = risePx }.clip(stackShape), horizontalAlignment = Alignment.CenterHorizontally) {
             focus?.let {
                 Icon(it.icon(), stringResource(R.string.focus_on_named, it.name), tint = androidx.compose.ui.graphics.Color(it.color).let { c ->
                     if (homeInk.dark) c else androidx.compose.ui.graphics.lerp(c, androidx.compose.ui.graphics.Color.White, .35f) },
-                    modifier = Modifier.size(16.dp).testTag("status-focus"))
-                Spacer(Modifier.height(4.dp))
+                    modifier = Modifier.size(19.2.dp).testTag("status-focus"))
+                Spacer(Modifier.height(4.8.dp))
             }
             // The Duo's top seat — where its location arrow stands — holds the ringer's mode
             // icon instead, in every mode: the speaker and its waves for sound, the speaker
@@ -1916,24 +1924,28 @@ fun StatusRail(
             // restrike it in 27.b.8.11.20 at the Duo's own 12.5 dp again. 27.b.8.11.24, on the
             // owner's word: the mark grows by half again, to 18.75 dp, inside the same seat —
             // and the cover's stack top in the table is struck against this size, so the
-            // mark's top edge stands on the first row's top edge there. A change of mode is
-            // never a hard swap — the old mark fades and shrinks as the new one grows in.
-            Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
+            // mark's top edge stands on the first row's top edge there. 27.b.8.11.29, on the
+            // owner's strike, the whole stack grows 1.2 times: the mark to 22.5 dp inside a
+            // 24 dp seat, the clock to 19.2 sp, the ring to 49.2 dp — the column's top never
+            // moves (the table's [statusTopDy] stands), so the stack grows downward only.
+            // A change of mode is never a hard swap — the old mark fades and shrinks as the
+            // new one grows in.
+            Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
                 AnimatedContent(targetState = status.ringerMode, transitionSpec = { statusGlyphTransition(still) },
                     contentAlignment = Alignment.Center, label = "ringer mode") { mode -> // english-only
-                    RingerModeIcon(mode, ink, Modifier.size(18.75.dp))
+                    RingerModeIcon(mode, ink, Modifier.size(22.5.dp))
                 }
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(3.6.dp))
             Text(now.format(timeFormatter), color = ink, fontSize = timeSize, fontWeight = FontWeight.SemiBold,
                 style = TextStyle(fontFamily = FolioFonts.Rounded, fontFeatureSettings = "tnum"),
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-            Spacer(Modifier.height(5.5.dp))
+            Spacer(Modifier.height(6.6.dp))
             DuoRing(status = status, wifiVisual = wifiVisual, cellularVisual = cellularVisual,
                 ink = ink, onLight = onLight, batteryColor = batteryColor, still = still)
             // The island is handed the stack's ink: only the rail knows what the ink is on this
     // background, and the island's marks are tinted in it.
-    island?.let { Spacer(Modifier.height(8.dp)); it(ink) }
+    island?.let { Spacer(Modifier.height(9.6.dp)); it(ink) }
         }
     }
 }
@@ -1997,8 +2009,8 @@ private fun RingerModeIcon(mode: Int, tint: Color, modifier: Modifier = Modifier
 }
 
 /**
- * The Duo's ring: a 41 pt circle unbroken over the top, where the percentage stands over the
- * band in a halo of its own clearing, and broken at the bottom, where four dots ride the track
+ * The Duo's ring: a 41 pt circle unbroken over the top, worn 1.2 times larger here (49.2 dp,
+ * 27.b.8.11.29), where the percentage stands over the band in a halo of its own clearing, and broken at the bottom, where four dots ride the track
  * and read the cellular strength. The
  * battery fills it from the bottom break's left end, up the left half and down the right, so a
  * falling charge empties it from the right end; inside stands the connection — the control
@@ -2060,13 +2072,14 @@ private fun DuoRing(
     // cut straight through to the window and read black on the device. The saveLayer below
     // is the layer, struck by hand: the band and the seat draw into it, the seat's Clear
     // cuts the band inside it, and the layer then stands over the ground uncoloured.
-    // The layer stands 5.5 dp past the ring box's top (27.b.8.11.27): the seat's figures hang
-    // 1.8 dp past that top, and the charging bolt's halo 4.6 dp — the box alone cut both off
-    // at its edge — while the clock above ends 3.3 dp higher still (its ink bottom 29.3 dp
-    // above the ring's centre), so the layer never reaches the time.
+    // The layer stands 6.6 dp past the ring box's top (27.b.8.11.27, restruck 1.2 times in
+    // 27.b.8.11.29): the seat's figures hang 2.16 dp past that top, and the charging bolt's
+    // halo 5.52 dp — the box alone cut both off at its edge — while the clock above ends
+    // 4.4 dp higher still (its ink bottom 35.6 dp above the ring's centre), so the layer
+    // never reaches the time.
     Box(Modifier.size(DUO_RING_DIAMETER).drawWithContent {
         drawIntoCanvas { canvas ->
-            val layerTop = -5.5.dp.toPx()
+            val layerTop = -6.6.dp.toPx()
             canvas.saveLayer(Rect(Offset(0f, layerTop), Size(size.width, size.height - layerTop)), Paint())
             drawContent()
             canvas.restore()
@@ -2097,7 +2110,7 @@ private fun DuoRing(
             }
             // Cellular strength as four dots on the track, in the break at the bottom.
             if (showsDots) {
-                val dotRadius = 2.dp.toPx()
+                val dotRadius = 2.4.dp.toPx()
                 for (i in 0 until 4) {
                     val angle = Math.toRadians(DUO_RING_DOT_ANGLES[i].toDouble())
                     drawCircle(ink.copy(alpha = if (i < litDots) 1f else faint(.28f)), dotRadius,
@@ -2118,9 +2131,9 @@ private fun DuoRing(
                     modifier = Modifier.size(DUO_RING_DIAMETER * .38f))
                 // The fan itself is narrower than its box (27.b.8.11.20, off the owner's
                 // stills): the Duo's fan spans 18.1 pt where the box stands at 62% of the
-                // circle (25.4 dp), so the mark takes its own measured width, centred on
+                // circle (30.5 dp), so the mark takes its own measured width, centred on
                 // the ring as it stood. The other marks keep the box.
-                RingGlyph.Wifi -> Icon(Icons.Rounded.Wifi, null, tint = ink, modifier = Modifier.size(18.1.dp))
+                RingGlyph.Wifi -> Icon(Icons.Rounded.Wifi, null, tint = ink, modifier = Modifier.size(21.72.dp))
                 RingGlyph.Cellular -> Icon(Icons.Rounded.SignalCellularAlt, null,
                     tint = ink.copy(alpha = if (litDots > 0) 1f else .3f), modifier = Modifier.fillMaxSize())
                 RingGlyph.Searching -> Canvas(Modifier.fillMaxSize()) {
@@ -2130,7 +2143,7 @@ private fun DuoRing(
             }
         }
         // The seat over the ring's top (27.b.8.11.20, off the owner's clean stills): the
-        // percentage stands there — digits alone, no % sign, at 12 sp semibold — where until
+        // percentage stands there — digits alone, no % sign, at 14.4 sp semibold — where until
         // that restrike it stood in a row under the ring. While charging, a bolt stands in
         // its place (the mark 27.b.8.7.67 took away from beside the old row, restored where
         // the Duo wears it), and in Low Power Mode a battery-saver leaf stands there instead
@@ -2140,12 +2153,13 @@ private fun DuoRing(
         // the leaf keeps the battery's colour.
         //
         // The seat is struck off the Duo stills again in 27.b.8.11.25: the percentage's ink
-        // centre stands 15.5 dp above the ring's centre, which lays the figures' top on the
-        // band's own centreline (18.85 dp) — they hang from the band's crown into the ring —
-        // and the marks' centre stands at 17.8 dp, a breath inside that centreline. (The
-        // figures' box stands 0.8 dp further out than their ink: the ink rides that much
+        // centre stands 18.6 dp above the ring's centre, which lays the figures' top on the
+        // band's own centreline (22.62 dp) — they hang from the band's crown into the ring —
+        // and the marks' centre stands at 21.36 dp, a breath inside that centreline. (The
+        // figures' box stands 0.96 dp further out than their ink: the ink rides that much
         // below its box's centre in the shipped face, the relation 27.b.8.11.24 measured, and
-        // the rounded face keeps the same vertical measures.) The band runs unbroken under
+        // the rounded face keeps the same vertical measures.) All of it 1.2 times the Duo's
+        // own measures in 27.b.8.11.29, the owner's strike. The band runs unbroken under
         // them all (see DUO_RING_TOP_GAP), so what keeps the figures readable is the halo:
         // the ring box stands in its own layer (the saveLayer at its head), and each figure
         // first clears the band in its own silhouette, fattened by the halo stroke, then
@@ -2160,17 +2174,17 @@ private fun DuoRing(
         // Paint over the same face, and the layer is a saveLayer. 27.b.8.11.27: the clearing
         // rides on each figure itself, inside RollingNumber — the figures roll when the
         // charge changes, and a clearing struck once at the seat's rest position stays
-        // behind while a figure slides, twelve dp of slide against a stroke that reaches
-        // 2.4, which is the dot the last build wore inside the 9, a frame of the roll
+        // behind while a figure slides, fourteen dp of slide against a stroke that reaches
+        // 2.88, which is the dot the last build wore inside the 9, a frame of the roll
         // caught still. A figure's clearing is struck from the same layout its Text draws
         // from, digit by digit, so it lands where the ink stands and travels with it.)
         Box(Modifier.align(Alignment.Center)
-            .offset(y = if (seatMarks) (-17.8).dp else (-16.3).dp),
+            .offset(y = if (seatMarks) (-21.36).dp else (-19.56).dp),
             contentAlignment = Alignment.Center) {
             when {
                 status.charging -> BatterySeatGlyph(bolt = true, tint = ink)
                 status.powerSave -> BatterySeatGlyph(bolt = false, tint = batteryColor)
-                else -> RollingNumber(status.battery, batteryColor, 12.sp, still, FontWeight.SemiBold, lineHeight = 12.sp, halo = true)
+                else -> RollingNumber(status.battery, batteryColor, 14.4.sp, still, FontWeight.SemiBold, lineHeight = 14.4.sp, halo = true)
             }
         }
     }
@@ -2243,34 +2257,34 @@ internal fun NotificationIconGrid(items: List<NotificationItem>, ink: Color, onO
     val cells: List<@Composable () -> Unit> = buildList {
         shown.forEach { item -> add { NotificationAppMark(item, ink) } }
         if (overflow > 0) add {
-            Box(Modifier.height(18.dp), contentAlignment = Alignment.Center) {
-                Text("+$overflow", color = ink, fontSize = if (overflow < 10) 12.sp else 10.sp,
+            Box(Modifier.height(21.6.dp), contentAlignment = Alignment.Center) {
+                Text("+$overflow", color = ink, fontSize = if (overflow < 10) 14.4.sp else 12.sp,
                     fontWeight = FontWeight.SemiBold, fontFamily = FolioFonts.Rounded,
                     textAlign = TextAlign.Center, maxLines = 1)
             }
         }
     }
     Column(Modifier.clickable(onClickLabel = stringResource(R.string.notifications_title), role = Role.Button, onClick = onOpen),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        verticalArrangement = Arrangement.spacedBy(7.2.dp)) {
         cells.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(7.2.dp), verticalAlignment = Alignment.CenterVertically) {
                 row.forEach { it() }
-                if (row.size < 2) Spacer(Modifier.size(18.dp))
+                if (row.size < 2) Spacer(Modifier.size(21.6.dp))
             }
         }
     }
 }
 
-/** One app's small icon, tinted in the stack's ink; a blank 18 dp cell while it loads, or when the notification carries no icon. */
+/** One app's small icon, tinted in the stack's ink; a blank 21.6 dp cell while it loads, or when the notification carries no icon. */
 @Composable
 private fun NotificationAppMark(item: NotificationItem, ink: Color) {
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(null, item.smallIcon) {
         value = withContext(Dispatchers.IO) {
-            runCatching { item.smallIcon?.loadDrawable(context)?.toBitmap(48, 48)?.asImageBitmap() }.getOrNull()
+            runCatching { item.smallIcon?.loadDrawable(context)?.toBitmap(58, 58)?.asImageBitmap() }.getOrNull()
         }
     }
-    Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(21.6.dp), contentAlignment = Alignment.Center) {
         bitmap?.let { Image(it, contentDescription = null, colorFilter = ColorFilter.tint(ink), modifier = Modifier.fillMaxSize()) }
     }
 }
@@ -2297,15 +2311,15 @@ private fun duoLeafBladePath(ux: Float, uy: Float): Path = Path().apply {
 /**
  * The mark that stands in the percentage's seat while the battery is not simply standing
  * (27.b.8.11.20): the bolt while charging, the battery-saver leaf in Low Power Mode, at the
- * seat's measured 6.5 by 9.8 dp, traced on the bolt's own ten-by-twenty grid — the flash
- * mark's figure for the one, a blade and its vein for the other. Each mark first clears its
- * own halo in the band, the percentage's treatment (27.b.8.11.25, see the seat in [DuoRing]):
- * the silhouette and its fattened outline struck out of the ring's layer before the mark
- * itself is drawn into the clearing.
+ * seat's measured 7.8 by 11.76 dp (the Duo's 6.5 by 9.8 at the stack's 1.2 times, 27.b.8.11.29),
+ * traced on the bolt's own ten-by-twenty grid — the flash mark's figure for the one, a blade
+ * and its vein for the other. Each mark first clears its own halo in the band, the percentage's
+ * treatment (27.b.8.11.25, see the seat in [DuoRing]): the silhouette and its fattened outline
+ * struck out of the ring's layer before the mark itself is drawn into the clearing.
  */
 @Composable
 private fun BatterySeatGlyph(bolt: Boolean, tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(width = 6.5.dp, height = 9.8.dp)) {
+    Canvas(modifier.size(width = 7.8.dp, height = 11.76.dp)) {
         val ux = size.width / 10f
         val uy = size.height / 20f
         fun halo(path: Path) {
@@ -2419,7 +2433,8 @@ private fun RollingNumber(value: Int?, color: Color, fontSize: androidx.compose.
     // clearing lands where the ink stands — and it rides the figure's own draw, so it
     // travels with it while it rolls. The paint stands on the same face at the same size
     // with the same tabular figures; null until the faces are installed, and then the
-    // figures draw with no halo rather than a rectangle's.
+    // figures draw with no halo rather than a rectangle's. The row is drawn twice when the
+    // halo is on (27.b.8.11.29, see below): the clearing pass, then the ink pass over it.
     val haloMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
     val haloDensity = LocalDensity.current
     val haloTypeface = if (halo) FolioFonts.roundedTypeface(weight) else null
@@ -2444,26 +2459,46 @@ private fun RollingNumber(value: Int?, color: Color, fontSize: androidx.compose.
     val rising = value >= previous
     SideEffect { previous = value }
     val text = value.toString()
-    // Digits always read left to right, even in a right-to-left layout.
-    CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        text.forEachIndexed { index, digit ->
-            key(text.length - 1 - index) {
-                androidx.compose.animation.AnimatedContent(digit, label = "ring digit", // english-only
-                    transitionSpec = {
-                        if (still) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                        else {
-                            val ease = androidx.compose.animation.core.FastOutSlowInEasing
-                            (androidx.compose.animation.slideInVertically(tween(320, easing = ease)) { if (rising) it else -it } + androidx.compose.animation.fadeIn(tween(200))) togetherWith
-                                (androidx.compose.animation.slideOutVertically(tween(320, easing = ease)) { if (rising) -it else it } + androidx.compose.animation.fadeOut(tween(140)))
-                        }
-                    }) { d ->
-                    Text(d.toString(), color = color, fontSize = fontSize, fontWeight = weight, style = textStyle, maxLines = 1, softWrap = false,
-                        modifier = if (halo && haloPaint != null) seatDigitHalo(d.toString(), haloMeasurer, haloPaint, haloStyle) else Modifier)
+    // One row of figures, as a function of whether it clears its own halo: the seat draws
+    // the row twice (see below), so the row is struck once here and called for both passes.
+    @Composable
+    fun digitRow(withHalo: Boolean) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            text.forEachIndexed { index, digit ->
+                key(text.length - 1 - index) {
+                    androidx.compose.animation.AnimatedContent(digit, label = "ring digit", // english-only
+                        transitionSpec = {
+                            if (still) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                            else {
+                                val ease = androidx.compose.animation.core.FastOutSlowInEasing
+                                (androidx.compose.animation.slideInVertically(tween(320, easing = ease)) { if (rising) it else -it } + androidx.compose.animation.fadeIn(tween(200))) togetherWith
+                                    (androidx.compose.animation.slideOutVertically(tween(320, easing = ease)) { if (rising) -it else it } + androidx.compose.animation.fadeOut(tween(140)))
+                            }
+                        }) { d ->
+                        Text(d.toString(), color = color, fontSize = fontSize, fontWeight = weight, style = textStyle, maxLines = 1, softWrap = false,
+                            modifier = if (withHalo && haloPaint != null) seatDigitHalo(d.toString(), haloMeasurer, haloPaint, haloStyle) else Modifier)
+                    }
                 }
             }
         }
     }
+    // Digits always read left to right, even in a right-to-left layout.
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+        if (halo && haloPaint != null) {
+            // The seat's two passes (27.b.8.11.29): the clearing pass first, the ink pass on
+            // top. Each figure clears its own path as it rolls, so the clearing travels with
+            // it — but a later figure's clearing is drawn after its neighbour's ink, and where
+            // the two fattened halos overlap it eats the neighbour (the 8 eating the 9 on the
+            // device). The ink pass redraws every figure over the clearings, so the band stays
+            // cut and no figure loses ink to its neighbour. Both passes share the one rising
+            // state and the one transition, so they roll together.
+            Box {
+                digitRow(withHalo = true)
+                digitRow(withHalo = false)
+            }
+        } else {
+            digitRow(withHalo = false)
+        }
     }
 }
 
