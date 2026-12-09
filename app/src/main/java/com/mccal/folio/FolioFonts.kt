@@ -67,6 +67,10 @@ internal object FolioFonts {
     private val textFiles = mutableMapOf<Int, File>()
     private val typefaceCache = mutableMapOf<Int, Typeface>()
 
+    /** The decoded Rounded faces by weight value, for the seat's figures drawn through the platform's text path. */
+    private val roundedFiles = mutableMapOf<Int, File>()
+    private val roundedTypefaceCache = mutableMapOf<Int, Typeface>()
+
     @Volatile private var installed = false
 
     /** The face ordinary text stands in, at the weight each call asks for. The device's own until [install] has run. */
@@ -106,6 +110,7 @@ internal object FolioFonts {
                 Display = family(displayFaces)
                 Rounded = family(roundedFaces)
                 textFaces.forEach { face -> textFiles[face.weight.weight] = File(dir, face.file) }
+                roundedFaces.forEach { face -> roundedFiles[face.weight.weight] = File(dir, face.file) }
             }
             installed = true
         }
@@ -121,6 +126,23 @@ internal object FolioFonts {
         return synchronized(this) {
             typefaceCache.getOrPut(weight.weight) {
                 val file = textFiles[weight.weight] ?: return@synchronized null
+                runCatching { Typeface.createFromFile(file) }.getOrNull() ?: return@synchronized null
+            }
+        }
+    }
+
+    /**
+     * The Rounded face at [weight] as a platform [Typeface], for the seat's figures: the halo
+     * is struck from the platform's own text path over the same face (27.b.8.11.26), so the
+     * clearing follows the glyphs themselves rather than the layout's selection bounds.
+     * Null until [install] has run, and null if the face could not be read: the caller then
+     * draws its figures with no halo rather than a rectangle's.
+     */
+    fun roundedTypeface(weight: FontWeight): Typeface? {
+        if (!installed) return null
+        return synchronized(this) {
+            roundedTypefaceCache.getOrPut(weight.weight) {
+                val file = roundedFiles[weight.weight] ?: return@synchronized null
                 runCatching { Typeface.createFromFile(file) }.getOrNull() ?: return@synchronized null
             }
         }

@@ -56,6 +56,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -2033,15 +2036,43 @@ private fun DuoRing(
         else -> RingGlyph.None
     }
     // The seat's figures, measured ahead: the halo below is struck from the very layout the
-    // digits render from, so the clearing fits the figures whatever they read.
+    // digits render from — its size and baseline place the platform path that is the glyphs
+    // themselves — so the clearing fits the figures whatever they read.
     val seatText = status.battery?.toString() ?: "—"
     val seatDensity = LocalDensity.current
     val seatMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
     val seatTextStyle = TextStyle(fontFamily = FolioFonts.Rounded, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
         fontFeatureSettings = "tnum", lineHeight = 12.sp)
     val seatLayout = remember(seatText, seatTextStyle, seatDensity) { seatMeasurer.measure(seatText, seatTextStyle) }
+    // The figures' own outline, struck from the platform's text path (27.b.8.11.26): the
+    // layout's getPathForRange is the selection's bounds — a rectangle — never the glyphs,
+    // which is the black box the last build wore on the device. The platform's Paint,
+    // standing on the same face at the same size with the same tabular figures, draws the
+    // glyphs themselves; its path is struck at the very baseline the composed figures
+    // stand on. Null until the faces are installed: then the seat draws its figures with
+    // no halo rather than a rectangle's.
+    val seatTypeface = FolioFonts.roundedTypeface(FontWeight.SemiBold)
+    val seatPaint = remember(seatDensity, seatTypeface) {
+        android.graphics.Paint().apply {
+            typeface = seatTypeface
+            textSize = with(seatDensity) { 12.sp.toPx() }
+            fontFeatureSettings = "tnum"
+            isAntiAlias = true
+        }
+    }
     val seatMarks = status.charging || status.powerSave
-    Box(Modifier.size(DUO_RING_DIAMETER).graphicsLayer { }, contentAlignment = Alignment.Center) {
+    // The ring's own layer (27.b.8.11.26): the empty graphicsLayer that stood here never
+    // opened one — a layer only stands when a property asks for it — so the seat's Clear
+    // cut straight through to the window and read black on the device. The saveLayer below
+    // is the layer, struck by hand: the band and the seat draw into it, the seat's Clear
+    // cuts the band inside it, and the layer then stands over the ground uncoloured.
+    Box(Modifier.size(DUO_RING_DIAMETER).drawWithContent {
+        drawIntoCanvas { canvas ->
+            canvas.saveLayer(Rect(Offset.Zero, size), Paint())
+            drawContent()
+            canvas.restore()
+        }
+    }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val strokePx = DUO_RING_STROKE_DP.dp.toPx() * (if (look === RingLook.STRONG) RingLook.GAUGE_SCALE else 1f)
@@ -2105,7 +2136,9 @@ private fun DuoRing(
         // its place (the mark 27.b.8.7.67 took away from beside the old row, restored where
         // the Duo wears it), and in Low Power Mode a battery-saver leaf stands there instead
         // — the battery's own order, charging over power save, the order its colour already
-        // keeps, and both marks read that colour.
+        // keeps. The bolt reads the stack's ink, as the Duo's does — its bolt is white
+        // because its stack's foreground is white, not because the charge is green — while
+        // the leaf keeps the battery's colour.
         //
         // The seat is struck off the Duo stills again in 27.b.8.11.25: the percentage's ink
         // centre stands 15.5 dp above the ring's centre, which lays the figures' top on the
@@ -2115,24 +2148,37 @@ private fun DuoRing(
         // below its box's centre in the shipped face, the relation 27.b.8.11.24 measured, and
         // the rounded face keeps the same vertical measures.) The band runs unbroken under
         // them all (see DUO_RING_TOP_GAP), so what keeps the figures readable is the halo:
-        // the ring box stands in its own layer (the graphicsLayer at its head), and the seat
+        // the ring box stands in its own layer (the saveLayer at its head), and the seat
         // first clears the band in the figures' own silhouette, fattened by the halo stroke,
         // then draws the figures into the clearing — the hole shows the ground through the
         // layer, uncoloured, exactly as the Duo's figures cut the band, and it fits "1" and
-        // "100" alike because it is struck from the figures' own layout. The marks clear
-        // their own paths the same way, inside BatterySeatGlyph.
+        // "100" alike because it is struck from the figures' own glyphs. The marks clear
+        // their own paths the same way, inside BatterySeatGlyph. (27.b.8.11.26: the last
+        // build's halo cut a black box, not the figures — two faults, both struck here: the
+        // layout's getPathForRange is the selection's bounds, a rectangle, never the glyphs,
+        // and the empty graphicsLayer that stood at the ring's head never opened a layer, so
+        // the Clear cut straight through to the window. The path now comes from the
+        // platform's Paint over the same face, and the layer is a saveLayer.)
         Box(Modifier.align(Alignment.Center)
             .offset(y = if (seatMarks) (-17.8).dp else (-16.3).dp)
             .then(if (seatMarks) Modifier else Modifier.drawWithContent {
-                val figures = seatLayout.getPathForRange(0, seatText.length)
-                drawPath(figures, Color.Black, style = Stroke(width = DUO_SEAT_HALO_DP.dp.toPx(),
-                    cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.Clear)
-                drawPath(figures, Color.Black, blendMode = BlendMode.Clear)
+                if (seatTypeface != null) {
+                    val layout = seatLayout
+                    val originX = (size.width - layout.size.width) / 2f
+                    val originY = (size.height - layout.size.height) / 2f
+                    val androidPath = android.graphics.Path()
+                    seatPaint.getTextPath(seatText, 0, seatText.length,
+                        originX, originY + layout.firstBaseline, androidPath)
+                    val figures = androidPath.asComposePath()
+                    drawPath(figures, Color.Black, style = Stroke(width = DUO_SEAT_HALO_DP.dp.toPx(),
+                        cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.Clear)
+                    drawPath(figures, Color.Black, blendMode = BlendMode.Clear)
+                }
                 drawContent()
             }),
             contentAlignment = Alignment.Center) {
             when {
-                status.charging -> BatterySeatGlyph(bolt = true, tint = batteryColor)
+                status.charging -> BatterySeatGlyph(bolt = true, tint = ink)
                 status.powerSave -> BatterySeatGlyph(bolt = false, tint = batteryColor)
                 else -> RollingNumber(status.battery, batteryColor, 12.sp, still, FontWeight.SemiBold, lineHeight = 12.sp)
             }
