@@ -315,7 +315,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
             val monitor = DeviceStatusMonitor(service).also { it.onStart(owner) }
             val view = ComposeView(service).apply {
                 setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner)
-                setContent {
+                setContent { FolioFontScope {
                     val current by shadePanel.collectAsStateWithLifecycle()
                     val status by monitor.state.collectAsStateWithLifecycle()
                     val reduceMotion = settings.collectAsStateWithLifecycle().value.reduceMotion
@@ -336,7 +336,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
                             ccControls = config.controls,
                             ccSize = config.size, ccCentered = config.centered, ccLeft = config.left, ccLook = config.look, ccOptions = config.options, ccLayout = config.ccLayout)
                     }
-                }
+                } }
             }
             val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -459,7 +459,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
         buttonSettings = s
         val view = ComposeView(service).apply {
             setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner)
-            setContent { ButtonBar(s, onAction = { service.performGlobalAction(it) }, onLift = ::liftButtons) }
+            setContent { FolioFontScope { ButtonBar(s, onAction = { service.performGlobalAction(it) }, onLift = ::liftButtons) } }
         }
         val params = WindowManager.LayoutParams(
             (service.resources.displayMetrics.widthPixels * s.width).toInt(), (s.height * density).toInt() + (20 * density).toInt(),

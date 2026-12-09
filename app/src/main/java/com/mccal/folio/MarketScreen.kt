@@ -2294,7 +2294,7 @@ private fun MarketSearchField(query: String, onQuery: (String) -> Unit, modifier
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text(hint, color = FolioGlass.secondary, fontSize = FolioType.BODY.sp, modifier = Modifier.clearAndSetSemantics {})
             androidx.compose.foundation.text.BasicTextField(query, onQuery, singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
-                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = FolioType.BODY.sp),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Text, color = Color.White, fontSize = FolioType.BODY.sp),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 modifier = Modifier.fillMaxWidth().testTag("market-search").semantics { contentDescription = hint })
         }

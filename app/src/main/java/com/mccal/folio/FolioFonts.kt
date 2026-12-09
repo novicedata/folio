@@ -1,6 +1,7 @@
 package com.mccal.folio
 
 import android.content.Context
+import android.graphics.Typeface
 import android.util.Base64
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -14,18 +15,21 @@ import java.io.File
 
 /**
  * The app's own faces: SF Pro, which the owner supplied for his build (27.b.8.11.22), so the Duo's numbers and
- * letters stand in the Duo's own type rather than the device's.
+ * letters stand in the Duo's own type rather than the device's — and, since 27.b.8.11.23, Apple SD Gothic Neo
+ * standing in the same files, so Korean stands in the Duo's own type too.
  *
- * The full faces run past six megabytes apiece, and what Folio draws in them is Latin and digits, so what ships
- * is a subset of each face — Latin, the digits and the punctuation between them, the tabular-numbers feature
- * kept — at some two hundred kilobytes a face. Korean, Chinese and every other script the subset does not carry
- * fall back to the device's fonts per glyph, exactly as they did before these faces arrived.
+ * The full faces run past six megabytes apiece, so what ships is a combined face per weight: SF Pro's subset
+ * (Latin, the digits and the punctuation between them, the tabular-numbers feature kept) with SD Gothic Neo's
+ * Hangul merged into it — the syllables, the jamo and the punctuation Korean text needs, its outlines scaled
+ * from its own units per em to SF's — SF standing first in the merge, so a glyph both faces carry keeps SF's
+ * shape and SD Gothic only adds what SF does not have. A combined face runs to some two and a half megabytes.
+ * A script neither face carries (Chinese, say) still falls back to the device's fonts per glyph, exactly as
+ * Korean did before these faces arrived.
  *
- * The subsets travel as base64 text under `assets/fonts`, because the road this fork is built by moves text;
+ * The faces travel as base64 text under `assets/fonts`, because the road this fork is built by moves text;
  * [install] decodes them once into the app's own files, where a [FontFamily] can stand on the files themselves.
- * This object is the one place that names a font file: a face that carries Korean (Apple SD Gothic Neo, or a
- * combined file) replaces the assets and this list, and every surface follows, because nothing else in the app
- * knows a font's name.
+ * This object is the one place that names a font file: the faces are replaced by replacing the assets and this
+ * list, and every surface follows, because nothing else in the app knows a font's name.
  */
 internal object FolioFonts {
 
@@ -33,17 +37,21 @@ internal object FolioFonts {
     private class Face(val asset: String, val file: String, val weight: FontWeight, val size: Long)
 
     private val textFaces = listOf(
-        Face("fonts/sf_pro_text_regular.b64", "sf_pro_text_regular.otf", FontWeight.W400, 184332),
-        Face("fonts/sf_pro_text_medium.b64", "sf_pro_text_medium.otf", FontWeight.W500, 209984),
-        Face("fonts/sf_pro_text_semibold.b64", "sf_pro_text_semibold.otf", FontWeight.W600, 211984),
-        Face("fonts/sf_pro_text_bold.b64", "sf_pro_text_bold.otf", FontWeight.W700, 201168),
+        Face("fonts/sf_pro_text_regular.b64", "folio_text_regular.ttf", FontWeight.W400, 2519984),
+        Face("fonts/sf_pro_text_medium.b64", "folio_text_medium.ttf", FontWeight.W500, 2468956),
+        Face("fonts/sf_pro_text_semibold.b64", "folio_text_semibold.ttf", FontWeight.W600, 2384020),
+        Face("fonts/sf_pro_text_bold.b64", "folio_text_bold.ttf", FontWeight.W700, 2479500),
     )
 
     private val displayFaces = listOf(
-        Face("fonts/sf_pro_display_regular.b64", "sf_pro_display_regular.otf", FontWeight.W400, 186516),
-        Face("fonts/sf_pro_display_semibold.b64", "sf_pro_display_semibold.otf", FontWeight.W600, 228496),
-        Face("fonts/sf_pro_display_bold.b64", "sf_pro_display_bold.otf", FontWeight.W700, 218364),
+        Face("fonts/sf_pro_display_regular.b64", "folio_display_regular.ttf", FontWeight.W400, 2519464),
+        Face("fonts/sf_pro_display_semibold.b64", "folio_display_semibold.ttf", FontWeight.W600, 2401456),
+        Face("fonts/sf_pro_display_bold.b64", "folio_display_bold.ttf", FontWeight.W700, 2496952),
     )
+
+    /** The decoded Text faces by weight value, for the rare surface that draws through a platform view. */
+    private val textFiles = mutableMapOf<Int, File>()
+    private val typefaceCache = mutableMapOf<Int, Typeface>()
 
     @Volatile private var installed = false
 
@@ -78,8 +86,24 @@ internal object FolioFonts {
                 })
                 Text = family(textFaces)
                 Display = family(displayFaces)
+                textFaces.forEach { face -> textFiles[face.weight.weight] = File(dir, face.file) }
             }
             installed = true
+        }
+    }
+
+    /**
+     * The Text face at [weight] as a platform [Typeface], for a surface that draws through an Android view
+     * rather than Compose (the widget picker's fallback label). Null until [install] has run, and null if
+     * the face could not be read: the caller keeps the view's own typeface then, as it did before.
+     */
+    fun textTypeface(weight: FontWeight): Typeface? {
+        if (!installed) return null
+        return synchronized(this) {
+            typefaceCache.getOrPut(weight.weight) {
+                val file = textFiles[weight.weight] ?: return@synchronized null
+                runCatching { Typeface.createFromFile(file) }.getOrNull() ?: return@synchronized null
+            }
         }
     }
 }

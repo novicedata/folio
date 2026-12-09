@@ -395,7 +395,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                     if (query.isEmpty()) Text(stringResource(R.string.search), color = Color.White.copy(alpha = .55f), fontSize = 20.sp)
                     BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus)
                         .onFocusChanged { fieldFocused = it.isFocused }.testTag("spotlight-field"),
-                        singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 20.sp), cursorBrush = SolidColor(Color.White),
+                        singleLine = true, textStyle = TextStyle(fontFamily = FolioFonts.Text, color = Color.White, fontSize = 20.sp), cursorBrush = SolidColor(Color.White),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = {
                             when {

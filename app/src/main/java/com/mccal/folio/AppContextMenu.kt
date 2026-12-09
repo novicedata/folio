@@ -327,7 +327,7 @@ internal fun RenameAppAlert(app: AppEntry, onDismiss: () -> Unit, onRename: (Str
                     Modifier.padding(top = FolioSpace.MEDIUM.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp))
                         .background(ink.copy(alpha = .08f)).padding(horizontal = FolioSpace.COMPACT.dp, vertical = FolioSpace.COMPACT.dp)
                         .focusRequester(focus).testTag("app-name"),
-                    singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = ink, fontSize = FolioType.BODY.sp),
+                    singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Text, color = ink, fontSize = FolioType.BODY.sp),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(ink),
                     decorationBox = { field ->
                         Box {

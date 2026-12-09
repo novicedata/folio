@@ -204,7 +204,8 @@ internal fun WidgetProviderPreview(entry: WidgetCatalogEntry, span: WidgetSpan, 
                     isFocusable = false
                     isClickable = false
                     runCatching { addView(value.views.apply(previewContext, this)) }
-                        .onFailure { addView(android.widget.TextView(previewContext).apply { text = entry.providerLabel }) }
+                        .onFailure { addView(android.widget.TextView(previewContext).apply { text = entry.providerLabel
+                            FolioFonts.textTypeface(androidx.compose.ui.text.font.FontWeight.Normal)?.let { typeface = it } }) }
                 }
             }, modifier = Modifier.fillMaxSize().padding(FolioSpace.SNUG.dp))
             is CatalogPreview.Picture -> Image(value.bitmap.asImageBitmap(), null, Modifier.fillMaxSize().padding(FolioSpace.SMALL.dp),
@@ -349,7 +350,7 @@ internal fun VisualWidgetPicker(
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) Text(stringResource(R.string.search_widgets), color = secondary, fontSize = FolioType.BODY.sp)
                     androidx.compose.foundation.text.BasicTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("widget-catalog-search"),
-                        singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = ink, fontSize = FolioType.BODY.sp),
+                        singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Text, color = ink, fontSize = FolioType.BODY.sp),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(ink))
                 }
             }

@@ -337,7 +337,7 @@ internal fun FolderPanel(
                 .graphicsLayer { if (pass) alpha = FolderOpening.contentAlpha(appear.value) }) {
             androidx.compose.foundation.text.BasicTextField(title, { title = it },
                 Modifier.padding(start = 26.dp).weight(1f, fill = false).widthIn(max = 320.dp).testTag("folder-name"), singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 35.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Display, color = Color.White, fontSize = 35.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Start),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),

@@ -238,7 +238,7 @@ internal fun GallerySearchField(query: String, onQuery: (String) -> Unit, modifi
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text(stringResource(R.string.search_controls), color = FolioGlass.secondary, fontSize = FolioType.BODY.sp)
             BasicTextField(query, onQuery, singleLine = true, cursorBrush = SolidColor(Color.White),
-                textStyle = TextStyle(color = Color.White, fontSize = FolioType.BODY.sp), keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                textStyle = TextStyle(fontFamily = FolioFonts.Text, color = Color.White, fontSize = FolioType.BODY.sp), keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = searchLabel })
         }
     }

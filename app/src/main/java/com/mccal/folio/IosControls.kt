@@ -157,7 +157,7 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
             // The placeholder is drawn inside the field, so TalkBack takes it as the field's name. Beside the field it
             // lay under it, and Compose leaves a covered node out of what TalkBack sees: a nameless "Edit box".
             androidx.compose.foundation.text.BasicTextField(query, onQuery, fieldModifier.fillMaxWidth(), singleLine = true,
-                textStyle = TextStyle(color = ink, fontSize = FolioType.BODY.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink),
+                textStyle = TextStyle(fontFamily = FolioFonts.Text, color = ink, fontSize = FolioType.BODY.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch?.invoke() }),
                 decorationBox = { field ->

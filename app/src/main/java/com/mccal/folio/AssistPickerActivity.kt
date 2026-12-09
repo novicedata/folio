@@ -102,7 +102,7 @@ class AssistPickerActivity : ComponentActivity() {
                             Box(Modifier.weight(1f)) {
                                 if (query.isEmpty()) Text(stringResource(R.string.search_google_without_ai), color = Color.White.copy(alpha = .5f), fontSize = FolioType.BODY.sp)
                                 BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
-                                    textStyle = TextStyle(color = Color.White, fontSize = FolioType.BODY.sp), cursorBrush = SolidColor(Color.White),
+                                    textStyle = TextStyle(fontFamily = FolioFonts.Text, color = Color.White, fontSize = FolioType.BODY.sp), cursorBrush = SolidColor(Color.White),
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                     keyboardActions = KeyboardActions(onSearch = {
                                         if (query.isNotBlank()) { openWebSearch(this@AssistPickerActivity, WebSearchTarget.GOOGLE, query); finish() }
