@@ -221,6 +221,14 @@ internal fun AppLibrary(
         if (!switchSeen) { switchSeen = true; return@LaunchedEffect }
         switchShift.snapTo(1f); switchShift.animateTo(0f, tween(300))
     }
+    // The switch layer is only on while the shift is actually moving (27.b.8.11.52): at rest
+    // the shift reads 0, so the graphicsLayer is a visual no-op — but it still forces the
+    // whole list into a full-screen offscreen layer that is re-rendered on every scroll
+    // frame, and the per-frame texture working set keeps the GPU cache from retaining the
+    // icons (the library scroll stutter). The derived state only flips at the transition
+    // boundaries, so the list never recomposes per frame for this; the shift itself is
+    // still read in the draw phase, as before.
+    val switchActive by remember { derivedStateOf { switchShift.value != 0f } }
     // Keep where the list is scrolled, and put it back once there is a list to scroll (the category tiles load a moment
     // after the library is built, and a place past the end of an empty list would be lost).
     val listReady = !browsing || categorized.isNotEmpty()
@@ -486,7 +494,7 @@ internal fun AppLibrary(
             val imeBottomDp = with(density) { androidx.compose.foundation.layout.WindowInsets.ime.getBottom(this).toDp() }
             val stripBottom = maxOf(frameBottom + 12.dp, imeBottomDp + 12.dp)
             Box(root.onGloballyPositioned { bodyRect = androidx.compose.ui.geometry.Rect(it.positionInWindow(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }) {
-                LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list")
+                LazyColumn(Modifier.fillMaxSize().then(if (switchActive) Modifier.graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value } else Modifier).onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list")
                     // The body records itself for the header's glass (27.b.8.7.1): the layer
                     // stands last in the chain, past the crossfade's own layer, the way the
                     // pager's backdrop records the pager — so the recording is the body as
@@ -516,7 +524,7 @@ internal fun AppLibrary(
             .padding(horizontal = FolioSpace.LARGE.dp).padding(top = 18.dp)) {
             header()
             Box(Modifier.weight(1f)) {
-                LazyColumn(Modifier.fillMaxSize().edgeFade(listState).graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value }.onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
+                LazyColumn(Modifier.fillMaxSize().edgeFade(listState).then(if (switchActive) Modifier.graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value } else Modifier).onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list"), state = listState,
                     userScrollEnabled = drag == null || !drag.libraryScrollLock,
                     contentPadding = PaddingValues(bottom = 12.dp, end = if (stripShown) 30.dp else 0.dp), content = listContent)
                 if (stripShown) LibraryIndexStrip(sectionStarts, ink, listState, stripScope,
