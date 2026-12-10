@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.maxOf
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -124,12 +126,37 @@ internal fun BoxScope.HomePageStrip(
     // so the strip's centre — besideHome in from the start of a lane-shortened box — lands off the
     // grid by a few dp on the cover and a dozen unfolded. The delta below is the grid's centre
     // minus the strip box's centre, from the same numbers the pages are placed by.
+    // The grid's centre is struck from the window's centre (27.b.8.7.49): the box is padded by the
+    // window's side bars, so its centre reads (pagerWidth - left + right) / 2 plus contentCenterDx,
+    // the same reading homeCenterShift places the grid by — the bars here are the same max of the
+    // safe drawing and the hidden camera's keep-out that HomeGeometry reads them by.
+    val layoutDirection = LocalLayoutDirection.current
+    val sideBars = safeDrawingWithoutIme()
+    val cameraBars = rememberHiddenCameraInsets()
+    val sideInsetLeft = with(density) {
+        maxOf(sideBars.getLeft(density, layoutDirection), cameraBars.getLeft(density, layoutDirection)).toDp().value
+    }
+    val sideInsetRight = with(density) {
+        maxOf(sideBars.getRight(density, layoutDirection), cameraBars.getRight(density, layoutDirection)).toDp().value
+    }
+    // The bars sit on the handed side, so the bias they lend the centre flips with the hand: the
+    // strip's own offset flips too, and the two flips land the dots on the grid either way.
+    val sideInsetBias = if (state.leftHanded) sideInsetLeft - sideInsetRight else sideInsetRight - sideInsetLeft
     val stripAxisDelta = when {
         geometry.expanded -> panelWidth.value + 16f + geometry.gridWidth / 2f -
             (besideHome.value + (pagerWidth.value - stripRailLane.value - besideHome.value) / 2f)
-        geometry.horizontalDock -> 0f
-        // Every other window carries the rail beside its grid, in every state (27.b.8.7.66).
-        else -> 16f + geometry.gridWidth / 2f - (pagerWidth.value - stripRailLane.value) / 2f
+        // The stacked grid's centre is the struck coordinate: the strip follows the grid's centre,
+        // not the screen's — the upright grid stands at contentCenterDx, and the strip's 0 put the
+        // dots a dp left of the columns' centre (measured 27.b.8.11.47). Off the struck table the
+        // centre is 0, so this reads exactly as the 0 it replaces.
+        geometry.horizontalDock -> geometry.contentCenterDx
+        // Every other window carries the rail beside its grid, in every state (27.b.8.7.66). On a
+        // measured window the grid's centre is struck too, so the delta is read off contentCenterDx
+        // the way the pages place it, not off the 16 dp the grid was fitted at: the fitted figure
+        // left the cover dots 2 dp left of the columns' centre (measured 27.b.8.11.47). Windows
+        // without struck coordinates keep the fitted figure exactly as it stood.
+        else -> if (geometry.coordinateMode) geometry.contentCenterDx + (stripRailLane.value + sideInsetBias) / 2f
+        else 16f + geometry.gridWidth / 2f - (pagerWidth.value - stripRailLane.value) / 2f
     }
     // The Duo's widget page carries no page controls at all (27.b.8.11.1): as the pager travels to
     // the page left of Home the strip rides down out of the window and fades with the swipe itself,

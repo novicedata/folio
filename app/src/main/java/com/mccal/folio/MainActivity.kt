@@ -377,6 +377,18 @@ class MainActivity : ComponentActivity() {
                 onDispose { if (typing) LiveDiscover.setExternalResultPending(this@MainActivity, "main", "keyboard", false) }
             }
             val clearedBadges = BadgeClears.cleared.collectAsStateWithLifecycle().value
+            // Samsung's badge warehouse (27.b.8.11.47): an app's own total unread, read where One UI
+            // reads it, so a badge can say what the app says instead of what is still sitting in
+            // the shade. The watcher lives while Home does; the warehouse is re-read when it
+            // changes, when the shade changes, and whenever Home comes back to the front.
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                SamsungBadges.start(this@MainActivity)
+                onDispose { SamsungBadges.stop(this@MainActivity) }
+            }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { SamsungBadges.refresh(this@MainActivity); onPauseOrDispose {} }
+            androidx.compose.runtime.LaunchedEffect(notificationItems) { SamsungBadges.refresh(this@MainActivity) }
+            val providerCounts = SamsungBadges.counts.collectAsStateWithLifecycle().value
+            val providerCleared = SamsungBadges.cleared.collectAsStateWithLifecycle().value
             // Recent-app dots (Beta): refreshed every minute while Home is showing.
             val recentPackages by androidx.compose.runtime.produceState(emptySet<String>(), state.dockRecentDots) {
                 if (!state.dockRecentDots) { value = emptySet(); return@produceState }
@@ -394,13 +406,21 @@ class MainActivity : ComponentActivity() {
             }
             val postedTallies = androidx.compose.runtime.remember(notificationItems, clearedBadges) { BadgeClears.tallies(notificationItems, clearedBadges) }
             val postedBadges = androidx.compose.runtime.remember(postedTallies) { postedTallies.mapValues { it.value.count } }
-            val badgeDots = androidx.compose.runtime.remember(postedTallies) { postedTallies.filterValues { !it.exact }.keys }
+            // A warehouse count replaces the tally for its package (SamsungBadges.mergeCounts); a
+            // package the warehouse says nothing about keeps its tally, and a count it holds is
+            // exact, so its key never shows a dot.
+            val mergedBadges = androidx.compose.runtime.remember(postedBadges, providerCounts, providerCleared) {
+                SamsungBadges.mergeCounts(postedBadges, providerCounts, providerCleared)
+            }
+            val badgeDots = androidx.compose.runtime.remember(postedTallies, providerCounts) {
+                SamsungBadges.mergeDots(postedTallies.filterValues { !it.exact }.keys, providerCounts)
+            }
             // Clear Badges When Opened: the counts already seen are hidden, and a seen count follows its app down when
             // notifications go away elsewhere. Nothing of this runs while the switch is off or the gate is shut.
             val clearsBadgesWhenOpened = clearsBadgesWhenOpened(state.badgesWhenOpened)
             val seenBadges = if (clearsBadgesWhenOpened) state.badgesSeen else emptyMap()
-            val badgeCounts = androidx.compose.runtime.remember(postedBadges, seenBadges) { BadgesWhenOpened.visible(postedBadges, seenBadges) }
-            if (clearsBadgesWhenOpened) androidx.compose.runtime.LaunchedEffect(postedBadges) { model.trimBadgesSeen(postedBadges) }
+            val badgeCounts = androidx.compose.runtime.remember(mergedBadges, seenBadges) { BadgesWhenOpened.visible(mergedBadges, seenBadges) }
+            if (clearsBadgesWhenOpened) androidx.compose.runtime.LaunchedEffect(mergedBadges) { model.trimBadgesSeen(mergedBadges) }
             androidx.compose.runtime.SideEffect { latestNotifications = notificationItems }
             val wallpaperTone = rememberWallpaperTone()
             // Re-read on every resume so turning Remove animations on/off applies without restarting.

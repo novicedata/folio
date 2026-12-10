@@ -23,6 +23,7 @@ say no. You can check this list against `app/src/main/AndroidManifest.xml`; noth
 | `REQUEST_DELETE_PACKAGES` | Delete App (an app's menu › Remove App, or Delete App in the App Library) asks Android to uninstall that app (`AppRemoval.kt`). Android shows its own "uninstall?" confirmation every time, and nothing is deleted without it. Granted with the app, no prompt | Nothing to grant: without it, delete apps from Android's Settings |
 | `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Installing a Folio update you asked for (`SoftwareUpdate.kt`), and an app from a Market source if you turn that on (`MarketApkInstall.kt`) | Update the APK yourself, and Market apps can't be installed |
 | `BIND_APPWIDGET` | Declared the way launchers do. Android never grants it to an app like Folio: adding a widget still asks you each time (`WidgetController.kt`) | No difference |
+| `com.sec.android.provider.badge.permission.READ` | Reading Samsung's badge warehouse — the per-app unread total the app itself writes there, the number One UI draws on its icon — so a badge can say what the app says instead of what is still sitting in the notification shade (`SamsungBadges.kt`). Only the count is read, never a notification's content, and nothing is written | Badges fall back to the shade's tally exactly as before |
 
 **Notification access** (the separate "Notification access" screen, not a manifest permission) is what lets the Dynamic
 Island, Notification Center, badges, Cabinet and Lock Cover show notifications. Without it those features are empty;

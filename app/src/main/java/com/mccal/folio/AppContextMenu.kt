@@ -238,7 +238,12 @@ internal fun AppContextMenu(
                 if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF) {
                     val activity = androidx.activity.compose.LocalActivity.current as? MainActivity
                     MenuRow(stringResource(R.string.clear_badge), Icons.Rounded.NotificationsOff) {
-                        activity?.let { BadgeClears.clear(app.packageName, it.latestNotifications, app.user) }; onDismiss()
+                        activity?.let { BadgeClears.clear(app.packageName, it.latestNotifications, app.user) }
+                        // A badge the warehouse holds is cleared the same way: remember what it showed,
+                        // so it stays away until the app's own total rises past it. A profile copy keeps
+                        // its tally, so only the bare package's count is remembered here.
+                        if (BadgeKey.of(app) == app.packageName) SamsungBadges.noteCleared(app.packageName)
+                        onDismiss()
                     }
                     MenuDivider()
                 }

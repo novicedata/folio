@@ -27,6 +27,8 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- Private While Recording (Android 15+): whether Folio's own windows are in a screen recording or share. A normal permission: no prompt. -->
     <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
+    <!-- Samsung's badge warehouse: an app's own total unread, the number One UI draws on its icon. Read only — Folio never writes a badge — and only a count is read, never a notification's content (SamsungBadges.kt). If the warehouse stays shut, badges fall back to the shade's tally exactly as before. -->
+    <uses-permission android:name="com.sec.android.provider.badge.permission.READ" />
     <queries>
         <!-- Whether any mail app can take a bug report, so Folio can offer the share sheet instead of an empty one. It names no
              app: Android answers yes or no for this kind of intent. -->
