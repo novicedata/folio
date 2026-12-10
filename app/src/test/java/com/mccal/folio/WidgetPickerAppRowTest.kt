@@ -47,7 +47,7 @@ class WidgetPickerAppRowTest {
             onBack = {}, onTap = {}, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {}, destination = destination)
     }
 
-    /** Folio's own widgets come first, so an app's group can be below the fold; a lazy grid only builds what's shown. */
+    /** An app's group can be below the fold; a lazy grid only builds what's shown. */
     private fun scrollTo(tag: String) = compose.onNodeWithTag("widget-catalog-list", useUnmergedTree = true)
         .performScrollToNode(hasTestTag(tag))
 
@@ -75,14 +75,6 @@ class WidgetPickerAppRowTest {
         packCards().assertCountEquals(0)
         compose.onNodeWithText("Alarm").assertIsDisplayed()
         compose.onNodeWithText("World").assertIsDisplayed()
-    }
-
-    @Test fun `Folio's own widgets are capped like any app's, and have their own place in the row`() {
-        show()
-        compose.onNodeWithTag("widget-show-all-folio", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithTag("widget-app-folio", useUnmergedTree = true).performClick()
-        compose.onAllNodes(hasTestTag("widget-show-all-folio"), useUnmergedTree = true).assertCountEquals(0)
-        packCards().assertCountEquals(0)
     }
 
     @Test fun `the picker says where a widget will go, and says nothing when it does not know`() {
