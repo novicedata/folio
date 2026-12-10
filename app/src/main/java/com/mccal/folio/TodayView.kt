@@ -56,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
  * A widget's name is dressed as an app's name is (27.b.8.11.2): the page once kept its own measure
@@ -684,6 +685,17 @@ private fun TodayWidgetMenu(bounds: Rect?, span: WidgetSpan, constraintsKnown: B
     }
 }
 
+/**
+ * The two looks a Today tile takes at its hosted widget's shape — shortly after the first draw, then a later one
+ * for a slow provider — the same two looks WidgetSlot takes (HomeWidgets.kt). The delays are spelled out here
+ * because WidgetSlot's are private to its file.
+ */
+private const val TODAY_RECT_FILL_FIRST_DELAY_MS = 300L
+private const val TODAY_RECT_FILL_SECOND_DELAY_MS = 1500L
+
+/** The host view of one tile, held outside snapshot state: the AndroidView factory runs while the node is created, and writing state there would reschedule composition. */
+private class TodayHostViewRef { var view: android.view.View? = null }
+
 @Composable
 private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slotWidth: Dp, cardHeight: Dp, labelGap: Dp, edit: HomeEditMode,
     canMoveUp: Boolean, canMoveDown: Boolean, onRemove: () -> Unit, onMove: (Int) -> Unit,
@@ -706,6 +718,19 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
     // Home's widget measure: the card stands 5 dp in from its slot on every side, so two cards side
     // by side stand 10 dp apart, as two widgets on Home do.
     val cardWidth = (slotWidth - 10.dp).coerceAtLeast(0.dp)
+    // The shape of the widget in this tile, read from its own pixels when it is bound; Folio's own cards always
+    // fill it. A rebind or a resize clears the read and it is taken again; a provider change (an app update
+    // redrawing the widget) does the same — the same read WidgetSlot takes on Home.
+    val rectFill = remember(widget.id) { WidgetRectFill() }
+    val hostViewRef = remember(widget.id) { TodayHostViewRef() }
+    LaunchedEffect(widget.id, WidgetContentSize(cardWidth.value, cardHeight.value), WidgetShapeRefresh.version) {
+        if (widget.id < 0) return@LaunchedEffect
+        rectFill.clear(widget.id)
+        delay(TODAY_RECT_FILL_FIRST_DELAY_MS)
+        sampleWidgetRectFill(hostViewRef.view)?.let { rectFill.record(widget.id, it) }
+        delay(TODAY_RECT_FILL_SECOND_DELAY_MS - TODAY_RECT_FILL_FIRST_DELAY_MS)
+        sampleWidgetRectFill(hostViewRef.view)?.let { rectFill.record(widget.id, it) }
+    }
     Column(modifier.width(slotWidth).height(cardHeight + labelGap + labelLine), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.width(cardWidth).height(cardHeight)
             .onGloballyPositioned { val at = it.positionOnScreen(); onBounds(Rect(at, Size(it.size.width.toFloat(), it.size.height.toFloat()))) }
@@ -727,7 +752,9 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
                     onDrag = { change, amount -> change.consume(); onDrag(amount) },
                     onDragEnd = { onDragEnd() },
                     onDragCancel = { onDragCancel() })
-            } else Modifier)) {
+            } else Modifier)
+            // The soft shadow under a rectangular card, outside the clip — the same shadow Home's slots carry.
+            .widgetDropShadow(rectFill.fillsRect(widget.id))) {
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp))) {
                 // A tap on a clock or a date opens its app, as on Home; holding a card opens its menu.
                 if (widget.id < 0) {
@@ -741,10 +768,15 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
                             Text(stringResource(R.string.widget_unavailable), color = Color.White.copy(alpha = .8f), fontSize = FolioType.FOOTNOTE.sp)
                             TextButton(onClick = onRemove) { Text(stringResource(R.string.remove), color = Color.White, fontSize = FolioType.FOOTNOTE.sp) }
                         }
-                    } else key(widget.id) {
-                        AndroidView(factory = { widgets.host.createView(it, widget.id, info) },
-                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)),
-                            update = { view -> if (sizePublishHold != null) (view as? ZeroPaddingWidgetHostView)?.setSizePublishHeld(sizePublishHeld) })
+                    } else {
+                        key(widget.id) {
+                            AndroidView(factory = { widgets.host.createView(it, widget.id, info).also { hostViewRef.view = it } },
+                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)),
+                                update = { view -> if (sizePublishHold != null) (view as? ZeroPaddingWidgetHostView)?.setSizePublishHeld(sizePublishHeld) })
+                        }
+                        // Only a rectangle gets the light: a circle or a custom shape keeps its own silhouette.
+                        // A built-in card never reaches here — its light comes from GlassCard itself.
+                        if (rectFill.fillsRect(widget.id)) Box(Modifier.matchParentSize().widgetLightDepth())
                     }
                 }
             }
