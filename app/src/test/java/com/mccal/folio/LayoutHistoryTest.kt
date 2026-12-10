@@ -18,7 +18,7 @@ class LayoutHistoryTest {
     }
 
     @Test fun `a freely placed widget keeps its offset, and older saves without one load on the grid`() {
-        val free = layout.copy(widgetPlacements = listOf(WidgetPlacement(0, BIG_101, 0, 0, 0, 4, 2, .25f, -.5f)))
+        val free = layout.copy(widgetPlacements = listOf(WidgetPlacement(0, 101, 0, 0, 0, 4, 2, .25f, -.5f)))
         val back = LayoutHistory.decodeLayout(LayoutHistory.encodeLayout(free))
         assertEquals(.25f, back.widgetPlacements.single().offsetX, 0f)
         assertEquals(-.5f, back.widgetPlacements.single().offsetY, 0f)
