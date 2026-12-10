@@ -139,7 +139,11 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
     val fieldShape = if (backdrop != null) RoundedCornerShape(percent = 50) else RoundedCornerShape(FolioRadius.ROW.dp)
     Box(modifier) {
     Row(Modifier.fillMaxWidth()
-        .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { fieldShape },
+        // The pill's glass (27.b.8.11.55, diagnostic): the lab's glass switch stands it on
+        // the flat field instead of the backdrop draw — the trim rides inside this branch,
+        // so the whole glass assembly goes with it — so the trace can say whether the
+        // pill's glass forces the texture re-uploads.
+        .then(if (GlassLab.libraryPillGlass && backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { fieldShape },
             effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                 folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { rimHighlight },

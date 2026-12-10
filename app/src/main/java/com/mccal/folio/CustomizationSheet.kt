@@ -721,6 +721,19 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         SettingsSwitch(stringResource(R.string.glass_wallpaper_layer), GlassLab.wallpaperLayer, { GlassLab.applyWallpaperLayer(it) }, "glass-wallpaper-layer-switch")
                         SettingsSwitch(stringResource(R.string.glass_pager_layer), GlassLab.pagerLayer, { GlassLab.applyPagerLayer(it) }, "glass-pager-layer-switch")
                         SettingsSwitch(stringResource(R.string.glass_plate_screen_layer), GlassLab.plateScreenLayer, { GlassLab.applyPlateScreenLayer(it) }, "glass-plate-screen-layer-switch")
+                        // The library boxes' and the search pill's glass (27.b.8.11.55, diagnostic):
+                        // the trace says a full-window texture is uploaded once a frame through a
+                        // library scroll, and the boxes' and the pill's glass is the next suspect
+                        // after the full-window layers — so the boxes get a glass switch and two
+                        // pins for the values that follow the ground under each box (the light and
+                        // the dark line's depth), and the pill gets a glass switch of its own. All
+                        // four stand outside the lab's own switch on purpose, so flipping one never
+                        // also switches the recipe to the lab's values. The boxes' glass stands on
+                        // and the pins stand off in this build, so the app looks exactly as before.
+                        SettingsSwitch(stringResource(R.string.glass_library_box_glass), GlassLab.libraryBoxGlass, { GlassLab.applyLibraryBoxGlass(it) }, "glass-library-box-glass-switch")
+                        SettingsSwitch(stringResource(R.string.glass_library_box_light_fixed), GlassLab.libraryBoxLightFixed, { GlassLab.applyLibraryBoxLightFixed(it) }, "glass-library-box-light-fixed-switch")
+                        SettingsSwitch(stringResource(R.string.glass_library_box_depth_fixed), GlassLab.libraryBoxDepthFixed, { GlassLab.applyLibraryBoxDepthFixed(it) }, "glass-library-box-depth-fixed-switch")
+                        SettingsSwitch(stringResource(R.string.glass_library_pill_glass), GlassLab.libraryPillGlass, { GlassLab.applyLibraryPillGlass(it) }, "glass-library-pill-glass-switch")
                         if (GlassLab.enabled) {
                             CustomizationSlider(stringResource(R.string.glass_blur), "%.1f dp".format(GlassLab.blurDp), GlassLab.blurDp, 0f..8f, GlassLab.BAKED_BLUR_DP, peek = true) { GlassLab.setBlur(it) }
                             CustomizationSlider(stringResource(R.string.glass_band), "%.1f dp".format(GlassLab.bandDp), GlassLab.bandDp, 2f..32f, GlassLab.BAKED_BAND_DP, peek = true) { GlassLab.setBand(it) }
@@ -1540,6 +1553,10 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.glass_wallpaper_layer to CustomizationPage.STATUS,
     R.string.glass_pager_layer to CustomizationPage.STATUS,
     R.string.glass_plate_screen_layer to CustomizationPage.STATUS,
+    R.string.glass_library_box_glass to CustomizationPage.STATUS,
+    R.string.glass_library_box_light_fixed to CustomizationPage.STATUS,
+    R.string.glass_library_box_depth_fixed to CustomizationPage.STATUS,
+    R.string.glass_library_pill_glass to CustomizationPage.STATUS,
     R.string.glass_lab_compare to CustomizationPage.STATUS,
     R.string.glass_blur to CustomizationPage.STATUS,
     R.string.glass_band to CustomizationPage.STATUS,

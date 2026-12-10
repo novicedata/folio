@@ -216,7 +216,10 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
     val density = LocalDensity.current
     val windowWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
     val windowHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
-    val rimHighlight = rememberFolioRimHighlight(localLuma)
+    // The rim's light follows the ground under this box (27.b.8.7.9) — unless the lab's
+    // light pin (27.b.8.11.55, diagnostic) stands, in which case the rim reads the shared
+    // once-measured tone instead, so its alpha stands still through a scroll.
+    val rimHighlight = if (GlassLab.libraryBoxLightFixed) rememberFolioRimHighlight() else rememberFolioRimHighlight(localLuma)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // The Duo's boxes round on a superellipse arc, the icons' own curve family (fitted off the
         // Duo's and the SE3's boxes in 27.b.8.7.4, duo-liquid-rim-spec §8: exponent about 2.5,
@@ -281,7 +284,11 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
             // glass surface's output changes every frame, so a raster of it can never
             // stand to be composited twice. The plate bake (A) stays: over the plate the
             // box's chain still keeps only its lens.
-            .then(if ((boxBackdrop ?: backdrop) != null && isRenderEffectSupported()) Modifier.drawBackdrop(boxBackdrop ?: backdrop!!, shape = { boxShape },
+            // The box's glass (27.b.8.11.55, diagnostic): the lab's glass switch stands it
+            // on the flat card instead of the backdrop draw, so the trace can say whether
+            // the boxes' glass forces the texture re-uploads; the trim below stands either
+            // way, its own light and depth pinned by their own switches.
+            .then(if (GlassLab.libraryBoxGlass && (boxBackdrop ?: backdrop) != null && isRenderEffectSupported()) Modifier.drawBackdrop(boxBackdrop ?: backdrop!!, shape = { boxShape },
                 effects = { if (boxBackdrop == null) {
                         backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                         folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp,

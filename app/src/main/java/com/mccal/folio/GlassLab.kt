@@ -154,6 +154,37 @@ object GlassLab {
      *  the pager's own tests have run. */
     const val BAKED_PLATE_SCREEN_LAYER = true
 
+    /** The library boxes' glass, a diagnostic word since 27.b.8.11.55: whether the
+     *  category boxes draw their liquid glass (lens + blur + tint + rim). It stands ON
+     *  in this build; flip it off to test whether the boxes' glass forces the texture
+     *  re-uploads through a library scroll. */
+    const val BAKED_LIBRARY_BOX_GLASS = true
+
+    /** The library boxes' light, a diagnostic word since 27.b.8.11.55: whether the
+     *  boxes' edge light follows the ground under each box. It stands OFF in this build
+     *  (the light follows the ground as before: the bottom glow and the rim through
+     *  [folioBoxBottomGlowAlpha] and [folioRimAlpha] of the box's own luma); flip it on
+     *  to pin the light to its baked fixed values — the bottom glow at .14, the rim
+     *  through the shared once-measured tone — corners included, the corner fans
+     *  reading the pinned glow — and test whether the varying light forces
+     *  re-uploads. */
+    const val BAKED_LIBRARY_BOX_LIGHT_FIXED = false
+
+    /** The library boxes' dark-line depth, a diagnostic word since 27.b.8.11.55:
+     *  whether the boxes' dark line follows the ground under each box. It stands OFF
+     *  in this build (the line follows the ground as before, through [folioBoxTrim]);
+     *  flip it on to pin the line to its baked fixed depth (.30 alpha, one pass) and
+     *  test whether the varying depth forces re-uploads. */
+    const val BAKED_LIBRARY_BOX_DEPTH_FIXED = false
+
+    /** The search pill's glass, a diagnostic word since 27.b.8.11.55: whether the
+     *  library search pill draws its liquid glass. It stands ON in this build; flip
+     *  it off to test whether the pill's glass forces the texture re-uploads through
+     *  a library scroll. (The pill's own light and depth need no pin: its rim reads
+     *  the shared once-measured tone and its trim stands at fixed literals, so
+     *  neither varies through a scroll.) */
+    const val BAKED_LIBRARY_PILL_GLASS = true
+
     private const val PREFS = "glass_lab"
     private var loaded = false
     private var appContext: Context? = null
@@ -256,6 +287,28 @@ object GlassLab {
      *  baked measure until the lab says otherwise, exactly as the other words do. */
     var plateScreenLayer by mutableStateOf(BAKED_PLATE_SCREEN_LAYER)
         private set
+    /** The library boxes' glass (27.b.8.11.55, diagnostic): false stands the boxes
+     *  on the flat card, true draws their glass as before. Stands at its baked
+     *  measure until the lab says otherwise, exactly as the other words do. */
+    var libraryBoxGlass by mutableStateOf(BAKED_LIBRARY_BOX_GLASS)
+        private set
+    /** The library boxes' light pinned (27.b.8.11.55, diagnostic): true pins the
+     *  boxes' edge light to its baked fixed values, false lets it follow the ground
+     *  as before. Stands at its baked measure until the lab says otherwise, exactly
+     *  as the other words do. */
+    var libraryBoxLightFixed by mutableStateOf(BAKED_LIBRARY_BOX_LIGHT_FIXED)
+        private set
+    /** The library boxes' dark-line depth pinned (27.b.8.11.55, diagnostic): true
+     *  pins the boxes' dark line to its baked fixed depth, false lets it follow the
+     *  ground as before. Stands at its baked measure until the lab says otherwise,
+     *  exactly as the other words do. */
+    var libraryBoxDepthFixed by mutableStateOf(BAKED_LIBRARY_BOX_DEPTH_FIXED)
+        private set
+    /** The search pill's glass (27.b.8.11.55, diagnostic): false stands the pill on
+     *  the flat field, true draws its glass as before. Stands at its baked measure
+     *  until the lab says otherwise, exactly as the other words do. */
+    var libraryPillGlass by mutableStateOf(BAKED_LIBRARY_PILL_GLASS)
+        private set
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -288,6 +341,10 @@ object GlassLab {
         wallpaperLayer = prefs.getBoolean("wallpaper_layer", BAKED_WALLPAPER_LAYER)
         pagerLayer = prefs.getBoolean("pager_layer", BAKED_PAGER_LAYER)
         plateScreenLayer = prefs.getBoolean("plate_screen_layer", BAKED_PLATE_SCREEN_LAYER)
+        libraryBoxGlass = prefs.getBoolean("library_box_glass", BAKED_LIBRARY_BOX_GLASS)
+        libraryBoxLightFixed = prefs.getBoolean("library_box_light_fixed", BAKED_LIBRARY_BOX_LIGHT_FIXED)
+        libraryBoxDepthFixed = prefs.getBoolean("library_box_depth_fixed", BAKED_LIBRARY_BOX_DEPTH_FIXED)
+        libraryPillGlass = prefs.getBoolean("library_pill_glass", BAKED_LIBRARY_PILL_GLASS)
     }
 
     private fun save(key: String, value: Any) {
@@ -328,6 +385,10 @@ object GlassLab {
     fun applyWallpaperLayer(on: Boolean) { wallpaperLayer = on; save("wallpaper_layer", on) }
     fun applyPagerLayer(on: Boolean) { pagerLayer = on; save("pager_layer", on) }
     fun applyPlateScreenLayer(on: Boolean) { plateScreenLayer = on; save("plate_screen_layer", on) }
+    fun applyLibraryBoxGlass(on: Boolean) { libraryBoxGlass = on; save("library_box_glass", on) }
+    fun applyLibraryBoxLightFixed(on: Boolean) { libraryBoxLightFixed = on; save("library_box_light_fixed", on) }
+    fun applyLibraryBoxDepthFixed(on: Boolean) { libraryBoxDepthFixed = on; save("library_box_depth_fixed", on) }
+    fun applyLibraryPillGlass(on: Boolean) { libraryPillGlass = on; save("library_pill_glass", on) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -357,6 +418,10 @@ object GlassLab {
         applyWallpaperLayer(BAKED_WALLPAPER_LAYER)
         applyPagerLayer(BAKED_PAGER_LAYER)
         applyPlateScreenLayer(BAKED_PLATE_SCREEN_LAYER)
+        applyLibraryBoxGlass(BAKED_LIBRARY_BOX_GLASS)
+        applyLibraryBoxLightFixed(BAKED_LIBRARY_BOX_LIGHT_FIXED)
+        applyLibraryBoxDepthFixed(BAKED_LIBRARY_BOX_DEPTH_FIXED)
+        applyLibraryPillGlass(BAKED_LIBRARY_PILL_GLASS)
     }
 }
 

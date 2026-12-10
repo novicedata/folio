@@ -834,6 +834,13 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
     // functions of the shape, the size, the layout direction and the density — so the pair is struck
     // once per such key and re-read, never rebuilt per frame. The drawing itself is untouched.
     val trimCache = remember { FolioTrimDrawCache() }
+    // The library box's light and depth pins (27.b.8.11.55, diagnostic): read here, in
+    // composition, so flipping one recomposes the caller and the trim below stands at the
+    // pinned values. The `box` guard keeps every other surface from subscribing to them —
+    // only the library box passes box = true — so the rail, the dock, the pill and the
+    // panels stand exactly as they stood.
+    val boxLightFixed = box && GlassLab.libraryBoxLightFixed
+    val boxDepthFixed = box && GlassLab.libraryBoxDepthFixed
     return drawWithContent {
         drawContent()
         val outline = trimCache.outline(shape, size, layoutDirection, density, fontScale)
@@ -865,7 +872,10 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
             // the Duo's absolute dip drop on bright and dark boxes alike — while a box with no ground
             // measured keeps the standing .30, as the pill, the clear button and the bar dock do.
             if (!railKnobs) {
-                val boxTrim = if (box) boxGlowLuma?.let { folioBoxTrim(it) } else null
+                // The box's dark line follows its ground — unless the depth pin stands
+                // (27.b.8.11.55, diagnostic), in which case the line falls to the fixed
+                // .30 single pass below, the baked depth, and stands still through a scroll.
+                val boxTrim = if (box && !boxDepthFixed) boxGlowLuma?.let { folioBoxTrim(it) } else null
                 if (boxTrim != null) {
                     repeat(boxTrim.passes) {
                         drawPath(path, Color.Black, alpha = boxTrim.alpha, style = Stroke(width = 1.25.dp.toPx()))
@@ -956,7 +966,12 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // fans left in 27.b.8.7.88 for the foot's sake. The panel's bands walk their
                 // corner sectors by hand now (walkedFan), both edges the same hand, so no
                 // road on the panel's light runs one way at the head and another at the foot.
-                val bottomAlpha = if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f
+                // The box's bottom glow follows its ground — unless the light pin stands
+                // (27.b.8.11.55, diagnostic), in which case the glow stands at the baked
+                // .14, and the bottom corner fans with it, so the whole foot light stands
+                // still through a scroll; the head's .14 was fixed already.
+                val bottomAlpha = if (box && boxLightFixed) .14f
+                    else if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f
                     else if (panel) FolderBackdrop.PANEL_TRIM_TOP_ALPHA else .09f
                 val bottomLength = if (panel) FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP else 9.5f
                 val bottomCurve = if (panel) glowTopCurve(bottomLength * sizeK, sizeK)
