@@ -136,6 +136,24 @@ object GlassLab {
      *  uploaded once a frame through a library scroll; flip it on to bring the old look back. */
     const val BAKED_PLATE_DRAW_BACKDROP = false
 
+    /** The wallpaper's recorded layer, a diagnostic word since 27.b.8.11.54: whether the
+     *  wallpaper Box records its backdrop layer. It stands OFF in this build so the trace
+     *  can say whether that layer is the full-window texture uploaded once a frame
+     *  through a library scroll; flip it on to bring the old look back. */
+    const val BAKED_WALLPAPER_LAYER = false
+
+    /** The pager's recorded layer, a diagnostic word since 27.b.8.11.54: whether the
+     *  pager records its backdrop layer. It stands ON in this build; flip it off to test
+     *  whether that layer is the full-window texture, once the wallpaper's own test has
+     *  run. */
+    const val BAKED_PAGER_LAYER = true
+
+    /** The plate's screen layer, a diagnostic word since 27.b.8.11.54: whether the plate
+     *  node composites its recorded screen layer. It stands ON in this build; flip it off
+     *  to test whether that layer is the full-window texture, once the wallpaper's and
+     *  the pager's own tests have run. */
+    const val BAKED_PLATE_SCREEN_LAYER = true
+
     private const val PREFS = "glass_lab"
     private var loaded = false
     private var appContext: Context? = null
@@ -223,6 +241,21 @@ object GlassLab {
      *  the lab says otherwise, exactly as the other words do. */
     var plateDrawBackdrop by mutableStateOf(BAKED_PLATE_DRAW_BACKDROP)
         private set
+    /** The wallpaper's recorded layer (27.b.8.11.54, diagnostic): false draws the
+     *  wallpaper with no recorded layer, true records it as before. Stands at its baked
+     *  measure until the lab says otherwise, exactly as the other words do. */
+    var wallpaperLayer by mutableStateOf(BAKED_WALLPAPER_LAYER)
+        private set
+    /** The pager's recorded layer (27.b.8.11.54, diagnostic): false draws the pager
+     *  with no recorded layer, true records it as before. Stands at its baked measure
+     *  until the lab says otherwise, exactly as the other words do. */
+    var pagerLayer by mutableStateOf(BAKED_PAGER_LAYER)
+        private set
+    /** The plate's screen layer (27.b.8.11.54, diagnostic): false skips compositing
+     *  the plate's recorded screen layer, true composites it as before. Stands at its
+     *  baked measure until the lab says otherwise, exactly as the other words do. */
+    var plateScreenLayer by mutableStateOf(BAKED_PLATE_SCREEN_LAYER)
+        private set
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -252,6 +285,9 @@ object GlassLab {
         folderLensStrikeInterval = prefs.getInt("folder_lens_strike_interval", BAKED_FOLDER_LENS_STRIKE_INTERVAL).coerceIn(1, 8)
         todayFlowSpeed = prefs.getFloat("today_flow_speed", BAKED_TODAY_FLOW_SPEED)
         plateDrawBackdrop = prefs.getBoolean("plate_draw_backdrop", BAKED_PLATE_DRAW_BACKDROP)
+        wallpaperLayer = prefs.getBoolean("wallpaper_layer", BAKED_WALLPAPER_LAYER)
+        pagerLayer = prefs.getBoolean("pager_layer", BAKED_PAGER_LAYER)
+        plateScreenLayer = prefs.getBoolean("plate_screen_layer", BAKED_PLATE_SCREEN_LAYER)
     }
 
     private fun save(key: String, value: Any) {
@@ -289,6 +325,9 @@ object GlassLab {
     fun applyFolderLensStrikeInterval(value: Int) { val struck = value.coerceIn(1, 8); folderLensStrikeInterval = struck; save("folder_lens_strike_interval", struck) }
     fun applyTodayFlowSpeed(value: Float) { todayFlowSpeed = value; save("today_flow_speed", value) }
     fun applyPlateDrawBackdrop(on: Boolean) { plateDrawBackdrop = on; save("plate_draw_backdrop", on) }
+    fun applyWallpaperLayer(on: Boolean) { wallpaperLayer = on; save("wallpaper_layer", on) }
+    fun applyPagerLayer(on: Boolean) { pagerLayer = on; save("pager_layer", on) }
+    fun applyPlateScreenLayer(on: Boolean) { plateScreenLayer = on; save("plate_screen_layer", on) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -315,6 +354,9 @@ object GlassLab {
         applyFolderLensStrikeInterval(BAKED_FOLDER_LENS_STRIKE_INTERVAL)
         applyTodayFlowSpeed(BAKED_TODAY_FLOW_SPEED)
         applyPlateDrawBackdrop(BAKED_PLATE_DRAW_BACKDROP)
+        applyWallpaperLayer(BAKED_WALLPAPER_LAYER)
+        applyPagerLayer(BAKED_PAGER_LAYER)
+        applyPlateScreenLayer(BAKED_PLATE_SCREEN_LAYER)
     }
 }
 

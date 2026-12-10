@@ -515,7 +515,12 @@ internal fun PagerSection(
                 translationX = if (geometry.expanded && todayMode) 0f else -pageGestures.stretch
             } else Modifier)
             // Recorded for the rail's glass (step 5): the pager and everything in it, nothing above it.
-            .layerBackdrop(pagerBackdrop)
+            // The pager's recorded layer (27.b.8.11.54, diagnostic): the switch stands on in
+            // this build; flip it off to test whether that layer is the full-window texture
+            // uploaded once a frame through a library scroll, once the wallpaper's own test
+            // has run. The glass that samples the home backdrop loses the pager from its
+            // field while the switch is off, and the library still scrolls.
+            .then(if (GlassLab.pagerLayer) Modifier.layerBackdrop(pagerBackdrop) else Modifier)
         if (geometry.expanded) {
             Box(pagerModifier) {
                 // PagerState remains the source of truth for native Discover progress,

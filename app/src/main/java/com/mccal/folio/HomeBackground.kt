@@ -84,7 +84,12 @@ internal fun HomeBackground(
         // in the one shape both stands of it share, and the library's live blur wraps the
         // whole of it where it runs.
         val wallpaperLayer: @Composable () -> Unit = {
-            Box(Modifier.layerBackdrop(wallpaperBackdrop)) {
+            // The wallpaper's recorded layer (27.b.8.11.54, diagnostic): the switch stands
+            // off in this build so the trace can say whether that layer is the full-window
+            // texture uploaded once a frame through a library scroll; flip it on to record
+            // the layer again. The glass that samples the home backdrop loses the wallpaper
+            // from its field while the switch is off, and the library still scrolls.
+            Box(if (GlassLab.wallpaperLayer) Modifier.layerBackdrop(wallpaperBackdrop) else Modifier) {
                 DuneWallpaper(Modifier.foldMotionWallpaper())
                 // The widget page's frost (27.b.8.11.14): a second copy of the wallpaper
                 // over the sharp one, blurred at the folder panel's struck radius

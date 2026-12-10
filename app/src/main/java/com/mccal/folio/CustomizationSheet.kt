@@ -710,6 +710,17 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         // switch on purpose, so flipping it back on brings the old look back without also
                         // switching the recipe to the lab's values.
                         SettingsSwitch(stringResource(R.string.glass_plate_backdrop), GlassLab.plateDrawBackdrop, { GlassLab.applyPlateDrawBackdrop(it) }, "glass-plate-backdrop-switch")
+                        // The three full-window layers (27.b.8.11.54, diagnostic): the trace says a
+                        // full-window texture is uploaded once a frame through a library scroll, and
+                        // the plate's backdrop draw is already ruled out, so each of the three
+                        // remaining full-window layers gets its own switch to test one at a time.
+                        // The wallpaper's stands off in this build so the first trace tests it; the
+                        // pager's and the plate screen's stand on until their own tests run. All
+                        // three stand outside the lab's own switch on purpose, so flipping one never
+                        // also switches the recipe to the lab's values.
+                        SettingsSwitch(stringResource(R.string.glass_wallpaper_layer), GlassLab.wallpaperLayer, { GlassLab.applyWallpaperLayer(it) }, "glass-wallpaper-layer-switch")
+                        SettingsSwitch(stringResource(R.string.glass_pager_layer), GlassLab.pagerLayer, { GlassLab.applyPagerLayer(it) }, "glass-pager-layer-switch")
+                        SettingsSwitch(stringResource(R.string.glass_plate_screen_layer), GlassLab.plateScreenLayer, { GlassLab.applyPlateScreenLayer(it) }, "glass-plate-screen-layer-switch")
                         if (GlassLab.enabled) {
                             CustomizationSlider(stringResource(R.string.glass_blur), "%.1f dp".format(GlassLab.blurDp), GlassLab.blurDp, 0f..8f, GlassLab.BAKED_BLUR_DP, peek = true) { GlassLab.setBlur(it) }
                             CustomizationSlider(stringResource(R.string.glass_band), "%.1f dp".format(GlassLab.bandDp), GlassLab.bandDp, 2f..32f, GlassLab.BAKED_BAND_DP, peek = true) { GlassLab.setBand(it) }
@@ -1526,6 +1537,9 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.control_center_side to CustomizationPage.NOTIFICATIONS,
     R.string.glass_lab_apply to CustomizationPage.STATUS,
     R.string.glass_plate_backdrop to CustomizationPage.STATUS,
+    R.string.glass_wallpaper_layer to CustomizationPage.STATUS,
+    R.string.glass_pager_layer to CustomizationPage.STATUS,
+    R.string.glass_plate_screen_layer to CustomizationPage.STATUS,
     R.string.glass_lab_compare to CustomizationPage.STATUS,
     R.string.glass_blur to CustomizationPage.STATUS,
     R.string.glass_band to CustomizationPage.STATUS,

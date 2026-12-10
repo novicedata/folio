@@ -721,7 +721,12 @@ private class FrostPlateNode(
             screenLayer.record(sizeNow) { this@draw.drawContent() }
             strikeRecording(key, sizeNow)
         }
-        drawLayer(screenLayer)
+        // The plate's screen layer (27.b.8.11.54, diagnostic): the switch stands on in
+        // this build; flip it off to test whether that layer is the full-window texture
+        // uploaded once a frame through a library scroll, once the wallpaper's and the
+        // pager's own tests have run. The recording above still strikes when the key or
+        // the size moves; only the compositing is skipped.
+        if (GlassLab.plateScreenLayer) drawLayer(screenLayer)
     }
 
     /** The sampling recording the category boxes read, struck as it always was: the

@@ -2869,6 +2869,9 @@
     <string name="glass_lab">글래스 실험실</string>
     <string name="glass_lab_apply">실험실 값 사용</string>
     <string name="glass_plate_backdrop">보관함 판 배경</string>
+    <string name="glass_wallpaper_layer">배경화면 레이어</string>
+    <string name="glass_pager_layer">페이저 레이어</string>
+    <string name="glass_plate_screen_layer">판 화면 레이어</string>
     <string name="glass_blur">글래스 블러</string>
     <string name="glass_band">굴절 띠 폭</string>
     <string name="glass_strength">굴절 세기</string>
