@@ -45,6 +45,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -117,7 +118,7 @@ internal fun Modifier.widgetTap(onClick: () -> Unit): Modifier {
 @Composable
 internal fun GlassCard(modifier: Modifier = Modifier, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val look = LocalGlassLook.current
-    Surface(modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)).widgetTap(onClick),
+    Surface(modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)).widgetTap(onClick).widgetLightDepth(),
         color = Glass.copy(alpha = look.widget), shape = RoundedCornerShape(FolioRadius.PANEL.dp),
         border = if (look.outline > 0f) androidx.compose.foundation.BorderStroke(1.dp, look.outlineColor) else null) {
         // Like iOS widgets, the whole card scales with its size, so a narrower column (the Today View beside
@@ -184,12 +185,127 @@ internal fun ExpandedCard(onClick: () -> Unit) {
     }
 }
 
+/**
+ * Duo-like light and depth on a rectangular widget card. Duo itself has no uniform system layer for this — its
+ * widgets carry their own gradients — so the numbers below are the look measured off Duo's own widgets, not a copied
+ * system value: a white lift fading out 12 dp below the top edge, a black shade fading in over the bottom 17 dp,
+ * and a soft shadow under the card.
+ */
+private const val WIDGET_LIGHT_TOP_ALPHA = 0.04f
+private const val WIDGET_LIGHT_TOP_DP = 12f
+private const val WIDGET_SHADE_BOTTOM_ALPHA = 0.055f
+private const val WIDGET_SHADE_BOTTOM_DP = 17f
+private const val WIDGET_DROP_SHADOW_ALPHA = 0.12f
+private const val WIDGET_DROP_SHADOW_DP = 12f
+
+/**
+ * How far inside each corner the shape is read, along the diagonal. The 24 dp clip's own rounding stays transparent
+ * about 10 dp along the diagonal, so 10 dp would sit on the boundary; 12 dp clears it. A circular widget stays
+ * transparent far past it, about 33 dp, so the two still read apart.
+ */
+private const val WIDGET_RECT_FILL_INSET_DP = 12f
+/** A corner counts as filled only when it is at least half opaque. */
+private const val WIDGET_RECT_FILL_ALPHA_MIN = 128
+/** First look shortly after the first draw, then a later one for a slow provider; either rect settles it. */
+private const val WIDGET_RECT_FILL_FIRST_DELAY_MS = 300L
+private const val WIDGET_RECT_FILL_SECOND_DELAY_MS = 1500L
+
+/**
+ * Bumped whenever the widget host hears that providers changed, so a slot re-reads its widget's shape: an app update
+ * can redraw a widget in a new shape without a rebind or a resize.
+ */
+internal object WidgetShapeRefresh {
+    var version by mutableIntStateOf(0)
+        private set
+    fun noteProvidersChanged() { version++ }
+}
+
+/**
+ * Whether each widget in one slot fills its 24 dp card, as read from the host view's own pixels. Folio's own cards
+ * (negative ids) always fill it; a hosted widget fills it only when all four inset corners of its first drawn content
+ * are opaque. Unknown until sampled, and unknown means no light: a custom shape never gets a rectangular overlay by
+ * mistake.
+ */
+internal class WidgetRectFill {
+    private val fills = mutableStateMapOf<Int, Boolean>()
+    fun fillsRect(id: Int): Boolean = id < 0 || fills[id] == true
+    fun clear(id: Int) { fills.remove(id) }
+    /** Rect, once read, stands until the slot is cleared: a rebind or a resize reads it again. */
+    fun record(id: Int, fillsRect: Boolean) { fills[id] = fills[id] == true || fillsRect }
+}
+
+/** The host view of one slot, held outside snapshot state: the AndroidView factory runs while the node is created, and writing state there would reschedule composition. */
+private class WidgetHostViewRef { var view: android.appwidget.AppWidgetHostView? = null }
+
+/**
+ * Reads one hosted widget's own pixels: true when its content fills the card's corners (a rectangle), false when a
+ * corner is transparent (a circle or a custom shape), null when there is nothing to read yet. The bitmap is drawn once
+ * and freed right away; it is never kept.
+ */
+internal fun sampleWidgetRectFill(view: android.view.View?): Boolean? {
+    val width = view?.width ?: 0
+    val height = view?.height ?: 0
+    if (view == null || width <= 0 || height <= 0) return null
+    val inset = (WIDGET_RECT_FILL_INSET_DP * view.resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+    if (width <= inset * 2 || height <= inset * 2) return null
+    val bitmap = runCatching {
+        android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+            .also { view.draw(android.graphics.Canvas(it)) }
+    }.getOrNull() ?: return null
+    try {
+        val corners = listOf(inset to inset, width - 1 - inset to inset, inset to height - 1 - inset, width - 1 - inset to height - 1 - inset)
+        return corners.all { (x, y) -> android.graphics.Color.alpha(bitmap.getPixel(x, y)) >= WIDGET_RECT_FILL_ALPHA_MIN }
+    } finally {
+        bitmap.recycle()
+    }
+}
+
+/** The top light and bottom shade of a rectangular card, drawn over its content and clipped to its corners. */
+internal fun Modifier.widgetLightDepth(): Modifier = drawWithContent {
+    drawContent()
+    val topHeight = WIDGET_LIGHT_TOP_DP.dp.toPx()
+    drawRect(
+        brush = Brush.verticalGradient(
+            0f to Color.White.copy(alpha = WIDGET_LIGHT_TOP_ALPHA),
+            1f to Color.White.copy(alpha = 0f),
+            startY = 0f, endY = topHeight),
+        topLeft = Offset.Zero, size = Size(size.width, topHeight))
+    val bottomHeight = WIDGET_SHADE_BOTTOM_DP.dp.toPx()
+    drawRect(
+        brush = Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0f),
+            1f to Color.Black.copy(alpha = WIDGET_SHADE_BOTTOM_ALPHA),
+            startY = size.height - bottomHeight, endY = size.height),
+        topLeft = Offset(0f, size.height - bottomHeight), size = Size(size.width, bottomHeight))
+}
+
+/**
+ * The soft shadow under a rectangular widget card. A custom shape gets none: its own silhouette is the shape, and a
+ * rectangular shadow under a circle would draw a box on the wallpaper.
+ */
+internal fun Modifier.widgetDropShadow(enabled: Boolean): Modifier = if (!enabled) this else shadow(
+    WIDGET_DROP_SHADOW_DP.dp, RoundedCornerShape(FolioRadius.PANEL.dp),
+    ambientColor = Color.Black.copy(alpha = WIDGET_DROP_SHADOW_ALPHA),
+    spotColor = Color.Black.copy(alpha = WIDGET_DROP_SHADOW_ALPHA))
+
 @Composable
-internal fun WidgetSlot(id: Int, slot: Int, controller: WidgetController, modifier: Modifier, onAdd: () -> Unit, fallback: @Composable () -> Unit) {
+internal fun WidgetSlot(id: Int, slot: Int, controller: WidgetController, modifier: Modifier, onAdd: () -> Unit, fallback: @Composable () -> Unit, rectFill: WidgetRectFill) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var restoreMessage by remember(slot) { mutableStateOf<String?>(null) }
     BoxWithConstraints(modifier.clip(RoundedCornerShape(FolioRadius.PANEL.dp)).testTag("widget-slot-$slot")) {
         val displayedContentSize = WidgetContentSize(maxWidth.value, maxHeight.value)
+        // The shape is read from the host view's own pixels, not from what the provider claims: a provider never
+        // declares its shape. A rebind or a resize clears the read and it is taken again; a provider change (an app
+        // update redrawing the widget) does the same.
+        val hostViewRef = remember(id) { WidgetHostViewRef() }
+        LaunchedEffect(id, displayedContentSize, WidgetShapeRefresh.version) {
+            if (id < 0) return@LaunchedEffect
+            rectFill.clear(id)
+            delay(WIDGET_RECT_FILL_FIRST_DELAY_MS)
+            sampleWidgetRectFill(hostViewRef.view)?.let { rectFill.record(id, it) }
+            delay(WIDGET_RECT_FILL_SECOND_DELAY_MS - WIDGET_RECT_FILL_FIRST_DELAY_MS)
+            sampleWidgetRectFill(hostViewRef.view)?.let { rectFill.record(id, it) }
+        }
         if (id == NEEDS_BINDING_WIDGET) {
             val restore = controller.restoreDescriptor(slot)
             Surface(Modifier.fillMaxSize().testTag("widget-restore-$slot"), color = Glass.copy(alpha = .88f),
@@ -224,8 +340,12 @@ internal fun WidgetSlot(id: Int, slot: Int, controller: WidgetController, modifi
         }
         else {
             key(id) {
-                AndroidView(factory = { context -> controller.host.createView(context, id, info) },
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)))
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp))) {
+                    AndroidView(factory = { context -> controller.host.createView(context, id, info).also { hostViewRef.view = it } },
+                        modifier = Modifier.fillMaxSize())
+                    // Only a rectangle gets the light: a circle or a custom shape keeps its own silhouette.
+                    if (rectFill.fillsRect(id)) Box(Modifier.matchParentSize().widgetLightDepth())
+                }
             }
         }
     }
@@ -251,6 +371,8 @@ internal fun MovableWidget(id: Int, slot: Int, controller: WidgetController, dra
     val context = androidx.compose.ui.platform.LocalContext.current
     val cell = DropTarget.Widget(slot)
     val edit = LocalHomeEdit.current
+    // The shape of the widget in this slot, read from its own pixels when it is bound; Folio's own cards always fill it.
+    val rectFill = remember(slot) { WidgetRectFill() }
     // Built-in cards wiggle; provider widgets (Android views) only get the remove button, since moving
     // a hosted view every frame would re-lay it out constantly.
     val cards = WidgetStacks.cards(id, LocalWidgetStacks.current[slot])
@@ -272,8 +394,8 @@ internal fun MovableWidget(id: Int, slot: Int, controller: WidgetController, dra
             .border(if (isTarget) 1.5.dp else 0.dp,
                 if (isTarget) Color.White.copy(alpha = .85f) else Color.Transparent, RoundedCornerShape(FolioRadius.PANEL.dp))
             .semantics { onLongClick(context.getString(R.string.move_or_replace_widget)) { onAdd(); true } }
-        if (cards.size > 1) SmartStack(cards, slot, controller, chrome, onAdd)
-        else WidgetSlot(id, slot, controller, chrome, onAdd) { BuiltinWidgetCard(id, slot, opensApp = true, onAdd = onAdd) }
+        if (cards.size > 1) SmartStack(cards, slot, controller, chrome, onAdd, rectFill)
+        else WidgetSlot(id, slot, controller, chrome.widgetDropShadow(rectFill.fillsRect(id)), onAdd, rectFill) { BuiltinWidgetCard(id, slot, opensApp = true, onAdd = onAdd) }
     if (edit.active && id != EMPTY_WIDGET && id != INFO_WIDGET) JiggleRemoveButton(stringResource(R.string.remove_widget), inset = (-6).dp) { edit.onRemove(cell) }
     }
 }
@@ -373,7 +495,7 @@ internal object SmartRotateClock {
 }
 
 @Composable
-internal fun SmartStack(cards: List<Int>, slot: Int, controller: WidgetController, modifier: Modifier, onAdd: () -> Unit) {
+internal fun SmartStack(cards: List<Int>, slot: Int, controller: WidgetController, modifier: Modifier, onAdd: () -> Unit, rectFill: WidgetRectFill) {
     val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { cards.size })
     val rotate = LocalStackRotate.current
     val haptic = LocalHapticFeedback.current
@@ -412,11 +534,11 @@ internal fun SmartStack(cards: List<Int>, slot: Int, controller: WidgetControlle
     } }
     var dotsVisible by remember { mutableStateOf(false) }
     LaunchedEffect(pager.isScrollInProgress) { if (pager.isScrollInProgress) dotsVisible = true else { delay(1_200); dotsVisible = false } }
-    Box(modifier) {
+    Box(modifier.widgetDropShadow(rectFill.fillsRect(cards[pager.currentPage]))) {
         androidx.compose.foundation.pager.VerticalPager(pager, Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)),
             key = { cards[it] }, beyondViewportPageCount = 0) { page ->
             val card = cards[page]
-            WidgetSlot(card, slot, controller, Modifier.fillMaxSize(), onAdd) { BuiltinWidgetCard(card, slot, opensApp = true, onAdd = onAdd) }
+            WidgetSlot(card, slot, controller, Modifier.fillMaxSize(), onAdd, rectFill) { BuiltinWidgetCard(card, slot, opensApp = true, onAdd = onAdd) }
         }
         val dotsAlpha by animateFloatAsState(if (dotsVisible) 1f else 0f, label = "stack dots")
         Column(Modifier.align(Alignment.CenterEnd).padding(end = 5.dp).alpha(dotsAlpha)
