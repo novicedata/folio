@@ -138,18 +138,14 @@ internal fun WidgetActions(
     haptic: HapticFeedback,
     homeEdit: HomeEditMode,
     homePages: Int,
-    clockCustomize: Boolean,
-    hinge: Hinge?,
-    onSheetChange: (String) -> Unit,
-    onClockEditSlotChange: (Int?) -> Unit,
-    onPlaceSlotChange: (Int?) -> Unit
+    onSheetChange: (String) -> Unit
 ) {
     model.placement(picker.slot)?.let { placement ->
         val topPitch = (geometry.widgetHeight + 18f) / 2f
         val gridSizing = WidgetGridSizing(GRID_COLUMNS, pageRows(placement.page).coerceAtLeast(visibleRows), geometry.cellWidth,
             minOf(topPitch, geometry.rowHeight), maxOf(topPitch, geometry.rowHeight), 10f, 18f,
             topRowHeightDp = topPitch, appRowHeightDp = geometry.rowHeight)
-        val constraints = widgets.manager.getAppWidgetInfo(placement.id)?.let { widgets.sizing(it, gridSizing) } ?: builtinWidgetConstraints(placement.id)
+        val constraints = widgets.manager.getAppWidgetInfo(placement.id)?.let { widgets.sizing(it, gridSizing) }
         WidgetContextMenu(placement, constraints, rows = pageRows(placement.page),
             stackCards = model.stackCards(placement.slot), stackLabel = { widgetLabel(launcherActivity, it, widgets, swappedApps) },
             stackRotate = state.stackRotate, onStackRotate = model::setStackRotate,
@@ -182,11 +178,6 @@ internal fun WidgetActions(
             },
             onRemove = { widgets.remove(picker.slot); onSheetChange("") },
             onClose = { onSheetChange("") },
-            onEditHome = { onSheetChange(""); haptic.perform(FolioHaptic.PickedUp); homeEdit.start() },
-            onCustomize = if (placement.id == BIG_CLOCK_WIDGET && clockCustomize) {{ onClockEditSlotChange(placement.slot); onSheetChange("") }}
-                else if (placement.id == PHOTO_WIDGET) {{ PhotoWidgetBus.requestOptions(); onSheetChange("") }} else null,
-            onRemovePhoto = if (placement.id == PHOTO_WIDGET && PhotoWidgetStore.load(launcherActivity).uris.isNotEmpty()) {{ PhotoWidgetBus.removeCurrent(launcherActivity); onSheetChange("") }} else null,
-            onPlace = if (placement.id == BIG_CLOCK_WIDGET && clockCustomize && !geometry.splitColumns && !(hinge?.let { it.active && !it.vertical } ?: false)) {{ onPlaceSlotChange(placement.slot); onSheetChange("") }} else null,
-            onExpand = if (placement.id in BACKUP_BUILTIN_WIDGETS || placement.id < 0) {{ onSheetChange("expandedWidget") }} else null)
+            onEditHome = { onSheetChange(""); haptic.perform(FolioHaptic.PickedUp); homeEdit.start() })
     }
 }

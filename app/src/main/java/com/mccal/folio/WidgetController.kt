@@ -200,15 +200,6 @@ class WidgetController(
         ), grid)
     }
 
-    fun setBuiltin(placement: WidgetPlacement) {
-        failureMessage = null
-        if (model.placement(placement.slot) == placement) return
-        if (!model.placeWidget(placement)) failureMessage = NO_ROOM
-    }
-
-    fun setBuiltin(slot: Int, id: Int) = setBuiltin(model.placement(slot)?.copy(id = id)
-        ?: legacyPlacement(slot, id))
-
     fun add(placement: WidgetPlacement, provider: AppWidgetProviderInfo, grid: WidgetGridSizing? = null,
         contentSize: WidgetContentSize? = null, stack: Boolean = false, todaySpan: WidgetSpan? = null) {
         if (reconfigureWidgetId != null) {
@@ -334,8 +325,8 @@ class WidgetController(
             val state = model.state.value
             val lines = state.widgetPlacements.map { p ->
                 val where = "  id ${p.id} · page ${p.page} cell ${p.column},${p.row} span ${p.spanX}×${p.spanY} · " // english-only
-                // Folio's own widgets have negative ids Android does not know; asking it about them only fills the log with errors.
-                if (p.id < 0) return@map where + "built in" // english-only
+                // A widget waiting to be bound has no provider Android knows; asking it about that id only fills the log with errors.
+                if (p.id == NEEDS_BINDING_WIDGET) return@map where + "needs binding" // english-only
                 val info = manager.getAppWidgetInfo(p.id)
                 val options = runCatching { manager.getAppWidgetOptions(p.id) }.getOrNull()
                 val told = options?.let { "${it.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)}×${it.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)} dp" } ?: "?"

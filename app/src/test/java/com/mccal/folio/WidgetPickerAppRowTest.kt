@@ -44,7 +44,7 @@ class WidgetPickerAppRowTest {
 
     private fun show(destination: String? = null) = compose.setContent {
         VisualWidgetPicker(entries, listOf(personal), personal, {}, {}, hiddenForDrag = false, footprint = { WidgetSpan(2, 2) },
-            onBack = {}, onTap = {}, onBuiltin = {}, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {}, destination = destination)
+            onBack = {}, onTap = {}, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {}, destination = destination)
     }
 
     /** Folio's own widgets come first, so an app's group can be below the fold; a lazy grid only builds what's shown. */
@@ -123,7 +123,7 @@ class WidgetPickerWideTest {
 
     private fun show() = compose.setContent {
         VisualWidgetPicker(entries, listOf(personal), personal, {}, {}, hiddenForDrag = false, footprint = { WidgetSpan(2, 2) },
-            onBack = {}, onTap = {}, onBuiltin = {}, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {})
+            onBack = {}, onTap = {}, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {})
     }
 
     @Test fun `a wide window lists the apps beside the gallery`() {

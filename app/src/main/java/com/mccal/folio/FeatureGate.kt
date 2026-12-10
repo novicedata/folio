@@ -86,12 +86,6 @@ internal enum class FeatureGate(
     FOLDER_EDITING("folderEditing", closedSince = "2026-10-06", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
 
     /**
-     * Making the Big Clock your own: Customize (Looks, color, Fine tune) and Place Freely. A clock nobody customizes
-     * and nobody places is drawn exactly as before, so the only thing this holds back is the two menu rows.
-     */
-    CLOCK_CUSTOMIZE("clockCustomize", closedSince = "2026-10-06", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
-
-    /**
      * A widget at the top of Home fills exactly two app rows, so every row has one pitch and the dock lines up with the
      * rows on a page with a widget and on one without (issue #13). It changes how every stacked layout looks and
      * retires Widget Size, so supporters try it first; opening the gate is what shipping it means.
@@ -141,28 +135,6 @@ internal enum class FeatureGate(
      * Dev try it first on real hinges. Everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it.
      */
     HINGE_DETENTS("hingeDetents", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
-
-    /**
-     * The Music widget (Strip, Card and Poster) in the widget gallery. It adds a new widget to every Home and keeps the
-     * island's media reading alive for it, so supporters and Folio Dev try it first on real players; everyone gets it in
-     * 0.7.0: flip [OPEN_IN_0_7_0] to open it. A Music widget already on Home (from a layout backup) keeps drawing either way.
-     */
-    MUSIC_WIDGET("musicWidget", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
-
-    /**
-     * The Photos widget (a Memories-style card of photos the person picks, with an optional slow slideshow) in the widget
-     * gallery. It adds a new widget to every Home, so supporters and Folio Dev try it first; everyone gets it in 0.7.0: flip
-     * [OPEN_IN_0_7_0] to open it. One already on Home (from a layout backup) keeps drawing either way.
-     */
-    PHOTO_WIDGET("photoWidget", closedSince = "2026-11-13", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
-
-    /**
-     * The Search widget (a Finder-style search box on Home, with shortcuts to a few phone settings) in the widget gallery. It
-     * adds a new widget to every Home, so supporters and Folio Dev try it first; everyone gets it in 0.7.0: flip
-     * [OPEN_IN_0_7_0] to open it. One already on Home (from a layout backup) keeps drawing either way.
-     */
-    SEARCH_WIDGET("searchWidget", closedSince = "2026-11-15", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
-
 
     /**
      * Control Center without repeats: the Media and Connectivity pages show only when the first page cannot hold what they

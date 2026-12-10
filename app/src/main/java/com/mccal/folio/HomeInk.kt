@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * iOS-style legibility for things drawn straight on the wallpaper (labels, status, page dots, cards' text):
@@ -38,6 +40,9 @@ internal data class HomeInk(val dark: Boolean, /** Chosen from the wallpaper (Au
 }
 
 internal val LocalHomeInk = staticCompositionLocalOf { HomeInk(dark = false) }
+
+/** The WCAG contrast ratio between two luminances (0..1). */
+internal fun contrastRatio(a: Float, b: Float) = (max(a, b) + .05f) / (min(a, b) + .05f)
 
 /** "AUTO", "LIGHT" (white text) or "DARK" (dark text). */
 internal fun homeInkFor(setting: String, wallpaperPrefersDarkText: Boolean) = HomeInk(when (setting) {
@@ -71,7 +76,7 @@ internal fun WallpaperColors?.prefersDarkText(): Boolean =
  * shares for it, and all null when it shares none.
  *
  * [palette] is the phone's theme colors (Android's system palette), kept only with Android's wallpaper and only for the
- * colors a person picks as the wallpaper's (the Big Clock's, and tinted icons' "Wallpaper color" through [choiceColor]),
+ * colors a person picks as the wallpaper's (tinted icons' "Wallpaper color" through [choiceColor]),
  * as their second source when Android shares no wallpaper colors (One UI on the Fold8 shares none). It stays out of
  * [primary]: the status rail and the glass read [primary] as the wallpaper's own color, which the palette is not.
  */
@@ -106,7 +111,7 @@ internal fun systemPalette(context: android.content.Context): SystemPalette? = r
         context.getColor(android.R.color.system_accent3_500))
 }.getOrNull()
 
-/** Where the Big Clock's colors come from, in the order they are tried. */
+/** Where a "Wallpaper color" choice's colors come from, in the order they are tried. */
 internal enum class WallpaperColorSource { ANDROID_COLORS, SYSTEM_PALETTE, NONE }
 
 internal fun WallpaperTone.colorSource(): WallpaperColorSource = when {
@@ -117,8 +122,8 @@ internal fun WallpaperTone.colorSource(): WallpaperColorSource = when {
 }
 
 /**
- * The color a "Wallpaper color" choice stands for, from the same sources in the same order as the Big Clock
- * ([colorSource]): the wallpaper's own main color, else with Android's wallpaper the phone's theme color (the palette's
+ * The color a "Wallpaper color" choice stands for, from the same sources in the same order as [colorSource]:
+ * the wallpaper's own main color, else with Android's wallpaper the phone's theme color (the palette's
  * first accent), else null. Unlike [WallpaperTone.primary], which the status rail and the glass read as the wallpaper's
  * own color, this can be the palette's, so it is only for things a person picks as "the wallpaper's color".
  */

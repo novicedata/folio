@@ -186,14 +186,10 @@ internal fun LauncherScreen(
         PerfLog.begin(PerfScenario.WIDGET_RESIZE)
         try { kotlinx.coroutines.awaitCancellation() } finally { PerfLog.end(PerfScenario.WIDGET_RESIZE) }
     }
-    // The Big Clock being edited right on Home (Customize on its menu): Looks, color, Fine tune, Done.
-    var clockEditSlot by remember { mutableStateOf<Int?>(null) }
-    var placeSlot by remember { mutableStateOf<Int?>(null) }
-    // Held back for the beta until 0.6.9 (FeatureGate): the new ways to shape a folder, and the Big Clock's own menu rows.
+    // Held back for the beta until 0.6.9 (FeatureGate): the new ways to shape a folder.
     val homeView = androidx.compose.ui.platform.LocalView.current
     val folderEditing = rememberGateOpen(FeatureGate.FOLDER_EDITING)
     val newFolderTitle = stringResource(R.string.new_folder_name) // in the phone's language, not always English
-    val clockCustomize = rememberGateOpen(FeatureGate.CLOCK_CUSTOMIZE)
     var customizationPage by rememberSaveable { mutableStateOf(CustomizationPage.OVERVIEW) }
     LaunchedEffect(sheet) {
         if (sheet != "widgets") { picker.stackSlot = null; picker.toToday = false }
@@ -1077,12 +1073,10 @@ internal fun LauncherScreen(
             if (homeInk.dark) FolioColors.LightBackground else FolioColors.SecondaryBackground, tone.primary, tintAmount * .5f)) else tinted
         val homeApps = remember(state.apps, state.hiddenApps) { HomeApps(state.apps.filter { it.id !in state.hiddenApps && it.available }) { onLaunchFrom(it, null) } }
         val removedIcons = remember { RemovedIcons() }
-        val bigClockStyles = remember(state.bigClockStyles) { BigClockStyles(state.bigClockStyles, model::setBigClockStyle) }
         // iOS "dark appearance dims wallpaper" and its legibility gradient over the background. They are worked out here, above
-        // everything that draws on the wallpaper, so the Big Clock can measure its picture as it really looks (LocalHomeDarkening).
+        // everything that draws on the wallpaper, so the ink can be measured as it really looks.
         val dim by androidx.compose.animation.core.animateFloatAsState(if (state.dimWallpaperDark && appearance.dark) .3f else 0f, label = "wallpaper dim")
-        CompositionLocalProvider(LocalOpenMenuId provides overlays.menu, LocalWidgetStacks provides state.widgetStacks, LocalHomeDarkening provides HomeDarkening(dim), LocalStackRotate provides state.stackRotate, LocalHomeApps provides homeApps,
-            LocalBigClockStyles provides bigClockStyles,
+        CompositionLocalProvider(LocalOpenMenuId provides overlays.menu, LocalWidgetStacks provides state.widgetStacks, LocalStackRotate provides state.stackRotate, LocalHomeApps provides homeApps,
             LocalHomeInk provides homeInk, LocalRailInk provides railInkFor(state.railInk), LocalDuoPalette provides palette,
             // Remembered so every icon isn't recomposed each time Home recomposes (a new lambda changes the local).
             LocalStackedApps provides state.iconStacks.keys,
@@ -1289,7 +1283,7 @@ internal fun LauncherScreen(
                 onLaunch = onLaunch, overlays = overlays, customizationPage = customizationPage,
                 onCustomizationPageChange = { customizationPage = it }, pager = pager, homePages = homePages,
                 wide = wide, layoutScreen = layoutScreen, isDefaultHome = isDefaultHome,
-                deviceStatus = deviceStatus, appearance = appearance, onAppearanceMode = onAppearanceMode,
+                appearance = appearance, onAppearanceMode = onAppearanceMode,
                 onAppearanceAccent = onAppearanceAccent, onAppearanceManual = onAppearanceManual,
                 onAppearanceDeviceLocation = onAppearanceDeviceLocation, onAppearanceClear = onAppearanceClear,
                 onShadeSetup = onShadeSetup, onShowWhatsNew = onShowWhatsNew, onMakeDefault = onMakeDefault,
@@ -1299,8 +1293,7 @@ internal fun LauncherScreen(
                 WidgetActions(model = model, picker = picker, geometry = geometry, pageRows = ::pageRows, visibleRows = visibleRows,
                     widgets = widgets, state = state, homeAppRows = homeAppRows, launcherActivity = launcherActivity,
                     swappedApps = swappedApps, resize = resize, haptic = haptic, homeEdit = homeEdit, homePages = homePages,
-                    clockCustomize = clockCustomize, hinge = hinge, onSheetChange = { sheet = it },
-                    onClockEditSlotChange = { clockEditSlot = it }, onPlaceSlotChange = { placeSlot = it })
+                    onSheetChange = { sheet = it })
             }
             // One-time hints (FirstUseHints): the first Home after setup, and the first unfolded one. Doing the thing counts as having seen it.
             LaunchedEffect(homeEdit.active, overlays.menu) {
@@ -1398,9 +1391,6 @@ internal fun LauncherScreen(
         DragGhostOverlay(drag = drag, appsById = appsById, state = state, widgets = widgets, swappedApps = swappedApps,
             launcherActivity = launcherActivity, pager = pager, homePages = homePages, edge = edge, blockedDock = blockedDock,
             target = target, expandedWorkspace = expandedWorkspace, caseFitInset = caseFitInset)
-        ClockEditOverlay(clockEditSlotSlot = StateSlot({ clockEditSlot }, { clockEditSlot = it }), model = model, state = state)
-        PlaceSlotOverlay(placeSlotSlot = StateSlot({ placeSlot }, { placeSlot = it }), model = model, state = state,
-            drag = drag, resize = resize)
         WidgetResizeOverlay(resize = resize, model = model, drag = drag, state = state, pageRows = ::pageRows, homeAppRows = homeAppRows)
         StackOverlays(overlays = overlays, appsById = appsById, state = state, model = model, onLaunchFrom = onLaunchFrom)
         AppPanelOverlay(overlays = overlays, appsById = appsById, onLaunchFrom = onLaunchFrom)

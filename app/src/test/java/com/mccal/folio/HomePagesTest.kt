@@ -12,8 +12,8 @@ class HomePagesTest {
         val slots = MutableList<String?>(3 * HOME_CELLS) { null }
         slots[homeCellIndex(0, 8)] = "p0"; slots[homeCellIndex(1, 8)] = "p1"; slots[homeCellIndex(2, 9)] = "p2"
         return HomeLayout(slots, listOf("dock", null, null, null),
-            widgetPlacements = listOf(WidgetPlacement(0, CLOCK_WIDGET, 0, 0, 0, 2, 2), WidgetPlacement(1, DATE_WIDGET, 2, 0, 0, 2, 2),
-                WidgetPlacement(2, DATE_WIDGET, -1, 0, 0, 2, 2)),
+            widgetPlacements = listOf(WidgetPlacement(0, 101, 0, 0, 0, 2, 2), WidgetPlacement(1, 102, 2, 0, 0, 2, 2),
+                WidgetPlacement(2, 102, -1, 0, 0, 2, 2)),
             leadingSlots = List(HOME_CELLS) { if (it == 8) "lead" else null }, minPages = 3)
     }
 

@@ -688,7 +688,6 @@ internal fun SharedHomeGrid(
     val foldShift by animateFloatAsState((fold?.second ?: 0f) + tabletopExtra, FolioMotion.spring(.85f to 380f), label = "fold shift")
     val foldRow = fold?.first ?: Int.MAX_VALUE
     fun rowTop(row: Int) = cells.y(row) + if (row >= foldRow) foldShift else 0f
-    CompositionLocalProvider(LocalHomeIconSize provides geometry.iconSize) {
     Box(Modifier.fillMaxWidth().height((cells.height(renderedRows) + foldShift).dp)
         .onGloballyPositioned { gridTopDp = with(density) { it.boundsInWindow().top.toDp().value } }) {
         val cellWidth = cells.cellWidth.dp
@@ -817,7 +816,6 @@ internal fun SharedHomeGrid(
                     Modifier.offset(x = x, y = y.dp).width(width).height(height.dp), page = page) { onWidget(placement.slot) }
             }
         }
-    }
     }
 }
 

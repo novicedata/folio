@@ -207,7 +207,12 @@ internal fun BoxScope.HomePageStrip(
                 !nativePager.isScrollInProgress && pager.currentPage in 0 until homePages
             val nothingOpen = rememberGateOpen(FeatureGate.HOME_STRIP_NOTHING)
             val stripNow = stripView(state.homeStrip, atRest, nothingOpen)
-            androidx.compose.animation.AnimatedContent(stripNow, label = "search pill",
+            // Duo shows dots only on an icon page: the widget page and the library have none. The strip rides away
+            // on the widget page already; the library is a pager page of its own, so it needs the same cut here. A
+            // page being dragged in keeps its dot: it is inside the home range while it exists.
+            val onHomePage = pager.currentPage in 0 until visibleHomePages
+            val shownStrip = if (onHomePage) stripNow else StripView.EMPTY
+            androidx.compose.animation.AnimatedContent(shownStrip, label = "search pill",
                 // Cover screen only: unfolded, Home already shows two pages side by side.
                 modifier = if (geometry.expanded || homePages < 2 || !state.pageScrub) Modifier else Modifier.onGloballyPositioned { onScrubberBoundsChange(it.boundsInRoot()) }.pointerInput(homePages) {
                     var startPage = 0

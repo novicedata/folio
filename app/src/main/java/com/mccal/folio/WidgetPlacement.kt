@@ -200,17 +200,7 @@ internal fun BoxScope.WidgetPlacementOverlay(
                         else Column(Modifier.align(Alignment.Center).padding(FolioSpace.MEDIUM.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(session.provider?.loadLabel(launcherActivity.packageManager)?.toString()
-                                ?: when (session.builtinId) {
-                                    CLOCK_WIDGET -> stringResource(R.string.clock)
-                                    DATE_WIDGET -> stringResource(R.string.date)
-                                    UP_NEXT_WIDGET -> stringResource(R.string.up_next)
-                                    SUGGESTIONS_WIDGET -> stringResource(R.string.suggestions)
-                                    BIG_CLOCK_WIDGET -> stringResource(R.string.big_clock)
-                                    MUSIC_WIDGET -> stringResource(R.string.music)
-                                    PHOTO_WIDGET -> stringResource(R.string.photos_widget)
-                                    SEARCH_WIDGET -> stringResource(R.string.search)
-                                    else -> stringResource(R.string.widget_panel)
-                                }, color = Ink,
+                                ?: stringResource(R.string.widget), color = Ink,
                                 textAlign = TextAlign.Center)
                             Text("${session.span.width} × ${session.span.height}", color = Ink)
                         }
@@ -262,7 +252,6 @@ internal fun BoxScope.WidgetPlacementOverlay(
                             WidgetContentSize(bounds.width.toDp().value, bounds.height.toDp().value)
                         } }
                         session.provider?.let { widgets.add(draft, it, pickerSizing, contentSize) }
-                            ?: session.builtinId?.let { widgets.setBuiltin(draft.copy(id = it)) }
                         widgetSession = null; sheet = ""; picker.packageName = null
                     }
                 }, modifier = Modifier.testTag("widget-placement-apply")) { Text(stringResource(R.string.place)) }

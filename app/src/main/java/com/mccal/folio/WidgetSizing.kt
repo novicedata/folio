@@ -153,32 +153,3 @@ fun widgetSpanConstraints(provider: WidgetProviderSizing, grid: WidgetGridSizing
 private fun spanForSize(sizeDp: Float, cellDp: Float, gapDp: Float): Int =
     ceil(((sizeDp.coerceAtLeast(0f) + gapDp) / cellDp).toDouble()).toInt().coerceAtLeast(1)
 
-/** The fewest columns the Music widget can be placed at: the Strip needs 230 dp to show its art, title and both controls, and two columns of a phone are about 165. */
-internal const val MUSIC_MIN_COLUMNS = 3
-
-/**
- * Size limits for Folio's own widgets, which have no provider to ask. Suggestions resizes freely, from one cell to the
- * whole 4 x 4 grid. Music is short enough for the Strip at its minimum (3 x 1: two columns of a phone leave no room for a title beside the controls) and square at its maximum for the Poster; the
- * others keep the defaults (null).
- */
-fun builtinWidgetConstraints(id: Int): WidgetSpanConstraints? = when (id) {
-    SUGGESTIONS_WIDGET -> WidgetSpanConstraints(
-        preferred = WidgetSpan(2, 2), minimum = WidgetSpan(1, 1), maximum = WidgetSpan(GRID_COLUMNS, 4),
-        canResizeHorizontally = true, canResizeVertically = true)
-    MUSIC_WIDGET -> WidgetSpanConstraints(
-        preferred = WidgetSpan(4, 2), minimum = WidgetSpan(MUSIC_MIN_COLUMNS, 1), maximum = WidgetSpan(GRID_COLUMNS, 4),
-        canResizeHorizontally = true, canResizeVertically = true)
-    // Photos: tall card for the unfolded left pane (2 x 3) by default, square (2 x 2) or a wide strip (4 x 1) when resized.
-    PHOTO_WIDGET -> WidgetSpanConstraints(
-        preferred = WidgetSpan(2, 3), minimum = WidgetSpan(2, 1), maximum = WidgetSpan(GRID_COLUMNS, 4),
-        canResizeHorizontally = true, canResizeVertically = true)
-    // Search: a strip (4 x 1) by default, a card with settings shortcuts from two rows up.
-    SEARCH_WIDGET -> WidgetSpanConstraints(
-        preferred = WidgetSpan(GRID_COLUMNS, 1), minimum = WidgetSpan(3, 1), maximum = WidgetSpan(GRID_COLUMNS, 2),
-        canResizeHorizontally = true, canResizeVertically = true)
-    else -> null
-}
-
-/** The size a built-in widget starts at: its own preferred size, or the Clock's and Date's 2 × 2 (the Big Clock is as wide as the page). */
-fun builtinDefaultSpan(id: Int): WidgetSpan =
-    builtinWidgetConstraints(id)?.preferred ?: WidgetSpan(if (id == BIG_CLOCK_WIDGET) GRID_COLUMNS else 2, 2)

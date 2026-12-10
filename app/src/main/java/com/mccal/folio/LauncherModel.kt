@@ -297,8 +297,6 @@ data class LauncherState(
     val folderColors: Map<String, Long> = emptyMap(),
     /** Optional custom width/height per folder id, from dragging its resize handle; absent means automatic. */
     val folderSizes: Map<String, FolderSize> = emptyMap(),
-    /** Optional color/weight per Big Clock, keyed by its widget slot since more than one can be on Home. */
-    val bigClockStyles: Map<Int, BigClockStyle> = emptyMap(),
     /** Icon Stacks: anchor app id → the apps that fan out when you swipe down on it. */
     val iconStacks: Map<String, List<String>> = emptyMap(),
     /** Custom app names by app id; apps without an entry keep the name Android reports. */
@@ -1055,7 +1053,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             old.iconActions + preview.iconActions == old.iconActions) return false
         if (recovering) leaveDamagedLayout(restoring = true)
         else if (old.layoutHistory && !old.loading) LayoutHistory.add(getApplication(), "Before restoring a backup", kept.layout)
-        // The backup's widgets get slot numbers nothing here uses, so a stack or clock look kept for Undo stays on its own widget.
+        // The backup's widgets get slot numbers nothing here uses, so a stack kept for Undo stays on its own widget.
         val (restored, newSlots) = renumberRestoredWidgets(preview.layout,
             maxOf(nextWidgetSlot(), kept.widgetPlacements.maxOfOrNull { it.slot + 1 } ?: 0))
         val restoredSlots = restored.widgetPlacements.mapTo(mutableSetOf()) { it.slot }
@@ -1073,12 +1071,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             widgetRestores = restored.widgetRestores, compact = preview.compact, expanded = preview.expanded, portrait = preview.portrait,
             // Kept for Undo, except on a number a restored widget still uses (only an old overflow widget keeps its number).
             widgetStacks = WidgetStacks.prune(old.widgetStacks, old.widgetPlacements.map { it.slot }.toSet() - restoredSlots),
-            // A backup carries no clock styles, so a style only stays where the same Big Clock is still in the same slot, and
-            // follows that clock to its new number; a clock that lands where another widget was does not inherit that look.
-            bigClockStyles = old.bigClockStyles.filterKeys { slot ->
-                old.widgetPlacements.any { it.slot == slot && it.id == BIG_CLOCK_WIDGET } &&
-                    preview.layout.widgetPlacements.any { it.slot == slot && it.id == BIG_CLOCK_WIDGET } }
-                .let { same -> same + same.mapNotNull { (slot, style) -> newSlots[slot]?.let { it to style } } },
             labels = preview.labels, googleSearch = preview.googleSearch, verticalStatus = preview.verticalStatus,
             // The backup brings its own presets and Side Bar, so what Full-Width Home remembered no longer applies.
             fullWidthRestore = emptyMap(), error = old.error.takeUnless { recovering },
@@ -1092,20 +1084,19 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         return moveWidgetTo(from, target.page * HOME_CELLS + target.row * GRID_COLUMNS + target.column)
     }
     fun moveWidgetTo(slot: Int, index: Int) = mutable.value.let { commitLayout(moveWidgetMakingRoom(it.layout, slot, index, it.homeAppRows)) }
-    fun placeWidgetFreely(slot: Int, column: Float, row: Float) = commitLayout(placeWidgetFreely(mutable.value.layout, slot, column, row))
     fun resizeWidget(slot: Int, spanX: Int, spanY: Int) = mutable.value.let { commitLayout(resizeWidgetMakingRoom(it.layout, slot, spanX, spanY, it.homeAppRows)) }
     fun placeWidget(placement: WidgetPlacement) = commitLayout(placeWidget(mutable.value.layout, placement))
     fun placement(slot: Int) = mutable.value.layout.placement(slot)
     // Never reuse a slot number that a (possibly undoable) stack still refers to.
-    // A slot that still has a stack or a Big Clock style (the widget may only have been removed, and removal is undoable) is
-    // not handed to a new widget, which would otherwise inherit the old one's look.
+    // A slot that still has a stack (the widget may only have been removed, and removal is undoable) is
+    // not handed to a new widget, which would otherwise inherit the old one's stack.
     fun nextWidgetSlot() = maxOf(mutable.value.widgetPlacements.maxOfOrNull { it.slot } ?: -1,
-        mutable.value.widgetStacks.keys.maxOrNull() ?: -1, mutable.value.bigClockStyles.keys.maxOrNull() ?: -1) + 1
+        mutable.value.widgetStacks.keys.maxOrNull() ?: -1) + 1
 
     fun stackCards(slot: Int): List<Int> = mutable.value.layout.placement(slot)
         ?.let { WidgetStacks.cards(it.id, mutable.value.widgetStacks[slot]) }.orEmpty()
 
-    /** Adds a bound (or built-in) widget behind the widget at [slot]. */
+    /** Adds a bound widget behind the widget at [slot]. */
     fun addToStack(slot: Int, id: Int): Boolean {
         if (statePayloadInvalid) return false
         val placement = mutable.value.layout.placement(slot) ?: return false
@@ -1185,7 +1176,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         val old = mutable.value
         val before = snapshot.layout
         val manager = android.appwidget.AppWidgetManager.getInstance(getApplication())
-        val widgets = before.widgetPlacements.filter { it.id < 0 || runCatching { manager.getAppWidgetInfo(it.id) != null }.getOrDefault(false) }
+        val widgets = before.widgetPlacements.filter { it.id == NEEDS_BINDING_WIDGET || runCatching { manager.getAppWidgetInfo(it.id) != null }.getOrDefault(false) }
         // Same rules as a refresh: only apps from profiles Android can see right now count as removed (a paused work
         // profile's apps stay), and folders are dissolved properly, so a restored layout always loads again.
         val savedIds = before.slots.filterNotNull() + before.leadingSlots.filterNotNull() + before.dock.filterNotNull() + before.folders.flatMap { it.appIds }
@@ -1201,7 +1192,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             widgetPlacements = next.widgetPlacements, folders = next.folders, widgetRestores = next.widgetRestores, minPages = next.minPages,
             // Only stacks of the restored widgets: a snapshot widget landing in a reused slot mustn't inherit another stack.
             widgetStacks = WidgetStacks.prune(old.widgetStacks, next.widgetPlacements.map { it.slot }.toSet()),
-            bigClockStyles = old.bigClockStyles.filterKeys { slot -> slot in next.widgetPlacements.map { it.slot }.toSet() },
             error = old.error.takeUnless { recovering }, editRevision = old.editRevision + 1, canUndoEdit = !recovering)
         persist()
         return true
@@ -1413,7 +1403,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             widgetRestores = next.widgetRestores,
             // Keep stacks of the undoable previous layout too, so undoing a removal brings the whole stack back.
             widgetStacks = WidgetStacks.prune(old.widgetStacks, (next.widgetPlacements + old.widgetPlacements).map { it.slot }.toSet()),
-            bigClockStyles = old.bigClockStyles.filterKeys { slot -> slot in (next.widgetPlacements + old.widgetPlacements).map { it.slot }.toSet() },
             editRevision = old.editRevision + 1, canUndoEdit = true)
         persist()
         return true
@@ -1431,7 +1420,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             leadingSlots = before.leadingSlots.map { it?.takeIf(installed::contains) },
             dock = trimmedDock(before.dock.map { it?.takeIf(installed::contains) }), widgetPlacements = before.widgetPlacements, folders = before.folders,
             widgetStacks = WidgetStacks.prune(old.widgetStacks + stacksForUndo(), before.widgetPlacements.map { it.slot }.toSet()),
-            bigClockStyles = old.bigClockStyles.filterKeys { slot -> slot in before.widgetPlacements.map { it.slot }.toSet() },
             widgetRestores = before.widgetRestores, compact = settings?.compact ?: old.compact,
             expanded = settings?.expanded ?: old.expanded, portrait = if (settings != null) settings.portrait else old.portrait, labels = settings?.labels ?: old.labels,
             googleSearch = settings?.googleSearch ?: old.googleSearch, verticalStatus = settings?.verticalStatus ?: old.verticalStatus,
@@ -1563,11 +1551,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         it.copy(folderColors = if (color == null) it.folderColors - folderId else it.folderColors + (folderId to color)) }
     fun setFolderSize(folderId: String, size: FolderSize?) = updateSettings(soon = false) {
         it.copy(folderSizes = if (size == null) it.folderSizes - folderId else it.folderSizes + (folderId to size)) }
-    // soon = true: the weight slider's onValueChange fires on every pixel of drag, each one a call here - soon
-    // coalesces those into one write after they stop (persistSoon's own purpose), instead of a synchronous
-    // persist() blocking the UI thread on every tick, which is what made the slider look stuck.
-    fun setBigClockStyle(slot: Int, style: BigClockStyle?) = updateSettings(soon = true) {
-        it.copy(bigClockStyles = if (style == null) it.bigClockStyles - slot else it.bigClockStyles + (slot to style)) }
     fun setButtonBar(value: Boolean) = updateSettings(soon = false) { it.copy(buttonBar = value) }
     fun setButtonBarHeight(value: Float) = updateSettings(soon = false) { it.copy(buttonBarHeight = value.coerceIn(44f, 60f)) }
     fun setButtonBarWidth(value: Float) = updateSettings(soon = false) { it.copy(buttonBarWidth = value.coerceIn(.3f, .8f)) }
@@ -1657,22 +1640,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             TodayWidgets.retained(state.todayWidgets)).toSet()
     }
     val canPruneWidgetIds get() = !statePayloadInvalid
-    fun setWidget(slot: Int, id: Int) {
-        if (statePayloadInvalid) return
-        val old = mutable.value
-        val existing = old.layout.placement(slot)
-        val next = when {
-            id == EMPTY_WIDGET -> removePlacement(old.layout, DropTarget.Widget(slot))
-            existing != null -> old.layout.copy(widgetPlacements = old.widgetPlacements.map { if (it.slot == slot) it.copy(id = id) else it },
-                widgetRestores = old.widgetRestores.filterNot { it.slot == slot })
-            else -> placeWidget(old.layout, migrateSchema5Widgets(List(slot) { EMPTY_WIDGET } + id).single())
-        }
-        mutable.update { it.copy(widgetPlacements = next.widgetPlacements, widgetRestores = next.widgetRestores,
-            canUndoEdit = false, editRevision = it.editRevision + 1) }
-        undoLayout = null
-        undoImportSettings = null
-        persist()
-    }
 
     internal fun restoreLayout(layout: HomeLayout) {
         if (statePayloadInvalid) return
@@ -1816,11 +1783,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .put("todayWidgets", JSONArray().apply { s.todayWidgets.forEach { put(JSONObject().put("id", it.id).put("w", it.span.width).put("h", it.span.height)) } })
             .put("folderColors", JSONObject().apply { s.folderColors.forEach { (id, c) -> put(id, c) } })
             .put("folderSizes", JSONObject().apply { s.folderSizes.forEach { (id, sz) -> put(id, JSONObject().put("w", sz.width.toDouble()).put("h", sz.height.toDouble())) } })
-            .put("bigClockStyles", JSONObject().apply { s.bigClockStyles.forEach { (slot, st) ->
-                put(slot.toString(), JSONObject().put("mode", st.mode).put("customIndex", st.customIndex).put("weight", st.weight)
-                    .put("size", st.size.toDouble()).put("face", st.face).put("shadow", st.shadow).put("date", st.date)
-                    .put("showNext", st.showNext).put("align", st.align)
-                    .put("stacked", st.stacked).put("hours", st.hours).put("ampm", st.ampm)) } })
             .put("iconStacks", JSONObject().apply { s.iconStacks.forEach { (id, apps) -> put(id, JSONArray(apps)) } })
             .put("appNames", JSONObject().apply { s.appNames.forEach { (id, name) -> put(id, name) } })
             .put("appIconStyles", appIconStylesToJson(s.appIconStyles))
@@ -2121,11 +2083,13 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
     } else {
         val ids = if (schema < 5) List(3) { index ->
             (widgetArray?.optInt(index, -1) ?: -1).let {
-                if (it < 0) listOf(CLOCK_WIDGET, DATE_WIDGET, INFO_WIDGET)[index] else it
+                // Before schema 5 a negative in one of the three slots meant Folio's own widget there; there is
+                // no such widget any more, so the slot is empty.
+                if (it < 0) EMPTY_WIDGET else it
             }
         } else List(widgetArray?.length() ?: 0) { widgetArray!!.optInt(it, EMPTY_WIDGET) }
         migrateSchema5Widgets(ids)
-    }.filterNot { placement -> schema < 8 && placement == WidgetPlacement(2, INFO_WIDGET, -1, 0, 0, 4, 6) }
+    }.filter { it.id >= 0 || it.id == NEEDS_BINDING_WIDGET }
     val folders = if (schema >= 7) {
         val array = j.optJSONArray("folders") ?: error("Schema 7 requires a folder array")
         List(array.length()) { index ->
@@ -2234,8 +2198,8 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         pullTarget = pullTargetFrom(j.optString("pullTarget").ifEmpty { null }),
         widgetStacks = j.optJSONObject("widgetStacks")?.let { o -> o.keys().asSequence().mapNotNull { key ->
             val ids = o.optJSONArray(key) ?: return@mapNotNull null
-            key.toIntOrNull()?.let { slot -> slot to (0 until ids.length()).map(ids::getInt) }
-        }.toMap() } ?: emptyMap(),
+            key.toIntOrNull()?.let { slot -> slot to (0 until ids.length()).map(ids::getInt).filter { it >= 0 } }
+        }.toMap().filterValues { it.isNotEmpty() } } ?: emptyMap(),
         stackRotate = j.optBoolean("stackRotate", true),
         addNewAppsToHome = j.optBoolean("addNewAppsToHome", false),
         layoutHistory = j.optBoolean("layoutHistory", false), dockRecentDots = j.optBoolean("dockRecentDots", false),
@@ -2282,7 +2246,9 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
                 // span that word always drew at — a saved page stands exactly as it stood.
                 val span = if (o.has("size")) legacyTodaySpan(o.optString("size"))
                     else WidgetSpan(o.optInt("w", 2).coerceIn(1, GRID_COLUMNS), o.optInt("h", 2).coerceIn(1, GRID_ROWS))
-                span?.let { TodayWidget(o.getInt("id"), it) }
+                // An older save's built-in widget has no card any more; only providers are kept.
+                val id = o.getInt("id")
+                if (id < 0) null else span?.let { TodayWidget(id, it) }
             }
         } } ?: DEFAULT_TODAY_WIDGETS,
         folderColors = j.optJSONObject("folderColors")?.let { o -> o.keys().asSequence().associateWith { o.getLong(it) } } ?: emptyMap(),
@@ -2290,17 +2256,6 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         folderSizes = j.optJSONObject("folderSizes")?.let { o -> o.keys().asSequence().mapNotNull { id ->
             val sz = o.optJSONObject(id) ?: return@mapNotNull null
             id to FolderSize(sz.optDouble("w", -1.0).toFloat().coerceIn(100f, 2000f), sz.optDouble("h", -1.0).toFloat().coerceIn(100f, 2000f))
-        }.toMap() } ?: emptyMap(),
-        bigClockStyles = j.optJSONObject("bigClockStyles")?.let { o -> o.keys().asSequence().mapNotNull { key ->
-            val slot = key.toIntOrNull() ?: return@mapNotNull null
-            val st = o.optJSONObject(key) ?: return@mapNotNull null
-            val mode = st.optString("mode", "AUTO").takeIf { it in setOf("AUTO", "WALLPAPER", "WHITE", "CUSTOM") } ?: "AUTO"
-            fun pick(key: String, allowed: Set<String>, fallback: String) = st.optString(key, fallback).takeIf { it in allowed } ?: fallback
-            slot to BigClockStyle(mode, st.optInt("customIndex", 0).coerceIn(0, 4), st.optInt("weight", 600).coerceIn(100, 900),
-                st.optDouble("size", 1.0).toFloat().coerceIn(.7f, 1.3f), pick("face", setOf("SANS", "ROUNDED", "SERIF", "MONO"), "SANS"),
-                pick("shadow", setOf("OFF", "SOFT", "GLOW"), "SOFT"), pick("date", setOf("LONG", "SHORT", "OFF"), "LONG"),
-                st.optBoolean("showNext", true), pick("align", setOf("LEFT", "CENTER", "RIGHT"), "CENTER"),
-                st.optBoolean("stacked", false), pick("hours", setOf("SYSTEM", "12", "24"), "SYSTEM"), st.optBoolean("ampm", false))
         }.toMap() } ?: emptyMap(),
         pageStyles = j.optJSONObject("pageStyles")?.let { o -> o.keys().asSequence().mapNotNull { key ->
             val page = key.toIntOrNull()?.takeIf { it >= 0 } ?: return@mapNotNull null

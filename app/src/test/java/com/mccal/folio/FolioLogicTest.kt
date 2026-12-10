@@ -162,9 +162,9 @@ class WidgetStacksTest {
     }
 
     @Test fun retainsOnlyStacksWhosePlacementExists() {
-        val stacks = mapOf(0 to listOf(11, CLOCK_WIDGET), 3 to listOf(12))
-        assertEquals(setOf(11), WidgetStacks.retained(stacks, setOf(0, 1)))
-        assertEquals(setOf(11, 12), WidgetStacks.retained(stacks, setOf(0, 3)))
+        val stacks = mapOf(0 to listOf(11, 13), 3 to listOf(12))
+        assertEquals(setOf(11, 13), WidgetStacks.retained(stacks, setOf(0, 1)))
+        assertEquals(setOf(11, 12, 13), WidgetStacks.retained(stacks, setOf(0, 3)))
     }
 
     @Test fun pruneDropsMissingAndEmpty() {
@@ -292,7 +292,7 @@ class TodayViewTest {
         assertEquals(list, TodayWidgets.moveTo(list, 42, 0))
         assertEquals(WidgetSpan(4, 4), TodayWidgets.resize(list, 2, WidgetSpan(4, 4))[1].span)
         assertEquals(list, TodayWidgets.resize(list, 42, WidgetSpan(4, 4)))
-        assertEquals(setOf(1, 2, 3), TodayWidgets.retained(list + w(CLOCK_WIDGET, WidgetSpan(2, 2))))
+        assertEquals(setOf(1, 2, 3), TodayWidgets.retained(list))
     }
 
     @Test fun sizeListNamesExtraLargeWithItsReasonWhereTheWidgetStopsIt() {

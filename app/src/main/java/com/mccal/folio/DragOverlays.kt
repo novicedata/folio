@@ -216,50 +216,6 @@ internal fun BoxScope.DragGhostOverlay(
     }
 }
 
-/** The big clock's style bar, shown in the half of the screen the clock is not in. */
-@Composable
-internal fun ClockEditOverlay(
-    clockEditSlotSlot: StateSlot<Int?>,
-    model: LauncherModel,
-    state: LauncherState
-) {
-    var clockEditSlot by clockEditSlotSlot
-    clockEditSlot?.let { slot ->
-        if (model.placement(slot) == null) clockEditSlot = null
-        else {
-            BackHandler { clockEditSlot = null }
-            val windowHeight = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
-            // In the half of the screen the clock is not in, so the real clock stays in view.
-            val clockLow = (BigClockBounds.bySlot[slot]?.center?.y ?: 0f) > windowHeight / 2f
-            Box(Modifier.fillMaxSize(), contentAlignment = if (clockLow) Alignment.TopCenter else Alignment.BottomCenter) {
-                ClockEditBar(slot, state.bigClockStyles[slot], { model.setBigClockStyle(slot, it) },
-                    onDone = { clockEditSlot = null }, enterFromTop = clockLow,
-                    modifier = if (clockLow) Modifier.windowInsetsPadding(WindowInsets.folioSafeTop).padding(top = FolioSpace.SMALL.dp)
-                        else Modifier.navigationBarsPadding().padding(bottom = FolioSpace.LARGE.dp))
-            }
-        }
-    }
-}
-
-/** The free-placement overlay for a widget being placed by hand. */
-@Composable
-internal fun PlaceSlotOverlay(
-    placeSlotSlot: StateSlot<Int?>,
-    model: LauncherModel,
-    state: LauncherState,
-    drag: HomeDragState,
-    resize: WidgetResize
-) {
-    var placeSlot by placeSlotSlot
-    placeSlot?.let { slot ->
-        val placement = model.placement(slot)
-        val bounds = drag.regions[DropTarget.Widget(slot)]?.bounds
-        if (placement == null || bounds == null) LaunchedEffect(slot) { placeSlot = null }
-        else WidgetPlaceOverlay(placement, bounds, state.layout, resize.pitchX, resize.topPitch, resize.appPitch,
-            onApply = { column, row -> model.placeWidgetFreely(slot, column, row); placeSlot = null }, onClose = { placeSlot = null })
-    }
-}
-
 /** The resize preview and handle for the widget being resized. */
 @Composable
 internal fun BoxScope.WidgetResizeOverlay(

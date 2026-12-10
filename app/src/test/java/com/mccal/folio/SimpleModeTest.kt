@@ -23,7 +23,7 @@ class SimpleModeTest {
     /** A Home someone arranged, and settings Simple changes all set away from Simple's values. */
     private val mine = LauncherState(
         homeSlots = listOf("com.a/.A", null, folder, "com.b/.B"), dock = listOf("com.phone/.P", null, "com.web/.W", null),
-        widgetPlacements = listOf(WidgetPlacement(0, CLOCK_WIDGET, 0, 0, 0, 2, 2), WidgetPlacement(3, 42, 1, 2, 3, 2, 1)),
+        widgetPlacements = listOf(WidgetPlacement(0, 101, 0, 0, 0, 2, 2), WidgetPlacement(3, 42, 1, 2, 3, 2, 1)),
         folders = listOf(FolderEntry(folder, "Games", listOf("com.c/.C", "com.d/.D"))),
         widgetRestores = listOf(WidgetRestore(5, "com.x/.W", 0L, "Weather", "Personal", sourceScope = null)),
         leadingSlots = List(HOME_CELLS) { if (it == 1) "com.e/.E" else null }, minPages = 3,

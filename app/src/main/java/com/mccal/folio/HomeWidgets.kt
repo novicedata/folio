@@ -2,310 +2,51 @@
 
 package com.mccal.folio
 
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import android.appwidget.AppWidgetProviderInfo
-import android.content.Intent
-import android.os.UserManager
-import android.provider.AlarmClock
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.EventNote
-import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateIntOffsetAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.positionOnScreen
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import kotlin.math.roundToInt
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-
-/**
- * Holding a built-in widget where nothing around it takes the hold: the Today View, where it starts editing. Null on
- * Home, whose own long press picks the widget up or opens its options.
- */
-internal val LocalWidgetHold = staticCompositionLocalOf<(() -> Unit)?> { null }
-
-/** A built-in widget's tap, and its hold where [LocalWidgetHold] gives one. */
-@Composable
-internal fun Modifier.widgetTap(onClick: () -> Unit): Modifier {
-    val hold = LocalWidgetHold.current ?: return clickable(onClick = onClick)
-    return combinedClickable(onLongClickLabel = stringResource(R.string.edit), onLongClick = hold, onClick = onClick)
-}
 
 @Composable
-internal fun GlassCard(modifier: Modifier = Modifier, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val look = LocalGlassLook.current
-    Surface(modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)).widgetTap(onClick).widgetLightDepth(),
-        color = Glass.copy(alpha = look.widget), shape = RoundedCornerShape(FolioRadius.PANEL.dp),
-        border = if (look.outline > 0f) androidx.compose.foundation.BorderStroke(1.dp, look.outlineColor) else null) {
-        // Like iOS widgets, the whole card scales with its size, so a narrower column (the Today View beside
-        // Home in portrait) shrinks the text instead of clipping it.
-        BoxWithConstraints {
-            val scale = (minOf(maxWidth, maxHeight) / 150.dp).coerceIn(.6f, 1f)
-            val density = LocalDensity.current
-            // A11Y-13: a card never grows, so its text follows the system font scale only to 130% (at 200% "LOCAL TIME" wrapped and the day line was squeezed away).
-            CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(density.density * scale, minOf(density.fontScale, GLANCE_MAX_FONT_SCALE))) {
-                Column(Modifier.fillMaxSize().padding(FolioSpace.LARGE.dp), verticalArrangement = Arrangement.SpaceBetween, content = content)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun currentTime(): LocalDateTime {
-    val tick by rememberMinuteTick()
-    return displayNow(tick)
-}
-
-@Composable
-internal fun ClockCard(onClick: () -> Unit) {
-    val clockWidgetTapToOpenLabel = stringResource(R.string.clock_widget_tap_to_open)
-    val time = currentTime()
-    val format = if (android.text.format.DateFormat.is24HourFormat(LocalContext.current)) "HH:mm" else "h:mm"
-    GlassCard(onClick = onClick) {
-        Text(stringResource(R.string.local_time), color = LocalHomeInk.current.secondary, fontSize = FolioType.CAPTION.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .6.sp,
-            modifier = Modifier.semantics { contentDescription = clockWidgetTapToOpenLabel })
-        Text(time.format(DateTimeFormatter.ofPattern(format)), color = LocalHomeInk.current.primary, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, maxLines = 1,
-            style = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Display, fontFeatureSettings = "tnum"))
-        Text(time.format(DateTimeFormatter.ofPattern(if (format == "HH:mm") "EEE" else "a · EEE")), color = LocalHomeInk.current.secondary, fontSize = FolioType.GROUP_LABEL.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
-internal fun DateCard(onClick: () -> Unit) {
-    val date = currentTime()
-    GlassCard(onClick = onClick) {
-        Text(date.format(DateTimeFormatter.ofPattern("EEEE")).uppercase(), color = LocalHomeInk.current.secondary, fontSize = FolioType.CAPTION.sp,
-            fontWeight = FontWeight.Bold, letterSpacing = .6.sp, maxLines = 1)
-        Text(date.dayOfMonth.toString(), color = LocalHomeInk.current.primary, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, lineHeight = 46.sp)
-        Text(date.format(DateTimeFormatter.ofPattern("MMMM")), color = LocalHomeInk.current.secondary, fontSize = FolioType.GROUP_LABEL.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
-internal fun ExpandedCard(onClick: () -> Unit) {
-    val date = currentTime()
-    GlassCard(onClick = onClick) {
-        Column {
-            Text(date.format(DateTimeFormatter.ofPattern("EEEE")), color = LocalHomeInk.current.primary, fontSize = 22.sp)
-            Text(date.format(DateTimeFormatter.ofPattern(stringResource(R.string.mmmm_d))), color = LocalHomeInk.current.secondary, fontSize = FolioType.CALLOUT.sp)
-        }
-        Column {
-            Icon(Icons.Rounded.Widgets, null, tint = LocalHomeInk.current.primary, modifier = Modifier.size(32.dp))
-            Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.a_little_more_room), color = LocalHomeInk.current.primary, fontSize = FolioType.TITLE.sp, lineHeight = 32.sp, fontWeight = FontWeight.Light)
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.add_a_calendar_photos_or_another_widget), color = LocalHomeInk.current.secondary, fontSize = FolioType.COMPACT.sp)
-            Spacer(Modifier.height(20.dp))
-            FolioButton(stringResource(R.string.add_widget), onClick, style = FolioButtonStyle.TONAL, icon = Icons.Rounded.Add)
-        }
-    }
-}
-
-/**
- * Duo-like light and depth on a rectangular widget card. Duo itself has no uniform system layer for this — its
- * widgets carry their own gradients — so the numbers below are the look measured off Duo's own widgets, not a copied
- * system value: a white lift fading out 12 dp below the top edge, a black shade fading in over the bottom 17 dp,
- * and a soft shadow under the card.
- */
-private const val WIDGET_LIGHT_TOP_ALPHA = 0.04f
-private const val WIDGET_LIGHT_TOP_DP = 12f
-private const val WIDGET_SHADE_BOTTOM_ALPHA = 0.055f
-private const val WIDGET_SHADE_BOTTOM_DP = 17f
-private const val WIDGET_DROP_SHADOW_ALPHA = 0.12f
-private const val WIDGET_DROP_SHADOW_DP = 12f
-
-/**
- * How far inside each corner the shape is read, along the diagonal. The 24 dp clip's own rounding stays transparent
- * about 10 dp along the diagonal, so 10 dp would sit on the boundary; 12 dp clears it. A circular widget stays
- * transparent far past it, about 33 dp, so the two still read apart.
- */
-private const val WIDGET_RECT_FILL_INSET_DP = 12f
-/** A corner counts as filled only when it is at least half opaque. */
-private const val WIDGET_RECT_FILL_ALPHA_MIN = 128
-/** First look shortly after the first draw, then a later one for a slow provider; either rect settles it. */
-private const val WIDGET_RECT_FILL_FIRST_DELAY_MS = 300L
-private const val WIDGET_RECT_FILL_SECOND_DELAY_MS = 1500L
-
-/**
- * Bumped whenever the widget host hears that providers changed, so a slot re-reads its widget's shape: an app update
- * can redraw a widget in a new shape without a rebind or a resize.
- */
-internal object WidgetShapeRefresh {
-    var version by mutableIntStateOf(0)
-        private set
-    fun noteProvidersChanged() { version++ }
-}
-
-/**
- * Whether each widget in one slot fills its 24 dp card, as read from the host view's own pixels. Folio's own cards
- * (negative ids) always fill it; a hosted widget fills it only when all four inset corners of its first drawn content
- * are opaque. Unknown until sampled, and unknown means no light: a custom shape never gets a rectangular overlay by
- * mistake.
- */
-internal class WidgetRectFill {
-    private val fills = mutableStateMapOf<Int, Boolean>()
-    fun fillsRect(id: Int): Boolean = id < 0 || fills[id] == true
-    fun clear(id: Int) { fills.remove(id) }
-    /** Rect, once read, stands until the slot is cleared: a rebind or a resize reads it again. */
-    fun record(id: Int, fillsRect: Boolean) { fills[id] = fills[id] == true || fillsRect }
-}
-
-/** The host view of one slot, held outside snapshot state: the AndroidView factory runs while the node is created, and writing state there would reschedule composition. */
-private class WidgetHostViewRef { var view: android.appwidget.AppWidgetHostView? = null }
-
-/**
- * Reads one hosted widget's own pixels: true when its content fills the card's corners (a rectangle), false when a
- * corner is transparent (a circle or a custom shape), null when there is nothing to read yet. The bitmap is drawn once
- * and freed right away; it is never kept.
- */
-internal fun sampleWidgetRectFill(view: android.view.View?): Boolean? {
-    val width = view?.width ?: 0
-    val height = view?.height ?: 0
-    if (view == null || width <= 0 || height <= 0) return null
-    val inset = (WIDGET_RECT_FILL_INSET_DP * view.resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
-    if (width <= inset * 2 || height <= inset * 2) return null
-    val bitmap = runCatching {
-        android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
-            .also { view.draw(android.graphics.Canvas(it)) }
-    }.getOrNull() ?: return null
-    try {
-        val corners = listOf(inset to inset, width - 1 - inset to inset, inset to height - 1 - inset, width - 1 - inset to height - 1 - inset)
-        return corners.all { (x, y) -> android.graphics.Color.alpha(bitmap.getPixel(x, y)) >= WIDGET_RECT_FILL_ALPHA_MIN }
-    } finally {
-        bitmap.recycle()
-    }
-}
-
-/** The top light and bottom shade of a rectangular card, drawn over its content and clipped to its corners. */
-internal fun Modifier.widgetLightDepth(): Modifier = drawWithContent {
-    drawContent()
-    val topHeight = WIDGET_LIGHT_TOP_DP.dp.toPx()
-    drawRect(
-        brush = Brush.verticalGradient(
-            0f to Color.White.copy(alpha = WIDGET_LIGHT_TOP_ALPHA),
-            1f to Color.White.copy(alpha = 0f),
-            startY = 0f, endY = topHeight),
-        topLeft = Offset.Zero, size = Size(size.width, topHeight))
-    val bottomHeight = WIDGET_SHADE_BOTTOM_DP.dp.toPx()
-    drawRect(
-        brush = Brush.verticalGradient(
-            0f to Color.Black.copy(alpha = 0f),
-            1f to Color.Black.copy(alpha = WIDGET_SHADE_BOTTOM_ALPHA),
-            startY = size.height - bottomHeight, endY = size.height),
-        topLeft = Offset(0f, size.height - bottomHeight), size = Size(size.width, bottomHeight))
-}
-
-/**
- * The soft shadow under a rectangular widget card. A custom shape gets none: its own silhouette is the shape, and a
- * rectangular shadow under a circle would draw a box on the wallpaper.
- */
-internal fun Modifier.widgetDropShadow(enabled: Boolean): Modifier = if (!enabled) this else shadow(
-    WIDGET_DROP_SHADOW_DP.dp, RoundedCornerShape(FolioRadius.PANEL.dp),
-    ambientColor = Color.Black.copy(alpha = WIDGET_DROP_SHADOW_ALPHA),
-    spotColor = Color.Black.copy(alpha = WIDGET_DROP_SHADOW_ALPHA))
-
-@Composable
-internal fun WidgetSlot(id: Int, slot: Int, controller: WidgetController, modifier: Modifier, onAdd: () -> Unit, fallback: @Composable () -> Unit, rectFill: WidgetRectFill) {
+internal fun WidgetSlot(id: Int, slot: Int, controller: WidgetController, modifier: Modifier, onAdd: () -> Unit, fallback: @Composable () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var restoreMessage by remember(slot) { mutableStateOf<String?>(null) }
     BoxWithConstraints(modifier.clip(RoundedCornerShape(FolioRadius.PANEL.dp)).testTag("widget-slot-$slot")) {
         val displayedContentSize = WidgetContentSize(maxWidth.value, maxHeight.value)
-        // The shape is read from the host view's own pixels, not from what the provider claims: a provider never
-        // declares its shape. A rebind or a resize clears the read and it is taken again; a provider change (an app
-        // update redrawing the widget) does the same.
-        val hostViewRef = remember(id) { WidgetHostViewRef() }
-        LaunchedEffect(id, displayedContentSize, WidgetShapeRefresh.version) {
-            if (id < 0) return@LaunchedEffect
-            rectFill.clear(id)
-            delay(WIDGET_RECT_FILL_FIRST_DELAY_MS)
-            sampleWidgetRectFill(hostViewRef.view)?.let { rectFill.record(id, it) }
-            delay(WIDGET_RECT_FILL_SECOND_DELAY_MS - WIDGET_RECT_FILL_FIRST_DELAY_MS)
-            sampleWidgetRectFill(hostViewRef.view)?.let { rectFill.record(id, it) }
-        }
         if (id == NEEDS_BINDING_WIDGET) {
             val restore = controller.restoreDescriptor(slot)
             Surface(Modifier.fillMaxSize().testTag("widget-restore-$slot"), color = Glass.copy(alpha = .88f),
@@ -341,10 +82,8 @@ internal fun WidgetSlot(id: Int, slot: Int, controller: WidgetController, modifi
         else {
             key(id) {
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp))) {
-                    AndroidView(factory = { context -> controller.host.createView(context, id, info).also { hostViewRef.view = it } },
+                    AndroidView(factory = { context -> controller.host.createView(context, id, info) },
                         modifier = Modifier.fillMaxSize())
-                    // Only a rectangle gets the light: a circle or a custom shape keeps its own silhouette.
-                    if (rectFill.fillsRect(id)) Box(Modifier.matchParentSize().widgetLightDepth())
                 }
             }
         }
@@ -352,15 +91,6 @@ internal fun WidgetSlot(id: Int, slot: Int, controller: WidgetController, modifi
 }
 
 internal fun widgetLabel(context: android.content.Context, id: Int, controller: WidgetController, swapped: Map<String, AppEntry> = emptyMap()) = when (id) {
-    CLOCK_WIDGET -> context.getString(R.string.clock)
-    DATE_WIDGET -> context.getString(R.string.date)
-    UP_NEXT_WIDGET -> context.getString(R.string.up_next)
-    SUGGESTIONS_WIDGET -> context.getString(R.string.suggestions)
-    BIG_CLOCK_WIDGET -> context.getString(R.string.big_clock)
-    MUSIC_WIDGET -> context.getString(R.string.music)
-    PHOTO_WIDGET -> context.getString(R.string.photos_widget)
-    SEARCH_WIDGET -> context.getString(R.string.search)
-    INFO_WIDGET -> context.getString(R.string.widget_panel)
     EMPTY_WIDGET -> context.getString(R.string.add_widget)
     else -> controller.manager.getAppWidgetInfo(id)?.provider?.packageName?.let { swapped[it]?.label } ?: controller.label(id)
 }
@@ -371,10 +101,6 @@ internal fun MovableWidget(id: Int, slot: Int, controller: WidgetController, dra
     val context = androidx.compose.ui.platform.LocalContext.current
     val cell = DropTarget.Widget(slot)
     val edit = LocalHomeEdit.current
-    // The shape of the widget in this slot, read from its own pixels when it is bound; Folio's own cards always fill it.
-    val rectFill = remember(slot) { WidgetRectFill() }
-    // Built-in cards wiggle; provider widgets (Android views) only get the remove button, since moving
-    // a hosted view every frame would re-lay it out constantly.
     val cards = WidgetStacks.cards(id, LocalWidgetStacks.current[slot])
     val isTarget = drag.active && target == cell
     val targetScale by androidx.compose.animation.core.animateFloatAsState(
@@ -388,93 +114,62 @@ internal fun MovableWidget(id: Int, slot: Int, controller: WidgetController, dra
             WidgetBounds.update(slot, it.boundsInWindow().translate(toScreen).toAndroidBounds())
         }
         .graphicsLayer { scaleX = targetScale; scaleY = targetScale }) {
-        val chrome = Modifier.fillMaxSize().then(if (id < 0) Modifier.jiggle("widget-$slot", .35f) else Modifier)
+        val chrome = Modifier.fillMaxSize()
             .alpha(if (drag.source?.target == cell) .3f else 1f)
             .then(if (isTarget) Modifier.background(Color.White.copy(alpha = .12f), RoundedCornerShape(FolioRadius.PANEL.dp)) else Modifier)
             .border(if (isTarget) 1.5.dp else 0.dp,
                 if (isTarget) Color.White.copy(alpha = .85f) else Color.Transparent, RoundedCornerShape(FolioRadius.PANEL.dp))
             .semantics { onLongClick(context.getString(R.string.move_or_replace_widget)) { onAdd(); true } }
-        if (cards.size > 1) SmartStack(cards, slot, controller, chrome, onAdd, rectFill)
-        else WidgetSlot(id, slot, controller, chrome.widgetDropShadow(rectFill.fillsRect(id)), onAdd, fallback = { BuiltinWidgetCard(id, slot, opensApp = true, onAdd = onAdd) }, rectFill = rectFill)
-    if (edit.active && id != EMPTY_WIDGET && id != INFO_WIDGET) JiggleRemoveButton(stringResource(R.string.remove_widget), inset = (-6).dp) { edit.onRemove(cell) }
+        if (cards.size > 1) SmartStack(cards, slot, controller, chrome, onAdd)
+        else WidgetSlot(id, slot, controller, chrome, onAdd, fallback = { UnavailableWidgetCard(id, slot, onAdd = onAdd) })
+    if (edit.active && id != EMPTY_WIDGET) JiggleRemoveButton(stringResource(R.string.remove_widget), inset = (-6).dp) { edit.onRemove(cell) }
     }
 }
 
 /**
- * The app a built-in card shows, which tapping the card opens, as iOS opens Clock and Calendar from their widgets.
- * Null for the cards that aren't one app's.
- */
-internal fun builtinWidgetApp(id: Int): Intent? = when (id) {
-    CLOCK_WIDGET, BIG_CLOCK_WIDGET -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
-    DATE_WIDGET, UP_NEXT_WIDGET -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
-    else -> null
-}
-
-/**
- * One of Folio's own widgets. With [opensApp] (Home and the Today View) tapping a clock or a date opens that app, and
- * holding the card is the way to its options, or in the Today View to editing. A tap while editing still does [onAdd],
- * as does one on a phone with nothing to open it with; the preview in Settings leaves [opensApp] off.
+ * The tile for a widget whose provider Android can no longer find: what to do instead of leaving a dead tile.
+ * The only card Home draws itself now; everything else on Home is a hosted provider widget.
  */
 /** Tile heights, in dp, at which the unavailable-widget tile has room for its icon and for a second 48 dp button. */
 private const val RECOVERY_ICON_DP = 112
 private const val RECOVERY_TWO_BUTTONS_DP = 168
 
 @Composable
-internal fun BuiltinWidgetCard(id: Int, slot: Int, opensApp: Boolean = false, onAdd: () -> Unit) {
-    val context = LocalContext.current
+internal fun UnavailableWidgetCard(id: Int, slot: Int, onAdd: () -> Unit) {
     val edit = LocalHomeEdit.current
-    val onTap: () -> Unit = if (!opensApp) onAdd else {{
-        val app = builtinWidgetApp(id)
-        val opened = app != null && !edit.active &&
-            runCatching { context.startActivity(app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-        if (!opened) onAdd()
-    }}
-    when (id) {
-        CLOCK_WIDGET -> ClockCard(onTap)
-        DATE_WIDGET -> DateCard(onTap)
-        UP_NEXT_WIDGET -> UpNextCard(onTap)
-        SUGGESTIONS_WIDGET -> SuggestionsCard(onAdd)
-        BIG_CLOCK_WIDGET -> BigClockCard(onTap, slot, home = opensApp)
-        PHOTO_WIDGET -> PhotoWidgetCard(onAdd)
-        SEARCH_WIDGET -> SearchWidgetCard(onOpen = {
-            val activity = context.findMainActivity()
-            if (opensApp && !edit.active && activity != null) activity.openSpotlight() else onAdd()
-        })
-        INFO_WIDGET -> if (slot % 3 == 2) ExpandedCard(onAdd) else GlassCard(onClick = onAdd) {
-            Icon(Icons.Rounded.Widgets, null, tint = Color.White, modifier = Modifier.size(28.dp))
-            Text(stringResource(R.string.your_widgets), color = Color.White, fontSize = FolioType.SUBHEAD.sp, maxLines = 1)
-            Text(stringResource(R.string.tap_to_choose), color = Color.White.copy(alpha = .8f), fontSize = FolioType.GROUP_LABEL.sp)
-        }
-        else -> Surface(Modifier.fillMaxSize().clickable(onClick = onAdd), color = Glass.copy(alpha = .18f),
-            shape = RoundedCornerShape(FolioRadius.PANEL.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .25f))) {
-            // A widget slot can be as short as 88 dp; a 48 dp button each for Choose again and Remove, a label and the icon need
-            // 160 dp, so the extras drop out as the tile gets shorter and everything that stays is fully inside it.
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val recovery = id >= 0 && slot >= 0
-                val room = maxHeight
-                val tall = room >= RECOVERY_TWO_BUTTONS_DP.dp
-                val showIcon = !recovery || room >= RECOVERY_ICON_DP.dp
-                Column(Modifier.fillMaxSize().padding(if (room < RECOVERY_ICON_DP.dp) FolioSpace.SMALL.dp else FolioSpace.MEDIUM.dp),
-                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (showIcon) Icon(Icons.Rounded.Add, null, tint = Color.White)
-                    Text(if (id >= 0) stringResource(R.string.widget_unavailable) else stringResource(R.string.add_widget), color = Color.White, fontSize = FolioType.GROUP_LABEL.sp)
-                    // A widget whose app still can't be found: say what to do instead of leaving a dead tile. Remove is offered
-                    // for a lone widget on a Home slot with room for it, never for a card inside a stack (that would take the whole
-                    // stack); edit mode can always remove it.
-                    if (recovery) {
-                        TextButton(onClick = onAdd, modifier = Modifier.testTag("widget-unavailable-choose-$slot")) {
-                            Text(stringResource(R.string.choose_again), color = Color.White, fontSize = FolioType.GROUP_LABEL.sp)
-                        }
-                        if (tall && WidgetStacks.cards(id, LocalWidgetStacks.current[slot]).size <= 1)
-                            TextButton(onClick = { edit.onRemove(DropTarget.Widget(slot)) }, modifier = Modifier.testTag("widget-unavailable-remove-$slot")) {
-                                Text(stringResource(R.string.remove), color = Color.White, fontSize = FolioType.GROUP_LABEL.sp)
-                            }
+    Surface(Modifier.fillMaxSize().clickable(onClick = onAdd), color = Glass.copy(alpha = .18f),
+        shape = RoundedCornerShape(FolioRadius.PANEL.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .25f))) {
+        // A widget slot can be as short as 88 dp; a 48 dp button each for Choose again and Remove, a label and the icon need
+        // 160 dp, so the extras drop out as the tile gets shorter and everything that stays is fully inside it.
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val recovery = id >= 0 && slot >= 0
+            val room = maxHeight
+            val tall = room >= RECOVERY_TWO_BUTTONS_DP.dp
+            val showIcon = !recovery || room >= RECOVERY_ICON_DP.dp
+            Column(Modifier.fillMaxSize().padding(if (room < RECOVERY_ICON_DP.dp) FolioSpace.SMALL.dp else FolioSpace.MEDIUM.dp),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                if (showIcon) Icon(Icons.Rounded.Add, null, tint = Color.White)
+                Text(if (id >= 0) stringResource(R.string.widget_unavailable) else stringResource(R.string.add_widget), color = Color.White, fontSize = FolioType.GROUP_LABEL.sp)
+                // A widget whose app still can't be found: say what to do instead of leaving a dead tile. Remove is offered
+                // for a lone widget on a Home slot with room for it, never for a card inside a stack (that would take the whole
+                // stack); edit mode can always remove it.
+                if (recovery) {
+                    TextButton(onClick = onAdd, modifier = Modifier.testTag("widget-unavailable-choose-$slot")) {
+                        Text(stringResource(R.string.choose_again), color = Color.White, fontSize = FolioType.GROUP_LABEL.sp)
                     }
+                    if (tall && WidgetStacks.cards(id, LocalWidgetStacks.current[slot]).size <= 1)
+                        TextButton(onClick = { edit.onRemove(DropTarget.Widget(slot)) }, modifier = Modifier.testTag("widget-unavailable-remove-$slot")) {
+                            Text(stringResource(R.string.remove), color = Color.White, fontSize = FolioType.GROUP_LABEL.sp)
+                        }
                 }
             }
         }
     }
 }
+
+/** Apps and launching for the Smart Stack's relevance read (provided by Home). */
+internal class HomeApps(val apps: List<AppEntry>, val launch: (AppEntry) -> Unit)
+internal val LocalHomeApps = staticCompositionLocalOf { HomeApps(emptyList()) {} }
 
 /**
  * iOS Smart Stack: swipe up or down between the widgets in one spot. Dots on the side show while flipping;
@@ -495,7 +190,7 @@ internal object SmartRotateClock {
 }
 
 @Composable
-internal fun SmartStack(cards: List<Int>, slot: Int, controller: WidgetController, modifier: Modifier, onAdd: () -> Unit, rectFill: WidgetRectFill) {
+internal fun SmartStack(cards: List<Int>, slot: Int, controller: WidgetController, modifier: Modifier, onAdd: () -> Unit) {
     val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { cards.size })
     val rotate = LocalStackRotate.current
     val haptic = LocalHapticFeedback.current
@@ -521,9 +216,7 @@ internal fun SmartStack(cards: List<Int>, slot: Int, controller: WidgetControlle
             SmartRotateClock.record(slot, android.os.SystemClock.elapsedRealtime())
             val relevance = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val apps = Suggestions.packageRelevance(context, homeApps.apps)
-                val soon = UpNext.events(context, limit = 1).firstOrNull()?.let { !it.allDay && it.begin - System.currentTimeMillis() in 0..60 * 60_000L } == true
                 cards.map { id -> when {
-                    id == UP_NEXT_WIDGET -> if (soon) 5.0 else 0.0
                     id >= 0 -> controller.manager.getAppWidgetInfo(id)?.provider?.packageName?.let { apps[it] } ?: 0.0
                     else -> 0.0
                 } }
@@ -534,11 +227,11 @@ internal fun SmartStack(cards: List<Int>, slot: Int, controller: WidgetControlle
     } }
     var dotsVisible by remember { mutableStateOf(false) }
     LaunchedEffect(pager.isScrollInProgress) { if (pager.isScrollInProgress) dotsVisible = true else { delay(1_200); dotsVisible = false } }
-    Box(modifier.widgetDropShadow(rectFill.fillsRect(cards[pager.currentPage]))) {
+    Box(modifier) {
         androidx.compose.foundation.pager.VerticalPager(pager, Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)),
             key = { cards[it] }, beyondViewportPageCount = 0) { page ->
             val card = cards[page]
-            WidgetSlot(card, slot, controller, Modifier.fillMaxSize(), onAdd, fallback = { BuiltinWidgetCard(card, slot, opensApp = true, onAdd = onAdd) }, rectFill = rectFill)
+            WidgetSlot(card, slot, controller, Modifier.fillMaxSize(), onAdd, fallback = { UnavailableWidgetCard(card, slot, onAdd = onAdd) })
         }
         val dotsAlpha by animateFloatAsState(if (dotsVisible) 1f else 0f, label = "stack dots")
         Column(Modifier.align(Alignment.CenterEnd).padding(end = 5.dp).alpha(dotsAlpha)
@@ -548,202 +241,5 @@ internal fun SmartStack(cards: List<Int>, slot: Int, controller: WidgetControlle
                 Box(Modifier.size(5.dp).background(Color.White.copy(alpha = if (index == pager.currentPage) 1f else .4f), CircleShape))
             }
         }
-    }
-}
-
-
-@Composable
-internal fun ExpandedWidgetPreview(
-    placement: WidgetPlacement,
-    status: DeviceStatus,
-    onClose: () -> Unit,
-) {
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    val windowInfo = LocalWindowInfo.current
-    val maxH = with(density) { (windowInfo.containerSize.height * 0.85f).toDp() }
-    val time = currentTime()
-    val is24 = android.text.format.DateFormat.is24HourFormat(context)
-    val timeFormat = if (is24) "HH:mm" else "h:mm a" // english-only
-    val clockHeroSize = 44.sp
-    val vitalsHeroSize = 28.sp
-    val timeSize = 20.sp
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(max = maxH)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = FolioSpace.XL.dp, vertical = FolioSpace.MEDIUM.dp),
-        verticalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = when (placement.id) {
-                        CLOCK_WIDGET, BIG_CLOCK_WIDGET -> stringResource(R.string.clock)
-                        DATE_WIDGET -> stringResource(R.string.date)
-                        UP_NEXT_WIDGET -> stringResource(R.string.up_next)
-                        INFO_WIDGET -> stringResource(R.string.widget_panel)
-                        else -> stringResource(R.string.widget)
-                    },
-                    color = Color.White,
-                    fontSize = FolioType.TITLE.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = stringResource(R.string.expand_widget_detail),
-                    color = Color.White.copy(alpha = 0.6f),
-                    fontSize = FolioType.CAPTION.sp
-                )
-            }
-            IconButton(onClick = onClose) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.close), tint = Color.White)
-            }
-        }
-
-        when (placement.id) {
-            CLOCK_WIDGET, BIG_CLOCK_WIDGET -> {
-                Surface(
-                    color = FolioColors.SurfaceLowest.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(FolioRadius.PANEL.dp),
-                    border = FolioGlass.edge,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(FolioSpace.LARGE.dp), verticalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
-                        Text(
-                            text = time.format(DateTimeFormatter.ofPattern(timeFormat)),
-                            color = Color.White,
-                            fontSize = clockHeroSize,
-                            fontWeight = FontWeight.Bold,
-                            style = TextStyle(fontFamily = FolioFonts.Display, fontFeatureSettings = "tnum")
-                        )
-                        Text(
-                            text = time.format(DateTimeFormatter.ofPattern(stringResource(R.string.eeee_mmmm_d))),
-                            color = LocalAccent.current.ink,
-                            fontSize = FolioType.CALLOUT.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        MenuDivider()
-                        Text(
-                            text = stringResource(R.string.local_time),
-                            color = Color.White.copy(alpha = 0.6f),
-                            fontSize = FolioType.CAPTION.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-                            listOf("UTC" to java.time.ZoneOffset.UTC, "NYC" to java.time.ZoneId.of("America/New_York"), "LON" to java.time.ZoneId.of("Europe/London"), "TYO" to java.time.ZoneId.of("Asia/Tokyo")).forEach { (label, zone) -> // english-only
-                                val zTime = java.time.ZonedDateTime.now(zone)
-                                Surface(
-                                    color = Color.White.copy(alpha = 0.08f),
-                                    shape = RoundedCornerShape(FolioRadius.CONTROL.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Column(Modifier.padding(FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = FolioType.GROUP_LABEL.sp)
-                                        Text(zTime.format(DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm")), color = Color.White, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
-                        FolioButton(
-                            text = stringResource(R.string.open_clock_app),
-                            onClick = {
-                                runCatching { context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                onClose()
-                            },
-                            style = FolioButtonStyle.TONAL,
-                            icon = Icons.Rounded.Schedule,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-            DATE_WIDGET, UP_NEXT_WIDGET -> {
-                Surface(
-                    color = FolioColors.SurfaceLowest.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(FolioRadius.PANEL.dp),
-                    border = FolioGlass.edge,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(FolioSpace.LARGE.dp), verticalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column {
-                                Text(time.format(DateTimeFormatter.ofPattern(stringResource(R.string.standby2_month_year_pattern))), color = Color.White, fontSize = FolioType.TITLE.sp, fontWeight = FontWeight.Bold)
-                                Text(time.format(DateTimeFormatter.ofPattern(stringResource(R.string.eeee_mmmm_d))), color = LocalAccent.current.ink, fontSize = FolioType.CALLOUT.sp)
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            val today = time.toLocalDate()
-                            val startDay = today.minusDays(3)
-                            for (i in 0 until 7) {
-                                val d = startDay.plusDays(i.toLong())
-                                val isToday = d == today
-                                Surface(
-                                    color = if (isToday) LocalAccent.current.fill else Color.White.copy(alpha = 0.08f),
-                                    shape = RoundedCornerShape(FolioRadius.CONTROL.dp),
-                                    modifier = Modifier.width(38.dp)
-                                ) {
-                                    Column(Modifier.padding(vertical = FolioSpace.SMALL.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(d.dayOfWeek.name.take(3), color = if (isToday) Color.White else Color.White.copy(alpha = 0.6f), fontSize = FolioType.GROUP_LABEL.sp) // english-only
-                                        Text(d.dayOfMonth.toString(), color = Color.White, fontSize = FolioType.BODY.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
-                                    }
-                                }
-                            }
-                        }
-                        FolioButton(
-                            text = stringResource(R.string.open_calendar_app),
-                            onClick = {
-                                val calIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                runCatching { context.startActivity(calIntent) }
-                                onClose()
-                            },
-                            style = FolioButtonStyle.TONAL,
-                            icon = Icons.AutoMirrored.Rounded.EventNote,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-            else -> {
-                Surface(
-                    color = FolioColors.SurfaceLowest.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(FolioRadius.PANEL.dp),
-                    border = FolioGlass.edge,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(FolioSpace.LARGE.dp), verticalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
-                        Text(stringResource(R.string.standby2_widget_vitals), color = Color.White, fontSize = FolioType.TITLE.sp, fontWeight = FontWeight.Bold)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
-                            Surface(color = Color.White.copy(alpha = 0.08f), shape = RoundedCornerShape(FolioRadius.CONTROL.dp), modifier = Modifier.weight(1f)) {
-                                Column(Modifier.padding(FolioSpace.MEDIUM.dp)) {
-                                    Text(stringResource(R.string.battery), color = Color.White.copy(alpha = 0.6f), fontSize = FolioType.CAPTION.sp)
-                                    Text("${status.battery ?: 100}%", color = if (status.charging) FolioColors.Green else Color.White, fontSize = vitalsHeroSize, fontWeight = FontWeight.Bold)
-                                    Text(if (status.charging) stringResource(R.string.charging) else stringResource(R.string.battery_saver), color = Color.White.copy(alpha = 0.5f), fontSize = FolioType.GROUP_LABEL.sp)
-                                }
-                            }
-                            Surface(color = Color.White.copy(alpha = 0.08f), shape = RoundedCornerShape(FolioRadius.CONTROL.dp), modifier = Modifier.weight(1f)) {
-                                Column(Modifier.padding(FolioSpace.MEDIUM.dp)) {
-                                    Text(stringResource(R.string.wi_fi), color = Color.White.copy(alpha = 0.6f), fontSize = FolioType.CAPTION.sp)
-                                    Text(if (status.wifiConnected) "Wi-Fi" else if (status.airplane) stringResource(R.string.status_airplane) else "Cellular", color = Color.White, fontSize = timeSize, fontWeight = FontWeight.Bold) // english-only
-                                    Text(if (status.wifiConnected) stringResource(R.string.connected) else stringResource(R.string.connected), color = Color.White.copy(alpha = 0.5f), fontSize = FolioType.GROUP_LABEL.sp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        FolioButton(
-            text = stringResource(R.string.done),
-            onClick = onClose,
-            style = FolioButtonStyle.FILLED,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }

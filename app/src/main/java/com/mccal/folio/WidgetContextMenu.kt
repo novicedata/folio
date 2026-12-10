@@ -73,14 +73,11 @@ internal fun widgetMenuActions(canEdit: Boolean): List<WidgetMenuAction> = build
 }
 
 /** What sits behind More: the options a widget menu keeps off its first level, shown only where they apply. */
-internal enum class WidgetMoreEntry { CUSTOM_SIZE, MOVE_TO_PAGE, PLACE_FREELY, EXPAND, REMOVE_PHOTO, EDIT_STACK }
+internal enum class WidgetMoreEntry { CUSTOM_SIZE, MOVE_TO_PAGE, EDIT_STACK }
 
-internal fun widgetMoreEntries(homePages: Int, canPlace: Boolean, canExpand: Boolean, canRemovePhoto: Boolean, stacked: Boolean): List<WidgetMoreEntry> = buildList {
+internal fun widgetMoreEntries(homePages: Int, stacked: Boolean): List<WidgetMoreEntry> = buildList {
     add(WidgetMoreEntry.CUSTOM_SIZE)
     if (homePages > 1) add(WidgetMoreEntry.MOVE_TO_PAGE)
-    if (canPlace) add(WidgetMoreEntry.PLACE_FREELY)
-    if (canExpand) add(WidgetMoreEntry.EXPAND)
-    if (canRemovePhoto) add(WidgetMoreEntry.REMOVE_PHOTO)
     if (stacked) add(WidgetMoreEntry.EDIT_STACK)
 }
 
@@ -136,12 +133,6 @@ internal fun WidgetContextMenu(
     onRemove: () -> Unit,
     onClose: () -> Unit,
     onEditHome: () -> Unit,
-    /** A built-in widget's own options (Big Clock's look, Photos' options); with [canConfigure] this is what Edit Widget opens. */
-    onCustomize: (() -> Unit)? = null,
-    /** Photos widget only: takes the photo showing out of the widget. */
-    onRemovePhoto: (() -> Unit)? = null,
-    onPlace: (() -> Unit)? = null,
-    onExpand: (() -> Unit)? = null,
     stackCards: List<Int> = emptyList(),
     stackLabel: (Int) -> String? = { null },
     stackRotate: Boolean = true,
@@ -187,7 +178,7 @@ internal fun WidgetContextMenu(
     val valid = feasible && isValid(width, height)
     fun fits(w: Int, h: Int) = feasible && w in minWidth..maxSpanW && h in minHeight..maxSpanH && isValid(w, h)
     val stacked = stackCards.size > 1
-    val canEdit = canConfigure || onCustomize != null
+    val canEdit = canConfigure
 
     Dialog(onDismissRequest = { level.parent?.let { level = it } ?: dismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -270,7 +261,7 @@ internal fun WidgetContextMenu(
                                     if (index > 0) MenuDivider()
                                     when (action) {
                                         WidgetMenuAction.EDIT_WIDGET -> MenuRow(stringResource(R.string.edit_widget), Icons.Rounded.Settings, maxLines = Int.MAX_VALUE,
-                                            tag = "widget-menu-edit") { if (canConfigure) onConfigure() else onCustomize?.invoke() }
+                                            tag = "widget-menu-edit") { onConfigure() }
                                         WidgetMenuAction.SIZE -> MenuRow(stringResource(R.string.size), Icons.AutoMirrored.Rounded.KeyboardArrowRight, maxLines = Int.MAX_VALUE,
                                             tag = "widget-menu-size") { level = WidgetMenuLevel.SIZE }
                                         WidgetMenuAction.REPLACE -> MenuRow(stringResource(R.string.replace_widget), Icons.Rounded.FindReplace, maxLines = Int.MAX_VALUE,
@@ -309,7 +300,7 @@ internal fun WidgetContextMenu(
                                 }
                                 WidgetMenuLevel.MORE -> {
                                     WidgetMenuHeader(stringResource(R.string.more)) { level = WidgetMenuLevel.MAIN }
-                                    val entries = widgetMoreEntries(homePages, onPlace != null, onExpand != null, onRemovePhoto != null, stacked)
+                                    val entries = widgetMoreEntries(homePages, stacked)
                                     entries.forEachIndexed { index, entry ->
                                         if (index > 0) MenuDivider()
                                         when (entry) {
@@ -317,9 +308,6 @@ internal fun WidgetContextMenu(
                                                 maxLines = Int.MAX_VALUE, tag = "widget-menu-custom-size") { level = WidgetMenuLevel.CUSTOM_SIZE }
                                             WidgetMoreEntry.MOVE_TO_PAGE -> MenuRow(stringResource(R.string.move_to_page), Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                                 maxLines = Int.MAX_VALUE, tag = "widget-menu-pages") { level = WidgetMenuLevel.PAGE }
-                                            WidgetMoreEntry.PLACE_FREELY -> MenuRow(stringResource(R.string.place_freely), Icons.Rounded.OpenWith, maxLines = Int.MAX_VALUE) { onPlace?.invoke() }
-                                            WidgetMoreEntry.EXPAND -> MenuRow(stringResource(R.string.expand_widget_temporarily), Icons.Rounded.OpenInFull, maxLines = Int.MAX_VALUE) { onExpand?.invoke() }
-                                            WidgetMoreEntry.REMOVE_PHOTO -> MenuRow(stringResource(R.string.remove_this_photo), Icons.Rounded.HideImage, maxLines = Int.MAX_VALUE) { onRemovePhoto?.invoke() }
                                             WidgetMoreEntry.EDIT_STACK -> MenuRow(stringResource(R.string.edit_stack), Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                                 maxLines = Int.MAX_VALUE, tag = "widget-menu-edit-stack") { level = WidgetMenuLevel.STACK }
                                         }

@@ -79,7 +79,7 @@ internal fun todaySpanText(span: WidgetSpan) = "${span.width}x${span.height}"
  */
 data class TodayWidget(val id: Int, val span: WidgetSpan)
 
-internal val DEFAULT_TODAY_WIDGETS = listOf(TodayWidget(CLOCK_WIDGET, WidgetSpan(2, 2)), TodayWidget(DATE_WIDGET, WidgetSpan(2, 2)))
+internal val DEFAULT_TODAY_WIDGETS = emptyList<TodayWidget>()
 
 /** Pure edits for the Today View's widget list. */
 internal object TodayWidgets {

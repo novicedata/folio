@@ -43,7 +43,6 @@ internal fun SheetHost(
     wide: Boolean,
     layoutScreen: LayoutScreen,
     isDefaultHome: Boolean,
-    deviceStatus: DeviceStatus,
     appearance: AppearanceState,
     onAppearanceMode: (AppearanceMode) -> Unit,
     onAppearanceAccent: (AccentChoice) -> Unit,
@@ -121,9 +120,6 @@ internal fun SheetHost(
                   } else {
                       settingsSheet("settings")
                   }
-                }
-                "expandedWidget" -> model.placement(picker.slot)?.let { placement ->
-                    ExpandedWidgetPreview(placement, deviceStatus, onClose = { onSheetChange("") })
                 }
             }
         }

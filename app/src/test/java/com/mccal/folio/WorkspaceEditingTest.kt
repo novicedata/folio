@@ -5,18 +5,19 @@ import org.junit.Test
 
 class WorkspaceEditingTest {
     @Test fun `widget collision is rejected and retains bindings and apps`() {
-        val before = HomeLayout(listOf(null, null, null, null, null, null, null, null, "a", "b"), listOf("a"), DEFAULT_WIDGET_PLACEMENTS)
+        val before = HomeLayout(listOf(null, null, null, null, null, null, null, null, "a", "b"), listOf("a"),
+            listOf(WidgetPlacement(0, 101, 0, 0, 0, 2, 2), WidgetPlacement(1, 102, 0, 2, 0, 2, 2)))
         assertEquals(before, moveWidget(before, 0, 2))
     }
     @Test fun `widget creates a page even with no apps on that page`() {
-        val before = HomeLayout(emptyList(), List(4) { null }, listOf(WidgetPlacement(0, CLOCK_WIDGET, 0, 0, 0, 2, 2)))
+        val before = HomeLayout(emptyList(), List(4) { null }, listOf(WidgetPlacement(0, 101, 0, 0, 0, 2, 2)))
         val next = moveWidget(before, 0, HOME_CELLS)
         assertEquals(2, next.pageCount)
         assertEquals(1, next.placement(0)?.page)
         assertEquals(1, removePlacement(next, DropTarget.Widget(0)).pageCount)
     }
     @Test fun `widget only page permits app drop onto the following new page`() {
-        val before = HomeLayout(listOf("a"), List(4) { null }, listOf(WidgetPlacement(0, CLOCK_WIDGET, 1, 0, 0, 2, 2)))
+        val before = HomeLayout(listOf("a"), List(4) { null }, listOf(WidgetPlacement(0, 101, 1, 0, 0, 2, 2)))
         assertEquals("a", dropApp(before, "a", DropTarget.Home(48)).slots[48])
     }
     @Test fun `home insertion crossing a page boundary leaves widgets and dock unchanged`() {

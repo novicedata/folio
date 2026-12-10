@@ -19,7 +19,6 @@ internal class ZeroPaddingWidgetHost(context: Context, hostId: Int) : AppWidgetH
     override fun onProvidersChanged() {
         super.onProvidersChanged()
         Diagnostics.event("Widget providers changed") // english-only
-        WidgetShapeRefresh.noteProvidersChanged()
     }
 }
 
