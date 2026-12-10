@@ -16,6 +16,10 @@ class HomePressTest {
         assertEquals(3, homePressPage(alreadyInFront = false, somethingOpen = false, focusPage = null, currentPage = 3, homePages = 5, lastHomePage = 1))
     }
 
+    @Test fun `coming back from an app stays on the widget page`() {
+        assertEquals(-1, homePressPage(alreadyInFront = false, somethingOpen = false, focusPage = null, currentPage = -1, homePages = 5, lastHomePage = 1))
+    }
+
     @Test fun `from an app while on the App Library returns to the last Home page`() {
         assertEquals(2, homePressPage(false, false, null, currentPage = 5, homePages = 5, lastHomePage = 2))
     }
