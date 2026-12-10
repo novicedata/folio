@@ -137,7 +137,7 @@ enum class BadgeSize(@androidx.annotation.StringRes val label: Int, val scale: F
 
 /** Icon look for the whole launcher, provided from the saved settings. */
 internal data class IconLook(val style: IconStyle = IconStyle.DEFAULT, val tint: Color = FolioColors.Warning,
-    val shape: IconShape = IconShape.DEFAULT, val pack: String? = null, val badges: BadgeStyle = BadgeStyle.DOT,
+    val shape: IconShape = IconShape.DEFAULT, val pack: String? = null, val badges: BadgeStyle = BadgeStyle.COUNT,
     val badgeColor: BadgeColor = BadgeColor.RED, val liveIcons: Boolean = true, val liveLook: String = "AUTO",
     val badgeLook: BadgeLook = BadgeLook.IOS, val badgeSize: BadgeSize = BadgeSize.STANDARD)
 
@@ -635,12 +635,16 @@ internal fun androidx.compose.foundation.layout.BoxScope.IconBadge(count: Int, s
             if (style == BadgeStyle.COUNT) {
                 val size = with(density) { (h * .6f).toSp() }
                 // The count rolls when it changes (motion pass); otherwise it is the plain text it always was.
+                // SF Pro Text's ascent (1.071em) outweighs its descent (0.241em), so the cap-height digits sit low
+                // in their line box — measured 0.95 dp low at h = 16.3 dp. Lift the drawn text by 0.058 x h (a ratio,
+                // not a fixed dp: the badge scales with the icon) so the number's centre meets the badge's.
                 RollingCount(count, { if (it > 99) "99+" else it.toString() }, readable, size,
                     androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Text, lineHeight = size,
                         platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
                         lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
                             androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
-                            androidx.compose.ui.text.style.LineHeightStyle.Trim.Both)))
+                            androidx.compose.ui.text.style.LineHeightStyle.Trim.Both)),
+                    modifier = Modifier.offset(y = -h * 0.058f))
             }
         }
     }

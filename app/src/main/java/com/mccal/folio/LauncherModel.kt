@@ -173,7 +173,7 @@ data class LauncherState(
     val iconShape: IconShape = IconShape.DEFAULT,
     /** Package of the selected third-party icon pack, or null for app icons. */
     val iconPack: String? = null,
-    val badgeStyle: BadgeStyle = BadgeStyle.DOT,
+    val badgeStyle: BadgeStyle = BadgeStyle.COUNT,
     val badgeColor: BadgeColor = BadgeColor.RED,
     val badgeLook: BadgeLook = BadgeLook.IOS,
     val badgeSize: BadgeSize = BadgeSize.STANDARD,
@@ -2210,7 +2210,7 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         iconTint = j.optLong("iconTint", FolioColors.Value.Warning),
         iconShape = runCatching { IconShape.valueOf(j.optString("iconShape")) }.getOrDefault(IconShape.DEFAULT),
         iconPack = j.optString("iconPack").takeIf { it.isNotBlank() && it != "null" },
-        badgeStyle = runCatching { BadgeStyle.valueOf(j.optString("badgeStyle")) }.getOrDefault(BadgeStyle.DOT),
+        badgeStyle = runCatching { BadgeStyle.valueOf(j.optString("badgeStyle")) }.getOrDefault(BadgeStyle.COUNT),
         badgeColor = runCatching { BadgeColor.valueOf(j.optString("badgeColor")) }.getOrDefault(BadgeColor.RED),
         badgeLook = runCatching { BadgeLook.valueOf(j.optString("badgeLook")) }.getOrDefault(BadgeLook.IOS),
         badgeSize = runCatching { BadgeSize.valueOf(j.optString("badgeSize")) }.getOrDefault(BadgeSize.STANDARD),

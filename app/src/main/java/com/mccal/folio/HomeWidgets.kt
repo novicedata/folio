@@ -395,7 +395,7 @@ internal fun MovableWidget(id: Int, slot: Int, controller: WidgetController, dra
                 if (isTarget) Color.White.copy(alpha = .85f) else Color.Transparent, RoundedCornerShape(FolioRadius.PANEL.dp))
             .semantics { onLongClick(context.getString(R.string.move_or_replace_widget)) { onAdd(); true } }
         if (cards.size > 1) SmartStack(cards, slot, controller, chrome, onAdd, rectFill)
-        else WidgetSlot(id, slot, controller, chrome.widgetDropShadow(rectFill.fillsRect(id)), onAdd, rectFill) { BuiltinWidgetCard(id, slot, opensApp = true, onAdd = onAdd) }
+        else WidgetSlot(id, slot, controller, chrome.widgetDropShadow(rectFill.fillsRect(id)), onAdd, fallback = { BuiltinWidgetCard(id, slot, opensApp = true, onAdd = onAdd) }, rectFill = rectFill)
     if (edit.active && id != EMPTY_WIDGET && id != INFO_WIDGET) JiggleRemoveButton(stringResource(R.string.remove_widget), inset = (-6).dp) { edit.onRemove(cell) }
     }
 }
@@ -538,7 +538,7 @@ internal fun SmartStack(cards: List<Int>, slot: Int, controller: WidgetControlle
         androidx.compose.foundation.pager.VerticalPager(pager, Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp)),
             key = { cards[it] }, beyondViewportPageCount = 0) { page ->
             val card = cards[page]
-            WidgetSlot(card, slot, controller, Modifier.fillMaxSize(), onAdd, rectFill) { BuiltinWidgetCard(card, slot, opensApp = true, onAdd = onAdd) }
+            WidgetSlot(card, slot, controller, Modifier.fillMaxSize(), onAdd, fallback = { BuiltinWidgetCard(card, slot, opensApp = true, onAdd = onAdd) }, rectFill = rectFill)
         }
         val dotsAlpha by animateFloatAsState(if (dotsVisible) 1f else 0f, label = "stack dots")
         Column(Modifier.align(Alignment.CenterEnd).padding(end = 5.dp).alpha(dotsAlpha)
