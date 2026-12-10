@@ -22,7 +22,7 @@ class DiscoverIntegrationTest {
         ready()
         val before = model().state.value
         val homeDock = compose.onNodeWithTag("dock").fetchSemanticsNode().boundsInWindow
-        compose.onNodeWithTag("discover-page-link").performClick()
+        compose.onNodeWithTag("app-pager").performTouchInput { swipeRight() }
         assertPage("Discover")
         assertEquals(homeDock, compose.onNodeWithTag("dock").fetchSemanticsNode().boundsInWindow)
         compose.onNodeWithTag("discover-home").performClick()
@@ -36,7 +36,7 @@ class DiscoverIntegrationTest {
         ready()
         compose.onNodeWithTag("app-pager").performTouchInput { swipeRight() }
         assertPage("Discover")
-        compose.onNodeWithTag("library-page-link").performClick()
+        compose.openLibraryBySwipe()
         compose.onNodeWithTag("library-search").assertIsDisplayed()
         for (slot in 0..3) compose.onNodeWithTag("dock-slot-$slot").assertIsDisplayed()
     }

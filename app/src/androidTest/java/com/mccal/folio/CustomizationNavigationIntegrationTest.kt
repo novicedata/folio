@@ -36,7 +36,7 @@ class CustomizationNavigationIntegrationTest {
         compose.onNodeWithTag("customization-wallpaper").assertIsDisplayed()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithTag("library-page-link").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            compose.onAllNodesWithTag("home-page-dot-0").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         compose.onNodeWithTag("customization-wallpaper").assertDoesNotExist()
     }

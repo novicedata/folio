@@ -303,7 +303,8 @@ class ExpandedWorkspaceIntegrationTest {
             assertEquals(saved, preferences())
             assertEquals(innerDock, compose.onNodeWithTag("dock").fetchSemanticsNode().boundsInRoot)
 
-            compose.onNodeWithTag("library-page-link").performClick()
+            // The strip's library button is gone (27.b.8.11.46): a pull past the last Home page opens the overlay.
+            compose.onNodeWithTag("app-pager").performTouchInput { swipeLeft() }
             // The library is the overlay on this screen too now, not the workspace's last pane: its own
             // node carries the "All apps" state, the pager underneath stays on the Home page it covered,
             // and the library's list gathers in a column in the right half of the window.

@@ -298,7 +298,7 @@ class DiscoverWidgetRetentionIntegrationTest {
             compose.waitForIdle()
             compose.onNodeWithTag("widget-slot-${widget.slot}", useUnmergedTree = true).assertExists()
 
-            compose.onNodeWithTag("discover-page-link").performClick()
+            compose.onNodeWithTag("app-pager").performTouchInput { swipeRight() }
             compose.waitUntil(5_000) {
                 compose.onNodeWithTag("app-pager").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription] == "Discover"
             }

@@ -26,11 +26,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -64,10 +61,10 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-// Home's page strip, cut out of LauncherScreen's one large composition (section split S5): the Preview bar,
-// the page dots (or the Search pill, or nothing) with their sideways scrub, and the App Library button. The
-// height it takes is reported back (onBottomControlsHeightChange), as the geometry was struck from it, and
-// the scrubber's bounds go back too, as the page gestures read them to leave the strip out of a page scrub.
+// Home's page strip, cut out of LauncherScreen's one large composition (section split S5): the Preview bar
+// and the page dots with their sideways scrub. The height it takes is reported back
+// (onBottomControlsHeightChange), as the geometry was struck from it, and the scrubber's bounds go back
+// too, as the page gestures read them to leave the strip out of a page scrub.
 @Composable
 internal fun BoxScope.HomePageStrip(
     geometry: HomeGeometry,
@@ -192,11 +189,6 @@ internal fun BoxScope.HomePageStrip(
                 else Color.Black.copy(alpha = (shelfGlass.widget * 2.6f).coerceAtMost(.68f)), CircleShape)
             .border(1.dp, shelfGlass.outlineColor, CircleShape).padding(horizontal = FolioSpace.SMALL.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            // Only when there is a page to the left of Home: with Today View and Discover both off, the
-            // button led nowhere (reported on r/GalaxyFold, 18 Sep 2026).
-            if (!drag.active && (firstHome > 0 || discoverMode)) IconButton(onClick = openDiscover, Modifier.size(FolioTouch.MIN.dp).testTag("discover-page-link")) {
-                Icon(Icons.Rounded.Explore, stringResource(R.string.discover), tint = LocalHomeInk.current.primary.copy(alpha = .65f), modifier = Modifier.size(geometry.controlGlyph.dp))
-            }
             // iOS: a "Search" capsule where the page dots are; the dots come back while paging or editing.
             // iOS: drag sideways along the Search pill or the dots to scrub through Home pages, a tick per page.
             var scrubbing by remember { mutableStateOf(false) }
@@ -299,9 +291,6 @@ internal fun BoxScope.HomePageStrip(
                         }
                     }
                 }
-            }
-            IconButton(onClick = openLibrary, Modifier.size(FolioTouch.MIN.dp).testTag("library-page-link")) {
-                Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, stringResource(R.string.all_apps_page), tint = LocalHomeInk.current.primary.copy(alpha = if (inLibrary) 1f else .6f), modifier = Modifier.size(geometry.controlGlyph.dp))
             }
         }
     }

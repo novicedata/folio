@@ -158,7 +158,7 @@ class SystemShadeIntegrationTest {
             val recreatedModel = ViewModelProvider(compose.activity)[LauncherModel::class.java]
             compose.waitUntil(5_000) { !recreatedModel.state.value.loading }
             assertEquals("Cancel must preserve every placement", layout, recreatedModel.state.value.layout)
-            compose.onNodeWithTag("discover-page-link").assertIsDisplayed().assertHasClickAction()
+            compose.onNodeWithTag("home-page-dot-0").assertIsDisplayed().assertHasClickAction()
         } finally {
             restore(saved)
         }

@@ -29,7 +29,7 @@ class RailPagerGestureIntegrationTest {
         compose.waitUntil(15_000) {
             !ViewModelProvider(compose.activity)[LauncherModel::class.java].state.value.loading
         }
-        compose.onNodeWithTag("library-page-link").performClick()
+        compose.openLibraryBySwipe()
         compose.waitForIdle()
         compose.onNodeWithTag("app-pager").performTouchInput { swipeRight() }
         compose.waitForIdle()
