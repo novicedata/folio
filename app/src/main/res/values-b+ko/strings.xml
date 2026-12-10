@@ -2868,6 +2868,7 @@
     <string name="release_notes">릴리스 노트</string>
     <string name="glass_lab">글래스 실험실</string>
     <string name="glass_lab_apply">실험실 값 사용</string>
+    <string name="glass_plate_backdrop">보관함 판 배경</string>
     <string name="glass_blur">글래스 블러</string>
     <string name="glass_band">굴절 띠 폭</string>
     <string name="glass_strength">굴절 세기</string>

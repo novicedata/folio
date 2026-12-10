@@ -703,6 +703,13 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     if (page == CustomizationPage.STATUS) SettingsCard(stringResource(R.string.glass_lab)) {
                         GlassLab.load(androidx.compose.ui.platform.LocalContext.current)
                         SettingsSwitch(stringResource(R.string.glass_lab_apply), GlassLab.enabled, { GlassLab.applyEnabled(it) }, "glass-lab-switch")
+                        // The plate's backdrop draw (27.b.8.11.53, diagnostic): the plate draws the ground's
+                        // backdrop blurred live as its background, and the trace says a full-window texture is
+                        // uploaded once a frame through a library scroll. The switch stands off in this build so
+                        // the trace can say whether that draw is the texture; it stands outside the lab's own
+                        // switch on purpose, so flipping it back on brings the old look back without also
+                        // switching the recipe to the lab's values.
+                        SettingsSwitch(stringResource(R.string.glass_plate_backdrop), GlassLab.plateDrawBackdrop, { GlassLab.applyPlateDrawBackdrop(it) }, "glass-plate-backdrop-switch")
                         if (GlassLab.enabled) {
                             CustomizationSlider(stringResource(R.string.glass_blur), "%.1f dp".format(GlassLab.blurDp), GlassLab.blurDp, 0f..8f, GlassLab.BAKED_BLUR_DP, peek = true) { GlassLab.setBlur(it) }
                             CustomizationSlider(stringResource(R.string.glass_band), "%.1f dp".format(GlassLab.bandDp), GlassLab.bandDp, 2f..32f, GlassLab.BAKED_BAND_DP, peek = true) { GlassLab.setBand(it) }
@@ -1518,6 +1525,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.pull_target_title to CustomizationPage.NOTIFICATIONS,
     R.string.control_center_side to CustomizationPage.NOTIFICATIONS,
     R.string.glass_lab_apply to CustomizationPage.STATUS,
+    R.string.glass_plate_backdrop to CustomizationPage.STATUS,
     R.string.glass_lab_compare to CustomizationPage.STATUS,
     R.string.glass_blur to CustomizationPage.STATUS,
     R.string.glass_band to CustomizationPage.STATUS,

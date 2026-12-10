@@ -428,7 +428,7 @@ internal fun LibraryOverlay(
             Box(Modifier.fillMaxSize()
                 .graphicsLayer { alpha = entryProgressNow(110.dp.toPx()) }
                 .frostPlate(libraryFrostPlate, plateRecordKey, plateScreenLayer)
-                .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(groundBackdrop,
+                .then(if (isRenderEffectSupported() && GlassLab.plateDrawBackdrop) Modifier.drawBackdrop(groundBackdrop,
                     shape = { androidx.compose.ui.graphics.RectangleShape },
                     effects = { val radius = libraryFieldBlurRadius(); if (radius > .5f) blur(radius) },
                     highlight = { com.kyant.backdrop.highlight.Highlight(width = .5.dp, blurRadius = .5.dp, alpha = 0f,

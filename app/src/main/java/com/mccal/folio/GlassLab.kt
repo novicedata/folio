@@ -130,6 +130,12 @@ object GlassLab {
      *  finger, and the spring only takes it up where the finger lets go. */
     const val BAKED_TODAY_FLOW_SPEED = 1.0f
 
+    /** The library plate's backdrop draw, a diagnostic word since 27.b.8.11.53: whether the plate
+     *  Box draws the ground's backdrop (Home's field, blurred live) as its background. It stands
+     *  OFF in this build so the trace can say whether that draw is the full-window texture
+     *  uploaded once a frame through a library scroll; flip it on to bring the old look back. */
+    const val BAKED_PLATE_DRAW_BACKDROP = false
+
     private const val PREFS = "glass_lab"
     private var loaded = false
     private var appContext: Context? = null
@@ -212,6 +218,11 @@ object GlassLab {
      *  measure until the lab says otherwise, exactly as the folder speed's word does. */
     var todayFlowSpeed by mutableStateOf(BAKED_TODAY_FLOW_SPEED)
         private set
+    /** The library plate's backdrop draw (27.b.8.11.53, diagnostic): false stands the plate
+     *  without its backdrop draw, true draws it as before. Stands at its baked measure until
+     *  the lab says otherwise, exactly as the other words do. */
+    var plateDrawBackdrop by mutableStateOf(BAKED_PLATE_DRAW_BACKDROP)
+        private set
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -240,6 +251,7 @@ object GlassLab {
         folderSpeed = prefs.getFloat("folder_speed", BAKED_FOLDER_SPEED)
         folderLensStrikeInterval = prefs.getInt("folder_lens_strike_interval", BAKED_FOLDER_LENS_STRIKE_INTERVAL).coerceIn(1, 8)
         todayFlowSpeed = prefs.getFloat("today_flow_speed", BAKED_TODAY_FLOW_SPEED)
+        plateDrawBackdrop = prefs.getBoolean("plate_draw_backdrop", BAKED_PLATE_DRAW_BACKDROP)
     }
 
     private fun save(key: String, value: Any) {
@@ -276,6 +288,7 @@ object GlassLab {
     fun applyFolderSpeed(value: Float) { folderSpeed = value; save("folder_speed", value) }
     fun applyFolderLensStrikeInterval(value: Int) { val struck = value.coerceIn(1, 8); folderLensStrikeInterval = struck; save("folder_lens_strike_interval", struck) }
     fun applyTodayFlowSpeed(value: Float) { todayFlowSpeed = value; save("today_flow_speed", value) }
+    fun applyPlateDrawBackdrop(on: Boolean) { plateDrawBackdrop = on; save("plate_draw_backdrop", on) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -301,6 +314,7 @@ object GlassLab {
         applyFolderSpeed(BAKED_FOLDER_SPEED)
         applyFolderLensStrikeInterval(BAKED_FOLDER_LENS_STRIKE_INTERVAL)
         applyTodayFlowSpeed(BAKED_TODAY_FLOW_SPEED)
+        applyPlateDrawBackdrop(BAKED_PLATE_DRAW_BACKDROP)
     }
 }
 

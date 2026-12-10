@@ -2921,6 +2921,7 @@
     <string name="release_notes">Release Notes</string>
     <string name="glass_lab">Glass Lab</string>
     <string name="glass_lab_apply">Use lab values</string>
+    <string name="glass_plate_backdrop">Library plate backdrop</string>
     <string name="glass_blur">Glass blur</string>
     <string name="glass_band">Refraction band</string>
     <string name="glass_strength">Refraction strength</string>
