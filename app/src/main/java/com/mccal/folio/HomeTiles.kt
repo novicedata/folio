@@ -446,15 +446,16 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             }
             }
             val pop = rememberBadgeAppeared(total)
-            // The tile hands over to the panel on an offscreen layer while its alpha is below 1, and that
-            // layer clips the badge's overhang at the tile's edge — so while the tile is fading, the badge
-            // is not drawn at all rather than drawn cut. With the motion pass off the tile never fades,
-            // so the badge stays as it stood. The gate reads the same alpha the tile's own layer reads,
-            // so the badge leaves with the tile and returns with it, on the same frame. The appearance
-            // tracker above keeps running while the badge is hidden, so its return is not a fresh
-            // appearance and the pop does not fire again.
-            val tileFading = FolioMotion.v2 && FolderOpening.tileAlpha(folder.id, FolderOpening.id, FolderOpening.progress) < 1f
-            if (total > 0 && !tileFading) IconBadge(total, folderBadge, look.badgeColor.fixed?.let { Color(it) } ?: BadgeRed, look.badgeLook, look.badgeSize.scale, pop = pop)
+            // The badge is hidden while the tile hands over to the panel, but the handover progress is
+            // read only while drawing — reading it in composition (27.b.8.11.50) made every folder tile
+            // recompose every frame and re-strike its glass. The gate below reads the same alpha the
+            // tile's own layer reads, so the badge leaves with the tile and returns with it, on the same
+            // frame. With the motion pass off the tile never fades, so the badge stays as it stood.
+            if (total > 0) Box(Modifier.matchParentSize().drawWithContent {
+                if (!(FolioMotion.v2 && FolderOpening.tileAlpha(folder.id, FolderOpening.id, FolderOpening.progress) < 1f)) drawContent()
+            }) {
+                IconBadge(total, folderBadge, look.badgeColor.fixed?.let { Color(it) } ?: BadgeRed, look.badgeLook, look.badgeSize.scale, pop = pop)
+            }
             // Removing leaves a copy of the tile behind to shrink away (RemovedIcons); the layout itself changes at once.
             val removedIcons = LocalRemovedIcons.current
             if (onRemove != null) JiggleRemoveButton(stringResource(R.string.remove_folder_from_home, folder.title), onRemove = {
