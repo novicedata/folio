@@ -573,16 +573,21 @@ internal fun LauncherScreen(
     }
     BackHandler(enabled = sheet == "widgets") { widgetPickerBack() }
     // Off while Spotlight or a top panel is open, so Back always closes those first, whatever order the handlers registered in.
-    // The widget page's frost (27.b.8.11.14): how far the pager stands turned toward the
+    // The widget page's frost (27.b.8.11.14): how far the pager stands turned toward a
     // widget page, read in the draw phase by the blurred copy in HomeBackground. The
     // folded stands only — unfolded, the page stands in the spread beside Home and the
-    // ground stays sharp — and only where the page is the pager's own left page. The
-    // word is a share of the one turn, so the frost rises with the swipe and stands full
-    // on the page, over the column's scroll too, which never moves the pager.
+    // ground stays sharp — and only where a widget page stands: the pager's own left
+    // page (27.b.8.11.14), and the far-right widget page (27.b.8.11.64), which is always
+    // the widget page whatever the left choice is. The word is a share of the one turn,
+    // so the frost rises with the swipe and stands full on the page, over the column's
+    // scroll too, which never moves the pager.
     val todayBlurAlpha: () -> Float = {
-        if (todayMode && firstHome > 0 && !expandedWorkspace)
-            (firstHome - (nativePager.currentPage + nativePager.currentPageOffsetFraction)).coerceIn(0f, 1f)
-        else 0f
+        if (!expandedWorkspace) {
+            val position = nativePager.currentPage + nativePager.currentPageOffsetFraction
+            val left = if (todayMode && firstHome > 0) (firstHome - position).coerceIn(0f, 1f) else 0f
+            val right = (position - (firstHome + homePager.rightWidgetPage - 1)).coerceIn(0f, 1f)
+            maxOf(left, right)
+        } else 0f
     }
     val todayBlur: (() -> Float)? =
         if (isRenderEffectSupported()) todayBlurAlpha else null
