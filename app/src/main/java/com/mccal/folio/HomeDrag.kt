@@ -216,18 +216,17 @@ internal fun adjustedWidgetDropIndex(
 /**
  * Some surfaces standing between a tile and this root arbiter consume MOVE events in the Main
  * pass while the finger has only jittered: a native collection widget scrolling its own
- * content, and the App Library's column scrolling its rows. Compose's stock long-press helper
+ * content. Compose's stock long-press helper
  * treats any such consumption as cancellation, so a Calendar-style widget could scroll but
- * could no longer be picked up — and a library tile could never be picked up at all, the
- * column's axis being the very axis a holding finger drifts along. The root observes the
+ * could no longer be picked up. The root observes the
  * Initial pass and arbitrates intent from geometry instead: jitter keeps waiting, while a real
  * move past the cancelling radius, a release or a second pointer cancels the wait, and another
  * consumer's claim on a change is simply not read.
  *
  * The cancelling radius is [slopMultiplier] times the touch slop. A [logTag] asks for one
- * FolioDrag line when the wait ends (see [logFolioDragWaitEnd]). The library's tiles and
- * the open category's grid rode this wait through 27.b.8.7.34 — at a doubled radius,
- * measured against the tile, under their scrollers' locks — and ride their own
+ * FolioDrag line when the wait ends (see [logFolioDragWaitEnd]). The open folder's grid rode
+ * this wait through 27.b.8.7.34 — at a doubled radius,
+ * measured against the tile, under its scroller's lock — and rides its own
  * window-coordinate timer now ([awaitWindowHoldOrCancellation], 27.b.8.7.35): what a
  * scroller does under the finger is no longer a hold's business at all.
  */

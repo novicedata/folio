@@ -17,8 +17,6 @@ class WorkspaceIntegrationTest {
     private fun root() = compose.onNodeWithTag("launcher-root")
     private fun center(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center
     private fun page() = compose.onNodeWithTag("app-pager").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
-    /** The App Library overlay is up: its own node carries the "All apps" state (the pager no longer does). */
-    private fun libraryShown() = compose.onAllNodes(hasStateDescription("All apps")).fetchSemanticsNodes().isNotEmpty()
     private fun waitForDock(layout: HomeLayout) {
         val labels = model().state.value.apps.associate { it.id to it.label }
         compose.waitUntil(4000) {
@@ -51,128 +49,15 @@ class WorkspaceIntegrationTest {
         compose.waitForIdle()
     }
 
-    @Test fun libraryDragAddsToHomeAndCanCreateANewPage() {
+    @Test fun dockCanBeRearrangedFromHomeWithoutOpeningItsPicker() {
         ready(); val before = model().state.value.layout
         try {
-            val app = model().state.value.apps.first { it.id !in model().state.value.order }
-            compose.openLibraryBySwipe()
-            compose.onNodeWithTag("library-search").performTextInput(app.label)
-            begin("library-app-${app.id}")
-            compose.waitUntil(4000) { page().startsWith("Home page") }
-            compose.onNodeWithTag("drag-ghost").assertIsDisplayed()
-            val bounds = root().fetchSemanticsNode().boundsInRoot
-            root().performTouchInput { moveTo(Offset(bounds.right - 6, bounds.center.y), 250) }
-            compose.waitUntil(5000) { page() == "Home page 2 of 2" }
-            compose.onNodeWithTag("home-cell-24").assertIsDisplayed()
-            drop("home-cell-24")
-            assertEquals(app.id, model().state.value.homeSlots[24])
-            assertEquals(2, model().state.value.homePages)
-            assertTrue(model().state.value.apps.any { it.id == app.id })
-            undo()
-            assertEquals(before, model().state.value.layout)
-        } finally { restore(before) }
-    }
-
-    @Test fun draggingAFilteredAppDismissesTheKeyboardBeforePlacement() {
-        check(android.os.Build.HARDWARE in listOf("ranchu", "goldfish"))
-        ready(); val before = model().state.value.layout
-        fun shell(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(
-            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
-        ).bufferedReader().use { it.readText().trim() }
-        fun imeVisible() = androidx.core.view.ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
-            ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
-        val ime = shell("settings get secure show_ime_with_hard_keyboard")
-        val handwriting = shell("settings get secure stylus_handwriting_enabled")
-        try {
-            shell("settings put secure show_ime_with_hard_keyboard 1")
-            shell("settings put secure stylus_handwriting_enabled 0")
-            val app = model().state.value.apps.first { it.id !in model().state.value.order }
-            compose.openLibraryBySwipe()
-            compose.onNodeWithTag("library-search").performTouchInput { click() }
-            compose.onNodeWithTag("library-search").performTextInput(app.label)
-            compose.waitUntil(10000) { imeVisible() }
-            begin("library-app-${app.id}")
-            compose.waitUntil(10000) { !imeVisible() && page().startsWith("Home page") }
-            drop("home-cell-8")
-            assertEquals(app.id, model().state.value.homeSlots[8])
-        } finally {
-            restore(before)
-            for ((key, value) in listOf("show_ime_with_hard_keyboard" to ime, "stylus_handwriting_enabled" to handwriting))
-                shell(if (value == "null") "settings delete secure $key" else "settings put secure $key $value")
-        }
-    }
-
-    @Test fun dockCanBeRearrangedFromAllAppsWithoutOpeningItsPicker() {
-        ready(); val before = model().state.value.layout
-        try {
-            compose.openLibraryBySwipe()
             val expected = dropApp(before, before.dock[0]!!, DropTarget.Dock(1))
             begin("dock-slot-0"); drop("dock-slot-1")
             assertEquals(expected, model().state.value.layout)
             compose.onNodeWithTag("search-field").assertDoesNotExist()
             undo()
             assertEquals(before, model().state.value.layout)
-        } finally { restore(before) }
-    }
-
-    @Test fun libraryDragUsesADockVacancyAndCanceledDragPreservesInstalledApps() {
-        ready(); val before = model().state.value.layout
-        try {
-            compose.runOnIdle { model().setDock(3, null) }
-            val arranged = model().state.value.layout
-            waitForDock(arranged)
-            val installed = model().state.value.apps.map { it.id }
-            val app = model().state.value.apps.first { it.id !in arranged.dock }
-            compose.openLibraryBySwipe()
-            compose.onNodeWithTag("library-search").performTextInput(app.label)
-            begin("library-app-${app.id}")
-            compose.waitUntil(4000) { page().startsWith("Home page") }
-            compose.onNodeWithContentDescription("Moving ${app.label}").assertIsDisplayed()
-            val expected = dropApp(arranged, app.id, DropTarget.Dock(1))
-            drop("dock-slot-1")
-            assertEquals(expected, model().state.value.layout)
-            assertEquals(installed, model().state.value.apps.map { it.id })
-            undo()
-            assertEquals(arranged, model().state.value.layout)
-            compose.openLibraryBySwipe()
-            begin("library-app-${app.id}")
-            root().performTouchInput { moveTo(Offset(2f, 2f), 250); up() }
-            compose.waitForIdle()
-            assertTrue("A cancelled carry returns to the library overlay", libraryShown())
-            assertEquals(arranged, model().state.value.layout)
-            assertEquals(installed, model().state.value.apps.map { it.id })
-        } finally { restore(before) }
-    }
-
-    @Test fun libraryDropOnFullDockShowsGuidanceAndReturnsToAllAppsWithoutSaving() {
-        ready(); val before = model().state.value.layout
-        try {
-            val apps = model().state.value.apps
-            assertTrue("Fixture needs five apps", apps.size >= 5)
-            compose.runOnIdle { apps.take(4).forEachIndexed { index, app -> model().setDock(index, app.id) } }
-            val arranged = model().state.value.layout
-            waitForDock(arranged)
-            val app = apps.first { it.id !in arranged.dock }
-            val revision = model().state.value.editRevision
-            val canUndo = model().state.value.canUndoEdit
-            val preferences = compose.activity.getSharedPreferences("launcher", 0).getString("state", null)
-            compose.openLibraryBySwipe()
-            compose.onNodeWithTag("library-search").performTextInput(app.label)
-            begin("library-app-${app.id}")
-            compose.waitUntil(4000) { page().startsWith("Home page") }
-            compose.onNodeWithContentDescription("Moving ${app.label}").assertIsDisplayed()
-            root().performTouchInput { moveTo(center("dock-slot-1"), 300) }
-            compose.waitForIdle()
-            compose.onNodeWithText("Dock full • Move an app out first").assertIsDisplayed()
-            compose.onNodeWithTag("drag-gap-dock-1").assertDoesNotExist()
-            assertEquals(arranged, model().state.value.layout)
-            root().performTouchInput { moveTo(center("dock-slot-1"), 100); up() }
-            compose.waitForIdle()
-            assertTrue("A refused drop returns to the library overlay", libraryShown())
-            assertEquals(arranged, model().state.value.layout)
-            assertEquals(revision, model().state.value.editRevision)
-            assertEquals(canUndo, model().state.value.canUndoEdit)
-            assertEquals(preferences, compose.activity.getSharedPreferences("launcher", 0).getString("state", null))
         } finally { restore(before) }
     }
 
@@ -242,7 +127,7 @@ class WorkspaceIntegrationTest {
         } finally { restore(before) }
     }
 
-    @Test fun longSwipeCannotSkipPagesAndLibraryOverlayDismissesBackToHome() {
+    @Test fun longSwipeCannotSkipPages() {
         ready(); val before = model().state.value.layout
         try {
             val occupied = before.slots.indices.filter { before.slots[it] != null }
@@ -259,21 +144,6 @@ class WorkspaceIntegrationTest {
             }
             assertEquals("Home page 2 of 3", page())
             compose.waitForIdle()
-            repeat(3) {
-                compose.openLibraryBySwipe()
-                compose.waitForIdle()
-                compose.waitUntil(5000) { libraryShown() }
-                assertTrue("The library overlay is up", libraryShown())
-                val list = compose.onNodeWithTag("all-apps-list")
-                list.performTouchInput { swipeUp() }
-                compose.waitForIdle()
-                assertTrue("Vertical app scrolling stays available", list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f)
-                // The library is an overlay, not a page, so no swipe turns back from it: a tap on the
-                // empty blur beside its column dismisses it, back to the Home page it covered.
-                root().performTouchInput { click(Offset(width * .1f, height * .5f)) }
-                compose.waitForIdle()
-                assertEquals("Home page 3 of 3", page())
-            }
         } finally { restore(before) }
     }
 

@@ -155,7 +155,7 @@ internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS
         SCREENSHOT_SWAP -> R.string.screenshot_swap_apps
         DEVELOPER -> R.string.developer
         NOTIFICATIONS -> R.string.notifications_control_center
-        SEARCH -> R.string.search_app_library
+        SEARCH -> R.string.search
         TODAY -> R.string.today_view
         PERMISSIONS -> R.string.privacy_permissions
         COMING_SOON -> R.string.roadmap
@@ -270,7 +270,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         MenuDivider()
                         TweakRow(Icons.Rounded.Today, FolioColors.Value.Orange, stringResource(R.string.today_view), "customization-today", selected = pick(CustomizationPage.TODAY), chevron = !sidebar) { onPage(CustomizationPage.TODAY) }
                         MenuDivider()
-                        TweakRow(Icons.Rounded.Search, FolioColors.Value.Gray, stringResource(R.string.search_app_library), "customization-search", selected = pick(CustomizationPage.SEARCH), chevron = !sidebar) { onPage(CustomizationPage.SEARCH) }
+                        TweakRow(Icons.Rounded.Search, FolioColors.Value.Gray, stringResource(R.string.search), "customization-search", selected = pick(CustomizationPage.SEARCH), chevron = !sidebar) { onPage(CustomizationPage.SEARCH) }
                         MenuDivider()
                         TweakRow(Icons.Rounded.Gesture, FolioColors.Value.Teal, stringResource(R.string.gestures_actions), "customization-gestures", selected = pick(CustomizationPage.GESTURES), chevron = !sidebar) { onPage(CustomizationPage.GESTURES) }
                     }
@@ -628,12 +628,8 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             CardNote(stringResource(R.string.today_suggestions_note))
                         }
                     }
-                    if (page == CustomizationPage.SEARCH) SettingsCard(stringResource(R.string.app_library)) {
-                        SettingsSwitch(stringResource(R.string.group_apps_into_categories), state.libraryCategories, model::setLibraryCategories, "library-categories-switch")
-                        if (state.profiles.any { it.isWork }) SettingsSwitch(stringResource(R.string.work_apps), state.libraryWork, model::setLibraryWork, "library-work-switch")
+                    if (page == CustomizationPage.SEARCH) SettingsCard(stringResource(R.string.hidden_apps_title)) {
                         HiddenAppsRow(state, model)
-                        SettingsSwitch(stringResource(R.string.add_new_apps_to_home_screen), state.addNewAppsToHome, model::setAddNewAppsToHome, "add-new-apps-switch")
-                        CardNote(stringResource(R.string.off_new_downloads_go_to_the_app_library))
                     }
                     if (page == CustomizationPage.SEARCH) SettingsCard(stringResource(R.string.search)) {
                         // One choice instead of a switch: what sits above the dock at rest. Nothing is still in beta.
@@ -703,54 +699,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     if (page == CustomizationPage.STATUS) SettingsCard(stringResource(R.string.glass_lab)) {
                         GlassLab.load(androidx.compose.ui.platform.LocalContext.current)
                         SettingsSwitch(stringResource(R.string.glass_lab_apply), GlassLab.enabled, { GlassLab.applyEnabled(it) }, "glass-lab-switch")
-                        // The plate's backdrop draw (27.b.8.11.53, diagnostic): the plate draws the ground's
-                        // backdrop blurred live as its background, and the trace says a full-window texture is
-                        // uploaded once a frame through a library scroll. The switch stands off in this build so
-                        // the trace can say whether that draw is the texture; it stands outside the lab's own
-                        // switch on purpose, so flipping it back on brings the old look back without also
-                        // switching the recipe to the lab's values.
-                        SettingsSwitch(stringResource(R.string.glass_plate_backdrop), GlassLab.plateDrawBackdrop, { GlassLab.applyPlateDrawBackdrop(it) }, "glass-plate-backdrop-switch")
-                        // The three full-window layers (27.b.8.11.54, diagnostic): the trace says a
-                        // full-window texture is uploaded once a frame through a library scroll, and
-                        // the plate's backdrop draw is already ruled out, so each of the three
-                        // remaining full-window layers gets its own switch to test one at a time.
-                        // The wallpaper's stands off in this build so the first trace tests it; the
-                        // pager's and the plate screen's stand on until their own tests run. All
-                        // three stand outside the lab's own switch on purpose, so flipping one never
-                        // also switches the recipe to the lab's values.
-                        SettingsSwitch(stringResource(R.string.glass_wallpaper_layer), GlassLab.wallpaperLayer, { GlassLab.applyWallpaperLayer(it) }, "glass-wallpaper-layer-switch")
-                        SettingsSwitch(stringResource(R.string.glass_pager_layer), GlassLab.pagerLayer, { GlassLab.applyPagerLayer(it) }, "glass-pager-layer-switch")
-                        SettingsSwitch(stringResource(R.string.glass_plate_screen_layer), GlassLab.plateScreenLayer, { GlassLab.applyPlateScreenLayer(it) }, "glass-plate-screen-layer-switch")
-                        // The library boxes' and the search pill's glass (27.b.8.11.55, diagnostic):
-                        // the trace says a full-window texture is uploaded once a frame through a
-                        // library scroll, and the boxes' and the pill's glass is the next suspect
-                        // after the full-window layers — so the boxes get a glass switch and two
-                        // pins for the values that follow the ground under each box (the light and
-                        // the dark line's depth), and the pill gets a glass switch of its own. All
-                        // four stand outside the lab's own switch on purpose, so flipping one never
-                        // also switches the recipe to the lab's values. The boxes' glass stands on
-                        // and the pins stand off in this build, so the app looks exactly as before.
-                        SettingsSwitch(stringResource(R.string.glass_library_box_glass), GlassLab.libraryBoxGlass, { GlassLab.applyLibraryBoxGlass(it) }, "glass-library-box-glass-switch")
-                        // The library boxes' refraction (27.b.8.11.60, diagnostic): the
-                        // boxes' glass bends the plate at the body's edges, and the bend
-                        // is the suspect for the scroll stutter — so the bend gets its own
-                        // switch, finer than the glass switch above it. Off, the body draws
-                        // the plate with no bend at all and the boxes stand transparent over
-                        // it, rim, trim and tint kept; on, the bend stands as before. It
-                        // stands on in this build, so the app looks exactly as before, and
-                        // it stands outside the lab's own switch on purpose, like the rest.
-                        SettingsSwitch(stringResource(R.string.glass_library_box_refraction), GlassLab.libraryBoxRefraction, { GlassLab.applyLibraryBoxRefraction(it) }, "glass-library-box-refraction-switch")
-                        SettingsSwitch(stringResource(R.string.glass_library_box_light_fixed), GlassLab.libraryBoxLightFixed, { GlassLab.applyLibraryBoxLightFixed(it) }, "glass-library-box-light-fixed-switch")
-                        SettingsSwitch(stringResource(R.string.glass_library_box_depth_fixed), GlassLab.libraryBoxDepthFixed, { GlassLab.applyLibraryBoxDepthFixed(it) }, "glass-library-box-depth-fixed-switch")
-                        SettingsSwitch(stringResource(R.string.glass_library_pill_glass), GlassLab.libraryPillGlass, { GlassLab.applyLibraryPillGlass(it) }, "glass-library-pill-glass-switch")
-                        // The library entry's live blur (27.b.8.11.57, diagnostic): the
-                        // entry still stutters with the radius fixed and the plate struck
-                        // once, so the live blur itself gets a switch — off, the four home
-                        // layers wear no blur through the travel at all, and the entry can
-                        // be felt with the blur out of the way. It stands on in this build,
-                        // so the app looks exactly as before, and it stands outside the
-                        // lab's own switch on purpose, like the rest.
-                        SettingsSwitch(stringResource(R.string.glass_library_entry_live_blur), GlassLab.libraryEntryLiveBlur, { GlassLab.applyLibraryEntryLiveBlur(it) }, "glass-library-entry-live-blur-switch")
                         if (GlassLab.enabled) {
                             CustomizationSlider(stringResource(R.string.glass_blur), "%.1f dp".format(GlassLab.blurDp), GlassLab.blurDp, 0f..8f, GlassLab.BAKED_BLUR_DP, peek = true) { GlassLab.setBlur(it) }
                             CustomizationSlider(stringResource(R.string.glass_band), "%.1f dp".format(GlassLab.bandDp), GlassLab.bandDp, 2f..32f, GlassLab.BAKED_BAND_DP, peek = true) { GlassLab.setBand(it) }
@@ -1511,7 +1459,6 @@ internal val SettingsIndex: List<Triple<Int, Int, CustomizationPage>> = listOf(
     Triple(R.string.notification_center, R.string.settings_keywords_notification_center, CustomizationPage.NOTIFICATIONS),
     Triple(R.string.control_center, R.string.settings_keywords_control_center, CustomizationPage.NOTIFICATIONS),
     Triple(R.string.spotlight, R.string.settings_keywords_spotlight, CustomizationPage.SEARCH),
-    Triple(R.string.app_library, R.string.settings_keywords_app_library, CustomizationPage.SEARCH),
     Triple(R.string.settings_search_button_swipe_down, R.string.settings_keywords_search_button_swipe_down, CustomizationPage.SEARCH),
     Triple(R.string.settings_page_dots_haptics, R.string.settings_keywords_page_dots_haptics, CustomizationPage.GESTURES),
     Triple(R.string.settings_gestures_pull_downs, R.string.settings_keywords_gestures_pull_downs, CustomizationPage.GESTURES),
@@ -1566,16 +1513,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.pull_target_title to CustomizationPage.NOTIFICATIONS,
     R.string.control_center_side to CustomizationPage.NOTIFICATIONS,
     R.string.glass_lab_apply to CustomizationPage.STATUS,
-    R.string.glass_plate_backdrop to CustomizationPage.STATUS,
-    R.string.glass_wallpaper_layer to CustomizationPage.STATUS,
-    R.string.glass_pager_layer to CustomizationPage.STATUS,
-    R.string.glass_plate_screen_layer to CustomizationPage.STATUS,
-    R.string.glass_library_box_glass to CustomizationPage.STATUS,
-    R.string.glass_library_box_refraction to CustomizationPage.STATUS,
-    R.string.glass_library_box_light_fixed to CustomizationPage.STATUS,
-    R.string.glass_library_box_depth_fixed to CustomizationPage.STATUS,
-    R.string.glass_library_pill_glass to CustomizationPage.STATUS,
-    R.string.glass_library_entry_live_blur to CustomizationPage.STATUS,
     R.string.glass_lab_compare to CustomizationPage.STATUS,
     R.string.glass_blur to CustomizationPage.STATUS,
     R.string.glass_band to CustomizationPage.STATUS,
@@ -1605,13 +1542,10 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.drag_page_dots_to_flip_pages to CustomizationPage.GESTURES,
     R.string.icon_actions_title to CustomizationPage.GESTURES,
     R.string.touch_and_hold to CustomizationPage.GESTURES,
-    R.string.add_new_apps_to_home_screen to CustomizationPage.SEARCH,
-    R.string.group_apps_into_categories to CustomizationPage.SEARCH,
     R.string.message_contacts_with to CustomizationPage.SEARCH,
     R.string.home_strip to CustomizationPage.SEARCH,
     R.string.search_button_opens_the_google_app to CustomizationPage.SEARCH,
     R.string.search_with_enter to CustomizationPage.SEARCH,
-    R.string.work_apps to CustomizationPage.SEARCH,
     R.string.stay_awake_on_the_cover_screen to CustomizationPage.FOLD,
     R.string.text_color to CustomizationPage.WALLPAPER,
     R.string.wallpaper_copy to CustomizationPage.WALLPAPER,
@@ -1633,7 +1567,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.gestures_actions to CustomizationPage.GESTURES,
     R.string.home_screen_dock to CustomizationPage.HOME,
     R.string.icons_side_bar to CustomizationPage.STATUS,
-    R.string.search_app_library to CustomizationPage.SEARCH,
+    R.string.search to CustomizationPage.SEARCH,
     R.string.clear_suggestions_history to CustomizationPage.SEARCH,
     R.string.support_folio to CustomizationPage.SUPPORT,
     R.string.animation_speed to CustomizationPage.GESTURES,
@@ -2606,7 +2540,7 @@ private class DuetHome(val layer: androidx.compose.ui.graphics.layer.GraphicsLay
 }
 
 /**
- * Hidden apps, like iOS: kept out of the App Library, and listed here only after unlocking with a fingerprint, face or
+ * Hidden apps, like iOS: kept off Home, and listed here only after unlocking with a fingerprint, face or
  * the phone's PIN (straight away on a phone with no screen lock, where there's nothing to ask).
  */
 @Composable private fun HiddenAppsRow(state: LauncherState, model: LauncherModel) {
@@ -2847,7 +2781,7 @@ internal fun folioIconBitmap(context: android.content.Context, size: Int = 216):
             }
         }
         CardNote(stringResource(R.string.changes_folio_s_icon_in_the_app_library))
-        // Folio's Settings icon is in the App Library; this puts it on Home in one tap, in the first free place.
+        // Folio's Settings icon is not on Home by default; this puts it on Home in one tap, in the first free place.
         val folio = state.apps.firstOrNull { it.component.packageName == context.packageName }
         if (folio != null) {
             val onHome = folio.id in state.homeAppIds()

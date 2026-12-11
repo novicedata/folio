@@ -95,7 +95,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * The apps a chooser offers, for the dock or a new folder. Hidden apps stay out, as they do in the App Library,
+ * The apps a chooser offers, for the dock or a new folder. Hidden apps stay out, as they do in
  * Spotlight and on Home; only Settings, behind its unlock, lists them.
  */
 internal fun pickerApps(state: LauncherState): List<AppEntry> = state.apps.filter { it.id !in state.hiddenApps }

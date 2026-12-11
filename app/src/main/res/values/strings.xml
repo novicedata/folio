@@ -105,8 +105,6 @@
     <string name="left_of_home">Left of Home</string>
     <string name="today_view_is_iphone_s_widget_page_searc">Today View is iPhone\'s widget page: search, suggestions and your widgets. Google Discover needs the Google app.</string>
     <string name="when_unfolded">When unfolded</string>
-    <string name="app_library">App Library</string>
-    <string name="group_apps_into_categories">Group apps into categories</string>
     <string name="search">Search</string>
     <string name="swipe_down_on_home_for_spotlight">Swipe down on Home for Spotlight</string>
     <string name="drag_page_dots_to_flip_pages">Drag page dots to flip pages</string>
@@ -353,7 +351,6 @@
     <string name="themes">Themes</string>
     <string name="advanced">Advanced</string>
     <string name="notifications_control_center">Notifications &amp; Control Center</string>
-    <string name="search_app_library">Search &amp; App Library</string>
     <string name="today_view">Today View</string>
     <string name="other_notifications">Other Notifications</string>
     <string name="privacy_permissions">Privacy &amp; Permissions</string>
@@ -387,9 +384,6 @@
     <string name="nothing_to_the_left_of_home_swiping_righ">Nothing to the left of Home: swiping right on your first page does nothing.</string>
     <string name="no_today_view_while_unfolded_it_s_still">No Today View while unfolded; it\'s still there on the cover screen.</string>
     <string name="swipe_right_from_your_first_home_page_to">Swipe right from your first Home page to open it, folded or unfolded.</string>
-    <string name="work_apps">Work Apps</string>
-    <string name="add_new_apps_to_home_screen">Add New Apps to Home Screen</string>
-    <string name="off_new_downloads_go_to_the_app_library">Off, new downloads go to the App Library only. Either way they show a blue dot until you open them.</string>
     <string name="clock_calendar">Clock &amp; Calendar</string>
     <string name="app_icons_2">App Icons</string>
     <string name="live_automatic">Live, Automatic</string>
@@ -595,7 +589,7 @@
     <string name="where_folio_is_headed">Where Folio is headed.</string>
     <string name="suggest_a_feature">Suggest a Feature</string>
     <string name="app_icon">App Icon</string>
-    <string name="changes_folio_s_icon_in_the_app_library">Changes Folio\'s icon in the App Library and other launchers.</string>
+    <string name="changes_folio_s_icon_in_the_app_library">Changes Folio\'s icon in other launchers.</string>
     <string name="layout_history">Layout History</string>
     <string name="save_home_before_big_changes">Save Home Before Big Changes</string>
     <string name="restore_this_layout">Restore This Layout?</string>
@@ -648,7 +642,6 @@
     <string name="start_fresh">Start Fresh</string>
     <string name="apps_couldn_t_be_loaded">Apps Couldn’t Be Loaded</string>
     <string name="try_again">Try Again</string>
-    <string name="all_apps">All apps</string>
     <string name="this_widget_needs_a_bigger_space_than_th">This widget needs a bigger space than this stack. Resize the stack first.</string>
     <string name="there_isn_t_room_for_this_size_choose_an">There isn’t room for this size. Choose another page or move an item first.</string>
     <string name="there_isn_t_room_for_this_card_choose_an">There isn’t room for this card. Choose another page or move an item first.</string>
@@ -1288,8 +1281,8 @@
     <!-- The name a new folder gets until it is renamed. -->
     <string name="new_folder_name">Folder</string>
     <string name="stack_apps">Stack Apps…</string>
-    <string name="show_in_app_library">Show in App Library</string>
-    <string name="hide_from_app_library">Hide from App Library</string>
+    <string name="show_in_app_library">Show app</string>
+    <string name="hide_from_app_library">Hide app</string>
     <string name="info_for_app">Info for App</string>
     <string name="share_diagnostics">Share Diagnostics</string>
     <string name="diagnostics_copied">Copied</string>
@@ -1485,7 +1478,6 @@
     <string name="settings_keywords_notification_center">notifications clock stack group split blur panels iphone style</string>
     <string name="settings_keywords_control_center">control center size centered toggles pages media connectivity sliders brightness auto haptic reset edit controls close</string>
     <string name="settings_keywords_spotlight">search engine google duckduckgo contacts calculator sections messages openbubbles bing brave ecosia startpage qwant kagi custom url</string>
-    <string name="settings_keywords_app_library">library categories hidden apps</string>
     <string name="settings_search_button_swipe_down">Search button &amp; swipe down</string>
     <string name="settings_keywords_search_button_swipe_down">search pill swipe google</string>
     <string name="settings_page_dots_haptics">Page dots &amp; haptics</string>
@@ -1692,7 +1684,6 @@
     <string name="page_scrubber">Page scrubber</string>
     <string name="new_home_page">New home page</string>
     <string name="home_page">Home page %1$s</string>
-    <string name="all_apps_page">All apps page</string>
     <string name="search_google">Search Google</string>
     <string name="previous_home_page">Previous home page</string>
     <string name="next_home_page">Next home page</string>
@@ -2921,16 +2912,6 @@
     <string name="release_notes">Release Notes</string>
     <string name="glass_lab">Glass Lab</string>
     <string name="glass_lab_apply">Use lab values</string>
-    <string name="glass_plate_backdrop">Library plate backdrop</string>
-    <string name="glass_wallpaper_layer">Wallpaper layer</string>
-    <string name="glass_pager_layer">Pager layer</string>
-    <string name="glass_plate_screen_layer">Plate screen layer</string>
-    <string name="glass_library_box_glass">Library box glass</string>
-    <string name="glass_library_box_refraction">Library box refraction</string>
-    <string name="glass_library_box_light_fixed">Library box light fixed</string>
-    <string name="glass_library_box_depth_fixed">Library box depth fixed</string>
-    <string name="glass_library_pill_glass">Library search pill glass</string>
-    <string name="glass_library_entry_live_blur">Library entry live blur</string>
     <string name="glass_blur">Glass blur</string>
     <string name="glass_band">Refraction band</string>
     <string name="glass_strength">Refraction strength</string>
@@ -2939,7 +2920,6 @@
     <string name="glass_glow_strength">Glow strength</string>
     <string name="glass_glow_size">Glow size</string>
     <string name="glass_fan_mode">Use corner fan</string>
-    <string name="glass_group_library">App Library</string>
     <string name="glass_group_rail">Side Rail</string>
     <string name="glass_rail_fan">Rail fan light</string>
     <string name="glass_rail_glow_strength">Rail glow strength</string>
@@ -2957,7 +2937,6 @@
     <string name="glass_today_flow_speed">Widget page flow speed</string>
     <string name="glass_folder_lens_interval">Folder glass strike interval</string>
     <string name="glass_folder_lens_interval_value">every %1$d frames</string>
-    <string name="glass_lab_duo_library">Duo — App Library</string>
     <string name="glass_lab_duo_home">Duo — Home</string>
     <string name="glass_lab_folio">Folio — live</string>
     <string name="glass_lab_compare">Compare with the Duo</string>

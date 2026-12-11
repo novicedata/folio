@@ -1,9 +1,12 @@
 package com.mccal.folio
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -27,18 +30,28 @@ internal fun ComposeTestRule.openHomeCustomization(page: Int? = null) {
 }
 
 /**
- * Opens the App Library by swiping left past the last Home page, the way a finger does since
- * 27.b.8.11.46 took the strip's library button out: a pull past the last page opens the overlay,
- * and the pager underneath stays on that page. Swipes until the library's search field shows, so
- * it works from any Home page and from the widget page or Discover either side of Home; the bound
- * keeps a stuck pager from swiping forever. Callers that need the library open from a known last
- * page can swipe once themselves instead.
+ * Opens the far-right widget page by swiping left past the last Home page, the way a finger
+ * does: the slot past the last page is the widget page, and the pager itself carries its
+ * "Widgets" state once it settles there. Swipes until the pager's state reads "Widgets", so
+ * it works from any Home page and from the widget page or Discover either side of Home; the
+ * bound keeps a stuck pager from swiping forever.
  */
-internal fun ComposeTestRule.openLibraryBySwipe() {
+internal fun ComposeTestRule.openFarRightWidgetPage() {
     for (attempt in 0 until 8) {
-        if (runCatching { onNodeWithTag("library-search").assertIsDisplayed() }.isSuccess) return
+        val page = runCatching {
+            onNodeWithTag("app-pager").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+        }.getOrNull()
+        if (page == "Widgets") return
         onNodeWithTag("app-pager").performTouchInput { swipeLeft() }
         waitForIdle()
     }
-    onNodeWithTag("library-search").assertIsDisplayed()
+    onNodeWithTag("app-pager").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Widgets"))
+}
+
+/** Opens the pins sheet (Choose Home apps) through Home's own customization. */
+internal fun ComposeTestRule.openPinsSheet() {
+    openHomeCustomization()
+    onNodeWithTag("customization-home").performClick()
+    onNodeWithText("Choose Home apps").performClick()
+    waitForIdle()
 }

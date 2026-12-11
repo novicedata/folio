@@ -7,9 +7,7 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -37,49 +35,6 @@ class SuperellipseShapeTest {
 
     @Test fun `tile outline lies on the fitted superellipse`() =
         assertCornerOnCurve(288f, TILE_ICON_EXPONENT, TILE_ICON_TANGENT_FRACTION)
-
-    @Test fun `box outline lies on the fitted superellipse`() =
-        assertCornerOnCurve(145f, LIBRARY_BOX_EXPONENT, LIBRARY_BOX_TANGENT_FRACTION)
-
-    @Test fun `the box turns the icons exponent at the corner they wear`() {
-        // The box and the panel turn the icons' fitted exponent (27.b.8.7.99, the owner's
-        // word: every surface reads alike). The box's tangent leaves the tiles' fitted
-        // .287 in 27.b.8.8.1: the audit (panel-fan-boxcurve-audit-880) measured the icons
-        // the device actually shows — the pack art's own baked corners, which the .287
-        // tile clip never reaches — at .185 of their width on two surfaces alike, and the
-        // box at .287 stood visibly rounder beside them. The panel keeps the icons'
-        // exponent at its own absolute corner size, as it stood.
-        assertEquals(TILE_ICON_EXPONENT, LIBRARY_BOX_EXPONENT, .001f)
-        assertEquals(.185f, LIBRARY_BOX_TANGENT_FRACTION, .001f)
-        assertEquals(TILE_ICON_EXPONENT, SuperellipsePanelShape(TILE_ICON_EXPONENT, 36.dp).exponent, .001f)
-    }
-
-    @Test fun `the box shape declares its tangent length to the lens`() {
-        // The backdrop lens reads a shape by type alone and spends its declared corner sizes
-        // as arc radii (27.b.8.7.5 died of the plain shape it used to be): the box's shape
-        // must be corner-based, declare the tangent length itself at all four corners, and
-        // carry the fitted curve's own parameters, the ones its outline is struck from.
-        // The declaration itself is a whole percent — CornerSize(Int) is the only form that
-        // carries a share of the shape (27.b.8.7.43) — so the box's tangent, the measured
-        // .185 the shown icons wear since 27.b.8.8.1, stands declared as its nearest whole
-        // percent, 19, and reads back as that share of the shorter side; the outline below
-        // keeps the fraction whole.
-        assertTrue(LibraryBoxShape is CornerBasedShape)
-        val size = Size(200f, 200f)
-        val density = Density(1f)
-        val tangent = (LIBRARY_BOX_TANGENT_FRACTION * 100f).roundToInt() / 100f *
-            min(size.width, size.height)
-        for (corner in listOf(LibraryBoxShape.topStart, LibraryBoxShape.topEnd,
-            LibraryBoxShape.bottomEnd, LibraryBoxShape.bottomStart)) {
-            assertEquals(tangent, corner.toPx(size, density), .01f)
-        }
-        assertEquals(LIBRARY_BOX_EXPONENT, LibraryBoxShape.exponent, .001f)
-        assertEquals(LIBRARY_BOX_TANGENT_FRACTION, LibraryBoxShape.tangentFraction, .001f)
-        // createOutline itself is not called here: it builds an Android Path, whose host-side
-        // stub throws on the JVM this suite runs on. The points are struck from the shape
-        // instance's own parameters instead and held to the fitted curve's equation.
-        assertCornerOnCurve(145f, LibraryBoxShape.exponent, LibraryBoxShape.tangentFraction)
-    }
 
     @Test fun `the panel glass shape declares its corner size to the lens`() {
         // The standing panel glass of 27.b.8.8.5 handed the lens the panel's plain shape and
@@ -149,8 +104,8 @@ class SuperellipseShapeTest {
         // The lens's distance is struck in AGSL, which this suite cannot run; what the JVM
         // can hold is the wiring — that the fused shader declares the exponent uniform and
         // that its main measures distance and gradient through the superellipse helpers,
-        // so the box's exponent (pinned above to the fitted curve) reaches a corner measured
-        // on the box's own curve rather than the stock arc.
+        // so the tile's exponent (pinned above to the fitted curve) reaches a corner measured
+        // on the tile's own curve rather than the stock arc.
         assertTrue(FOLIO_FUSED_LENS_SHADER.contains("uniform float superellipseExponent"))
         assertTrue(FOLIO_FUSED_LENS_SHADER.contains(
             "sdSuperellipseRect(centeredCoord, halfSize, radius, superellipseExponent)"))

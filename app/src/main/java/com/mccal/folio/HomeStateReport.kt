@@ -9,7 +9,7 @@ package com.mccal.folio
  */
 internal data class HomeStateInfo(
     val screen: FolioScreen,
-    /** The page the pager is on: -1 left of Home, 0 until [shownPages] a Home page, [shownPages] the App Library. */
+    /** The page the pager is on: -1 left of Home, 0 until [shownPages] a Home page, [shownPages] the widget page. */
     val position: Int,
     val shownPages: Int,
     val totalPages: Int,
@@ -26,7 +26,7 @@ internal object HomeStateReport {
     fun showing(info: HomeStateInfo): String = when {
         info.position < 0 -> "the page left of Home"
         info.position < info.shownPages -> "Home page ${info.position + 1} of ${info.shownPages}"
-        else -> "the App Library"
+        else -> "the widget page"
     }
 
     private fun pages(info: HomeStateInfo): String =

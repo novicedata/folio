@@ -39,19 +39,6 @@ internal fun HomeBackground(
     nativePager: PagerState,
     dim: Float,
     removedIcons: RemovedIcons,
-    /** The library entry's frost (27.b.8.11.58): the alpha the wallpaper's blurred copy stands
-     *  at, read in the draw phase — the share of the entry's travel, struck by the caller,
-     *  which keeps it at nothing wherever the pager is not travelling into the library's
-     *  page. The copy is a still picture, so its blurred layer is struck once — when the
-     *  layer is first drawn as the travel begins, and again only when the wallpaper or the
-     *  window's size changes — and the fade is the travel's own share: no frame of the
-     *  travel strikes the blur again. The four home layers' live blur is gone with it.
-     *  Null on a runtime without render effects. */
-    libraryEntryBlurAlpha: (() -> Float)? = null,
-    /** The entry frost's fixed radius in pixels (27.b.8.11.58): the live blur's settled
-     *  13.5 dp, struck by the caller from the panel blur, read once where the copy is
-     *  composed. */
-    libraryEntryBlurRadiusPx: Float = 0f,
     /** The widget page's frost (27.b.8.11.14): the alpha the wallpaper's blurred copy stands
      *  at, read in the draw phase — the share of the turn toward the widget page, struck by
      *  the caller, which keeps it at nothing wherever the page does not stand as a page of
@@ -91,12 +78,7 @@ internal fun HomeBackground(
         // in the one shape both stands of it share, and the library's live blur wraps the
         // whole of it where it runs.
         val wallpaperLayer: @Composable () -> Unit = {
-            // The wallpaper's recorded layer (27.b.8.11.54, diagnostic): the switch stands
-            // off in this build so the trace can say whether that layer is the full-window
-            // texture uploaded once a frame through a library scroll; flip it on to record
-            // the layer again. The glass that samples the home backdrop loses the wallpaper
-            // from its field while the switch is off, and the library still scrolls.
-            Box(if (GlassLab.wallpaperLayer) Modifier.layerBackdrop(wallpaperBackdrop) else Modifier) {
+            Box(Modifier.layerBackdrop(wallpaperBackdrop)) {
                 DuneWallpaper(Modifier.foldMotionWallpaper())
                 // The widget page's frost (27.b.8.11.14): a second copy of the wallpaper
                 // over the sharp one, blurred at the folder panel's struck radius
@@ -131,31 +113,6 @@ internal fun HomeBackground(
                     if (todayBlurShown) Box(Modifier.graphicsLayer {
                         alpha = todayBlurAlpha()
                         renderEffect = BlurEffect(todayBlurRadiusPx, todayBlurRadiusPx, TileMode.Clamp)
-                    }) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
-                }
-                // The library entry's frost (27.b.8.11.58): the same still-copy shape as the
-                // widget page's frost above — a second copy of the wallpaper, blurred once at
-                // the live blur's settled radius and faded in by the entry's own travel — in
-                // place of the four home layers' live blur, which re-blurred itself on every
-                // frame of the travel because the home it blurred kept moving. The copy is a
-                // still picture, so its blurred layer is struck once and the travel pays only
-                // the compositing of the struck layer, exactly as the widget page's does.
-                // The pages, the dock and the strip stand sharp over it as they ride out,
-                // the way the widget page's pages stand sharp over its frost; the plate's
-                // own alpha ramp still covers the window as the entry lands.
-                if (libraryEntryBlurAlpha != null && libraryEntryBlurRadiusPx > .5f) {
-                    // The key is the pager alone (27.b.8.11.59): the alpha lambda is a fresh
-                    // instance on every recomposition of the caller, so keying on it recreated
-                    // this derived state on every frame of the travel — the very cost this
-                    // frost exists to take out. The lambda reads only the pager's own state
-                    // and the lab switch, both tracked by the derived state itself, so the
-                    // first instance stays correct for the travel.
-                    val entryBlurShown by remember(nativePager) {
-                        derivedStateOf { libraryEntryBlurAlpha() > 0f }
-                    }
-                    if (entryBlurShown) Box(Modifier.graphicsLayer {
-                        alpha = libraryEntryBlurAlpha()
-                        renderEffect = BlurEffect(libraryEntryBlurRadiusPx, libraryEntryBlurRadiusPx, TileMode.Clamp)
                     }) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
                 }
             }

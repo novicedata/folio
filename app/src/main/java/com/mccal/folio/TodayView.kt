@@ -179,7 +179,7 @@ internal val LocalTodayHomeGeometry = compositionLocalOf<HomeGeometry?> { null }
 /**
  * The room the last widget keeps above the screen's bottom edge when the list rests at its end
  * (27.b.8.11.1): the page controls step aside on this page now (see HomePageStrip), so the list
- * runs to the edge as the App Library's does and only this breathing room remains. The Add / Done
+ * runs to the edge now and only this breathing room remains. The Add / Done
  * bar keeps the caller's [TODAY_BOTTOM_PADDING_DP] clearance — that reserve is the bar's, not the
  * list's end any more. Since 27.b.8.11.3 the edge this names is the screen's own where the list
  * runs past the box (see the note at the head of this file); where it does not, the room is kept
@@ -208,8 +208,8 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
     onRemove: (Int) -> Unit, onMove: (Int, Int) -> Unit, bottomPadding: Dp = TODAY_BOTTOM_PADDING_DP.dp,
     /** Where the column starts: Home's content top, so the page begins where Home's apps begin (step 13f). */
     topPadding: Dp = FolioSpace.MEDIUM.dp,
-    /** Width of the floating Side Bar's lane to keep clear on the bar's side, as Home's grid and the App Library
-     * keep it (0 = the column centres in the whole width, as before). */
+    /** Width of the floating Side Bar's lane to keep clear on the bar's side, as Home's grid
+     * keeps it (0 = the column centres in the whole width, as before). */
     railLane: Dp = 0.dp) {
     val edit = remember { HomeEditMode() }
     androidx.activity.compose.BackHandler(edit.active) { edit.stop() }
@@ -335,7 +335,7 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
             val topOverflow = if (edgeToEdge) windowTop else 0.dp
             val bottomOverflow = if (edgeToEdge) windowBottom else 0.dp
             Box(Modifier.fillMaxSize()) {
-                // The scroll fills the whole height, as the App Library's list does: the first widget
+                // The scroll fills the whole height: the first widget
                 // starts at Home's content top, and the last runs to the screen's bottom edge with
                 // only the end room to spare — the controls' reserve that fenced it in is gone, the
                 // page controls themselves stepping aside on this page (27.b.8.11.1). And the cut is

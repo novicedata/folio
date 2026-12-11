@@ -112,8 +112,6 @@
     <string name="left_of_home">主屏幕左侧</string>
     <string name="today_view_is_iphone_s_widget_page_searc">“今天”视图是 iPhone 的小组件页面：搜索、建议和你的小组件。Google Discover 需要 Google App。</string>
     <string name="when_unfolded">展开时</string>
-    <string name="app_library">App 资源库</string>
-    <string name="group_apps_into_categories">将 App 按类别分组</string>
     <string name="search">搜索</string>
     <string name="swipe_down_on_home_for_spotlight">在主屏幕下滑打开聚焦搜索</string>
     <string name="drag_page_dots_to_flip_pages">拖动页面圆点翻页</string>
@@ -359,7 +357,6 @@
     <string name="themes">主题</string>
     <string name="advanced">高级</string>
     <string name="notifications_control_center">通知与控制中心</string>
-    <string name="search_app_library">搜索与 App 资源库</string>
     <string name="today_view">“今天”视图</string>
     <string name="other_notifications">其他通知</string>
     <string name="privacy_permissions">隐私与权限</string>
@@ -393,9 +390,6 @@
     <string name="nothing_to_the_left_of_home_swiping_righ">主屏幕左侧不显示任何内容：在第一页向右轻扫不会有任何反应。</string>
     <string name="no_today_view_while_unfolded_it_s_still">展开时不显示“今天”视图；在外屏上它仍然存在。</string>
     <string name="swipe_right_from_your_first_home_page_to">在第一个主屏幕页面向右轻扫即可打开，无论折叠还是展开。</string>
-    <string name="work_apps">工作 App</string>
-    <string name="add_new_apps_to_home_screen">将新 App 添加到主屏幕</string>
-    <string name="off_new_downloads_go_to_the_app_library">关闭时，新下载的 App 只会出现在 App 资源库中。无论哪种方式，在你打开之前它们都会显示一个蓝点。</string>
     <string name="clock_calendar">时钟与日历</string>
     <string name="app_icons_2">App 图标</string>
     <string name="live_automatic">实时，自动</string>
@@ -601,7 +595,7 @@
     <string name="where_folio_is_headed">Folio 的前进方向。</string>
     <string name="suggest_a_feature">建议功能</string>
     <string name="app_icon">App 图标</string>
-    <string name="changes_folio_s_icon_in_the_app_library">更改 Folio 在 App 资源库和其他启动器中的图标。</string>
+    <string name="changes_folio_s_icon_in_the_app_library">更改 Folio 在其他启动器中的图标。</string>
     <string name="layout_history">布局历史</string>
     <string name="save_home_before_big_changes">重大更改前先保存主屏幕</string>
     <string name="restore_this_layout">要恢复此布局吗？</string>
@@ -654,7 +648,6 @@
     <string name="start_fresh">重新开始</string>
     <string name="apps_couldn_t_be_loaded">无法载入 App</string>
     <string name="try_again">重试</string>
-    <string name="all_apps">所有 App</string>
     <string name="this_widget_needs_a_bigger_space_than_th">这个小组件需要比此叠放更大的空间。请先调整叠放大小。</string>
     <string name="there_isn_t_room_for_this_size_choose_an">没有足够的空间放下这个大小。请选择其他页面，或先移动一个项目。</string>
     <string name="there_isn_t_room_for_this_card_choose_an">没有足够的空间放下这张卡片。请选择其他页面，或先移动一个项目。</string>
@@ -1231,8 +1224,8 @@
     <string name="add_1_s_to_a_folder">将%1$s添加到文件夹</string>
     <string name="new_folder_name">文件夹</string>
     <string name="stack_apps">叠放 App…</string>
-    <string name="show_in_app_library">在 App 资源库中显示</string>
-    <string name="hide_from_app_library">在 App 资源库中隐藏</string>
+    <string name="show_in_app_library">显示 App</string>
+    <string name="hide_from_app_library">隐藏 App</string>
     <string name="info_for_app">App 信息</string>
     <string name="share_diagnostics">分享诊断信息</string>
     <string name="diagnostics_copied">已复制</string>
@@ -1424,7 +1417,6 @@
     <string name="settings_keywords_notification_center">通知 时钟 堆叠 分组 模糊 面板 notifications clock stack group split blur panels iphone style</string>
     <string name="settings_keywords_control_center">控制中心 大小 居中 开关 页面 媒体 连接 滑块 亮度 自动 触感 重置 编辑 关闭 control center size centered toggles pages media connectivity sliders brightness auto haptic reset edit controls close</string>
     <string name="settings_keywords_spotlight">搜索引擎 联系人 计算器 信息 search engine google duckduckgo contacts calculator sections messages openbubbles bing brave ecosia startpage qwant kagi custom url</string>
-    <string name="settings_keywords_app_library">资源库 类别 隐藏 App library categories hidden apps</string>
     <string name="settings_search_button_swipe_down">搜索按钮与下滑</string>
     <string name="settings_keywords_search_button_swipe_down">搜索 按钮 下滑 search pill swipe google</string>
     <string name="settings_page_dots_haptics">页面圆点与触感</string>
@@ -1634,7 +1626,6 @@
     <string name="page_scrubber">页面拖动条</string>
     <string name="new_home_page">新主屏幕页面</string>
     <string name="home_page">主屏幕第 %1$s 页</string>
-    <string name="all_apps_page">所有 App 页面</string>
     <string name="search_google">搜索 Google</string>
     <string name="previous_home_page">上一个主屏幕页面</string>
     <string name="next_home_page">下一个主屏幕页面</string>
@@ -2846,16 +2837,6 @@
     <string name="release_notes">发布说明</string>
     <string name="glass_lab">玻璃实验室</string>
     <string name="glass_lab_apply">使用实验数值</string>
-    <string name="glass_plate_backdrop">资料库面板背景</string>
-    <string name="glass_wallpaper_layer">壁纸图层</string>
-    <string name="glass_pager_layer">页面图层</string>
-    <string name="glass_plate_screen_layer">面板屏幕图层</string>
-    <string name="glass_library_box_glass">资料库方框玻璃</string>
-    <string name="glass_library_box_refraction">资料库方框折射</string>
-    <string name="glass_library_box_light_fixed">资料库方框光线固定</string>
-    <string name="glass_library_box_depth_fixed">资料库方框深度固定</string>
-    <string name="glass_library_pill_glass">资料库搜索药丸玻璃</string>
-    <string name="glass_library_entry_live_blur">资料库进入实时模糊</string>
     <string name="glass_blur">玻璃模糊</string>
     <string name="glass_band">折射带宽度</string>
     <string name="glass_strength">折射强度</string>
@@ -2864,7 +2845,6 @@
     <string name="glass_glow_strength">辉光强度</string>
     <string name="glass_glow_size">辉光大小</string>
     <string name="glass_fan_mode">使用拐角扇光</string>
-    <string name="glass_group_library">资料库</string>
     <string name="glass_group_rail">侧栏</string>
     <string name="glass_rail_fan">侧栏扇光</string>
     <string name="glass_rail_glow_strength">侧栏辉光强度</string>
@@ -2882,7 +2862,6 @@
     <string name="glass_today_flow_speed">小组件页面流动速度</string>
     <string name="glass_folder_lens_interval">文件夹玻璃拍摄间隔</string>
     <string name="glass_folder_lens_interval_value">每 %1$d 帧</string>
-    <string name="glass_lab_duo_library">Duo — 资料库</string>
     <string name="glass_lab_duo_home">Duo — 主屏幕</string>
     <string name="glass_lab_folio">Folio — 实时</string>
     <string name="glass_lab_compare">与 Duo 对比</string>

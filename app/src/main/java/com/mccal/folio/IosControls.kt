@@ -116,15 +116,15 @@ internal fun IosSlider(value: Float, onValueChange: (Float) -> Unit, valueRange:
 @Composable
 internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
     fieldModifier: Modifier = Modifier, ink: Color = Color.White, onSearch: (() -> Unit)? = null,
-    /** The App Library overlay's field: over it the field is the Duo's full glass capsule,
+    /** A glass surface's field: over it the field is the Duo's full glass capsule,
      *  its icon and placeholder centred as one group until typing starts. Null keeps the flat field. */
     backdrop: Backdrop? = null,
     /** The field blur under the shared recipe, in pixels, read in the draw phase, where the
-     *  backdrop handed over is Home's sharp field rather than a pre-blurred ground — the App
-     *  Library's elements since the ground became a tint (27.b.8.6.7). Null lays none. */
+     *  backdrop handed over is Home's sharp field rather than a pre-blurred ground — the glass
+     *  elements since the ground became a tint (27.b.8.6.7). Null lays none. */
     backdropBlurRadius: (() -> Float)? = null,
-    /** The glass capsule's minimum height where a surface strikes its own: the App Library's
-     *  pill takes its struck 48.6 there (27.b.8.7.46). The default keeps the capsule's standing
+    /** The glass capsule's minimum height where a surface strikes its own: a glass pill
+     *  takes its struck 48.6 there (27.b.8.7.46). The default keeps the capsule's standing
      *  50, and the flat field never reads this — it keeps its 40 either way. */
     capsuleMinHeight: Dp = 50.dp) {
     // 40 dp at the normal text size, taller only when larger text needs it (A11Y-12). The row is as tall as its
@@ -139,11 +139,7 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
     val fieldShape = if (backdrop != null) RoundedCornerShape(percent = 50) else RoundedCornerShape(FolioRadius.ROW.dp)
     Box(modifier) {
     Row(Modifier.fillMaxWidth()
-        // The pill's glass (27.b.8.11.55, diagnostic): the lab's glass switch stands it on
-        // the flat field instead of the backdrop draw — the trim rides inside this branch,
-        // so the whole glass assembly goes with it — so the trace can say whether the
-        // pill's glass forces the texture re-uploads.
-        .then(if (GlassLab.libraryPillGlass && backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { fieldShape },
+        .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { fieldShape },
             effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                 folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { rimHighlight },

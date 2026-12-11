@@ -60,7 +60,7 @@ internal fun BoxScope.DockSection(
     onFolder: (String) -> Unit,
     homeBackdrop: Backdrop,
     /** The dock's own recorded layer (27.b.8.7.37): struck by this section's recording
-     *  modifier below and sampled only by the library ground's backdrop, so the dock
+     *  modifier below and sampled only by the panel ground's backdrop, so the dock
      *  standing under the ground shows through its frost. Nothing else samples it — the
      *  dock's own glass still reads Home's backdrop, and the ground's plate is the one
      *  surface that must never feed the dock's own sampling. */
@@ -73,7 +73,6 @@ internal fun BoxScope.DockSection(
     dockUnderControls: Boolean,
     screenCenterShift: Dp,
     nativePager: androidx.compose.foundation.pager.PagerState,
-    entryProgressNow: (Float) -> Float,
     dockScroll: ScrollState,
     dockShake: Animatable<Float, AnimationVector1D>,
     dockReduceMotion: Boolean,
@@ -138,25 +137,21 @@ internal fun BoxScope.DockSection(
         else Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = dockTopShown.dp)
             .width(preset.dockWidth.dp).height(dockRailHeightShown.dp)).graphicsLayer {
             translationX = dockShake.value * this.density
-            if (dockStepsAsideForToday) {
+            if (dockStepsAsideForToday || geometry.horizontalDock) {
                 // Read here, not in composition, so following the swipe doesn't recompose the screen.
-                val towardToday = (1f - nativePager.currentPage - nativePager.currentPageOffsetFraction).coerceIn(0f, 1f)
-                alpha = 1f - towardToday
-                translationY = towardToday * size.height * .6f
-            }
-            if (geometry.horizontalDock) {
-                // The Duo's upright entry: the bottom bar steps down out of the library's
-                // way by the entry's own progress, the page controls below following it.
-                translationY += entryProgressNow(110.dp.toPx()) * (geometry.dockBarHeight + 60f).dp.toPx()
+                val towardToday = if (dockStepsAsideForToday) (1f - nativePager.currentPage - nativePager.currentPageOffsetFraction).coerceIn(0f, 1f) else 0f
+                // The far-right widget page's own turn (27.b.8.11.61): the pager's last page is
+                // that page (pageCount - 1), so the turn from the last Home page (pageCount - 2)
+                // to it runs 0 to 1 here — no todayMode gate, the right page is always a widget
+                // page, even with no left page.
+                val towardRightWidget = (nativePager.currentPage + nativePager.currentPageOffsetFraction - (nativePager.pageCount - 2)).coerceIn(0f, 1f)
+                val towardWidget = maxOf(towardToday, towardRightWidget)
+                alpha = 1f - towardWidget
+                translationY = towardWidget * size.height * .6f
             }
             // Composite the stationary dock independently of the shared pager layer (not while magnifying: it would clip).
             compositingStrategy = if (state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
                 else androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-            // The dock stands sharp over the entry's frost (27.b.8.11.58): the live blur
-            // that blurred its own layer while the entry travelled is gone, and the frost
-            // is the wallpaper's still copy now — the dock rides out sharp over it, the
-            // way the pages do, and the seated library's blur of the dock is the ground's,
-            // struck into the plate from the dock's own recorded layer (below).
         }.layerBackdrop(dockBackdrop).then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
             effects = { folioGlassEffects(if (geometry.horizontalDock) glassRecipe.blurDp else FOLIO_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { rimHighlight },

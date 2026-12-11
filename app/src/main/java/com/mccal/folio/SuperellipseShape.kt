@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * The corner the Duo's icons and library boxes actually carry (27.b.8.7.4, measured in
+ * The corner the Duo's icons actually carry (27.b.8.7.4, measured in
  * hidden_files/duo-liquid-rim-spec.md §8 by fitting the captures' corner contours): not a circular arc
  * but a superellipse arc, |x/a|^n + |y/a|^n = 1 about a centre inset by the tangent length a from each
  * corner, so the curve hugs the straight edges for most of its run and turns late, near the diagonal.
@@ -22,36 +22,23 @@ import kotlin.math.sin
  * "the rounding is different". The same parametric family as the clock ring's polar superellipse and
  * the SQUIRCLE icon look, applied to a rectangle's corners instead of a whole outline.
  *
- * The pack's tiles fit n ≈ 2.33 with a at 28.7% of the tile's width; the Duo's library boxes fit
- * n ≈ 2.5 with a at 22% of the box's width when they were first measured. Since 27.b.8.7.99 the
- * three Folio-drawn surfaces — the tiles, the library boxes and the folder panels — carry the
+ * The pack's tiles fit n ≈ 2.33 with a at 28.7% of the tile's width. Since 27.b.8.7.99 the
+ * two Folio-drawn surfaces — the tiles and the folder panels — carry the
  * one corner at the owner's word: the icons' fitted curve (n ≈ 2.33, the tangent length at
  * 28.7% of the surface's own width, or the panel's own corner size as an absolute length),
- * so an icon, a box and a panel set side by side turn the same corner.
- *
- * The box leaves that shared tangent in 27.b.8.8.1: the audit (panel-fan-boxcurve-audit-880)
- * measured the icons the device actually shows — the pack art's own baked corners, which the
- * .287 tile clip never reaches — at a ≈ 18.5% of their width, on two surfaces alike, so the
- * box set to the tiles' fitted .287 stood visibly rounder than the icons beside it. The box
- * turns the icons' exponent still, at the corner they wear: 18.5% of its own width, declared
- * to the lens by the standing whole-percent rule as 19.
+ * so an icon and a panel set side by side turn the same corner.
  */
 internal const val TILE_ICON_EXPONENT = 2.33f
 internal const val TILE_ICON_TANGENT_FRACTION = .287f
-internal const val LIBRARY_BOX_EXPONENT = 2.33f
-internal const val LIBRARY_BOX_TANGENT_FRACTION = .185f
 
 /** Every app icon tile's outline: the pack's own measured corner, so Folio-drawn tiles match the swapped-in ones. */
 internal val TileIconShape = SuperellipseCornerShape(TILE_ICON_EXPONENT, TILE_ICON_TANGENT_FRACTION)
-
-/** The App Library category box's outline: the icons' exponent at the corner the shown icons wear (27.b.8.8.1). */
-internal val LibraryBoxShape = SuperellipseBoxShape(LIBRARY_BOX_EXPONENT, LIBRARY_BOX_TANGENT_FRACTION)
 
 /**
  * A folder panel's outline (27.b.8.7.99): the icons' own superellipse corner at the panel's own
  * corner size — the tangent length an absolute [tangent] rather than a share of the width, the
  * panel being far wider than its corner is long. Until this build the panels stood on a plain
- * circular arc (RoundedCornerShape at 36/38 dp) while the icons and boxes turned the measured
+ * circular arc (RoundedCornerShape at 36/38 dp) while the icons turned the measured
  * curve; the panel turns it now too, its fill, its clips and its edge light all struck from the
  * one polyline [superellipseRectPoints] draws. No lens reads the panel (it stands in its own
  * window), so the plain [Shape] form serves, as it does for the tiles.
@@ -164,13 +151,13 @@ internal class SuperellipseCornerShape(val exponent: Float, val tangentFraction:
 }
 
 /**
- * The library box's corner, declared in the one form the backdrop lens will read. The lens
+ * A box's corner, declared in the one form the backdrop lens will read. The lens
  * (kyant's stock one and Folio's fused copy alike) accepts a shape by type alone — kyant's own
  * rounded shape or a [CornerBasedShape] — and reads nothing from it but the four declared
  * corner sizes, which its shader spends as circular-arc radii; the outline itself it never
  * reads. 27.b.8.7.5's box died on exactly that: this curve drawn by the plain
  * [SuperellipseCornerShape] threw the lens's unsupported-shape exception the moment the
- * library opened. So the box's shape declares itself corner-based, its declared size the
+ * box opened. So the box's shape declares itself corner-based, its declared size the
  * tangent length itself — an arc of that radius and this curve agree at the tangent points
  * and hug the edges alike, parting only toward the diagonal, where the shader's arc stands
  * inside the silhouette by at most some 3 dp inside the refraction band — while

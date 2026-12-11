@@ -130,77 +130,6 @@ object GlassLab {
      *  finger, and the spring only takes it up where the finger lets go. */
     const val BAKED_TODAY_FLOW_SPEED = 1.0f
 
-    /** The library plate's backdrop draw, a diagnostic word since 27.b.8.11.53: whether the plate
-     *  Box draws the ground's backdrop (Home's field, blurred live) as its background. It stands
-     *  OFF in this build so the trace can say whether that draw is the full-window texture
-     *  uploaded once a frame through a library scroll; flip it on to bring the old look back. */
-    const val BAKED_PLATE_DRAW_BACKDROP = false
-
-    /** The wallpaper's recorded layer, a diagnostic word since 27.b.8.11.54: whether the
-     *  wallpaper Box records its backdrop layer. It stands OFF in this build so the trace
-     *  can say whether that layer is the full-window texture uploaded once a frame
-     *  through a library scroll; flip it on to bring the old look back. */
-    const val BAKED_WALLPAPER_LAYER = false
-
-    /** The pager's recorded layer, a diagnostic word since 27.b.8.11.54: whether the
-     *  pager records its backdrop layer. It stands ON in this build; flip it off to test
-     *  whether that layer is the full-window texture, once the wallpaper's own test has
-     *  run. */
-    const val BAKED_PAGER_LAYER = true
-
-    /** The plate's screen layer, a diagnostic word since 27.b.8.11.54: whether the plate
-     *  node composites its recorded screen layer. It stands ON in this build; flip it off
-     *  to test whether that layer is the full-window texture, once the wallpaper's and
-     *  the pager's own tests have run. */
-    const val BAKED_PLATE_SCREEN_LAYER = true
-
-    /** The library boxes' glass, a diagnostic word since 27.b.8.11.55: whether the
-     *  category boxes draw their liquid glass (lens + blur + tint + rim). It stands ON
-     *  in this build; flip it off to test whether the boxes' glass forces the texture
-     *  re-uploads through a library scroll. */
-    const val BAKED_LIBRARY_BOX_GLASS = true
-
-    /** The library boxes' refraction, a diagnostic word since 27.b.8.11.60: whether
-     *  the boxes' shared glass bends the frost plate at the body's edges. It stands
-     *  ON in this build; flip it off to feel the boxes transparent over the plate —
-     *  the rim, the trim and the tint stand, only the bend goes — and test whether
-     *  the refraction is what forces the texture re-uploads through a scroll. */
-    const val BAKED_LIBRARY_BOX_REFRACTION = true
-
-    /** The library boxes' light, a diagnostic word since 27.b.8.11.55: whether the
-     *  boxes' edge light follows the ground under each box. It stands OFF in this build
-     *  (the light follows the ground as before: the bottom glow and the rim through
-     *  [folioBoxBottomGlowAlpha] and [folioRimAlpha] of the box's own luma); flip it on
-     *  to pin the light to its baked fixed values — the bottom glow at .14, the rim
-     *  through the shared once-measured tone — corners included, the corner fans
-     *  reading the pinned glow — and test whether the varying light forces
-     *  re-uploads. */
-    const val BAKED_LIBRARY_BOX_LIGHT_FIXED = false
-
-    /** The library boxes' dark-line depth, a diagnostic word since 27.b.8.11.55:
-     *  whether the boxes' dark line follows the ground under each box. It stands OFF
-     *  in this build (the line follows the ground as before, through [folioBoxTrim]);
-     *  flip it on to pin the line to its baked fixed depth (.30 alpha, one pass) and
-     *  test whether the varying depth forces re-uploads. */
-    const val BAKED_LIBRARY_BOX_DEPTH_FIXED = false
-
-    /** The search pill's glass, a diagnostic word since 27.b.8.11.55: whether the
-     *  library search pill draws its liquid glass. It stands ON in this build; flip
-     *  it off to test whether the pill's glass forces the texture re-uploads through
-     *  a library scroll. (The pill's own light and depth need no pin: its rim reads
-     *  the shared once-measured tone and its trim stands at fixed literals, so
-     *  neither varies through a scroll.) */
-    const val BAKED_LIBRARY_PILL_GLASS = true
-
-    /** The library entry's live blur, a diagnostic word since 27.b.8.11.57: whether
-     *  the four home layers wear the live blur through the library's entry travel.
-     *  It stands ON in this build; flip it off to feel the entry with the live blur
-     *  out of the way — the entry still stutters with the radius fixed and the plate
-     *  struck once, so the blur's own share of the stutter is what this switch
-     *  names. (The plate, the pill's glass and the boxes stand untouched, and the
-     *  field blur the plate strikes reads its own radius.) */
-    const val BAKED_LIBRARY_ENTRY_LIVE_BLUR = true
-
     private const val PREFS = "glass_lab"
     private var loaded = false
     private var appContext: Context? = null
@@ -283,60 +212,6 @@ object GlassLab {
      *  measure until the lab says otherwise, exactly as the folder speed's word does. */
     var todayFlowSpeed by mutableStateOf(BAKED_TODAY_FLOW_SPEED)
         private set
-    /** The library plate's backdrop draw (27.b.8.11.53, diagnostic): false stands the plate
-     *  without its backdrop draw, true draws it as before. Stands at its baked measure until
-     *  the lab says otherwise, exactly as the other words do. */
-    var plateDrawBackdrop by mutableStateOf(BAKED_PLATE_DRAW_BACKDROP)
-        private set
-    /** The wallpaper's recorded layer (27.b.8.11.54, diagnostic): false draws the
-     *  wallpaper with no recorded layer, true records it as before. Stands at its baked
-     *  measure until the lab says otherwise, exactly as the other words do. */
-    var wallpaperLayer by mutableStateOf(BAKED_WALLPAPER_LAYER)
-        private set
-    /** The pager's recorded layer (27.b.8.11.54, diagnostic): false draws the pager
-     *  with no recorded layer, true records it as before. Stands at its baked measure
-     *  until the lab says otherwise, exactly as the other words do. */
-    var pagerLayer by mutableStateOf(BAKED_PAGER_LAYER)
-        private set
-    /** The plate's screen layer (27.b.8.11.54, diagnostic): false skips compositing
-     *  the plate's recorded screen layer, true composites it as before. Stands at its
-     *  baked measure until the lab says otherwise, exactly as the other words do. */
-    var plateScreenLayer by mutableStateOf(BAKED_PLATE_SCREEN_LAYER)
-        private set
-    /** The library boxes' glass (27.b.8.11.55, diagnostic): false stands the boxes
-     *  on the flat card, true draws their glass as before. Stands at its baked
-     *  measure until the lab says otherwise, exactly as the other words do. */
-    var libraryBoxGlass by mutableStateOf(BAKED_LIBRARY_BOX_GLASS)
-        private set
-    /** The library boxes' refraction (27.b.8.11.60, diagnostic): false strikes no
-     *  lens on the body's shared glass — the boxes stand transparent over the plate,
-     *  rim, trim and tint kept — true bends the plate as before. Stands at its baked
-     *  measure until the lab says otherwise, exactly as the other words do. */
-    var libraryBoxRefraction by mutableStateOf(BAKED_LIBRARY_BOX_REFRACTION)
-        private set
-    /** The library boxes' light pinned (27.b.8.11.55, diagnostic): true pins the
-     *  boxes' edge light to its baked fixed values, false lets it follow the ground
-     *  as before. Stands at its baked measure until the lab says otherwise, exactly
-     *  as the other words do. */
-    var libraryBoxLightFixed by mutableStateOf(BAKED_LIBRARY_BOX_LIGHT_FIXED)
-        private set
-    /** The library boxes' dark-line depth pinned (27.b.8.11.55, diagnostic): true
-     *  pins the boxes' dark line to its baked fixed depth, false lets it follow the
-     *  ground as before. Stands at its baked measure until the lab says otherwise,
-     *  exactly as the other words do. */
-    var libraryBoxDepthFixed by mutableStateOf(BAKED_LIBRARY_BOX_DEPTH_FIXED)
-        private set
-    /** The search pill's glass (27.b.8.11.55, diagnostic): false stands the pill on
-     *  the flat field, true draws its glass as before. Stands at its baked measure
-     *  until the lab says otherwise, exactly as the other words do. */
-    var libraryPillGlass by mutableStateOf(BAKED_LIBRARY_PILL_GLASS)
-        private set
-    /** The library entry's live blur (27.b.8.11.57, diagnostic): false wears no live
-     *  blur on the four home layers through the entry travel, true blurs them as
-     *  before. Stands at its baked measure until the lab says otherwise, exactly as
-     *  the other words do. */
-    var libraryEntryLiveBlur by mutableStateOf(BAKED_LIBRARY_ENTRY_LIVE_BLUR)
-        private set
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -365,16 +240,6 @@ object GlassLab {
         folderSpeed = prefs.getFloat("folder_speed", BAKED_FOLDER_SPEED)
         folderLensStrikeInterval = prefs.getInt("folder_lens_strike_interval", BAKED_FOLDER_LENS_STRIKE_INTERVAL).coerceIn(1, 8)
         todayFlowSpeed = prefs.getFloat("today_flow_speed", BAKED_TODAY_FLOW_SPEED)
-        plateDrawBackdrop = prefs.getBoolean("plate_draw_backdrop", BAKED_PLATE_DRAW_BACKDROP)
-        wallpaperLayer = prefs.getBoolean("wallpaper_layer", BAKED_WALLPAPER_LAYER)
-        pagerLayer = prefs.getBoolean("pager_layer", BAKED_PAGER_LAYER)
-        plateScreenLayer = prefs.getBoolean("plate_screen_layer", BAKED_PLATE_SCREEN_LAYER)
-        libraryBoxGlass = prefs.getBoolean("library_box_glass", BAKED_LIBRARY_BOX_GLASS)
-        libraryBoxRefraction = prefs.getBoolean("library_box_refraction", BAKED_LIBRARY_BOX_REFRACTION)
-        libraryBoxLightFixed = prefs.getBoolean("library_box_light_fixed", BAKED_LIBRARY_BOX_LIGHT_FIXED)
-        libraryBoxDepthFixed = prefs.getBoolean("library_box_depth_fixed", BAKED_LIBRARY_BOX_DEPTH_FIXED)
-        libraryPillGlass = prefs.getBoolean("library_pill_glass", BAKED_LIBRARY_PILL_GLASS)
-        libraryEntryLiveBlur = prefs.getBoolean("library_entry_live_blur", BAKED_LIBRARY_ENTRY_LIVE_BLUR)
     }
 
     private fun save(key: String, value: Any) {
@@ -411,16 +276,6 @@ object GlassLab {
     fun applyFolderSpeed(value: Float) { folderSpeed = value; save("folder_speed", value) }
     fun applyFolderLensStrikeInterval(value: Int) { val struck = value.coerceIn(1, 8); folderLensStrikeInterval = struck; save("folder_lens_strike_interval", struck) }
     fun applyTodayFlowSpeed(value: Float) { todayFlowSpeed = value; save("today_flow_speed", value) }
-    fun applyPlateDrawBackdrop(on: Boolean) { plateDrawBackdrop = on; save("plate_draw_backdrop", on) }
-    fun applyWallpaperLayer(on: Boolean) { wallpaperLayer = on; save("wallpaper_layer", on) }
-    fun applyPagerLayer(on: Boolean) { pagerLayer = on; save("pager_layer", on) }
-    fun applyPlateScreenLayer(on: Boolean) { plateScreenLayer = on; save("plate_screen_layer", on) }
-    fun applyLibraryBoxGlass(on: Boolean) { libraryBoxGlass = on; save("library_box_glass", on) }
-    fun applyLibraryBoxRefraction(on: Boolean) { libraryBoxRefraction = on; save("library_box_refraction", on) }
-    fun applyLibraryBoxLightFixed(on: Boolean) { libraryBoxLightFixed = on; save("library_box_light_fixed", on) }
-    fun applyLibraryBoxDepthFixed(on: Boolean) { libraryBoxDepthFixed = on; save("library_box_depth_fixed", on) }
-    fun applyLibraryPillGlass(on: Boolean) { libraryPillGlass = on; save("library_pill_glass", on) }
-    fun applyLibraryEntryLiveBlur(on: Boolean) { libraryEntryLiveBlur = on; save("library_entry_live_blur", on) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -446,16 +301,6 @@ object GlassLab {
         applyFolderSpeed(BAKED_FOLDER_SPEED)
         applyFolderLensStrikeInterval(BAKED_FOLDER_LENS_STRIKE_INTERVAL)
         applyTodayFlowSpeed(BAKED_TODAY_FLOW_SPEED)
-        applyPlateDrawBackdrop(BAKED_PLATE_DRAW_BACKDROP)
-        applyWallpaperLayer(BAKED_WALLPAPER_LAYER)
-        applyPagerLayer(BAKED_PAGER_LAYER)
-        applyPlateScreenLayer(BAKED_PLATE_SCREEN_LAYER)
-        applyLibraryBoxGlass(BAKED_LIBRARY_BOX_GLASS)
-        applyLibraryBoxRefraction(BAKED_LIBRARY_BOX_REFRACTION)
-        applyLibraryBoxLightFixed(BAKED_LIBRARY_BOX_LIGHT_FIXED)
-        applyLibraryBoxDepthFixed(BAKED_LIBRARY_BOX_DEPTH_FIXED)
-        applyLibraryPillGlass(BAKED_LIBRARY_PILL_GLASS)
-        applyLibraryEntryLiveBlur(BAKED_LIBRARY_ENTRY_LIVE_BLUR)
     }
 }
 

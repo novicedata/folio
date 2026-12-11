@@ -75,7 +75,6 @@ internal fun BoxScope.HomePageStrip(
     visibleHomePages: Int,
     firstHome: Int,
     discoverMode: Boolean,
-    inLibrary: Boolean,
     isDefaultHome: Boolean,
     homeEdit: HomeEditMode,
     drag: HomeDragState,
@@ -92,12 +91,10 @@ internal fun BoxScope.HomePageStrip(
     onUseAsHome: () -> Unit,
     onExitPreview: () -> Unit,
     openDiscover: () -> Unit,
-    openLibrary: () -> Unit,
     openPageOverview: () -> Unit,
     onGoogleSearch: (android.graphics.Rect?) -> Boolean,
-    entryProgressNow: (Float) -> Float,
     focusLock: FocusLock?,
-    launcherActivity: MainActivity
+    launcherActivity: MainActivity,
 ) {
     // Unfolded, the pager carries the extra left page beside Home, so a row centred on the whole pager lands
     // over that page's widgets rather than under the Home it belongs to (reported 20 Sep 2026). The extra
@@ -110,7 +107,7 @@ internal fun BoxScope.HomePageStrip(
     // it — stays exactly what it was in every state.
     val stripDockRoom by animateDpAsState(if (dockUnderControls && !dockAwayForToday) (geometry.dockBarHeight + 29f).dp else 0.dp, label = "strip dock room")
     // On a window with a Side Bar the strip centres over the app grid rather than the whole window (step 5):
-    // the rail's lane (the same dockWidth + 28 the App Library keeps) comes off the strip's width.
+    // the rail's lane (the same dockWidth + 28 the widget page keeps) comes off the strip's width.
     val stripRailLane = if (!geometry.horizontalDock) (preset.dockWidth + 28f).dp else 0.dp
     // The strip shares the grid's axis, not its own box's centre: a railed window's pane grid sits
     // 16 dp in from the leading edge and an unfolded grid sits in the spread at the panel's origin,
@@ -159,10 +156,16 @@ internal fun BoxScope.HomePageStrip(
     // since 27.b.8.11.9, so the strip steps aside there too, its travel read off the same pager
     // position the workspace rides; a Discover page keeps it.
     val onWidgetPage = firstHome > 0 && state.leftPage == "TODAY"
-    val todayTravel = remember(nativePager, firstHome, onWidgetPage) {
+    val todayTravel = remember(nativePager, firstHome, visibleHomePages, onWidgetPage) {
         derivedStateOf {
-            if (!onWidgetPage) 0f
-            else (firstHome - (nativePager.currentPage + nativePager.currentPageOffsetFraction)).coerceIn(0f, 1f)
+            val position = nativePager.currentPage + nativePager.currentPageOffsetFraction
+            val leftTravel = if (!onWidgetPage) 0f else (firstHome - position).coerceIn(0f, 1f)
+            // The far-right widget page (27.b.8.11.61): the strip rides out for it exactly as it
+            // does for the far-left one — no todayMode gate, the right page is always a widget
+            // page. The last Home page's seat is firstHome + visibleHomePages - 1 (visibleHomePages,
+            // not homePages: a drag or a pending page adds one, and the slot rides past that).
+            val rightTravel = (position - (firstHome + visibleHomePages - 1)).coerceIn(0f, 1f)
+            maxOf(leftTravel, rightTravel)
         }
     }
     // The unfolded landscape dots sit at the cover's centre-relative height (27.b.8.11.35): at rest the
@@ -177,12 +180,11 @@ internal fun BoxScope.HomePageStrip(
         // Not on a window whose page scrolls: the last row is reached by scrolling, and a dropped shelf would run into the
         // system gesture bar and sit under a widget's remove badge.
         .offset(y = animateDpAsState(if (!homeEdit.active || geometry.controlShelf) dotsDropAtRest else if (geometry.expanded) JIGGLE_BAR_CONTROLS_DROP else JIGGLE_BAR_CONTROLS_DROP_FOLDED, label = "strip drop").value)
-        // The controls ride down with the dock bar on the library's entry (upright), and ride out
-        // altogether as the pager travels to the widget page (27.b.8.11.1): a full height down and
+        // The controls ride out altogether as the pager travels to a widget page (27.b.8.11.1): a full height down and
         // faded away at the page itself, so nothing of the strip stands over Today's widgets or
         // takes their touches.
         .graphicsLayer {
-            var ty = if (geometry.horizontalDock) entryProgressNow(110.dp.toPx()) * (geometry.dockBarHeight + 60f).dp.toPx() else 0f
+            var ty = 0f
             val travel = todayTravel.value
             if (travel > 0f) ty += travel * size.height
             translationY = ty
@@ -213,8 +215,9 @@ internal fun BoxScope.HomePageStrip(
                 !nativePager.isScrollInProgress && pager.currentPage in 0 until homePages
             val nothingOpen = rememberGateOpen(FeatureGate.HOME_STRIP_NOTHING)
             val stripNow = stripView(state.homeStrip, atRest, nothingOpen)
-            // Duo shows dots only on an icon page: the widget page and the library have none. The strip rides away
-            // on the widget page already; the library is a pager page of its own, so it needs the same cut here. A
+            // Duo shows dots only on an icon page: neither widget page has any. The strip rides away
+            // on a widget page already; both widget pages are pager pages of their own, so they need
+            // the same cut here — onHomePage below keeps the dots to Home pages only. A
             // page being dragged in keeps its dot: it is inside the home range while it exists.
             val onHomePage = pager.currentPage in 0 until visibleHomePages
             val shownStrip = if (onHomePage) stripNow else StripView.EMPTY

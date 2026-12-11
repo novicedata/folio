@@ -32,15 +32,6 @@ class DiscoverIntegrationTest {
         assertEquals(before.widgetPlacements, model().state.value.widgetPlacements)
     }
 
-    @Test fun discoverSearchUsesLibraryAndKeepsDock() {
-        ready()
-        compose.onNodeWithTag("app-pager").performTouchInput { swipeRight() }
-        assertPage("Discover")
-        compose.openLibraryBySwipe()
-        compose.onNodeWithTag("library-search").assertIsDisplayed()
-        for (slot in 0..3) compose.onNodeWithTag("dock-slot-$slot").assertIsDisplayed()
-    }
-
     @Test fun heldEntryShowsBothPagesAndReversalCancels() {
         ready()
         val priorMessage = LiveDiscover.message.value

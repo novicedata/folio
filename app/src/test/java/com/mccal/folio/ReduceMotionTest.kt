@@ -38,7 +38,6 @@ class ReduceMotionTest {
         assertTrue("alpha = pageFade.value" in sheet)
         assertTrue("alpha = appear.value * fade.value * OverlayExits.alpha(" in sheet)
         assertTrue("scaleX = (1.12f - .12f * appear.value)" in sheet)
-        assertTrue("= rememberReducedFade()" in source("LibraryCategories.kt"))
     }
 
     @Test fun `switches and segments settle without overshoot under Reduce Motion`() {

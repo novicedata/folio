@@ -48,7 +48,7 @@ internal object FolioGlass {
 }
 
 /**
- * What sits behind an open folder (Home's folder panel and the App Library's category folder), and what the card itself is
+ * What sits behind an open folder (Home's folder panel), and what the card itself is
  * made of. The dim is a light veil — a tenth, struck by hand against the Duo (27.b.8.7.74): the blurred field behind does
  * the hiding, and the veil only takes the edge off it, where until this build a .55 dim stood over the blur and the field
  * read as a gray plate. The card is a white frost over the same field (27.b.8.7.76, restruck to the one measure in

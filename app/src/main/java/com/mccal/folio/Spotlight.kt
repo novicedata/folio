@@ -725,7 +725,7 @@ private fun SpotlightRoundAction(icon: ImageVector, label: String, onClick: () -
 // Search logic
 
 /**
- * Whether an app answers to [query] in a plain A–Z list (the App Library, the dock's and an icon stack's choosers):
+ * Whether an app answers to [query] in a plain A–Z list (the pin list, the dock's and an icon stack's choosers):
  * the name you gave it or the one Android gives it, as typed or in pinyin. Spotlight ranks its results, with [rankApps].
  */
 internal fun appMatches(app: AppEntry, query: String): Boolean =

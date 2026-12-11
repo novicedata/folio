@@ -105,7 +105,7 @@ internal fun AppContextMenu(
     onStack: (() -> Unit)? = null,
     /** On Home: Remove App opens the choice to delete it or just take it off Home. Null keeps Remove from Home. */
     onRemoveApp: (() -> Unit)? = null,
-    /** In the App Library: Delete App, straight to Android's confirmation. Null where the app can't be deleted here. */
+    /** In the menu off Home: Delete App, straight to Android's confirmation. Null where the app can't be deleted here. */
     onDeleteApp: (() -> Unit)? = null,
     /** This icon's Icon Actions as menu rows ("Swipe up: Flashlight"), the path for a keyboard or Switch Access (INT-16). */
     iconActions: List<Pair<String, () -> Unit>> = emptyList(),

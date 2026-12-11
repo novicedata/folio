@@ -127,7 +127,6 @@ internal class HomeGeometryResult(
     val boxHeightDp: Float,
     val preset: LayoutPreset,
     val density: Density,
-    val inLibrary: Boolean,
     val shownDock: List<String?>,
     val caseFitInset: Dp,
     val windowHeightDp: Float,
@@ -159,7 +158,6 @@ internal fun rememberHomeGeometry(
     homeBoxTop: Float,
     launcherActivity: MainActivity,
     resize: WidgetResize,
-    libraryShown: Boolean
 ): HomeGeometryResult {
 val classScale = androidx.compose.ui.platform.LocalConfiguration.current.classScale
 val wide = maxWidth.value * classScale >= EXPANDED_HOME_MIN_WIDTH_DP && maxHeight.value * classScale >= HOME_REGULAR_MIN_HEIGHT_DP
@@ -167,7 +165,6 @@ val layoutScreen = layoutScreenFor(maxWidth.value, maxHeight.value, classScale)
 val boxHeightDp = maxHeight.value
 val preset = duoRuntimePreset(state.presetFor(layoutScreen), maxWidth.value, maxHeight.value, classScale)
 val density = LocalDensity.current
-val inLibrary = libraryShown
 // While an app is dragged toward a full dock that can still grow, it shows one open place at the end: drop there
 // and the dock becomes a place bigger. Gone again as soon as the drag ends.
 // A tall window has room for more dock places than a short one (see dockCapacity).
@@ -203,7 +200,7 @@ val rightInset = with(density) { maxOf(safeDrawing.getRight(density, layoutDirec
 // that used to zero it keeps the window's status mode only, never the layout.
 val geometry = homeGeometry(maxWidth.value, maxHeight.value, preset, state.labels, dockSlots = shownDock.size,
     statusHeight = statusHeight + 22f,
-    labelHeight = with(density) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp().value } + 6f, inLibrary = inLibrary,
+    labelHeight = with(density) { (LocalLabelSize.current.lineSp * glanceFontFactor(fontScale)).sp.toDp().value } + 6f,
     homeBottomSpace = if (isDefaultHome) 44f else 88f,
     // What the controls really take: a window whose four rows would end under them is laid out again for it.
     controlsSpace = homeControlsSpace(isDefaultHome, bottomControlsHeight.value),
@@ -264,7 +261,7 @@ SideEffect {
 }
 LaunchedEffect(geometry.gridWidth, geometry.widgetHeight, geometry.rowHeight) { resize.stop() }
     return HomeGeometryResult(classScale = classScale, wide = wide, layoutScreen = layoutScreen,
-        boxHeightDp = boxHeightDp, preset = preset, density = density, inLibrary = inLibrary,
+        boxHeightDp = boxHeightDp, preset = preset, density = density,
         shownDock = shownDock, caseFitInset = caseFitInset, windowHeightDp = windowHeightDp,
         leftInset = leftInset, rightInset = rightInset, geometry = geometry,
         statusTopShown = statusTopShown, statusXOffsetShown = statusXOffsetShown,

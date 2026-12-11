@@ -52,7 +52,7 @@ import kotlin.math.sin
 internal class HomeEditMode {
     var active by mutableStateOf(false)
         private set
-    /** Removes an item from Home (it stays in the App Library); set by LauncherScreen. */
+    /** Removes an item from Home (it stays installed); set by LauncherScreen. */
     var onRemove: (DropTarget) -> Unit = {}
     /** Home cell that was long-pressed to start editing, for "Edit" and "+". */
     var lastEmptyIndex: Int? = null

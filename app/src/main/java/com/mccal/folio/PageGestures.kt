@@ -141,13 +141,13 @@ internal fun Modifier.onePageGestures(
     /** The physical page a leading pull bands at where the spread's left end is not the pager's first
      *  page (27.b.8.11.14, see [PageGestureLimits.leadingBandPage]); -1 keeps the band at the first page. */
     leadingBandPage: Int = -1,
-    /** The App Library's claim (27.b.8.6.5): the arbitration stays open past the first sample.
-     *  A swipe that begins on the library's own list reaches this claim already contested — the
+    /** The patient claim: the arbitration stays open past the first sample.
+     *  A swipe that begins on a scrolling list reaches this claim already contested — the
      *  list's detectors have the stream in the main pass, and a thumb's arc on the wide inner
      *  screens leans vertical at the slop sample before it settles horizontal — so a claim that
      *  drops a taken stream at once, or yields to vertical on one leaning sample, never drives
-     *  at all there, while the same swipe begun on the empty ground beside the cover's narrow
-     *  column turns the page. With this on, a consumed change no longer cancels the gesture
+     *  at all there, while the same swipe begun on the empty ground beside a narrow column turns
+     *  the page. With this on, a consumed change no longer cancels the gesture
      *  before the axis is struck (the positions are still reported, so the arbitration reads
      *  them), and the vertical yield waits for a decisive lean — twice the horizontal travel,
      *  or two and a half slops of travel — before the gesture is given to the list. Home's own
@@ -214,7 +214,7 @@ internal fun Modifier.onePageGestures(
                 // A caught gesture is measured from where the pages were already going, not from the page
                 // nearest the touch: currentPage names the page being left until the position crosses the
                 // midpoint, so anchoring there capped this gesture's travel at the destination itself —
-                // a swipe continuing out of a catch could never carry past it (into the App Library's
+                // a swipe continuing out of a catch could never carry past it (into the widget page's
                 // slot, or one page further either way), and the release's own target was capped the
                 // same way. The destination is the anchor; the release below still measures how far
                 // the finger travelled from where it caught the pages (27.b.8.6.3).
@@ -392,12 +392,12 @@ internal fun Modifier.onePageGestures(
                                             with(pager) { updateTargetPage(target) }
                                             // What lives past an end opens on the release decision, while the
                                             // pages settle — not after the settle has run its course. Waiting
-                                            // for the whole spring below left the App Library trailing the
+                                            // for the whole spring below left the page past the end trailing the
                                             // gesture by the settle's full length (plus its own fade-in).
                                             if (!canceled && anchor == 0 && leadingDrag >= 72f * density) {
                                                 currentLeadingOverscroll?.invoke()
                                             }
-                                            // The last native page is the App Library's structural slot (2.3.7): a
+                                            // The last native page is the widget page's structural slot (2.3.7): a
                                             // release that lands there is the entry, however slowly it was dragged
                                             // there — the old shape (anchor on the last page plus a 72 dp pull)
                                             // cannot be told from an ordinary page turn once the slot exists.

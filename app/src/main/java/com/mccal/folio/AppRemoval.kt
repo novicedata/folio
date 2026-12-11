@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Deleting an app from Folio, the iOS way on Android's rules (Lab scene `delete-apps`): a Home icon's Remove App opens
- * one choice, Delete App, Remove from Home or Cancel; the App Library says Delete App directly. Android shows its own
+ * one choice, Delete App, Remove from Home or Cancel; a menu off Home says Delete App directly. Android shows its own
  * "uninstall?" confirmation for every delete and a launcher can't skip it, so Folio's alert is a choice, never a
  * second "are you sure?". No Archive in this version (McCal, 10 Oct).
  */
@@ -44,7 +44,7 @@ internal fun removeOptions(cameWithPhone: Boolean, isWork: Boolean, onHome: Bool
     }
 }
 
-/** Whether Folio can ask Android to delete this app (the App Library's Delete App row). */
+/** Whether Folio can ask Android to delete this app (the Delete App row). */
 internal fun canDelete(cameWithPhone: Boolean, isWork: Boolean) = !cameWithPhone && !isWork
 
 /** Whether [packageName] shipped with the phone, updated or not. Unknown counts as yes, so Folio never offers a Delete that fails. */

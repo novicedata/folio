@@ -97,7 +97,7 @@ fun editAppName(names: Map<String, String>, id: String, name: String): Map<Strin
 
 /**
  * Custom names over the labels Android reports. Every screen reads [AppEntry.label], so renaming once here
- * covers Home, the dock, folders, the App Library and search.
+ * covers Home, the dock, folders and search.
  */
 internal fun List<AppEntry>.withAppNames(names: Map<String, String>): List<AppEntry> {
     if (names.isEmpty() && none { it.label != it.systemLabel }) return this
@@ -166,9 +166,6 @@ data class LauncherState(
     val searchEngine: String = "GOOGLE",
     /** Your own search address for Search with Enter, used when [searchEngine] is CUSTOM: see [customSearchUrl]. */
     val searchCustomUrl: String = "",
-    val libraryCategories: Boolean = true,
-    /** The Personal and Work switch in the App Library (only shown with a work profile); off shows personal apps only. */
-    val libraryWork: Boolean = true,
     val iconTint: Long = FolioColors.Value.Warning,
     val iconShape: IconShape = IconShape.DEFAULT,
     /** Package of the selected third-party icon pack, or null for app icons. */
@@ -213,8 +210,6 @@ data class LauncherState(
     val widgetStacks: Map<Int, List<Int>> = emptyMap(),
     /** Smart Rotate: stacks move to the widget that matters now. */
     val stackRotate: Boolean = true,
-    /** iOS "Newly Downloaded Apps": false = App Library only (Android's way), true = also add to Home. */
-    val addNewAppsToHome: Boolean = false,
     /** Beta: save Home before big changes so they can be restored (Settings › Backup › Layout History). */
     val layoutHistory: Boolean = false,
     /** Beta: a dot under dock apps used in the last hour (needs Usage Access). */
@@ -424,7 +419,7 @@ internal fun LauncherState.homeAppIds(): Set<String> =
 
 /**
  * Home's apps, shown ahead of the full list at a start. [LauncherState.loading] stays true, so nothing that needs
- * every app (reconciling, restoring, the App Library) acts on the part, and a full list is never replaced by it.
+ * every app (reconciling, restoring, search) acts on the part, and a full list is never replaced by it.
  */
 internal fun LauncherState.withHomeApps(home: List<AppEntry>): LauncherState =
     if (!loading || apps.isNotEmpty() || home.isEmpty()) this else copy(apps = home.withAppNames(appNames), homeAppsLoaded = true)
@@ -534,7 +529,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         refresh(packageName)
     }
 
-    /** Deletes a pinned shortcut (iOS "Delete Bookmark"): unpins it in Android, which removes it from Home and the App Library. */
+    /** Deletes a pinned shortcut (iOS "Delete Bookmark"): unpins it in Android, which removes it from Home. */
     fun deleteShortcut(app: AppEntry) {
         val id = app.shortcutId ?: return
         runCatching {
@@ -567,7 +562,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     val listingApps get() = refreshing
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageAdded(packageName: String, user: UserHandle) {
-            LibraryCategory.forget(packageName)
             // A package Folio didn't know is a new download (not an update or a profile coming back).
             if (mutable.value.apps.none { it.packageName == packageName }) {
                 NewApps.mark(getApplication(), packageName)
@@ -576,18 +570,16 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             refresh(packageName, user)
         }
         override fun onPackageRemoved(packageName: String, user: UserHandle) {
-            LibraryCategory.forget(packageName)
             removedPackages += userManager.getSerialNumberForUser(user) to packageName
             refresh(packageName, user)
         }
-        override fun onPackageChanged(packageName: String, user: UserHandle) { LibraryCategory.forget(packageName); refresh(packageName, user) }
+        override fun onPackageChanged(packageName: String, user: UserHandle) { refresh(packageName, user) }
         // Apps update their dynamic shortcuts often; only pinned ones matter to Home.
         override fun onShortcutsChanged(packageName: String, shortcuts: MutableList<android.content.pm.ShortcutInfo>, user: UserHandle) {
             if (shortcuts.any { it.isPinned } || mutable.value.apps.any { it.isShortcut && it.packageName == packageName }) refresh(packageName, user)
         }
         override fun onPackagesAvailable(packages: Array<out String>, user: android.os.UserHandle, replacing: Boolean) {
             packages.forEach {
-                LibraryCategory.forget(it)
                 val key = userManager.getSerialNumberForUser(user) to it
                 invalidatedPackages += key; unavailablePackages -= key
             }; refresh()
@@ -722,13 +714,13 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
                     val removedIds = removedAppIds(old.trackedAppIds() + ScreenshotSwap.chosen(getApplication()), availableIds,
                         authoritative, temporarilyUnavailable + apps.disabled, removed, userManager.getSerialNumberForUser(Process.myUserHandle()),
                         apps.removedProfiles)
-                    // iOS "Add to Home Screen": a newly downloaded app also goes to the first free spot on Home.
+                    // A newly downloaded app also goes to the first free spot on Home.
                     val oldIds = old.apps.mapTo(mutableSetOf(), AppEntry::id)
                     val arrivals = entries.filter { it.packageName in addedPackages && it.id !in oldIds && !it.isWork && !it.isShortcut }
                     val newShortcuts = entries.filter { app -> app.isShortcut && pendingShortcuts.any { it.first == app.packageName && it.second == app.shortcutId } }
                     pendingShortcuts.removeAll { p -> newShortcuts.any { it.packageName == p.first && it.shortcutId == p.second } }
                     addedPackages.removeAll(arrivals.map { it.packageName }.toSet())
-                    val homeArrivals = (if (old.addNewAppsToHome) arrivals else emptyList()) + newShortcuts
+                    val homeArrivals = arrivals + newShortcuts
                     // While a Focus limits Home pages, or pages are hidden, new arrivals go to a page that's showing, not one you can't see.
                     val hiddenCells = FocusPages.hiddenCells(old)
                     val blockedForArrivals = (old.widgetPlacements.filter { it.page >= 0 }.flatMap { it.coveredIndices() } + hiddenCells).toSet()
@@ -820,8 +812,8 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     }
 
     /**
-     * The id Home and the App Library know [info] by, or null for Folio's own components: Folio lists itself only as
-     * its Settings app, like iOS Settings in the App Library.
+     * The id Home knows [info] by, or null for Folio's own components: Folio lists itself only as
+     * its Settings app, like iOS Settings.
      */
     private fun activityId(info: LauncherActivityInfo, serial: Long, personalSerial: Long): String? {
         val own = getApplication<Application>().packageName
@@ -1154,7 +1146,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         it.copy(pageStyles = if (style.isDefault) it.pageStyles - page else it.pageStyles + (page to style))
     }
     fun toggleStackApp(anchor: String, app: String) = updateSettings(soon = false) { it.copy(iconStacks = IconStacks.toggle(it.iconStacks, anchor, app)) }
-    fun setAddNewAppsToHome(value: Boolean) = updateSettings(soon = false) { it.copy(addNewAppsToHome = value) }
     fun setLayoutHistory(value: Boolean) = updateSettings(soon = false) { it.copy(layoutHistory = value) }
     fun setDockRecentDots(value: Boolean) = updateSettings(soon = false) { it.copy(dockRecentDots = value) }
 
@@ -1507,8 +1498,6 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         it.copy(spotlightHidden = if (visible) it.spotlightHidden - section else it.spotlightHidden + section) }
     fun setSearchEngine(engine: String) = updateSettings(soon = false) { it.copy(searchEngine = engine) }
     fun setSearchCustomUrl(url: String) = updateSettings(soon = true) { it.copy(searchCustomUrl = url.take(500)) }
-    fun setLibraryCategories(value: Boolean) = updateSettings(soon = false) { it.copy(libraryCategories = value) }
-    fun setLibraryWork(value: Boolean) = updateSettings(soon = false) { it.copy(libraryWork = value) }
     fun setFoldSnapshot(value: Boolean) = updateSettings(soon = false) { it.copy(foldSnapshot = value) }
     fun setIconStyle(style: IconStyle, tint: Long) = updateSettings(soon = false) { it.copy(iconStyle = style, iconTint = tint) }
     fun setIconShape(shape: IconShape) = updateSettings(soon = false) { it.copy(iconShape = shape) }
@@ -1755,14 +1744,14 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .put("foldEffect", s.foldEffect).put("foldSnapshot", s.foldSnapshot).put("foldIntensity", s.foldIntensity.toDouble()).put("duet", s.duet.toJson()).put("stayAwakeOnFold", s.stayAwakeOnFold)
             .put("panelBlur", s.panelBlur.toDouble())
             .put("searchCustomUrl", s.searchCustomUrl).put("spotlightHidden", JSONArray(s.spotlightHidden.toList())).put("searchEngine", s.searchEngine)
-            .put("libraryCategories", s.libraryCategories).put("libraryWork", s.libraryWork).put("iconStyle", s.iconStyle.name).put("iconTint", s.iconTint)
+            .put("iconStyle", s.iconStyle.name).put("iconTint", s.iconTint)
             .put("iconShape", s.iconShape.name).put("iconPack", s.iconPack ?: JSONObject.NULL).put("badgeStyle", s.badgeStyle.name).put("badgeColor", s.badgeColor.name).put("badgeLook", s.badgeLook.name).put("badgeSize", s.badgeSize.name).put("badgesWhenOpened", s.badgesWhenOpened)
             .put("badgesSeen", JSONObject().apply { s.badgesSeen.forEach { (pkg, count) -> put(pkg, count) } }).put("searchPill", s.searchPill).put("homeStrip", s.homeStrip.key).put("swipeDownHome", s.swipeDownHome).put("messagesApp", s.messagesApp ?: JSONObject.NULL)
             .put("ccControls", JSONArray(s.ccControls)).also { j -> s.ccLayout?.let { j.put("ccLayout", ccLayoutToJson(it)) } }
             .put("ccSize", s.ccSize.name).put("ccCentered", s.ccCentered).put("ccLeft", s.ccLeft).put("ccLook", s.ccLook.name).also { s.ccOptions.writeTo(it) }
             .put("shadeOverApps", s.shadeOverApps).put("shadePull", s.shadePull).put("shadePullTab", s.shadePullTab).put("pullTarget", s.pullTarget.name)
             .put("widgetStacks", JSONObject().apply { s.widgetStacks.forEach { (slot, ids) -> put(slot.toString(), JSONArray(ids)) } })
-            .put("stackRotate", s.stackRotate).put("addNewAppsToHome", s.addNewAppsToHome)
+            .put("stackRotate", s.stackRotate)
             .put("layoutHistory", s.layoutHistory).put("dockRecentDots", s.dockRecentDots)
             .put("installedTweaks", JSONArray(s.installedTweaks.toList()))
             .put("folderColumns", s.folderColumns).put("folderBackground", s.folderBackground.name)
@@ -1960,7 +1949,7 @@ private fun tileClip(bitmap: Bitmap): Bitmap {
  * The iOS 27 glass light, baked into the tile itself (27.b.8.4): the same layers AppIcon used to lay
  * over the bitmap at draw time — the body ramp, the top gloss, the bottom reflection, the rim's three
  * shells, at the same measured values — drawn once here, inside the tile's own corner, so every surface
- * that shows the bitmap (the library's rows, folder minis, search results) carries the light without
+ * that shows the bitmap (the pin list's rows, folder minis, search results) carries the light without
  * asking for it. AppIcon keeps its overlay only for the sources that never pass through here: a user's
  * picture, an icon pack's art, the live faces. The substituted tiles are not baked — their artwork
  * already carries the light. Drawing it differently needs [SavedIcons.FORMAT] bumped, like any change here.
@@ -2168,8 +2157,6 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
         spotlightHidden = j.optJSONArray("spotlightHidden")?.let { a -> (0 until a.length()).map(a::getString).toSet() } ?: emptySet(),
         searchEngine = j.optString("searchEngine", "GOOGLE").takeIf { it == CUSTOM_SEARCH || runCatching { WebSearchTarget.valueOf(it) }.isSuccess } ?: "GOOGLE",
         searchCustomUrl = j.optString("searchCustomUrl", "").take(500),
-        libraryCategories = j.optBoolean("libraryCategories", true),
-        libraryWork = j.optBoolean("libraryWork", true),
         iconStyle = runCatching { IconStyle.valueOf(j.optString("iconStyle")) }.getOrDefault(IconStyle.DEFAULT),
         iconTint = j.optLong("iconTint", FolioColors.Value.Warning),
         iconShape = runCatching { IconShape.valueOf(j.optString("iconShape")) }.getOrDefault(IconShape.DEFAULT),
@@ -2201,7 +2188,6 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
             key.toIntOrNull()?.let { slot -> slot to (0 until ids.length()).map(ids::getInt).filter { it >= 0 } }
         }.toMap().filterValues { it.isNotEmpty() } } ?: emptyMap(),
         stackRotate = j.optBoolean("stackRotate", true),
-        addNewAppsToHome = j.optBoolean("addNewAppsToHome", false),
         layoutHistory = j.optBoolean("layoutHistory", false), dockRecentDots = j.optBoolean("dockRecentDots", false),
         folderColumns = j.optInt("folderColumns", 0).takeIf { it in setOf(0, 3, 4) } ?: 0,
         folderBackground = runCatching { FolderBackground.valueOf(j.optString("folderBackground")) }.getOrDefault(FolderBackground.GLASS),

@@ -111,6 +111,10 @@ internal fun ExpandedWorkspace(
     gestures: PageGestureLimits,
     firstHome: Int,
     leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
+    /** The widget page's own content: the far-right page renders the same Today widgets as
+     *  the far-left page, so the spread's trailing pane takes this, not [leftPageContent] —
+     *  the left page may be Discover while the right page is always the widget page. */
+    todayContent: @Composable (Dp, Dp, Modifier) -> Unit,
     /** Whether the page before Home is the widget page (Today), as against Discover: the
      *  widget page stands in the spread in the leading pane's seat (27.b.8.11.10), where
      *  Discover keeps its full-width pane before Home. */
@@ -298,14 +302,14 @@ internal fun ExpandedWorkspace(
     // pager's full-bleed measure (27.b.8.11.4) struck on the one pane — while the size
     // reported out is the box's own, so the spread around it stands exactly as it stood.
     // Sideways it is the lane's own place, read from the same scroll the panes are drawn at.
-    val placeWidgetPane: Modifier.(Float) -> Modifier = { x ->
+    val placeWidgetPane: Modifier.(Int, Float) -> Modifier = { page, x ->
         layout { measurable, constraints ->
             val fullHeight = constraints.maxHeight + paneLiftTopPx + paneLiftBottomPx
             val placeable = measurable.measure(constraints.copy(minHeight = fullHeight, maxHeight = fullHeight))
             layout(placeable.width, constraints.maxHeight) {
                 val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
                 placeable.placeRelative(
-                    (x + parkingExtraPx(-1, physicalPosition) - spreadScroll(physicalPosition)).roundToInt(),
+                    (x + parkingExtraPx(page, physicalPosition) - spreadScroll(physicalPosition)).roundToInt(),
                     -paneLiftTopPx)
             }
         }
@@ -354,6 +358,20 @@ internal fun ExpandedWorkspace(
                 leadingX - scroll + homePaneWidth > -24f
         }
     }
+    // The trailing pane's seat, the leading pane's mirror: one stride past the last Home
+    // pane, where the far-right widget page stands. Its showing mirrors showLeading — within
+    // the same 2.25-page window of the spread's right end, and with its left edge inside the
+    // window's right edge (plus the same 24 px grace). No left-page gate: the right page is
+    // always the widget page, whatever the left page is.
+    val trailingX = initialHomeOrigin + visibleHomePages * stride
+    val showTrailing by remember(nativePager, motion, firstHome, panelWidth, trailingX, homePaneWidth) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
+            val scroll = seatScroll(physicalPosition)
+            panelWidth.value > 0f && physicalPosition - firstHome > visibleHomePages - 1 - 2.25f &&
+                trailingX - scroll < viewportWidth + 24f
+        }
+    }
     Box(Modifier.fillMaxSize().testTag("expanded-workspace")) {
         // The widget pane stands in a layer of its own, under the clipped box (27.b.8.11.14):
         // lifted past the bars, it must not be cut by the box's bounds, which stand at the
@@ -366,7 +384,7 @@ internal fun ExpandedWorkspace(
         if (showLeading && leftPageIsToday && besideContent == null) {
             key("expanded-leading-home") {
                 stateHolder.SaveableStateProvider("expanded-leading-home") {
-                    Box(Modifier.placeWidgetPane(leadingX).clearOfMargin(-1, leadingX).width((geometry.gridWidth + 16f).dp).fillMaxHeight()
+                    Box(Modifier.placeWidgetPane(-1, leadingX).clearOfMargin(-1, leadingX).width((geometry.gridWidth + 16f).dp).fillMaxHeight()
                         .testTag("expanded-leading-home")) {
                         CompositionLocalProvider(LocalTodayGeometryWidth provides with(density) { viewportWidth.toDp() }, LocalWidgetSizePublishHold provides todaySizePublishHeld, LocalTodayHomeGeometry provides paneGeometry, LocalPagerWindowLift provides paneLift) {
                             // The widget page in the leading pane's seat (27.b.8.11.10): the
@@ -387,6 +405,28 @@ internal fun ExpandedWorkspace(
                             // column's run is the window's whole height, cut only where the
                             // screen itself ends — no fence at either bar.
                             leftPageContent((geometry.gridWidth + 16f).dp, geometry.contentTop.dp, Modifier.fillMaxSize())
+                        }
+                    }
+                }
+            }
+        }
+        // The far-right widget page in the trailing pane's seat (27.b.8.11.61): the leading
+        // pane's mirror — the same Today widgets, the same pane measures, the same lift past
+        // the bars, the same state keeping under its own key — standing one stride past the
+        // last Home pane, outside the clipped box like the leading pane, under Home's panes.
+        // It takes todayContent directly: the left page may be Discover, the right page is
+        // always the widget page. Its parking, clearing and showing are the spread's own
+        // machinery for a pane one stride past the last Home page (see placeWidgetPane,
+        // clearOfMargin, showTrailing above): at rest on the last Home page it parks out
+        // with the outer gap like any page past the pair, and the turn to the far-right page
+        // covers the gap as it comes in, the pager's own turn.
+        if (showTrailing) {
+            key("expanded-trailing-home") {
+                stateHolder.SaveableStateProvider("expanded-trailing-home") {
+                    Box(Modifier.placeWidgetPane(visibleHomePages, trailingX).clearOfMargin(visibleHomePages, trailingX).width((geometry.gridWidth + 16f).dp).fillMaxHeight()
+                        .testTag("expanded-trailing-home")) {
+                        CompositionLocalProvider(LocalTodayGeometryWidth provides with(density) { viewportWidth.toDp() }, LocalWidgetSizePublishHold provides todaySizePublishHeld, LocalTodayHomeGeometry provides paneGeometry, LocalPagerWindowLift provides paneLift) {
+                            todayContent((geometry.gridWidth + 16f).dp, geometry.contentTop.dp, Modifier.fillMaxSize())
                         }
                     }
                 }

@@ -198,7 +198,7 @@ private fun filterFor(look: IconLook): androidx.compose.ui.graphics.ColorFilter?
 /**
  * Drop-in replacement for an app's icon Image: live Clock and Calendar icons, like iPhone.
  * Pass [shape] instead of clipping the modifier so the notification badge can sit over the corner;
- * badges only show where a shape is passed (Home, dock, folders, App Library).
+ * badges only show where a shape is passed (Home, dock, folders).
  */
 @Composable
 internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modifier = Modifier,

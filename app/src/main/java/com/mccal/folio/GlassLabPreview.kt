@@ -5,12 +5,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,7 +25,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,7 +39,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -58,8 +54,6 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.isRenderEffectSupported
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * The Glass Lab's comparison bench (27.b.8.7.16, standing upright in 27.b.8.7.17, laid out in
@@ -74,7 +68,7 @@ import kotlinx.coroutines.withContext
  * floating panel 27.b.8.7.17 laid over the split is gone: spread across the whole screen, its
  * sliders scattered down the full height, it covered the very glass it was tuning — no control
  * stands on the comparison band now, and the panel's edge is a line, not a fade. The bench tunes
- * one family of glass at a time, the library or the rail. The card this bench grew in stacked
+ * one family of glass at a time, the rail's or the folder panels'. The card this bench grew in stacked
  * the stills above the scene in a scrolling sheet, where the two could never be seen in one
  * glance and the sheet's own translucency let the home behind it wash over the stills; the split
  * and the bands are the answer to both.
@@ -84,30 +78,15 @@ import kotlinx.coroutines.withContext
  * whole, at the real size, on a stage of the cover screen's own measures (475 × 751), and the
  * finished stage projected into its half of the bench by one even scale — never clipped, never
  * stretched unevenly. The fitting it replaces (27.b.8.7.19) stood the scene at its real size in
- * the half and clipped what overflowed, which cut away the very thing under judgment: the boxes
- * stood against the half's edges, their outer light — the bright shoulder outside a box's
- * boundary — falling outside the room, and the rail lost its lower cap the same way. On the
- * stage the whole screen lands in the room, smaller: the boxes' light stands on the ground
- * around them as it does in the library, and the rail stands whole from cap to cap. The glass
+ * the half and clipped what overflowed, which cut away the very thing under judgment: the rail
+ * lost its lower cap the same way. On the stage the whole screen lands in the room, smaller:
+ * the rail stands whole from cap to cap. The glass
  * inside the stage samples backdrops recorded inside the same stage, so the projection takes
  * the sampling with it, exactly as it does in the Home preview.
  *
- * The library scene is the cover's library itself: the real search pill and the real
- * [CategoryCard]s over the library's own ground — the wallpaper copy over the whole stage,
- * recorded, and the palette glass at the ground's own fixed tint over it, the frost
- * [LibraryOverlay] lays — the elements laying the settled entry's field blur under the
- * recipe exactly as the settled library does (panelBlur × 13.5 at the entry's rest). The body stands where the
- * cover's body stands: the Duo's 333.2 pt column at its own start (the 16 dp edge margin and
- * the column's 4 dp on top of it), the pill resting where the cover's rests, the boxes under
- * it at the header's own gap, two across at the body's own spacing. Four boxes stand there,
- * not two, because a box's light rides on the ground under its own bounds (27.b.8.7.9) and
- * one box on one ground could not settle it; on the stage's whole picture the rows stand on
- * the grounds the cover's own rows stand on. The cards are fed the device's own apps, grouped
- * the way [AppLibrary] groups them; only their taps are inert.
- *
  * The rail scene is the one stand-in, and the reason is structural: the dock is not a widget
- * but a section of Home's frame (DockSection), driven by the pager's state, the drag state
- * and the library entry's springs — machinery a dialog does not have, whose gestures would
+ * but a section of Home's frame (DockSection), driven by the pager's state and the drag state
+ * — machinery a dialog does not have, whose gestures would
  * have no host here. What stands instead is the dock's own glass surface struck through the
  * very code the dock itself runs — the rail form's shape from the cover preset (its width,
  * and the Duo's third-of-the-short-side corner), the rail's own blur beside the shared
@@ -125,8 +104,8 @@ import kotlinx.coroutines.withContext
  * are absent, as the rail's are, and neither moves the fill or the light.
  */
 
-/** Which family of glass the bench is settling: the library's boxes and pill, the rail's, or the folder panels'. */
-private enum class LabTarget { LIBRARY, RAIL, PANEL }
+/** Which family of glass the bench is settling: the rail's, or the folder panels'. */
+private enum class LabTarget { RAIL, PANEL }
 
 /** The cover screen's own measures: the stage both live scenes are drawn on, whole, at the
  *  size the cover itself wears them, before the projection shrinks the stage into its half. */
@@ -151,20 +130,17 @@ private fun LabProjectedStage(modifier: Modifier = Modifier, content: @Composabl
 
 @Composable
 internal fun GlassLabCompare(state: LauncherState, onDone: () -> Unit) {
-    var target by remember { mutableStateOf(LabTarget.LIBRARY) }
+    var target by remember { mutableStateOf(LabTarget.RAIL) }
     Dialog(onDismissRequest = onDone,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(Color.Black)) {
             // The comparison band: the upper seventy percent, the Duo's half against Folio's,
             // and nothing standing on it but the halves' own name chips.
             Row(Modifier.fillMaxWidth().weight(7f)) {
-                DuoStill(
-                    if (target == LabTarget.LIBRARY) "lab/duo-library.b64" else "lab/duo-home.b64",
-                    if (target == LabTarget.LIBRARY) R.string.glass_lab_duo_library else R.string.glass_lab_duo_home,
+                DuoStill("lab/duo-home.b64", R.string.glass_lab_duo_home,
                     Modifier.weight(1f).fillMaxHeight())
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     when (target) {
-                        LabTarget.LIBRARY -> GlassLabLibraryScene(state, Modifier.fillMaxSize())
                         LabTarget.RAIL -> GlassLabRailScene(state, Modifier.fillMaxSize())
                         LabTarget.PANEL -> GlassLabPanelScene(state, Modifier.fillMaxSize())
                     }
@@ -189,7 +165,7 @@ private fun LabHalfLabel(text: String, modifier: Modifier = Modifier) {
 /** The bench's control band: a panel that fills the lower thirty percent of the screen and
  *  stops at a ruled edge, so nothing of it stands on the comparison above. The target switch,
  *  the mechanism switch and Done share its head row, and the chosen target's knobs stand under
- *  it, each on one compact row — three for the library and the rail, six for the panels
+ *  it, each on one compact row — three for the rail, six for the panels
  *  (27.b.8.7.86, one fewer since 27.b.8.7.89), whose set scrolls inside the band where the
  *  others stand whole. */
 @Composable
@@ -198,8 +174,7 @@ private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, on
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .18f)))
         Column(Modifier.fillMaxSize().padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.SNUG.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IosSegmented(listOf(LabTarget.LIBRARY to stringResource(R.string.glass_group_library),
-                    LabTarget.RAIL to stringResource(R.string.glass_group_rail),
+                IosSegmented(listOf(LabTarget.RAIL to stringResource(R.string.glass_group_rail),
                     LabTarget.PANEL to stringResource(R.string.glass_group_panel)), target, onTarget,
                     Modifier.weight(1f), tag = "glass-lab-target")
                 Text(stringResource(R.string.glass_fan_mode), color = Color.White, fontSize = FolioType.BODY.sp,
@@ -210,11 +185,6 @@ private fun LabControlPanel(target: LabTarget, onTarget: (LabTarget) -> Unit, on
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             when (target) {
-                LabTarget.LIBRARY -> {
-                    LabKnob(stringResource(R.string.glass_fan), "${(GlassLab.fanStrength * 100).toInt()}%", GlassLab.fanStrength, 0f..1.5f) { GlassLab.applyFan(it) }
-                    LabKnob(stringResource(R.string.glass_glow_strength), "${(GlassLab.glowStrength * 100).toInt()}%", GlassLab.glowStrength, 0.5f..1.5f) { GlassLab.applyGlowStrength(it) }
-                    LabKnob(stringResource(R.string.glass_glow_size), "${(GlassLab.glowSize * 100).toInt()}%", GlassLab.glowSize, 0.5f..1.5f) { GlassLab.applyGlowSize(it) }
-                }
                 LabTarget.RAIL -> {
                     LabKnob(stringResource(R.string.glass_rail_fan), "${(GlassLab.railFanStrength * 100).toInt()}%", GlassLab.railFanStrength, 0f..1.5f) { GlassLab.applyRailFan(it) }
                     LabKnob(stringResource(R.string.glass_rail_glow_strength), "${(GlassLab.railGlowStrength * 100).toInt()}%", GlassLab.railGlowStrength, 0.5f..1.5f) { GlassLab.applyRailGlowStrength(it) }
@@ -274,73 +244,6 @@ private fun DuoStill(asset: String, labelRes: Int, modifier: Modifier = Modifier
     }
 }
 
-/** The library half of the bench, live: the cover's library drawn whole on the stage — the
- *  real search pill and four real [CategoryCard]s where the cover's own stand, over the
- *  library's own ground — and the stage projected into the half, all of it answering the
- *  library group's sliders as they move. */
-@Composable
-private fun GlassLabLibraryScene(state: LauncherState, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    val spec = libraryBoxSpec(LayoutScreen.COVER)
-    val sceneBackdrop = rememberLayerBackdrop()
-    // The device's own categories, grouped and ordered the way AppLibrary groups and orders them.
-    val categories by produceState(emptyList<Pair<LibraryCategory, List<AppEntry>>>(), state.apps) {
-        value = withContext(Dispatchers.Default) {
-            val pm = context.packageManager
-            state.apps.groupBy { LibraryCategory.of(pm, (it.iconFrom ?: it).component.packageName) }
-                .entries.sortedWith(compareBy({ it.key == LibraryCategory.OTHER }, { -it.value.size }))
-                .take(4).map { it.key to it.value }
-        }
-    }
-    var query by remember { mutableStateOf("") }
-    // The settled library's field blur, as LibraryOverlay hands it to the elements at the entry's rest.
-    val fieldBlur: () -> Float = { with(density) { (state.panelBlur * 13.5f).dp.toPx() } }
-    LabProjectedStage(modifier) {
-        Box(Modifier.fillMaxSize()) {
-            // The stage's ground, recorded for its glass: the kept wallpaper copy over the
-            // whole stage, as it stands on the cover screen itself.
-            Box(Modifier.matchParentSize().layerBackdrop(sceneBackdrop)) { DuneWallpaper(Modifier.fillMaxSize()) }
-            // The library's ground: the palette glass at the ground's own fixed tint — since
-            // 27.b.8.7.33 the real ground no longer answers the recipe's tint knob, and the
-            // bench's ground stands as the real one stands, or the bench would settle the
-            // boxes against a ground the library never wears.
-            Box(Modifier.matchParentSize().background(Glass.copy(alpha = GlassLab.BAKED_TINT_ALPHA)))
-            // The body where the cover's body stands: the Duo's 333.2 pt column at its own
-            // start, the pill at its own rest, the boxes under it at the header's own gap,
-            // two across on the spec's own row spacing with the label zone under each row — so a box's
-            // size is struck from the stage exactly as the library strikes it from the body,
-            // and the ground the cover itself leaves around the column stands around it here,
-            // the boxes' outer light whole upon it.
-            Column(Modifier.padding(start = LAB_COVER_BODY_START, top = LAB_COVER_PILL_REST).width(333.2.dp)) {
-                IosSearchField(query, { query = it }, stringResource(R.string.app_library),
-                    Modifier.padding(vertical = FolioSpace.MEDIUM.dp),
-                    backdrop = sceneBackdrop, backdropBlurRadius = fieldBlur,
-                    capsuleMinHeight = LIBRARY_PILL_HEIGHT_DP.dp)
-                Spacer(Modifier.height(23.dp))
-                categories.chunked(2).forEach { row ->
-                    Row(Modifier.fillMaxWidth().padding(bottom = spec.labelZoneBottom),
-                        horizontalArrangement = Arrangement.spacedBy(spec.rowGap)) {
-                        row.forEach { (category, apps) ->
-                            CategoryCard(stringResource(category.title), apps, Modifier.weight(1f),
-                                backdrop = sceneBackdrop, backdropBlurRadius = fieldBlur, spec = spec,
-                                onLaunch = { _, _ -> }, onOpen = {})
-                        }
-                        repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Where the cover library's body starts on the stage: its left edge — the 16 dp edge margin
- *  LibraryOverlay lays, and the column's own 4 dp on top of it — and the rest above its pill,
- *  whose glass rests 59 dp from the cover's top, the field's own vertical padding carrying
- *  12 of them. */
-private val LAB_COVER_BODY_START = 20.dp
-private val LAB_COVER_PILL_REST = 47.dp
-
 /** The rail half of the bench, live: the cover's Home drawn whole on the stage — the recorded
  *  wallpaper over the whole stage and the rail dock's glass surface standing where Home
  *  stands it, at its whole height — and the stage projected into the half, all of it
@@ -381,8 +284,7 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
  *  moves the panel's fill or its light. What stands here is the panel itself, struck through the
  *  very code the panels run: the true glass below and the trim with the panel branch, at the
  *  cover folder's own struck size and corner, centred on the stage over the recorded wallpaper.
- *  The field a real folder stands on is the library's blurred ground, which the bench does not
- *  rebuild; the panel's own light is what the panel knobs settle here, and it stands exactly as
+ *  The panel's own light is what the panel knobs settle here, and it stands exactly as
  *  it stands in a folder.
  *
  *  Since 27.b.8.8.5 the panel stands here the way a settled home folder's panel stands on the
@@ -390,8 +292,7 @@ private fun GlassLabRailScene(state: LauncherState, modifier: Modifier = Modifie
  *  panel's own blur (the field's share of the shared radius with the recipe's blur over it
  *  until 27.b.8.10.3, the panel's own struck depth since), the very stack the split layer
  *  laid in Home's window while the panel stood in its own. Since 27.b.8.8.8 that stack is the
- *  library box's face — the shared chain and the palette tint at the recipe's alpha, with no
- *  veil, sheen or stack measures of the panels' over it — so the bench settles the face the
+ *  shared chain and the palette tint at the recipe's alpha, with no veil, sheen or stack measures of the panels' over it — so the bench settles the face the
  *  device shows. The bench strikes the panel's own harder refraction too (27.b.8.8.10,
  *  PANEL_GLASS_REFRACTION_BOOST), as the panel's own call does since 27.b.8.10.0, when the
  *  panel came into Home's window and began laying this glass itself. The bench has no gate:

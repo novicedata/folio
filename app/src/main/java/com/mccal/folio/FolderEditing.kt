@@ -120,7 +120,7 @@ fun removeAppFromFolder(layout: HomeLayout, folderId: String, appId: String, tar
 
 /**
  * Takes a folder off Home (the minus on its corner while icons wiggle): its place empties and the folder goes, while its apps
- * stay installed and in the App Library, as removing a single app from Home does. Undo brings the folder back whole.
+ * stay installed, as removing a single app from Home does. Undo brings the folder back whole.
  */
 fun removeFolder(layout: HomeLayout, folderId: String): HomeLayout {
     if (layout.folder(folderId) == null) return layout

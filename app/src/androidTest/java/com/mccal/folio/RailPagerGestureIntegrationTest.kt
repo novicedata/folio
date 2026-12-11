@@ -29,7 +29,7 @@ class RailPagerGestureIntegrationTest {
         compose.waitUntil(15_000) {
             !ViewModelProvider(compose.activity)[LauncherModel::class.java].state.value.loading
         }
-        compose.openLibraryBySwipe()
+        compose.openFarRightWidgetPage()
         compose.waitForIdle()
         compose.onNodeWithTag("app-pager").performTouchInput { swipeRight() }
         compose.waitForIdle()
@@ -71,7 +71,7 @@ class RailPagerGestureIntegrationTest {
         // A full-strength swipe reaches only the adjacent page. This half used to begin on the
         // rail's Search button; that button is gone (27.b.8.7.1), so it begins on the page itself.
         swipeOn("app-pager", deltaFraction = -3f)
-        assertEquals("All apps", page())
+        assertEquals("Widgets", page())
     }
 
     @Test fun dockLongPressDragStillOwnsItsHeldPointer() {

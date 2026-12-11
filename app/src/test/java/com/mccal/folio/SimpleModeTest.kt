@@ -28,7 +28,7 @@ class SimpleModeTest {
         widgetRestores = listOf(WidgetRestore(5, "com.x/.W", 0L, "Weather", "Personal", sourceScope = null)),
         leadingSlots = List(HOME_CELLS) { if (it == 1) "com.e/.E" else null }, minPages = 3,
         folioPanels = true, swipeDownHome = "SPOTLIGHT",
-        pageEffect = PageEffect.CUBE, foldEffect = true, addNewAppsToHome = true,
+        pageEffect = PageEffect.CUBE, foldEffect = true,
         haptics = false, searchEngine = "DUCKDUCKGO",
     )
     private val apps = listOf("com.phone/.P", "com.msg/.M", "com.cam/.C")

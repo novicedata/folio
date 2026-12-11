@@ -197,17 +197,8 @@ class LayoutModelTest {
         val custom = listOf("app31") + installed.dropLast(1)
         assertEquals(custom.take(16), migrateHomePins(custom, installed, listOf("app20")))
     }
-    @Test fun `home always has a page independently of the library`() {
+    @Test fun `home always has a page`() {
         assertEquals(1, homePageCount(0)); assertEquals(1, homePageCount(HOME_CELLS)); assertEquals(2, homePageCount(HOME_CELLS + 1))
-    }
-    @Test fun `app library tiles stay phone-sized on big screens`() {
-        // Issue #9: an unfolded Fold8 in landscape showed two giant columns; it now shows more, phone-sized tiles.
-        assertEquals(5, libraryColumns(780f))
-        assertEquals(4, libraryColumns(606f))
-        // Phones and the cover screen keep two; very wide screens stop at six.
-        assertEquals(2, libraryColumns(340f))
-        assertEquals(2, libraryColumns(360f))
-        assertEquals(6, libraryColumns(1300f))
     }
     @Test fun `a phone-sized screen keeps the phone layout when Smallest width is raised`() {
         // Reported: a Galaxy Z Fold8 cover (1248px wide, 420dpi) set to 600dp got the unfolded layout.

@@ -6,10 +6,9 @@ import kotlin.math.abs
  * Maps the native full-width pager position to the scroll distance shown by the
  * expanded workspace. Home pages advance by one pane; the page before Home
  * still enters and leaves across the full pager width while it is Discover,
- * while the App Library's page past the last Home page advances by the same
+ * while the widget page past the last Home page advances by the same
  * one pane — it is a page of the spread like any other, so the last Home page
- * stays in the left pane, under the library's blur, instead of panning a full
- * window away (27.b.8.6.2). When the page before Home is the widget page it
+ * stays in the left pane instead of panning a full window away (27.b.8.6.2). When the page before Home is the widget page it
  * stands in the spread like any other page too (27.b.8.11.10): its turn
  * advances by the one pane as well, struck by [leftPageStride] — the pane
  * stride for the widget page, the full pager width for Discover, which is

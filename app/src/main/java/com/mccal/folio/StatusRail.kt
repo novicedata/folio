@@ -834,13 +834,6 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
     // functions of the shape, the size, the layout direction and the density — so the pair is struck
     // once per such key and re-read, never rebuilt per frame. The drawing itself is untouched.
     val trimCache = remember { FolioTrimDrawCache() }
-    // The library box's light and depth pins (27.b.8.11.55, diagnostic): read here, in
-    // composition, so flipping one recomposes the caller and the trim below stands at the
-    // pinned values. The `box` guard keeps every other surface from subscribing to them —
-    // only the library box passes box = true — so the rail, the dock, the pill and the
-    // panels stand exactly as they stood.
-    val boxLightFixed = box && GlassLab.libraryBoxLightFixed
-    val boxDepthFixed = box && GlassLab.libraryBoxDepthFixed
     return drawWithContent {
         drawContent()
         val outline = trimCache.outline(shape, size, layoutDirection, density, fontScale)
@@ -872,10 +865,7 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
             // the Duo's absolute dip drop on bright and dark boxes alike — while a box with no ground
             // measured keeps the standing .30, as the pill, the clear button and the bar dock do.
             if (!railKnobs) {
-                // The box's dark line follows its ground — unless the depth pin stands
-                // (27.b.8.11.55, diagnostic), in which case the line falls to the fixed
-                // .30 single pass below, the baked depth, and stands still through a scroll.
-                val boxTrim = if (box && !boxDepthFixed) boxGlowLuma?.let { folioBoxTrim(it) } else null
+                val boxTrim = if (box) boxGlowLuma?.let { folioBoxTrim(it) } else null
                 if (boxTrim != null) {
                     repeat(boxTrim.passes) {
                         drawPath(path, Color.Black, alpha = boxTrim.alpha, style = Stroke(width = 1.25.dp.toPx()))
@@ -966,12 +956,7 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // fans left in 27.b.8.7.88 for the foot's sake. The panel's bands walk their
                 // corner sectors by hand now (walkedFan), both edges the same hand, so no
                 // road on the panel's light runs one way at the head and another at the foot.
-                // The box's bottom glow follows its ground — unless the light pin stands
-                // (27.b.8.11.55, diagnostic), in which case the glow stands at the baked
-                // .14, and the bottom corner fans with it, so the whole foot light stands
-                // still through a scroll; the head's .14 was fixed already.
-                val bottomAlpha = if (box && boxLightFixed) .14f
-                    else if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f
+                val bottomAlpha = if (box) boxGlowLuma?.let { folioBoxBottomGlowAlpha(it) } ?: .14f
                     else if (panel) FolderBackdrop.PANEL_TRIM_TOP_ALPHA else .09f
                 val bottomLength = if (panel) FolderBackdrop.PANEL_TRIM_TOP_LENGTH_DP else 9.5f
                 val bottomCurve = if (panel) glowTopCurve(bottomLength * sizeK, sizeK)
@@ -1791,18 +1776,6 @@ internal fun normalizeGlowStops(stops: List<Pair<Float, Color>>): Array<Pair<Flo
 internal object RailWindowPosition {
     var bottomPx: Float by mutableFloatStateOf(0f)
     var centerPx: Float by mutableFloatStateOf(0f)
-    /** The library index strip's top in the window's frame, published by the library while it stands: the rising stack caps itself against it (27.b.8.7.66). Zero while no strip stands. */
-    var stripTopPx: Float by mutableFloatStateOf(0f)
-}
-
-/**
- * Whether the library's search is focused, published by the library itself. While it is, the
- * rail glides up toward the top of the window the way the Duo's ring does, so the index strip
- * below it gains the height it needs; the strip reads the rail's published position, so it
- * follows the rise on its own.
- */
-internal object LibrarySearchSignal {
-    var active: Boolean by mutableStateOf(false)
 }
 
 @Composable
@@ -1887,21 +1860,13 @@ fun StatusRail(
         }
     }
     RequestFastFrames(burst)
-    // The rail's own window rect, and the rise it makes while the library's search is focused:
-    // the drawing glides up until the rail's top nears the window's top, and the published
+    // The rail's own window rect. The rise it used to make while the library's search was
+    // focused is gone with the library: the rail stands where it stands, and the published
     // bottom follows the drawing (the layout slot itself stays, so nothing that hangs off the
     // rail's measured height — the dock above all — is disturbed).
     var railRect by remember { mutableStateOf(Rect.Zero) }
-    // The rise is capped by the library's index strip (27.b.8.7.66): the stack climbs only until
-    // its foot stands a breath (8 px) above the strip's published top, never the whole way to
-    // the window's top — that full climb carried the stack off the screen and left its
-    // percentage peeking at the edge. The old bound, the stack's top held 10 dp off the
-    // window's top, stands as the outer limit the cap can never pass.
-    val riseTarget = if (LibrarySearchSignal.active && railRect != Rect.Zero) {
-        val topBound = (-(railRect.top - with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() })).coerceAtMost(0f)
-        val stripTop = RailWindowPosition.stripTopPx
-        if (stripTop > 0f) maxOf(topBound, stripTop - 8f - railRect.bottom).coerceAtMost(0f) else topBound
-    } else 0f
+    // The rise target is 0: no search rise any more.
+    val riseTarget = 0f
     val risePx by animateFloatAsState(riseTarget, FolioMotion.spring(FolioMotion.Settle), label = "rail rise")
     LaunchedEffect(railRect, risePx) {
         if (railRect != Rect.Zero) {
@@ -1911,8 +1876,8 @@ fun StatusRail(
     }
     // The rounded clip rides on the column, inside its rise layer — never on this box
     // (27.b.8.7.67): seated on the box it stood fast while the drawing glided up under it, and
-    // sheared off everything that rose past the box's top edge — the mode mark and the time in
-    // every library search, the ring's crown on the cover. The rise cap itself had landed the
+    // sheared off everything that rose past the box's top edge — the mode mark and the time,
+    // the ring's crown on the cover. The rise cap itself had landed the
     // stack's foot true, a breath above the strip; the clip was the cut the captures showed.
     BoxWithConstraints(modifier.onGloballyPositioned { railRect = Rect(it.positionInWindow(), Size(it.size.width.toFloat(), it.size.height.toFloat())) }.testTag("status-rail")
         .then(if (onOpen != null) Modifier.clickable(interactionSource = press, indication = null, onClickLabel = openLabel, role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen) else Modifier)

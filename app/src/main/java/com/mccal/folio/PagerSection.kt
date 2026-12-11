@@ -49,6 +49,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
@@ -128,25 +130,25 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 
 /** The home pager as one remembered unit: its page count, the raw pager state and Folio's wrapper
  *  over it. Holding the three together is what lets a later step give the pager its own structural
- *  page without unpicking the call sites. That step is 2.3.7: [librarySlotPage] is the structural
- *  page past the last visible one — the App Library's seat — and [pagerPageCount] is the count the
+ *  page without unpicking the call sites. That step is 2.3.7: [rightWidgetPage] is the structural
+ *  page past the last visible one — the far-right widget page's seat — and [pagerPageCount] is the count the
  *  pager itself runs on, the only count that includes the slot. [pageCount] stays the visible
  *  pages, the count the model, the dots and the saved page all read. */
-internal class HomePager(val pageCount: Int, val librarySlotPage: Int, val pagerPageCount: Int,
+internal class HomePager(val pageCount: Int, val rightWidgetPage: Int, val pagerPageCount: Int,
     val native: PagerState, val pager: LauncherPager)
 
 @Composable
 internal fun rememberHomePager(firstHome: Int, visibleHomePages: Int, savedPage: Int): HomePager {
     val pageCount = visibleHomePages
-    // 2.3.7: one structural slot rides past the last visible page — the App Library's seat. Only the
+    // 2.3.7: one structural slot rides past the last visible page — the far-right widget page's seat. Only the
     // pager counts it (pagerPageCount); the model, the dots and the saved page all keep reading
-    // pageCount and homePages, so the slot is never a page to them. Settling on it is the library
-    // entry, which is what gives the entry the pager's own finger tracking and settle spring.
-    val librarySlotPage = pageCount
+    // pageCount and homePages, so the slot is never a page to them. Settling on it is the widget
+    // page's entry, which is what gives the entry the pager's own finger tracking and settle spring.
+    val rightWidgetPage = pageCount
     val pagerPageCount = pageCount + 1
     val nativePager = rememberPagerState(initialPage = savedPage.coerceIn(-firstHome, pageCount - 1) + firstHome, pageCount = { pagerPageCount + firstHome })
     val pager = remember(nativePager, firstHome) { LauncherPager(nativePager, firstHome) }
-    return HomePager(pageCount, librarySlotPage, pagerPageCount, nativePager, pager)
+    return HomePager(pageCount, rightWidgetPage, pagerPageCount, nativePager, pager)
 }
 
 
@@ -154,10 +156,9 @@ internal fun rememberHomePager(firstHome: Int, visibleHomePages: Int, savedPage:
  *  left of Home is the widget page on an upright, unfolded window (27.b.8.11.4): the pager is
  *  measured taller than the box by the bars' own measure and stood that far above it, so its top
  *  is the screen's top and its bottom the screen's bottom, and a page's scroll is cut by the
- *  screen's own edges. It is the full-bleed measure the App Library's overlay root takes for
- *  itself, struck on the pager instead of on a page lifted out of it, so the widget page stays a
- *  page of the pager — its turn, its gestures and the strip's stepping aside all stand — where
- *  the overlay road would have cost the three of them. The pages that keep the box's frame read
+ *  screen's own edges. It is the full-bleed measure struck on the pager itself instead of on a
+ *  page lifted out of it, so the widget page stays a page of the pager — its turn, its gestures
+ *  and the strip's stepping aside all stand. The pages that keep the box's frame read
  *  it too: Home's pages take the top's share back as a rest at their head, and the widget page
  *  strikes its geometry for the box it used to fill and keeps its first widget's seat with the
  *  same share in its rest. Null wherever the pager stands as it always has: the unfolded
@@ -167,9 +168,9 @@ internal class PagerWindowLift(val top: Dp, val bottom: Dp)
 
 internal val LocalPagerWindowLift = compositionLocalOf<PagerWindowLift?> { null }
 
-/** The pane measures the pager section lays out with, handed back to the call site: the dock, the
- *  page strip and the library overlay all read their space from these. [homeStride] is the visual
- *  distance one page turn travels unfolded — the library overlay rides it into its page. */
+/** The pane measures the pager section lays out with, handed back to the call site: the dock and the
+ *  page strip read their space from these. [homeStride] is the visual
+ *  distance one page turn travels unfolded. */
 internal class PagerLayout(
     val contentWidth: Dp,
     val contentHeight: Dp,
@@ -182,17 +183,6 @@ internal class PagerLayout(
     val screenCenterShift: Dp,
     val dockUnderControls: Boolean,
     val dockScroll: ScrollState,
-    /** Whether a page gesture may start at all right now, struck here where every input to it
-     *  lives. The library overlay runs the pager's gesture claim too (it is a sibling of the
-     *  pager's box, not a child — see LibraryOverlay), with this same enablement. */
-    val pagerInputEnabled: Boolean,
-    /** The unfolded workspace's page mapping, when there is one; the overlay's claim maps its
-     *  drags through the same motion as this section's own. */
-    val workspaceMotion: WorkspacePageMotion?,
-    /** The start test this section's own claim runs, handed on for the overlay's claim. */
-    val canStartPagerGesture: (androidx.compose.ui.geometry.Offset) -> Boolean,
-    /** The downward-swipe action this section's own claim runs, handed on for the overlay's. */
-    val onPagerDownwardSwipe: (ShadePanel) -> Unit
 )
 
 @Composable
@@ -212,15 +202,13 @@ internal fun PagerSection(
     firstHome: Int,
     visibleHomePages: Int,
     homePages: Int,
-    librarySlotPage: Int,
+    rightWidgetPage: Int,
     pager: LauncherPager,
     nativePager: PagerState,
     drag: HomeDragState,
     pageGestures: PageGestureLimits,
     pageFling: TargetedFlingBehavior,
     pageEffect: PageEffectSpec?,
-    inLibrary: Boolean,
-    onOpenLibrary: () -> Unit,
     eligibleDragPages: Set<Int>,
     launcherRootView: android.view.View,
     wide: Boolean,
@@ -254,7 +242,7 @@ internal fun PagerSection(
     model: LauncherModel,
     leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
     todayContent: @Composable (Dp, Dp, Modifier) -> Unit,
-    scrubberBounds: androidx.compose.ui.geometry.Rect
+    scrubberBounds: androidx.compose.ui.geometry.Rect,
 ): PagerLayout {
     val contentHeight = maxHeight
     val contentWidth = maxWidth
@@ -270,7 +258,7 @@ internal fun PagerSection(
     val bookFolded = hinge?.let { it.active && it.vertical } == true
     val rawLeftOrigin = expandedLeftPaneOrigin(maxWidth.value, geometry.homeWidth, geometry.gridWidth, duoPaneGap, bookFolded)
     // Duo layout rule: on the unfolded screen the two pages center in the window beside the Side Bar's lane
-    // (the same dockWidth + 28 the App Library keeps), not in the whole window — the bar's strip counts as
+    // (the same dockWidth + 28 the widget page keeps), not in the whole window — the bar's strip counts as
     // not there. The bar sits at the end edge by default (railTop) and at the start edge left-handed, so the
     // lane comes off whichever side the bar is on. Both pane anchors shift by the same amount, so the gap
     // between the pages and the swipe stride are untouched. Partly folded the fold rule wins and nothing
@@ -357,22 +345,11 @@ internal fun PagerSection(
         launcherActivity.backups.preview == null && !launcherActivity.backups.pickerPending &&
         widgets.setupStatus == null &&
         widgets.reconfigureWidgetId == null
-    val libraryPullZone = with(density) { 40.dp.toPx() }
-    // The library is a page of the pager, so a swipe on it pages like any other turn — since
-    // Back stopped closing it (27.b.8.6.3) that swipe back is the way out, and it has to be
-    // able to start anywhere on the page, not only in the top pull zone that used to be the
-    // one gesture let through the overlay. The shade pull from the library's top edge keeps
-    // its own arbitration in canStartDownwardSwipe below.
-    // Both tests are also handed back in the layout: the library overlay is a sibling of this
-    // box, so a touch on the library never travels this box's hit path and this box's claim
-    // never hears it — the overlay runs the same claim over its own root with these same
-    // tests, or a swipe inside the library pages nothing at all (27.b.8.6.4).
     val pagerCanStartGesture: (Offset) -> Boolean =
         { point -> geometry.expanded || homePages < 2 || !state.pageScrub || !scrubberBounds.contains(point + gestureOriginInRoot) }
     val pagerOnDownwardSwipe: (ShadePanel) -> Unit = { panel ->
-        // The App Library has its own search field, so a pull from its top middle does nothing.
         if (panel == ShadePanel.SEARCH) {
-            if (!inLibrary) when (state.swipeDownHome) {
+            when (state.swipeDownHome) {
                 "SPOTLIGHT" -> launcherActivity.openSpotlight()
                 // Notification Center, or Android's own shade when Folio's panels are off.
                 "NOTIFICATIONS" -> launcherActivity.openSystemShade(ShadePanel.NOTIFICATIONS)
@@ -409,10 +386,7 @@ internal fun PagerSection(
         // stream untouched so scrollable widgets retain native gesture handling.
         // A dock that is already scrolled, or magnifies under the finger, also gets first use of a downward drag.
         canStartDownwardSwipe = { point ->
-            // App Library: like iOS, Notification Center and Control Center pull down from the top edge; lower
-            // down, a downward drag scrolls the library.
-            if (inLibrary) point.y < libraryPullZone
-            else if (pager.currentPage !in 0 until visibleHomePages) false
+            if (pager.currentPage !in 0 until visibleHomePages) false
             // The widget page's own ground in the unfolded spread (27.b.8.11.13): a downward
             // drag that starts on its pane is the page's scroll, not the shade's — the page
             // stands there beside Home even while Home is the pager's current page, and the
@@ -435,8 +409,6 @@ internal fun PagerSection(
         canStartGesture = pagerCanStartGesture,
         onDownwardSwipe = pagerOnDownwardSwipe,
         onLeadingOverscroll = if (firstHome == 0 && discoverMode) onDiscover else null,
-        // One more pull past the last Home page opens the App Library overlay, on either screen.
-        onTrailingOverscroll = { onOpenLibrary() },
         // Discover opens with a pull from the first page (and is a live window when it is a page), so that
         // edge keeps today's stop.
         leadingStretch = !(firstHome == 0 && discoverMode),
@@ -456,8 +428,7 @@ internal fun PagerSection(
                 // arguments stand exactly as they stood, and only the pages' own frame grew.
                 // Everything inside this measure — the recording for Discover's frame, the
                 // layer the rail's glass samples — is measured and placed with the pager, so
-                // each still reads the pager's true bounds and samples it by window position,
-                // as the library's overlay root is sampled.
+                // each still reads the pager's true bounds and samples it by window position.
                 val fullHeight = constraints.maxHeight + pagerLiftTopPx + pagerLiftBottomPx
                 val placeable = measurable.measure(constraints.copy(minHeight = fullHeight, maxHeight = fullHeight))
                 layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(0, -pagerLiftTopPx) }
@@ -485,7 +456,7 @@ internal fun PagerSection(
             }
             .semantics { stateDescription = when {
                     pager.currentPage == -1 -> launcherActivity.getString(R.string.discover)
-                    pager.currentPage >= librarySlotPage -> launcherActivity.getString(R.string.all_apps)
+                    pager.currentPage >= rightWidgetPage -> launcherActivity.getString(R.string.widgets)
                     else -> launcherActivity.getString(R.string.home_page_1_d_of_2_d, pager.currentPage + 1, visibleHomePages)
                 }
                 // Polite: TalkBack says the new page when a swipe lands, without cutting off what it was reading (A11Y-7).
@@ -501,18 +472,13 @@ internal fun PagerSection(
                 translationX = if (geometry.expanded && todayMode) 0f else -pageGestures.stretch
             } else Modifier)
             // Recorded for the rail's glass (step 5): the pager and everything in it, nothing above it.
-            // The pager's recorded layer (27.b.8.11.54, diagnostic): the switch stands on in
-            // this build; flip it off to test whether that layer is the full-window texture
-            // uploaded once a frame through a library scroll, once the wallpaper's own test
-            // has run. The glass that samples the home backdrop loses the pager from its
-            // field while the switch is off, and the library still scrolls.
-            .then(if (GlassLab.pagerLayer) Modifier.layerBackdrop(pagerBackdrop) else Modifier)
+            .layerBackdrop(pagerBackdrop)
         if (geometry.expanded) {
             Box(pagerModifier) {
                 // PagerState remains the source of truth for native Discover progress,
                 // snapping, accessibility state, and programmatic page requests.
                 HorizontalPager(nativePager, Modifier.fillMaxSize(), userScrollEnabled = false,
-                    key = { if (it < firstHome) "discover" else if (it - firstHome == librarySlotPage) "library-slot" else "home-${it - firstHome}" }) { }
+                    key = { if (it < firstHome) "discover" else if (it - firstHome == rightWidgetPage) "widgets" else "home-${it - firstHome}" }) { }
                 ExpandedWorkspace(
                     nativePager = nativePager, motion = workspaceMotion!!, gestures = pageGestures, firstHome = firstHome,
                     leftPageIsToday = todayMode,
@@ -529,6 +495,7 @@ internal fun PagerSection(
                     onMove = { id, offset -> if (focusLock != null) onLockNotice() else model.move(id, offset) },
                     onProblem = onProblem,
                     leftPageContent = leftPageContent,
+                    todayContent = todayContent,
                     // No besideContent (27.b.8.11.9): the widget page stands in the pager, so the leading
                     // pane takes the Home page it takes whenever nothing stands beside Home.
                     tileBackdrop = wallpaperBackdrop,
@@ -542,7 +509,7 @@ internal fun PagerSection(
                 // neighbors to avoid reinflating Home 2's RemoteViews during native exit.
                 beyondViewportPageCount = if (firstHome > 0) 2 else 1,
                 userScrollEnabled = !drag.active && !resize.active, flingBehavior = pageFling,
-                key = { if (it < firstHome) "discover" else if (it - firstHome == librarySlotPage) "library-slot" else "home-${it - firstHome}" }) { physicalPage ->
+                key = { if (it < firstHome) "discover" else if (it - firstHome == rightWidgetPage) "widgets" else "home-${it - firstHome}" }) { physicalPage ->
                 val page = physicalPage - firstHome
                 if (page == -1) {
                     // Every page in this pager turns, not only Home: a cube whose neighbour slides in flat is not
@@ -562,10 +529,18 @@ internal fun PagerSection(
                             geometry.contentTop.dp,
                             Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift))
                     }
-                } else if (page == librarySlotPage) {
-                    // The library's seat: a real page to the pager and nothing to Home — no pane,
-                    // no tiles, nothing a hold can pick up. The library's overlay draws over it.
-                    Box(Modifier.fillMaxSize())
+                } else if (page == rightWidgetPage) {
+                    // The far-right widget page: the same Today widgets as the far-left page,
+                    // read from the same list, so the same widgets stand on both — only the
+                    // opening differs, the pager's own turn. It takes todayContent directly:
+                    // leftPageContent would show Discover when that is the left choice, and
+                    // the right page is always the widget page. The rail lane, the top rest,
+                    // the centre shifts and the full-bleed lift are the left page's own.
+                    CompositionLocalProvider(LocalPagerWindowLift provides pagerLift) {
+                        todayContent(if (!geometry.horizontalDock) (preset.dockWidth + 28f).dp else 0.dp,
+                            geometry.contentTop.dp,
+                            Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift))
+                    }
                 } else {
                     // Centered beside the rail when the grid is narrower than the space (short, wide windows).
                     // Page Effects turn the page as it goes by, and only here, where one page fills the window.
@@ -607,7 +582,5 @@ internal fun PagerSection(
     }
     return PagerLayout(contentWidth = contentWidth, contentHeight = contentHeight, windowWidth = windowWidth,
         pagerWidth = pagerWidth, panelWidth = panelWidth, homeStride = homeStride, controlsSpace = controlsSpace, bottomSpace = bottomSpace,
-        screenCenterShift = screenCenterShift, dockUnderControls = dockUnderControls, dockScroll = dockScroll,
-        pagerInputEnabled = pagerInputEnabled, workspaceMotion = workspaceMotion,
-        canStartPagerGesture = pagerCanStartGesture, onPagerDownwardSwipe = pagerOnDownwardSwipe)
+        screenCenterShift = screenCenterShift, dockUnderControls = dockUnderControls, dockScroll = dockScroll)
 }

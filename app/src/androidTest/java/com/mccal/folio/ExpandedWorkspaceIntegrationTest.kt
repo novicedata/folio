@@ -42,9 +42,6 @@ class ExpandedWorkspaceIntegrationTest {
 
     private fun waitForPage(expected: String) = compose.waitUntil(5000) { page() == expected }
 
-    /** The App Library overlay is up: its own node carries the "All apps" state (the pager no longer does). */
-    private fun libraryShown() = compose.onAllNodes(hasStateDescription("All apps")).fetchSemanticsNodes().isNotEmpty()
-
     private fun assertDisplayedCount(tag: String, expected: Int) {
         val viewport = pager().fetchSemanticsNode().boundsInRoot
         val visible = compose.onAllNodesWithTag(tag, useUnmergedTree = true)
@@ -281,7 +278,7 @@ class ExpandedWorkspaceIntegrationTest {
         }
     }
 
-    @Test fun coverRoundTripKeepsTheRightPagePreferencesDockAndLibraryOverlay() {
+    @Test fun coverRoundTripKeepsTheRightPagePreferencesDockAndWidgetPage() {
         ready(); val before = model().state.value.layout
         val originalSize = Regex("Override size: (\\d+x\\d+)").find(shell("wm size"))?.groupValues?.get(1)
         try {
@@ -303,19 +300,10 @@ class ExpandedWorkspaceIntegrationTest {
             assertEquals(saved, preferences())
             assertEquals(innerDock, compose.onNodeWithTag("dock").fetchSemanticsNode().boundsInRoot)
 
-            // The strip's library button is gone (27.b.8.11.46): a pull past the last Home page opens the overlay.
+            // A pull past the last Home page opens the far-right widget page — the same
+            // widget page as the far left, reached from the other side.
             compose.onNodeWithTag("app-pager").performTouchInput { swipeLeft() }
-            // The library is the overlay on this screen too now, not the workspace's last pane: its own
-            // node carries the "All apps" state, the pager underneath stays on the Home page it covered,
-            // and the library's list gathers in a column in the right half of the window.
-            compose.waitUntil(5000) { libraryShown() }
-            assertEquals("Home page 3 of 3", page())
-            val list = compose.onNodeWithTag("all-apps-list").fetchSemanticsNode().boundsInRoot
-            val viewport = pager().fetchSemanticsNode().boundsInRoot
-            assertTrue("The library's column sits in the right half of the expanded screen",
-                list.center.x > viewport.center.x)
-            assertTrue("The library's column leaves the left half of the screen empty",
-                list.width < viewport.width * .7f)
+            waitForPage("Widgets")
         } finally {
             shell("wm size ${originalSize ?: "reset"}")
             restore(before)

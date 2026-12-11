@@ -1163,17 +1163,6 @@ fun foldDisplacement(cells: HomeCellLayout, rows: Int, gridTop: Float, hingeTop:
 }
 
 /**
- * App Library category columns for a library [widthDp] wide: as many tiles as fit at about the size they are on a
- * phone (~150dp with 14dp gaps, to the nearest count), so the unfolded screen shows more categories rather than bigger
- * ones. The library panel isn't centered on the fold, so an even column count wouldn't keep tiles off the crease.
- */
-fun libraryColumns(widthDp: Float): Int =
-    kotlin.math.round((widthDp + LIBRARY_GAP_DP) / (LIBRARY_TILE_DP + LIBRARY_GAP_DP)).toInt().coerceIn(2, 6)
-
-private const val LIBRARY_TILE_DP = 150f
-private const val LIBRARY_GAP_DP = 14f
-
-/**
  * How much larger Folio draws on big screens (tablets, desktop windows, large foldables), so Home, the dock, panels
  * and sheets fill the space like iPad does instead of looking like a phone layout floating in a big window.
  * Exactly 1 on phones, flip phones and the Galaxy Z Fold's inner screen; grows with the smaller of the two sides.

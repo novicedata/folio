@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Chinese app names spelled in pinyin, the way iOS searches and indexes them: "weixin" and "wx" find 微信, and the
- * App Library files it under W instead of under 微. Uses Android's own ICU data, so nothing is downloaded; where ICU
+ * pin list files it under W instead of under 微. Uses Android's own ICU data, so nothing is downloaded; where ICU
  * isn't there (plain JVM tests) names simply have no pinyin.
  */
 internal object Pinyin {

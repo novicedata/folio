@@ -132,7 +132,7 @@ There's a lot to this launcher, and it's fun. I hope you have as much fun with i
 **The iOS stuff**
 - Side Bar with the status bar, a Dynamic Island that wraps the camera, and the dock.
 - Notification Center, Control Center, Spotlight, Today View, Smart Stacks and the widget gallery.
-- Jiggle mode, folders, Icon Stacks, per-page icon size and labels, and App Library search.
+- Jiggle mode, folders, Icon Stacks, per-page icon size and labels.
 - Clear Badge from an app's long-press menu.
 - Focus modes with schedules and the Home pages you want to see.
 - Download rings on updating apps, blue dots on new ones, and Add to Home Screen for shortcuts and websites.

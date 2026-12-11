@@ -30,13 +30,13 @@ internal object PagerFeel {
     /** A settle closer than this to its page (a share of a page) has visibly stopped, so a touch is an ordinary tap. */
     const val CATCH_SLACK = .02f
 
-    /** The first page a swipe can ever reach (Today View beside Home moves it), and the last (the App Library). */
+    /** The first page a swipe can ever reach (Today View beside Home moves it), and the last (the far-right widget page). */
     fun firstPage(count: Int, minPage: Int) = minPage.coerceIn(0, lastPage(count))
     fun lastPage(count: Int) = (count - 1).coerceAtLeast(0)
 
     /**
-     * The App Library entry's pull share (2.3.7): how far the pager has travelled from the last Home page
-     * toward the library's slot, as a share of that one page. Zero on the last Home page, one on the slot.
+     * The widget page entry's pull share (2.3.7): how far the pager has travelled from the last Home page
+     * toward the widget page's slot, as a share of that one page. Zero on the last Home page, one on the slot.
      */
     fun entryProgress(position: Float, lastHomePage: Int): Float = (position - lastHomePage).coerceIn(0f, 1f)
 

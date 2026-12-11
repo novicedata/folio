@@ -52,7 +52,7 @@ class ExperienceProfileTest {
         assertTrue("the geometry always counts the rail's height",
             "statusHeight = statusHeight + 22f" in source("HomeGeometry.kt"))
         for (name in listOf("HomeGeometry.kt", "PagerSection.kt", "HomePageStrip.kt",
-            "JiggleBar.kt", "LibraryOverlay.kt", "AppLibrary.kt")) {
+            "JiggleBar.kt")) {
             assertTrue("$name lays the rail's lane out without reading the switch",
                 "verticalStatus" !in source(name))
         }

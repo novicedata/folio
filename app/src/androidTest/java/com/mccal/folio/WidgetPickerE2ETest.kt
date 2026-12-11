@@ -275,8 +275,6 @@ class WidgetPickerE2ETest {
             compose.onNode(SemanticsMatcher.expectValue(
                 androidx.compose.ui.semantics.SemanticsProperties.StateDescription,
                 "Home page 2 of 2")).assertExists()
-            val librarySearch = compose.onAllNodesWithTag("library-search").fetchSemanticsNodes()
-            if (librarySearch.isNotEmpty()) compose.onNodeWithTag("library-search").assertIsNotFocused()
             assertEquals(fixture, model().state.value.layout)
             assertEquals(idsBefore, controller().host.appWidgetIds.toSet())
         } finally { cleanup(before, idsBefore) }
