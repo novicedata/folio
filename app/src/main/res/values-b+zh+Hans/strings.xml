@@ -2851,6 +2851,7 @@
     <string name="glass_pager_layer">页面图层</string>
     <string name="glass_plate_screen_layer">面板屏幕图层</string>
     <string name="glass_library_box_glass">资料库方框玻璃</string>
+    <string name="glass_library_box_refraction">资料库方框折射</string>
     <string name="glass_library_box_light_fixed">资料库方框光线固定</string>
     <string name="glass_library_box_depth_fixed">资料库方框深度固定</string>
     <string name="glass_library_pill_glass">资料库搜索药丸玻璃</string>

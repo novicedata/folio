@@ -160,6 +160,13 @@ object GlassLab {
      *  re-uploads through a library scroll. */
     const val BAKED_LIBRARY_BOX_GLASS = true
 
+    /** The library boxes' refraction, a diagnostic word since 27.b.8.11.60: whether
+     *  the boxes' shared glass bends the frost plate at the body's edges. It stands
+     *  ON in this build; flip it off to feel the boxes transparent over the plate —
+     *  the rim, the trim and the tint stand, only the bend goes — and test whether
+     *  the refraction is what forces the texture re-uploads through a scroll. */
+    const val BAKED_LIBRARY_BOX_REFRACTION = true
+
     /** The library boxes' light, a diagnostic word since 27.b.8.11.55: whether the
      *  boxes' edge light follows the ground under each box. It stands OFF in this build
      *  (the light follows the ground as before: the bottom glow and the rim through
@@ -301,6 +308,12 @@ object GlassLab {
      *  measure until the lab says otherwise, exactly as the other words do. */
     var libraryBoxGlass by mutableStateOf(BAKED_LIBRARY_BOX_GLASS)
         private set
+    /** The library boxes' refraction (27.b.8.11.60, diagnostic): false strikes no
+     *  lens on the body's shared glass — the boxes stand transparent over the plate,
+     *  rim, trim and tint kept — true bends the plate as before. Stands at its baked
+     *  measure until the lab says otherwise, exactly as the other words do. */
+    var libraryBoxRefraction by mutableStateOf(BAKED_LIBRARY_BOX_REFRACTION)
+        private set
     /** The library boxes' light pinned (27.b.8.11.55, diagnostic): true pins the
      *  boxes' edge light to its baked fixed values, false lets it follow the ground
      *  as before. Stands at its baked measure until the lab says otherwise, exactly
@@ -357,6 +370,7 @@ object GlassLab {
         pagerLayer = prefs.getBoolean("pager_layer", BAKED_PAGER_LAYER)
         plateScreenLayer = prefs.getBoolean("plate_screen_layer", BAKED_PLATE_SCREEN_LAYER)
         libraryBoxGlass = prefs.getBoolean("library_box_glass", BAKED_LIBRARY_BOX_GLASS)
+        libraryBoxRefraction = prefs.getBoolean("library_box_refraction", BAKED_LIBRARY_BOX_REFRACTION)
         libraryBoxLightFixed = prefs.getBoolean("library_box_light_fixed", BAKED_LIBRARY_BOX_LIGHT_FIXED)
         libraryBoxDepthFixed = prefs.getBoolean("library_box_depth_fixed", BAKED_LIBRARY_BOX_DEPTH_FIXED)
         libraryPillGlass = prefs.getBoolean("library_pill_glass", BAKED_LIBRARY_PILL_GLASS)
@@ -402,6 +416,7 @@ object GlassLab {
     fun applyPagerLayer(on: Boolean) { pagerLayer = on; save("pager_layer", on) }
     fun applyPlateScreenLayer(on: Boolean) { plateScreenLayer = on; save("plate_screen_layer", on) }
     fun applyLibraryBoxGlass(on: Boolean) { libraryBoxGlass = on; save("library_box_glass", on) }
+    fun applyLibraryBoxRefraction(on: Boolean) { libraryBoxRefraction = on; save("library_box_refraction", on) }
     fun applyLibraryBoxLightFixed(on: Boolean) { libraryBoxLightFixed = on; save("library_box_light_fixed", on) }
     fun applyLibraryBoxDepthFixed(on: Boolean) { libraryBoxDepthFixed = on; save("library_box_depth_fixed", on) }
     fun applyLibraryPillGlass(on: Boolean) { libraryPillGlass = on; save("library_pill_glass", on) }
@@ -436,6 +451,7 @@ object GlassLab {
         applyPagerLayer(BAKED_PAGER_LAYER)
         applyPlateScreenLayer(BAKED_PLATE_SCREEN_LAYER)
         applyLibraryBoxGlass(BAKED_LIBRARY_BOX_GLASS)
+        applyLibraryBoxRefraction(BAKED_LIBRARY_BOX_REFRACTION)
         applyLibraryBoxLightFixed(BAKED_LIBRARY_BOX_LIGHT_FIXED)
         applyLibraryBoxDepthFixed(BAKED_LIBRARY_BOX_DEPTH_FIXED)
         applyLibraryPillGlass(BAKED_LIBRARY_PILL_GLASS)

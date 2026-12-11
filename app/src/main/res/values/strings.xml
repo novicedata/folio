@@ -2926,6 +2926,7 @@
     <string name="glass_pager_layer">Pager layer</string>
     <string name="glass_plate_screen_layer">Plate screen layer</string>
     <string name="glass_library_box_glass">Library box glass</string>
+    <string name="glass_library_box_refraction">Library box refraction</string>
     <string name="glass_library_box_light_fixed">Library box light fixed</string>
     <string name="glass_library_box_depth_fixed">Library box depth fixed</string>
     <string name="glass_library_pill_glass">Library search pill glass</string>

@@ -501,9 +501,12 @@ internal fun AppLibrary(
                 // body's shape is a zero-radius corner shape because the lens reads a shape
                 // by type alone and throws on a plain rectangle. The gate is the lab's
                 // box-glass switch: off, the body wears no lens and the boxes fall back to
-                // their flat card, exactly as they did.
+                // their flat card, exactly as they did. The lens itself rides the lab's
+                // refraction switch (27.b.8.11.60): off, the body draws the plate with no
+                // bend — the boxes stand transparent over it, rim, trim and tint kept —
+                // and only the refraction goes.
                 .then(if (GlassLab.libraryBoxGlass && boxBackdrop != null && com.kyant.backdrop.isRenderEffectSupported()) Modifier.drawBackdrop(boxBackdrop, shape = { RoundedCornerShape(0.dp) },
-                    effects = { folioGlassLens(glassRecipe.bandDp, glassRecipe.strengthDp, exponent = LIBRARY_BOX_EXPONENT) },
+                    effects = { if (GlassLab.libraryBoxRefraction) folioGlassLens(glassRecipe.bandDp, glassRecipe.strengthDp, exponent = LIBRARY_BOX_EXPONENT) },
                     highlight = null, shadow = null,
                     onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
                 else Modifier)) {

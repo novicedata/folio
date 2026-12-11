@@ -731,6 +731,15 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         // also switches the recipe to the lab's values. The boxes' glass stands on
                         // and the pins stand off in this build, so the app looks exactly as before.
                         SettingsSwitch(stringResource(R.string.glass_library_box_glass), GlassLab.libraryBoxGlass, { GlassLab.applyLibraryBoxGlass(it) }, "glass-library-box-glass-switch")
+                        // The library boxes' refraction (27.b.8.11.60, diagnostic): the
+                        // boxes' glass bends the plate at the body's edges, and the bend
+                        // is the suspect for the scroll stutter — so the bend gets its own
+                        // switch, finer than the glass switch above it. Off, the body draws
+                        // the plate with no bend at all and the boxes stand transparent over
+                        // it, rim, trim and tint kept; on, the bend stands as before. It
+                        // stands on in this build, so the app looks exactly as before, and
+                        // it stands outside the lab's own switch on purpose, like the rest.
+                        SettingsSwitch(stringResource(R.string.glass_library_box_refraction), GlassLab.libraryBoxRefraction, { GlassLab.applyLibraryBoxRefraction(it) }, "glass-library-box-refraction-switch")
                         SettingsSwitch(stringResource(R.string.glass_library_box_light_fixed), GlassLab.libraryBoxLightFixed, { GlassLab.applyLibraryBoxLightFixed(it) }, "glass-library-box-light-fixed-switch")
                         SettingsSwitch(stringResource(R.string.glass_library_box_depth_fixed), GlassLab.libraryBoxDepthFixed, { GlassLab.applyLibraryBoxDepthFixed(it) }, "glass-library-box-depth-fixed-switch")
                         SettingsSwitch(stringResource(R.string.glass_library_pill_glass), GlassLab.libraryPillGlass, { GlassLab.applyLibraryPillGlass(it) }, "glass-library-pill-glass-switch")
@@ -1562,6 +1571,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.glass_pager_layer to CustomizationPage.STATUS,
     R.string.glass_plate_screen_layer to CustomizationPage.STATUS,
     R.string.glass_library_box_glass to CustomizationPage.STATUS,
+    R.string.glass_library_box_refraction to CustomizationPage.STATUS,
     R.string.glass_library_box_light_fixed to CustomizationPage.STATUS,
     R.string.glass_library_box_depth_fixed to CustomizationPage.STATUS,
     R.string.glass_library_pill_glass to CustomizationPage.STATUS,
