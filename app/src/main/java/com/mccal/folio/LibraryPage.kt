@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -146,15 +147,21 @@ internal enum class LibraryCategory(@androidx.annotation.StringRes val titleRes:
 }
 
 /** Android category → Yeonwoo's category (spec §6, approved by Yeonwoo 2026-12-11 22:24).
+ *  Only the constants the Android SDK actually declares on ApplicationInfo are used
+ *  (8.11.66: CATEGORY_ENTERTAINMENT, CATEGORY_MUSIC, CATEGORY_BOOKS, CATEGORY_EDUCATION
+ *  and CATEGORY_FINANCE do not exist on ApplicationInfo, so the .65 lines naming them
+ *  never compiled). Apps that would have carried those tags therefore land in 기타:
+ *  book/education apps have no BOOKS/EDUCATION tag to carry, and finance apps have no
+ *  FINANCE tag — only NEWS still feeds 정보 및 도서, only PRODUCTIVITY still feeds
+ *  금융 및 생산성. Music players still land in 엔터테인먼트 through CATEGORY_AUDIO
+ *  (the SDK's own description is "audio or music"), and games through CATEGORY_GAME.
  *  Everything else, including CATEGORY_UNDEFINED, lands in 기타 — Yeonwoo accepts this. */
 private fun libraryCategoryFor(androidCategory: Int): LibraryCategory = when (androidCategory) {
     ApplicationInfo.CATEGORY_SOCIAL -> LibraryCategory.SOCIAL
-    ApplicationInfo.CATEGORY_ENTERTAINMENT, ApplicationInfo.CATEGORY_GAME,
-    ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_MUSIC -> LibraryCategory.ENTERTAINMENT
-    ApplicationInfo.CATEGORY_BOOKS, ApplicationInfo.CATEGORY_NEWS,
-    ApplicationInfo.CATEGORY_EDUCATION -> LibraryCategory.INFO_BOOKS
+    ApplicationInfo.CATEGORY_GAME, ApplicationInfo.CATEGORY_AUDIO -> LibraryCategory.ENTERTAINMENT
+    ApplicationInfo.CATEGORY_NEWS -> LibraryCategory.INFO_BOOKS
     ApplicationInfo.CATEGORY_IMAGE, ApplicationInfo.CATEGORY_VIDEO -> LibraryCategory.PHOTO_VIDEO
-    ApplicationInfo.CATEGORY_FINANCE, ApplicationInfo.CATEGORY_PRODUCTIVITY -> LibraryCategory.FINANCE_PRODUCTIVITY
+    ApplicationInfo.CATEGORY_PRODUCTIVITY -> LibraryCategory.FINANCE_PRODUCTIVITY
     else -> LibraryCategory.OTHER
 }
 
@@ -287,9 +294,10 @@ private fun LibraryCategoryBox(
             LibraryBoxIcons(singles, cluster, spec, onLaunch)
         }
         Text(title, Modifier.width(spec.boxSide.dp).padding(top = labelGap),
-            color = ink.primary, fontFamily = FolioFonts.Text,
+            color = ink.primary,
             fontSize = (labelSize.sp * labelFactor).sp, lineHeight = (labelSize.lineSp * labelFactor).sp,
-            shadow = ink.labelShadow, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = FolioFonts.Text, shadow = ink.labelShadow))
     }
 }
 
