@@ -9,12 +9,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -28,6 +25,11 @@ internal class HomeBackdrops(
     val pager: LayerBackdrop,
     val home: Backdrop
 )
+
+/** The widget page's frost is drawn at this fraction of the window (27.b.8.11.70):
+ *  1/16, so the recorded layer is 1/256 of the pixels and the bilinear upscale
+ *  softens the picture about as far as the old 17dp blur radius did. */
+private const val TODAY_FROST_LOW_RES_DIVISOR = 16f
 
 // Home's background, cut out of LauncherScreen's one large composition (section split S2): the kept copy of
 // Android's wallpaper (or the window showing through), its dim, and a removed icon's copy playing out. It makes
@@ -81,17 +83,19 @@ internal fun HomeBackground(
             Box(Modifier.layerBackdrop(wallpaperBackdrop)) {
                 DuneWallpaper(Modifier.foldMotionWallpaper())
                 // The widget page's frost (27.b.8.11.14): a second copy of the wallpaper
-                // over the sharp one, blurred at the folder panel's struck radius
-                // (FOLDER_PANEL_BLUR_DP — the owner's word: the page's frost at the
-                // folder's own strength) and faded in by the turn toward the page, the
-                // Duo's Today View ground. The copy is a still picture, so its blurred
-                // layer is struck once — when the layer is first drawn as the turn
-                // begins, and again only when the wallpaper or the window's size changes
-                // — and the fade is a draw-phase read of the pager's place: no frame of
-                // the turn, and no frame of the column's scroll over it, strikes the blur
-                // again; a frame pays only the compositing of a struck layer. It is
-                // composed only while the pager stands in the page's segment at all, so
-                // Home at rest carries none of it.
+                // over the sharp one, drawn at low resolution (27.b.8.11.70) instead of
+                // blurred at the folder panel's struck radius — the wallpaper laid out
+                // at 1/16 of the window and scaled back up, so the picture is soft
+                // about as far as the old 17dp blur softened it, and the layer is
+                // struck at 1/256 of the pixels instead of paying a full-window blur
+                // strike when the turn begins. The copy is a still picture, so its
+                // low-res layer is struck once — when the layer is first drawn as the
+                // turn begins, and again only when the wallpaper or the window's size
+                // changes — and the fade is a draw-phase read of the pager's place: no
+                // frame of the turn, and no frame of the column's scroll over it,
+                // strikes it again; a frame pays only the compositing of a struck
+                // layer. It is composed only while the pager stands in the page's
+                // segment at all, so Home at rest carries none of it.
                 // 27.b.8.11.16: the copy stands inside the recorded wallpaper layer now,
                 // not outside it. Outside, the ground the glass samples stayed sharp, so
                 // on the folded widget page the whole screen frosted except the ground
@@ -106,14 +110,31 @@ internal fun HomeBackground(
                 // samples the fading frost for the turn's own length and no longer: the
                 // fade is the turn's, and it is gone by the rest the folder opens into.
                 if (todayBlurAlpha != null) {
-                    val todayBlurRadiusPx = with(LocalDensity.current) { FOLDER_PANEL_BLUR_DP.dp.toPx() }
                     val todayBlurShown by remember(nativePager, todayBlurAlpha) {
                         derivedStateOf { todayBlurAlpha() > 0f }
                     }
-                    if (todayBlurShown) Box(Modifier.graphicsLayer {
-                        alpha = todayBlurAlpha()
-                        renderEffect = BlurEffect(todayBlurRadiusPx, todayBlurRadiusPx, TileMode.Clamp)
-                    }) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
+                    if (todayBlurShown) Box(
+                        Modifier
+                            .fillMaxSize()
+                            .foldMotionWallpaper()
+                            .graphicsLayer { alpha = todayBlurAlpha() }
+                    ) {
+                        // The low-res frost (27.b.8.11.70): the wallpaper laid out at
+                        // 1/16 of the window and scaled back up around the top-left
+                        // corner, so the recorded layer is 1/256 of the pixels and the
+                        // bilinear upscale softens it about as far as the old 17dp blur
+                        // did. The fold motion rides the outer box, at full scale, so
+                        // the frost keeps the sharp copy's place.
+                        Box(
+                            Modifier
+                                .fillMaxSize(1f / TODAY_FROST_LOW_RES_DIVISOR)
+                                .graphicsLayer {
+                                    scaleX = TODAY_FROST_LOW_RES_DIVISOR
+                                    scaleY = TODAY_FROST_LOW_RES_DIVISOR
+                                    transformOrigin = TransformOrigin(0f, 0f)
+                                }
+                        ) { DuneWallpaper() }
+                    }
                 }
             }
         }

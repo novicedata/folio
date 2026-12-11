@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -120,7 +121,17 @@ internal fun BoxScope.DockSection(
     // and every other window keeps the padding chain exactly as it was.
     val dockBarPlacedByCoordinates = geometry.horizontalDock && geometry.coordinateMode &&
         !(hinge?.active == true && hinge.vertical) && !geometry.dockBesideRail
-    if (!dockAwayForToday) { Box((if (geometry.horizontalDock) (if (hinge?.active == true && hinge.vertical)
+    // The cover Side Bar steps aside for the far-right Library page (27.b.8.11.70):
+    // the folded rail form hides on the Library page the way the bottom bar does.
+    // Portrait keeps the caller's dockAwayForToday; landscape (expanded) keeps the
+    // rail beside the trailing pane, so this is the folded rail alone.
+    val coverDockAway by remember(nativePager, geometry.expanded, geometry.horizontalDock) {
+        derivedStateOf {
+            !geometry.expanded && !geometry.horizontalDock &&
+                nativePager.currentPage + nativePager.currentPageOffsetFraction >= nativePager.pageCount - 1 - .02f
+        }
+    }
+    if (!dockAwayForToday && !coverDockAway) { Box((if (geometry.horizontalDock) (if (hinge?.active == true && hinge.vertical)
             // Half folded like a book: the bar sits centered on the trailing half, off the hinge.
             Modifier.align(Alignment.BottomEnd).padding(end = ((contentWidth / 2 - dockBarWidthShown) / 2).coerceAtLeast(0.dp))
         else if (geometry.dockBesideRail)
@@ -148,6 +159,14 @@ internal fun BoxScope.DockSection(
                 val towardWidget = maxOf(towardToday, towardRightWidget)
                 alpha = 1f - towardWidget
                 translationY = towardWidget * size.height * .6f
+            } else if (!geometry.expanded) {
+                // The cover Side Bar steps aside for the Library page (27.b.8.11.70):
+                // the same fade as the bottom bar, sliding right — the rail's own
+                // direction — instead of down. Read here, in the draw phase, so
+                // following the swipe doesn't recompose the screen.
+                val towardLibrary = (nativePager.currentPage + nativePager.currentPageOffsetFraction - (nativePager.pageCount - 2)).coerceIn(0f, 1f)
+                alpha = 1f - towardLibrary
+                translationX += towardLibrary * size.width * .6f
             }
             // Composite the stationary dock independently of the shared pager layer (not while magnifying: it would clip).
             compositingStrategy = if (state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
