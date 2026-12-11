@@ -283,6 +283,13 @@ private fun LibraryBoxIcons(
     }
 }
 
+/** The Library box's own corner (Duo fit, duo-liquid-rim-spec.md §8): a superellipse
+ *  with exponent 2.5 and the tangent at 22% of the box's width — cover 36.0dp, portrait
+ *  40.7dp, landscape 34.3dp. NOT the app icon's corner (TileIconShape, 2.33 / 28.7%):
+ *  that tangent (47.0dp cover) is wider than the folder panel's own 38dp, so it read as
+ *  a magnified folder icon. One shape serves the clip, the lens and the trim. */
+private val LibraryBoxShape = SuperellipseBoxShape(2.5f, 0.22f)
+
 /** One category box (squircle, folder-icon glass) with its label below it, struck the
  *  way Home's labels are struck (11sp/14sp, home ink primary, one line, centred). */
 @Composable
@@ -299,10 +306,10 @@ private fun LibraryCategoryBox(
     val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
     val ink = LocalHomeInk.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(spec.boxSide.dp).clip(TileIconShape)
+        Box(Modifier.size(spec.boxSide.dp).clip(LibraryBoxShape)
             .then(libraryGlassPlate(backdrop,
-                lensShape = RoundedCornerShape((spec.boxSide * TILE_ICON_TANGENT_FRACTION).dp),
-                silhouette = TileIconShape))) {
+                lensShape = LibraryBoxShape,
+                silhouette = LibraryBoxShape))) {
             LibraryBoxIcons(singles, cluster, spec, onLaunch)
         }
         Text(title, Modifier.width(spec.boxSide.dp).padding(top = labelGap),
