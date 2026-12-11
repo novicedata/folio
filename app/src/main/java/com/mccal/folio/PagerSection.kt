@@ -241,7 +241,12 @@ internal fun PagerSection(
     onProblem: () -> Unit,
     model: LauncherModel,
     leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
-    todayContent: @Composable (Dp, Dp, Modifier) -> Unit,
+    /** The far-right page's Library content (8.11.65): takes the grid's centre (anchorX)
+     *  and the screen centre (centreY), both struck by this section for the stand the
+     *  page is in (the folded page, or the spread's trailing pane). */
+    libraryContent: @Composable (Dp, Dp, Modifier) -> Unit,
+    /** The posture the window stands in, for the Library's per-posture spec. */
+    layoutScreen: LayoutScreen,
     scrubberBounds: androidx.compose.ui.geometry.Rect,
 ): PagerLayout {
     val contentHeight = maxHeight
@@ -495,7 +500,8 @@ internal fun PagerSection(
                     onMove = { id, offset -> if (focusLock != null) onLockNotice() else model.move(id, offset) },
                     onProblem = onProblem,
                     leftPageContent = leftPageContent,
-                    todayContent = todayContent,
+                    libraryContent = libraryContent,
+                    layoutScreen = layoutScreen,
                     // No besideContent (27.b.8.11.9): the widget page stands in the pager, so the leading
                     // pane takes the Home page it takes whenever nothing stands beside Home.
                     tileBackdrop = wallpaperBackdrop,
@@ -530,15 +536,20 @@ internal fun PagerSection(
                             Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift))
                     }
                 } else if (page == rightWidgetPage) {
-                    // The far-right widget page: the same Today widgets as the far-left page,
-                    // read from the same list, so the same widgets stand on both — only the
-                    // opening differs, the pager's own turn. It takes todayContent directly:
-                    // leftPageContent would show Discover when that is the left choice, and
-                    // the right page is always the widget page. The rail lane, the top rest,
-                    // the centre shifts and the full-bleed lift are the left page's own.
+                    // The far-right page is the App Library now (8.11.65): the search pill and
+                    // the seven category boxes, struck from the screen centre the way Home's
+                    // grid is — not the mirrored Today widgets that stood there. The rail lane,
+                    // the top rest, the centre shifts and the full-bleed lift are the left
+                    // page's own. The Library takes its grid centre (anchorX) and the screen
+                    // centre (centreY): the box's centre less the insets' half-difference,
+                    // less the shifts the page rides, plus the Library's grid dx; vertically,
+                    // the first row's centre is contentTop + half an icon, and the screen
+                    // centre is one firstRowDy above it, plus the pager's lift where it stands.
+                    val libraryCentreX = ((maxWidth.value - leftInset + rightInset) / 2f - screenCenterShift.value - homeCenterShift.value).dp
+                    val libraryCentreY = geometry.contentTop.dp + geometry.iconSize.dp / 2f - libraryFirstRowDy(layoutScreen).dp + (pagerLift?.top ?: 0.dp)
+                    val libraryAnchorX = libraryCentreX + libraryGridDx(layoutScreen).dp
                     CompositionLocalProvider(LocalPagerWindowLift provides pagerLift) {
-                        todayContent(if (!geometry.horizontalDock) (preset.dockWidth + 28f).dp else 0.dp,
-                            geometry.contentTop.dp,
+                        libraryContent(libraryAnchorX, libraryCentreY,
                             Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift))
                     }
                 } else {

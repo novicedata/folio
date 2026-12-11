@@ -1,0 +1,391 @@
+package com.mccal.folio
+
+import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.isRenderEffectSupported
+import java.text.Collator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * The new App Library on the far-right page (8.11.65) — built fresh from Yeonwoo's
+ * measurements and his words (2026-12-11 22:12), not from the deleted Library of .51.
+ * The far-right page used to mirror the left widget page (a second TodayView); it now
+ * shows a search pill and seven category boxes (recent + six tag categories + other).
+ * The left widget page is untouched. The right page keeps its page key/semantics
+ * ("widgets") — only its content changes.
+ *
+ * Values: library-rebuild-spec-65.md (§2, per posture, dp, true-screen-centre origin).
+ * Glass: the folder ICON's glass, exactly as-is (HomeTiles.kt `FolderTile`, spec §4).
+ * Pill shape: the swipe-down search capsule, RoundedCornerShape(50) (Spotlight.kt:376).
+ * Labels: the home page labels (11sp/14sp, gap 5dp cover/landscape, 11dp portrait).
+ * Categories: Yeonwoo's seven, by `ApplicationInfo.category` (spec §6, approved 22:24).
+ * Mini cluster: Yeonwoo's 22:24 answer — the four minis are the same squircle as the
+ * base icon, outer corners flush to the slot's corners, gap scaled by the icon-size
+ * ratio (spec §2). NOT implemented: tapping a bundled (mini 2×2) cluster, and tapping
+ * search on the pill — both inert until Yeonwoo specifies them.
+ */
+
+/** Per-posture Library values, from Yeonwoo's measurements (spec §2). All dp. */
+private data class LibrarySpec(
+    val pillW: Float,
+    val pillH: Float,
+    /** Search pill centre, from the true screen centre. */
+    val pillDx: Float,
+    val pillDy: Float,
+    /** Category box side (square). */
+    val boxSide: Float,
+    /** First (row 1, col 1) box centre, from the true screen centre. */
+    val box1Dx: Float,
+    val box1Dy: Float,
+    val colPitch: Float,
+    val rowPitch: Float,
+    /** App icon inside a box (square). */
+    val iconSize: Float,
+    val iconRowPitch: Float,
+    val iconColPitch: Float,
+    /** Box edge to first icon (left / top). */
+    val iconPadL: Float,
+    val iconPadT: Float,
+    /** The Home grid's firstRowDy for this posture (DuoGridCoordinates) — the Library
+     *  grid is struck from the same screen centre, so it shares the value. */
+    val firstRowDy: Float,
+) {
+    /** The grid's centre dx from the screen centre (midpoint of the two columns). */
+    val gridDx: Float get() = box1Dx + colPitch / 2f
+    /** The pill's centre dx from the grid's centre (the pill rides the grid, not the
+     *  screen's width centre — recentring it would move it off the boxes). */
+    val pillDxFromGrid: Float get() = pillDx - gridDx
+    /** Mean gap between large icons inside a box (row and column gaps averaged). */
+    val iconGap: Float get() = ((iconRowPitch - iconSize) + (iconColPitch - iconSize)) / 2f
+    /** Mini icon size: 2m + g_mini = S and g_mini = g × (m/S) → m = S / (2 + g/S). */
+    val miniSize: Float get() = iconSize / (2f + iconGap / iconSize)
+    /** Mini gap: the large gap scaled by the icon-size ratio (mini/large). */
+    val miniGap: Float get() = iconGap * (miniSize / iconSize)
+}
+
+private fun librarySpec(screen: LayoutScreen): LibrarySpec = when (screen) {
+    LayoutScreen.COVER -> LibrarySpec(
+        pillW = 345f, pillH = 50f, pillDx = -43.0f, pillDy = -276.5f,
+        boxSide = 163.6f, box1Dx = -135.8f, box1Dy = -137.2f,
+        colPitch = 181.5f, rowPitch = 203.2f,
+        iconSize = 62f, iconRowPitch = 76.4f, iconColPitch = 76.2f,
+        iconPadL = 12.5f, iconPadT = 12.4f, firstRowDy = -253.2f)
+    LayoutScreen.INNER_UPRIGHT -> LibrarySpec(
+        pillW = 392f, pillH = 48f, pillDx = 0.6f, pillDy = -354.8f,
+        boxSide = 185.1f, box1Dx = -102.5f, box1Dy = -209.1f,
+        colPitch = 205.9f, rowPitch = 220.8f,
+        iconSize = 59f, iconRowPitch = 77.1f, iconColPitch = 79.4f,
+        iconPadL = 23.7f, iconPadT = 23.2f, firstRowDy = -376.1f)
+    LayoutScreen.INNER -> LibrarySpec(
+        pillW = 329f, pillH = 48f, pillDx = 201.9f, pillDy = -259.1f,
+        boxSide = 156.1f, box1Dx = 115.4f, box1Dy = -126.6f,
+        colPitch = 172.8f, rowPitch = 192.8f,
+        iconSize = 59.5f, iconRowPitch = 72.5f, iconColPitch = 72.6f,
+        iconPadL = 12.0f, iconPadT = 12.2f, firstRowDy = -253.2f)
+}
+
+/** The Library grid's centre dx from the screen centre, for the caller's anchor. */
+internal fun libraryGridDx(screen: LayoutScreen): Float = librarySpec(screen).gridDx
+
+/** The Library's firstRowDy for the caller's screen-centre strike. */
+internal fun libraryFirstRowDy(screen: LayoutScreen): Float = librarySpec(screen).firstRowDy
+
+/** Yeonwoo's seven categories, in the order he gave them. */
+internal enum class LibraryCategory(@androidx.annotation.StringRes val titleRes: Int) {
+    RECENT(R.string.library_category_recent),
+    SOCIAL(R.string.library_category_social),
+    ENTERTAINMENT(R.string.library_category_entertainment),
+    INFO_BOOKS(R.string.library_category_info_books),
+    PHOTO_VIDEO(R.string.library_category_photo_video),
+    FINANCE_PRODUCTIVITY(R.string.library_category_finance_productivity),
+    OTHER(R.string.library_category_other),
+}
+
+/** Android category → Yeonwoo's category (spec §6, approved by Yeonwoo 2026-12-11 22:24).
+ *  Everything else, including CATEGORY_UNDEFINED, lands in 기타 — Yeonwoo accepts this. */
+private fun libraryCategoryFor(androidCategory: Int): LibraryCategory = when (androidCategory) {
+    ApplicationInfo.CATEGORY_SOCIAL -> LibraryCategory.SOCIAL
+    ApplicationInfo.CATEGORY_ENTERTAINMENT, ApplicationInfo.CATEGORY_GAME,
+    ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_MUSIC -> LibraryCategory.ENTERTAINMENT
+    ApplicationInfo.CATEGORY_BOOKS, ApplicationInfo.CATEGORY_NEWS,
+    ApplicationInfo.CATEGORY_EDUCATION -> LibraryCategory.INFO_BOOKS
+    ApplicationInfo.CATEGORY_IMAGE, ApplicationInfo.CATEGORY_VIDEO -> LibraryCategory.PHOTO_VIDEO
+    ApplicationInfo.CATEGORY_FINANCE, ApplicationInfo.CATEGORY_PRODUCTIVITY -> LibraryCategory.FINANCE_PRODUCTIVITY
+    else -> LibraryCategory.OTHER
+}
+
+/** Per-app tags and install times, read off the main thread (Spotlight.kt:281 pattern). */
+private data class LibraryAppData(
+    val categories: Map<String, Int>,
+    val installTimes: Map<String, Long>,
+)
+
+/** One box's contents: up to 3 single apps, then up to 4 overflow apps in the cluster. */
+private data class LibraryBoxData(
+    val category: LibraryCategory,
+    val singles: List<AppEntry>,
+    val cluster: List<AppEntry>,
+)
+
+/**
+ * Assigns apps to the seven boxes. "최근 추가된 항목" is the 4 most recently installed
+ * apps (by firstInstallTime, most recent first); the other categories are alphabetical
+ * (가나다순) by app name. A category shows at most 7 apps (3 singles + 4 in the cluster);
+ * an 8th app and beyond is not shown. The 4 recent apps also appear in their tag
+ * category's box (as iOS does) — the spec is silent on this, so the duplication is noted.
+ */
+private fun buildLibraryBoxes(
+    apps: List<AppEntry>,
+    data: LibraryAppData?,
+    collator: Collator,
+): List<LibraryBoxData> {
+    val recent = if (data != null) apps.sortedByDescending { data.installTimes[it.packageName] ?: 0L }.take(4)
+    else emptyList()
+    val byCategory = LibraryCategory.entries.filter { it != LibraryCategory.RECENT }.associateWith { category ->
+        if (data == null) emptyList()
+        else apps.filter { libraryCategoryFor(data.categories[it.packageName] ?: ApplicationInfo.CATEGORY_UNDEFINED) == category }
+            .sortedWith { a, b -> collator.compare(a.label, b.label) }
+    }
+    return LibraryCategory.entries.map { category ->
+        val list = if (category == LibraryCategory.RECENT) recent else byCategory[category] ?: emptyList()
+        LibraryBoxData(category, singles = list.take(3), cluster = list.drop(3).take(4))
+    }
+}
+
+/**
+ * The folder ICON's glass (HomeTiles.kt `FolderTile`, spec §4), exactly as-is: the same
+ * 1.9dp rail blur, the same 8dp band / 80 strength, the same rim highlight, the same
+ * DockGlassTint luminosity rect, the same trim — only the shape differs (the box takes
+ * the squircle, the pill the capsule). No folder colour tint: the boxes and the pill
+ * are uncoloured, so the onDrawSurface is only the luminosity rect.
+ */
+@Composable
+private fun libraryGlassPlate(backdrop: Backdrop?, lensShape: Shape, silhouette: Shape): Modifier {
+    val glassRecipe = rememberGlassRecipe()
+    val rimHighlight = rememberFolioRimHighlight()
+    val railTint = DockGlassTint
+    return if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { lensShape },
+        effects = { folioGlassEffects(FOLIO_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
+        highlight = { rimHighlight },
+        shadow = null,
+        onDrawSurface = { drawRect(railTint.copy(alpha = FOLIO_RAIL_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
+        .folioGlassTrim(silhouette)
+    else Modifier.background(Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), silhouette)
+}
+
+/** One app icon inside a box. A single icon launches on tap; a cluster mini is inert
+ *  (Yeonwoo will specify what a bundled-icon tap does later). No badge: icons inside
+ *  a container read like the folder's minis, not like Home's icons. */
+@Composable
+private fun LibraryAppIcon(
+    app: AppEntry,
+    size: Float,
+    offsetX: Float,
+    offsetY: Float,
+    onLaunch: ((AppEntry) -> Unit)?,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val clickable = if (onLaunch != null) Modifier.clickable(interactionSource, null) { onLaunch(app) } else Modifier
+    Box(Modifier.offset(x = offsetX.dp, y = offsetY.dp).size(size.dp).clip(TileIconShape).then(clickable)) {
+        AppIcon(app, null, Modifier.fillMaxSize())
+    }
+}
+
+/** The 2×2 inside a box: slots (1,1), (1,2), (2,1) are single apps; slot (2,2) is the
+ *  mini 2×2 cluster of the overflow apps (top-left first). An empty slot shows nothing. */
+@Composable
+private fun LibraryBoxIcons(
+    singles: List<AppEntry>,
+    cluster: List<AppEntry>,
+    spec: LibrarySpec,
+    onLaunch: (AppEntry) -> Unit,
+) {
+    val slots = listOf(0 to 0, 0 to 1, 1 to 0)
+    singles.forEachIndexed { index, app ->
+        val (row, col) = slots[index]
+        LibraryAppIcon(app, spec.iconSize,
+            offsetX = spec.iconPadL + col * spec.iconColPitch,
+            offsetY = spec.iconPadT + row * spec.iconRowPitch,
+            onLaunch = onLaunch)
+    }
+    if (cluster.isNotEmpty()) {
+        // The cluster fills one large-icon slot: the four minis sit at the slot's four
+        // corners, outer corners flush to the slot's corners (no padding inside the slot).
+        cluster.forEachIndexed { index, app ->
+            LibraryAppIcon(app, spec.miniSize,
+                offsetX = spec.iconPadL + spec.iconColPitch + (index % 2) * (spec.miniSize + spec.miniGap),
+                offsetY = spec.iconPadT + spec.iconRowPitch + (index / 2) * (spec.miniSize + spec.miniGap),
+                onLaunch = null)
+        }
+    }
+}
+
+/** One category box (squircle, folder-icon glass) with its label below it, struck the
+ *  way Home's labels are struck (11sp/14sp, home ink primary, one line, centred). */
+@Composable
+private fun LibraryCategoryBox(
+    title: String,
+    singles: List<AppEntry>,
+    cluster: List<AppEntry>,
+    spec: LibrarySpec,
+    labelGap: Dp,
+    backdrop: Backdrop?,
+    onLaunch: (AppEntry) -> Unit,
+) {
+    val labelSize = LocalLabelSize.current
+    val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
+    val ink = LocalHomeInk.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(spec.boxSide.dp).clip(TileIconShape)
+            .then(libraryGlassPlate(backdrop,
+                lensShape = RoundedCornerShape((spec.boxSide * TILE_ICON_TANGENT_FRACTION).dp),
+                silhouette = TileIconShape))) {
+            LibraryBoxIcons(singles, cluster, spec, onLaunch)
+        }
+        Text(title, Modifier.width(spec.boxSide.dp).padding(top = labelGap),
+            color = ink.primary, fontFamily = FolioFonts.Text,
+            fontSize = (labelSize.sp * labelFactor).sp, lineHeight = (labelSize.lineSp * labelFactor).sp,
+            shadow = ink.labelShadow, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The search pill: the swipe-down capsule's shape (RoundedCornerShape(50)) wearing the
+ *  folder-icon glass, with the search magnifier and "검색" at the search field's 20sp.
+ *  Inert for now (Yeonwoo will say what tapping search opens later). */
+@Composable
+private fun LibrarySearchPill(spec: LibrarySpec, left: Dp, top: Dp, backdrop: Backdrop?) {
+    val ink = LocalHomeInk.current
+    val pillShape = RoundedCornerShape(50)
+    Box(Modifier.offset(x = left, y = top).size(spec.pillW.dp, spec.pillH.dp)
+        .clip(pillShape).then(libraryGlassPlate(backdrop, lensShape = pillShape, silhouette = pillShape))
+        .testTag("library-search-pill")) {
+        Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Search, null, tint = ink.primary.copy(alpha = .55f), modifier = Modifier.size(20.dp))
+            Text(stringResource(R.string.search), Modifier.padding(start = 8.dp),
+                color = ink.primary, fontFamily = FolioFonts.Text, fontSize = 20.sp)
+        }
+    }
+}
+
+/**
+ * The Library on the far-right page. [anchorX] is the page-local x of the Library
+ * grid's centre (the midpoint of the two box columns); [centreY] is the page-local y
+ * of the true screen centre — the caller strikes both from the window (see
+ * PagerSection / ExpandedWorkspace). The pill rides the grid, not the screen's width
+ * centre. The grid scrolls; the pill is a fixed header above it.
+ */
+@Composable
+internal fun LibraryPage(
+    screen: LayoutScreen,
+    anchorX: Dp,
+    centreY: Dp,
+    labelGap: Dp,
+    backdrop: Backdrop?,
+    apps: List<AppEntry>,
+    onLaunch: (AppEntry) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spec = librarySpec(screen)
+    val context = LocalContext.current
+    val appData by produceState<LibraryAppData?>(null, apps) {
+        value = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val packages = apps.map { it.packageName }.distinct()
+            LibraryAppData(
+                categories = packages.associateWith { pkg ->
+                    runCatching { pm.getApplicationInfo(pkg, 0).category }.getOrDefault(ApplicationInfo.CATEGORY_UNDEFINED)
+                },
+                installTimes = packages.associateWith { pkg ->
+                    runCatching { pm.getPackageInfo(pkg, 0).firstInstallTime }.getOrDefault(0L)
+                })
+        }
+    }
+    val collator = remember { Collator.getInstance() }
+    val boxes = remember(apps, appData, collator) { buildLibraryBoxes(apps, appData, collator) }
+    val labelSize = LocalLabelSize.current
+    val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
+    val labelLineHeight = with(LocalDensity.current) { (labelSize.lineSp * labelFactor).sp.toDp() }
+    val scrollState = rememberScrollState()
+    BoxWithConstraints(modifier.fillMaxSize().testTag("library-page")) {
+        val pageWidth = maxWidth
+        val gridOffsetX = anchorX - pageWidth / 2f
+        // The first box's top edge, struck from the screen centre (scroll = 0 rests it
+        // exactly where Yeonwoo measured it).
+        val topPadding = centreY + spec.box1Dy.dp - (spec.boxSide / 2f).dp
+        val rowWidth = (spec.boxSide + spec.colPitch).dp
+        val colGap = (spec.colPitch - spec.boxSide).dp
+        val rowHeight = spec.rowPitch.dp
+        val lastRowHeight = (spec.boxSide.dp + labelGap + labelLineHeight + 2.dp)
+        val rows = boxes.chunked(2)
+        Column(Modifier.fillMaxSize().verticalScroll(scrollState).offset(x = gridOffsetX).padding(top = topPadding),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            // Four rows; each row's box centres sit exactly one row pitch apart, so the
+            // label's height never moves a box. The last row holds a single box in the
+            // left column, a spacer keeping the row's width (and the box's seat).
+            rows.forEachIndexed { rowIndex, row ->
+                val isLastRow = rowIndex == rows.size - 1
+                Box(Modifier.height(if (isLastRow) lastRowHeight else rowHeight)) {
+                    Row(Modifier.width(rowWidth), horizontalArrangement = Arrangement.spacedBy(colGap)) {
+                        row.forEach { box ->
+                            LibraryCategoryBox(stringResource(box.category.titleRes), box.singles, box.cluster,
+                                spec, labelGap, backdrop, onLaunch)
+                        }
+                        if (row.size == 1) Spacer(Modifier.width(spec.boxSide.dp))
+                    }
+                }
+            }
+        }
+        // The pill, fixed above the scroll: its centre rides the grid's centre.
+        val pillCentreX = anchorX + spec.pillDxFromGrid.dp
+        val pillCentreY = centreY + spec.pillDy.dp
+        LibrarySearchPill(spec,
+            left = pillCentreX - (spec.pillW / 2f).dp,
+            top = pillCentreY - (spec.pillH / 2f).dp,
+            backdrop = backdrop)
+    }
+}

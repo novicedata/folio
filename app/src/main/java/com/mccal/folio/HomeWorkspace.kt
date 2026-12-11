@@ -111,10 +111,12 @@ internal fun ExpandedWorkspace(
     gestures: PageGestureLimits,
     firstHome: Int,
     leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
-    /** The widget page's own content: the far-right page renders the same Today widgets as
-     *  the far-left page, so the spread's trailing pane takes this, not [leftPageContent] —
-     *  the left page may be Discover while the right page is always the widget page. */
-    todayContent: @Composable (Dp, Dp, Modifier) -> Unit,
+    /** The far-right page's Library content (8.11.65): takes the grid's centre (anchorX)
+     *  and the screen centre (centreY), both struck by this workspace for the trailing
+     *  pane's stand. */
+    libraryContent: @Composable (Dp, Dp, Modifier) -> Unit,
+    /** The posture the window stands in, for the Library's per-posture spec. */
+    layoutScreen: LayoutScreen,
     /** Whether the page before Home is the widget page (Today), as against Discover: the
      *  widget page stands in the spread in the leading pane's seat (27.b.8.11.10), where
      *  Discover keeps its full-width pane before Home. */
@@ -410,23 +412,29 @@ internal fun ExpandedWorkspace(
                 }
             }
         }
-        // The far-right widget page in the trailing pane's seat (27.b.8.11.61): the leading
-        // pane's mirror — the same Today widgets, the same pane measures, the same lift past
-        // the bars, the same state keeping under its own key — standing one stride past the
-        // last Home pane, outside the clipped box like the leading pane, under Home's panes.
-        // It takes todayContent directly: the left page may be Discover, the right page is
-        // always the widget page. Its parking, clearing and showing are the spread's own
+        // The far-right Library page in the trailing pane's seat (8.11.65): the leading
+        // pane's mirror in measures — the same pane width, the same lift past the bars,
+        // the same state keeping under its own key — standing one stride past the last
+        // Home pane, outside the clipped box like the leading pane, under Home's panes.
+        // It takes libraryContent: the right page is the Library now, not the mirrored
+        // Today widgets. Its parking, clearing and showing are the spread's own
         // machinery for a pane one stride past the last Home page (see placeWidgetPane,
-        // clearOfMargin, showTrailing above): at rest on the last Home page it parks out
-        // with the outer gap like any page past the pair, and the turn to the far-right page
-        // covers the gap as it comes in, the pager's own turn.
+        // clearOfMargin, showTrailing above): at rest on the last Home
+        // page it parks out with the outer gap like any page past the pair, and the turn
+        // to the far-right page covers the gap as it comes in, the pager's own turn.
         if (showTrailing) {
             key("expanded-trailing-home") {
                 stateHolder.SaveableStateProvider("expanded-trailing-home") {
                     Box(Modifier.placeWidgetPane(visibleHomePages, trailingX).clearOfMargin(visibleHomePages, trailingX).width((geometry.gridWidth + 16f).dp).fillMaxHeight()
                         .testTag("expanded-trailing-home")) {
                         CompositionLocalProvider(LocalTodayGeometryWidth provides with(density) { viewportWidth.toDp() }, LocalWidgetSizePublishHold provides todaySizePublishHeld, LocalTodayHomeGeometry provides paneGeometry, LocalPagerWindowLift provides paneLift) {
-                            todayContent((geometry.gridWidth + 16f).dp, geometry.contentTop.dp, Modifier.fillMaxSize())
+                            // The Library's grid centres on the pane (the pane is the
+                            // Library's page here), and the screen centre is struck from
+                            // the pane's geometry the way the folded page strikes it from
+                            // the window's. The pane's posture is the window's posture.
+                            val paneAnchorX = ((geometry.gridWidth + 16f) / 2f).dp
+                            val paneCentreY = paneGeometry.contentTop.dp + paneGeometry.iconSize.dp / 2f - libraryFirstRowDy(layoutScreen).dp + paneLift.top
+                            libraryContent(paneAnchorX, paneCentreY, Modifier.fillMaxSize())
                         }
                     }
                 }

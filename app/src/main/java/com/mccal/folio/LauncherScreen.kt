@@ -577,8 +577,8 @@ internal fun LauncherScreen(
     // widget page, read in the draw phase by the blurred copy in HomeBackground. The
     // folded stands only — unfolded, the page stands in the spread beside Home and the
     // ground stays sharp — and only where a widget page stands: the pager's own left
-    // page (27.b.8.11.14), and the far-right widget page (27.b.8.11.64), which is always
-    // the widget page whatever the left choice is. The word is a share of the one turn,
+    // page (27.b.8.11.14), and the far-right Library page (27.b.8.11.64), which is always
+    // the Library page whatever the left choice is. The word is a share of the one turn,
     // so the frost rises with the swipe and stands full on the page, over the column's
     // scroll too, which never moves the pager.
     val todayBlurAlpha: () -> Float = {
@@ -989,6 +989,25 @@ internal fun LauncherScreen(
                 }
             }
             var scrubberBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+            // The far-right page is the App Library now (8.11.65): the search pill and the
+            // seven category boxes, struck from the screen centre the way Home's grid is —
+            // not the mirrored Today widgets that stood there. The left widget page is
+            // untouched. The lambda takes the grid's centre (anchorX) and the screen centre
+            // (centreY), both struck by the pager section for the stand the page is in
+            // (the folded page, or the spread's trailing pane).
+            val libraryApps = remember(state.apps, state.hiddenApps) { state.apps.filter { it.id !in state.hiddenApps } }
+            val libraryContent: @Composable (Dp, Dp, Modifier) -> Unit = { anchorX, centreY, pageModifier ->
+                LibraryPage(
+                    screen = layoutScreen,
+                    anchorX = anchorX,
+                    centreY = centreY,
+                    labelGap = geometry.labelGap.dp,
+                    backdrop = backdrops.wallpaper,
+                    apps = libraryApps,
+                    onLaunch = { app -> onLaunchFrom(app, null) },
+                    modifier = pageModifier,
+                )
+            }
             val pagerLayout = PagerSection(maxWidth = maxWidth, maxHeight = maxHeight, geometry = geometry, state = state,
                 preset = preset, density = density, hinge = hinge, isDefaultHome = isDefaultHome,
                 bottomControlsHeight = bottomControlsHeight, leftInset = leftInset, rightInset = rightInset,
@@ -1004,7 +1023,8 @@ internal fun LauncherScreen(
                 insertionTarget = insertionTarget, onLaunchFrom = onLaunchFrom, focusLock = focusLock,
                 onLockNotice = { lockNotice++ }, picker = picker, onSheetChange = { sheet = it },
                 onEmptyLongPress = onEmptyLongPress, onProblem = onProblem, model = model,
-                leftPageContent = leftPageContent, todayContent = todayContent, scrubberBounds = scrubberBounds)
+                leftPageContent = leftPageContent, libraryContent = libraryContent,
+                layoutScreen = layoutScreen, scrubberBounds = scrubberBounds)
             val contentWidth = pagerLayout.contentWidth
             val contentHeight = pagerLayout.contentHeight
             val windowWidth = pagerLayout.windowWidth
@@ -1017,7 +1037,7 @@ internal fun LauncherScreen(
             val dockScroll = pagerLayout.dockScroll
             // Like iPhone, the dock bar steps aside for Today View: it follows the swipe out, then leaves altogether so
             // it can't sit over Today's widgets and Edit button (#25). Only the bar; the Side Bar dock is beside Today.
-            // The far-right widget page steps it aside too: that page is always a Today page, so this
+            // The far-right Library page steps it aside too: that page is always the Library, so this
             // holds whatever the left page is — and even with no left page at all.
             val dockStepsAsideForToday = todayMode && firstHome > 0 && geometry.horizontalDock
             val dockAwayForToday by remember(dockStepsAsideForToday, nativePager, geometry.horizontalDock) {

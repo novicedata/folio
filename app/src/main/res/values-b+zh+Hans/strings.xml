@@ -981,6 +981,14 @@
     <string name="shopping_food">购物与美食</string>
     <string name="utilities">工具</string>
     <string name="other">其他</string>
+    <string name="library_title">App 资源库</string>
+    <string name="library_category_recent">最近添加</string>
+    <string name="library_category_social">社交媒体</string>
+    <string name="library_category_entertainment">娱乐</string>
+    <string name="library_category_info_books">信息与图书</string>
+    <string name="library_category_photo_video">照片与视频</string>
+    <string name="library_category_finance_productivity">金融与效率</string>
+    <string name="library_category_other">其他</string>
     <string name="teal">蓝绿色</string>
     <string name="olive">橄榄色</string>
     <string name="ios">iOS</string>

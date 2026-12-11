@@ -980,6 +980,14 @@
     <string name="shopping_food">쇼핑 및 음식</string>
     <string name="utilities">유틸리티</string>
     <string name="other">기타</string>
+    <string name="library_title">보관함</string>
+    <string name="library_category_recent">최근 추가된 항목</string>
+    <string name="library_category_social">소셜 미디어</string>
+    <string name="library_category_entertainment">엔터테인먼트</string>
+    <string name="library_category_info_books">정보 및 도서</string>
+    <string name="library_category_photo_video">사진 및 비디오</string>
+    <string name="library_category_finance_productivity">금융 및 생산성</string>
+    <string name="library_category_other">기타</string>
     <string name="teal">청록색</string>
     <string name="olive">올리브색</string>
     <string name="ios">iOS</string>

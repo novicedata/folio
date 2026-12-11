@@ -179,10 +179,10 @@ class PageEffectsTest {
 
     @Test fun `every page in the pager turns, including the one left of Home`() {
         // A cube whose neighbour slides in flat is not a cube. The pager's page lambda has three branches —
-        // the page left of Home, the far-right widget page, and Home — and each carries the effect.
+        // the page left of Home, the far-right library page, and Home — and each carries the effect.
         val screen = source("LauncherScreen.kt") + source("PagerSection.kt")
         val calls = Regex("""\.pageEffect\(pageEffect, nativePager, physicalPage\)""").findAll(screen).count()
-        assertEquals("the left page, Home and the right widget page should each turn", 3, calls)
+        assertEquals("the left page, Home and the right library page should each turn", 3, calls)
         assertTrue("the page on Home's left should turn",
             ".fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift))" in screen)
         // The layer wraps the pane, not the full-width Row: a cube pivoting on the Row would hinge on the window
