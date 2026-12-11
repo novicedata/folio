@@ -49,8 +49,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
@@ -256,13 +254,7 @@ internal fun PagerSection(
     model: LauncherModel,
     leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
     todayContent: @Composable (Dp, Dp, Modifier) -> Unit,
-    scrubberBounds: androidx.compose.ui.geometry.Rect,
-    /** The library's live blur (27.b.8.6.5 unfolded; every posture 27.b.8.6.6): the blur radius in pixels the pages
-     *  draw themselves at, read in the draw phase, or null where the recorded ground still
-     *  covers the whole window. The layer wraps this section's root, outside the pager's own
-     *  recorded layer, so the recording the glass samples stays sharp — only the pages on
-     *  screen blur, and only while the library's entry is travelling. */
-    liveBlurRadius: (() -> Float)? = null
+    scrubberBounds: androidx.compose.ui.geometry.Rect
 ): PagerLayout {
     val contentHeight = maxHeight
     val contentWidth = maxWidth
@@ -453,13 +445,7 @@ internal fun PagerSection(
         // whole turn further on — the page is already in view, so the turn is not the pull's
         // to spend. Every other stand keeps the band at the first page.
         leadingBandPage = if (geometry.expanded && todayMode) firstHome else -1,
-    ).then(if (liveBlurRadius != null) Modifier.graphicsLayer {
-        val radius = liveBlurRadius()
-        // Clamped, not decal, like the wallpaper copy's layer (27.b.8.7.7, rim spec 10.2): a
-        // window-sized layer's decal blur starves at its edges and lets the differently framed
-        // live wallpaper behind the window mix in as a dark band.
-        renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Clamp) else null
-    } else Modifier)) {
+    )) {
         val pagerModifier = Modifier.align(if (state.leftHanded) Alignment.TopEnd else Alignment.TopStart)
             .fillMaxHeight().width(pagerWidth)
             .then(if (pagerLift != null) Modifier.layout { measurable, constraints ->

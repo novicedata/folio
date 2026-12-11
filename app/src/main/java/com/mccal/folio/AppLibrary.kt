@@ -493,7 +493,20 @@ internal fun AppLibrary(
             // from the span actually visible — the portrait strip thins too, now.
             val imeBottomDp = with(density) { androidx.compose.foundation.layout.WindowInsets.ime.getBottom(this).toDp() }
             val stripBottom = maxOf(frameBottom + 12.dp, imeBottomDp + 12.dp)
-            Box(root.onGloballyPositioned { bodyRect = androidx.compose.ui.geometry.Rect(it.positionInWindow(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }) {
+            Box(root.onGloballyPositioned { bodyRect = androidx.compose.ui.geometry.Rect(it.positionInWindow(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
+                // The boxes' shared glass (27.b.8.11.58): one lens over the whole body,
+                // sampling the frost plate the boxes already shared, struck once for the
+                // list instead of once per box on every frame of a scroll. The boxes stand
+                // transparent over it (LibraryCategories), keeping their rim and trim; the
+                // body's shape is a zero-radius corner shape because the lens reads a shape
+                // by type alone and throws on a plain rectangle. The gate is the lab's
+                // box-glass switch: off, the body wears no lens and the boxes fall back to
+                // their flat card, exactly as they did.
+                .then(if (GlassLab.libraryBoxGlass && boxBackdrop != null && com.kyant.backdrop.isRenderEffectSupported()) Modifier.drawBackdrop(boxBackdrop, shape = { RoundedCornerShape(0.dp) },
+                    effects = { folioGlassLens(glassRecipe.bandDp, glassRecipe.strengthDp, exponent = LIBRARY_BOX_EXPONENT) },
+                    highlight = null, shadow = null,
+                    onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = androidx.compose.ui.graphics.BlendMode.Luminosity) })
+                else Modifier)) {
                 LazyColumn(Modifier.fillMaxSize().then(if (switchActive) Modifier.graphicsLayer { alpha = 1f - .35f * switchShift.value; translationY = 14.dp.toPx() * switchShift.value } else Modifier).onSizeChanged { libraryWidth = with(density) { it.width.toDp() } }.testTag("all-apps-list")
                     // The body records itself for the header's glass (27.b.8.7.1): the layer
                     // stands last in the chain, past the crossfade's own layer, the way the

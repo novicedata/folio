@@ -282,28 +282,31 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
             // laid a fixed floor of ~+52 allocations a frame at that door, in frames
             // where no box drew at all, and pass five takes the layer back out: a moving
             // glass surface's output changes every frame, so a raster of it can never
-            // stand to be composited twice. The plate bake (A) stays: over the plate the
-            // box's chain still keeps only its lens.
-            // The box's glass (27.b.8.11.55, diagnostic): the lab's glass switch stands it
-            // on the flat card instead of the backdrop draw, so the trace can say whether
-            // the boxes' glass forces the texture re-uploads; the trim below stands either
-            // way, its own light and depth pinned by their own switches.
-            .then(if (GlassLab.libraryBoxGlass && (boxBackdrop ?: backdrop) != null && isRenderEffectSupported()) Modifier.drawBackdrop(boxBackdrop ?: backdrop!!, shape = { boxShape },
-                effects = { if (boxBackdrop == null) {
+            // stand to be composited twice. The plate bake (A) stays — and since
+            // 27.b.8.11.58 the box's chain over the plate keeps nothing at all: the body's
+            // own lens covers it, so the box stands transparent and its lens is the body's
+            // one strike, not the box's.
+            // The box's glass (27.b.8.11.55, diagnostic; hoisted 27.b.8.11.58): over the
+            // frost plate the body's own lens covers the box (AppLibrary's root Box), so
+            // the box stands transparent there — its glass struck once for the whole body
+            // instead of once per box on every frame — and the body's lens carries the
+            // same tint. Off the overlay, where no plate is handed over, the box keeps
+            // its own draw over the sharp backdrop, field blur and all. The lab's glass
+            // switch stands it on the flat card either way when off; the trim below stands
+            // either way, its own light and depth pinned by their own switches.
+            .then(when {
+                GlassLab.libraryBoxGlass && boxBackdrop != null && isRenderEffectSupported() -> Modifier
+                GlassLab.libraryBoxGlass && backdrop != null && isRenderEffectSupported() -> Modifier.drawBackdrop(backdrop, shape = { boxShape },
+                    effects = {
                         backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
                         folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp,
                             exponent = LIBRARY_BOX_EXPONENT)
-                    } else {
-                        // Over the plate, the recipe's vibrancy and blur already stand in
-                        // the recording the box samples: the lens is the only strike left
-                        // in the box's own chain (27.b.8.7.29).
-                        folioGlassLens(glassRecipe.bandDp, glassRecipe.strengthDp,
-                            exponent = LIBRARY_BOX_EXPONENT)
-                    } },
-                highlight = { rimHighlight },
-                shadow = null,
-                onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
-            else Modifier.background(FolioGlass.card))
+                    },
+                    highlight = { rimHighlight },
+                    shadow = null,
+                    onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
+                else -> Modifier.background(FolioGlass.card)
+            })
             .clip(boxShape)
             .folioGlassTrim(boxShape, box = true, boxGlowLuma = localLuma)) {
             // The Duo's big icons in a library box are 60 pt in every posture —

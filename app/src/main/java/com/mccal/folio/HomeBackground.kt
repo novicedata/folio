@@ -39,12 +39,19 @@ internal fun HomeBackground(
     nativePager: PagerState,
     dim: Float,
     removedIcons: RemovedIcons,
-    /** The library's live blur (27.b.8.6.5 unfolded; every posture 27.b.8.6.6): the blur radius in pixels the wallpaper
-     *  copy draws itself at, read in the draw phase, or null where the recorded ground still
-     *  covers the whole window. The layer stands outside the recorded layer, so the recording
-     *  the glass samples stays sharp — only the copy on screen blurs, and only while the
-     *  library's entry is travelling. */
-    liveBlurRadius: (() -> Float)? = null,
+    /** The library entry's frost (27.b.8.11.58): the alpha the wallpaper's blurred copy stands
+     *  at, read in the draw phase — the share of the entry's travel, struck by the caller,
+     *  which keeps it at nothing wherever the pager is not travelling into the library's
+     *  page. The copy is a still picture, so its blurred layer is struck once — when the
+     *  layer is first drawn as the travel begins, and again only when the wallpaper or the
+     *  window's size changes — and the fade is the travel's own share: no frame of the
+     *  travel strikes the blur again. The four home layers' live blur is gone with it.
+     *  Null on a runtime without render effects. */
+    libraryEntryBlurAlpha: (() -> Float)? = null,
+    /** The entry frost's fixed radius in pixels (27.b.8.11.58): the live blur's settled
+     *  13.5 dp, struck by the caller from the panel blur, read once where the copy is
+     *  composed. */
+    libraryEntryBlurRadiusPx: Float = 0f,
     /** The widget page's frost (27.b.8.11.14): the alpha the wallpaper's blurred copy stands
      *  at, read in the draw phase — the share of the turn toward the widget page, struck by
      *  the caller, which keeps it at nothing wherever the page does not stand as a page of
@@ -126,13 +133,28 @@ internal fun HomeBackground(
                         renderEffect = BlurEffect(todayBlurRadiusPx, todayBlurRadiusPx, TileMode.Clamp)
                     }) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
                 }
+                // The library entry's frost (27.b.8.11.58): the same still-copy shape as the
+                // widget page's frost above — a second copy of the wallpaper, blurred once at
+                // the live blur's settled radius and faded in by the entry's own travel — in
+                // place of the four home layers' live blur, which re-blurred itself on every
+                // frame of the travel because the home it blurred kept moving. The copy is a
+                // still picture, so its blurred layer is struck once and the travel pays only
+                // the compositing of the struck layer, exactly as the widget page's does.
+                // The pages, the dock and the strip stand sharp over it as they ride out,
+                // the way the widget page's pages stand sharp over its frost; the plate's
+                // own alpha ramp still covers the window as the entry lands.
+                if (libraryEntryBlurAlpha != null && libraryEntryBlurRadiusPx > .5f) {
+                    val entryBlurShown by remember(nativePager, libraryEntryBlurAlpha) {
+                        derivedStateOf { libraryEntryBlurAlpha() > 0f }
+                    }
+                    if (entryBlurShown) Box(Modifier.graphicsLayer {
+                        alpha = libraryEntryBlurAlpha()
+                        renderEffect = BlurEffect(libraryEntryBlurRadiusPx, libraryEntryBlurRadiusPx, TileMode.Clamp)
+                    }) { DuneWallpaper(Modifier.foldMotionWallpaper()) }
+                }
             }
         }
-        if (liveBlurRadius != null) Box(Modifier.graphicsLayer {
-            val radius = liveBlurRadius()
-            renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Clamp) else null
-        }) { wallpaperLayer() }
-        else wallpaperLayer()
+        wallpaperLayer()
     }
     else {
         if (backgroundMoves) SystemWallpaperParallax(nativePager)

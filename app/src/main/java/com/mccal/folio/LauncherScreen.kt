@@ -630,65 +630,44 @@ internal fun LauncherScreen(
         if (!drag.active && widgetSession == null && widgets.pendingPlacement?.page != homePages)
             PagerFeel.guardedEntryProgress(pager.position, homePages - 1) else 0f
     }
-    // Every posture (27.b.8.6.6; the unfolded screen only in 27.b.8.6.5; the whole
-    // window since 27.b.8.6.7, whose ground is a frost tint and blurs nothing):
-    // everything of Home under the library — the wallpaper copy, the pages, the page
-    // strip, the dock — blurs itself, live, at the ground's own settled strength (the
-    // panel blur over 13.5 dp since 27.b.8.7.7: the 20 dp it was drawn at first measured
-    // about half again the Duo's own frost, a sigma near 10 dp against its 6.5–7 — rim
-    // spec 10.1), rising with
-    // the entry exactly as the ground's tint and alpha rise over the body. A layer blurring its own
-    // rendering is the one live blur there is; blurring a neighbour takes a recording,
-    // and the recording is what made the page beside the library a sample that could
-    // step larger as it took the live page's place — and its blur gave out within a
-    // kernel's width of the recorded layer's left edge, where the cover's and the
-    // upright screen's left rim stayed sharp under the library and the recorded field
-    // met the live page at a visible step. Read in the draw phase by the layers that
-    // take it, never in composition; zero whenever the pager is not travelling into the
-    // library's page, so Home at rest is untouched, and null (the parameter is simply
-    // not handed over) on a runtime without render effects, where the ground still
-    // covers the whole window with its plain dim as before.
-    val liveBlurDensity = LocalDensity.current
-    // The gate narrows to the travel itself (27.b.8.7.33, the pager survey's loose end): the
-    // four layers used to keep the full settled radius for as long as the library stood, so
-    // through the whole scroll the window's field was struck again on every frame the layers
-    // redrew — though once the pager seats on the library's page the frost plate covers the
-    // whole window at its full alpha and nothing under it can be seen at all. Seated, the
-    // radius is nothing; the walk back reopens it the moment the pager stirs, so the layers
-    // take the blur up again exactly as the plate's own cover lifts, and the boundary
-    // cannot show.
-    // The seat's reading is struck again in 27.b.8.7.40 (optimisation pass nine): of
-    // 27.b.8.7.39's three terms, two still read the pager's bookkeeping — the share spent
-    // at .99, and the settled page standing at the slot — and a browsing scroll broke
-    // both. A flick's drift holds the share a breath under spent for seconds at a time,
-    // so the first term alone kept the gate open; and the settled page is a landing
-    // record, struck only when a turn lands, so a scroll that moves only the list never
-    // strikes it again and whatever the last landing left stands for the whole scroll.
-    // On the upright and cover screens the gate stood open through the scroll as before,
-    // and flickered at its edge besides — each opening striking the two window-sized
-    // layers' blur at its full price, and the price itself rising the longer the strikes
-    // ran together. The gate reads the travel itself now, off the one state the entry's
-    // own driver publishes: the pager's scroll in progress, struck by the pager's scroll
-    // machinery — the machinery whose turns the entry's share is read from — when a turn
-    // begins, and struck once when the turn ends, holding through a catch, a reversal
-    // and a pull held still alike, since none of those ends the turn. No position is
-    // recomputed at the read and no landing is consulted: the share opens the gate and
-    // nothing more — the radius stands at its settled value through the travel now
-    // (27.b.8.11.56), so a radius that moved on every frame no longer re-strikes the
-    // four layers' blur, and the plate's own alpha ramp carries the travel's fade —
-    // and the moment a turn ends the radius is nothing, however the library came to stand.
-    // A Glass Lab switch stands over the radius (27.b.8.11.57, diagnostic): off, the radius
-    // is nothing through the whole travel, so the four layers wear no live blur at all and the
-    // entry's stutter can be felt with the blur out of the way — the plate, the pill and the
-    // boxes stand untouched, and the field blur the plate strikes reads its own radius.
-    val libraryLiveBlurRadius: () -> Float = {
+    // The library entry's frost (27.b.8.11.58): a still copy of the wallpaper, blurred once
+    // at the ground's own settled strength (the panel blur over 13.5 dp since 27.b.8.7.7:
+    // the 20 dp it was drawn at first measured about half again the Duo's own frost, a
+    // sigma near 10 dp against its 6.5–7 — rim spec 10.1), fading in with the entry exactly
+    // as the ground's tint and alpha rise over the body. The four home layers' live blur is
+    // gone with it: blurring a layer's own rendering re-struck the blur on every frame of
+    // the travel because the home it blurred kept moving, and the still copy is struck once
+    // instead — the travel pays only the compositing of the struck layer, the way the
+    // widget page's frost does. The pages, the dock and the strip stand sharp over the
+    // frost as they ride out. Read in the draw phase, never in composition; zero whenever
+    // the pager is not travelling into the library's page, so Home at rest is untouched,
+    // and null (the parameter is simply not handed over) on a runtime without render
+    // effects, where the ground still covers the whole window with its plain dim as before.
+    // The frost's fixed radius (27.b.8.11.58): the live blur's settled 13.5 dp, read once
+    // where the copy is composed — the radius never moves through the travel now, so no
+    // frame of it re-strikes the blur.
+    val libraryEntryBlurRadiusPx = with(LocalDensity.current) { (state.panelBlur * 13.5f).dp.toPx() }
+    // The gate narrows to the travel itself (27.b.8.7.33, the pager survey's loose end,
+    // kept from the live blur it replaces): the share opens the gate and nothing more —
+    // the gate reads the travel itself, off the one state the entry's own driver publishes,
+    // the pager's scroll in progress, struck by the pager's scroll machinery when a turn
+    // begins and struck once when the turn ends, holding through a catch, a reversal and
+    // a pull held still alike, since none of those ends the turn. Seated, the frost is
+    // nothing — the plate covers the whole window at its full alpha and nothing under it
+    // can be seen at all — and the walk back reopens it the moment the pager stirs, so
+    // the frost fades exactly as the plate's own cover lifts, and the boundary cannot show.
+    // A Glass Lab switch stands over the frost (27.b.8.11.57, diagnostic): off, the alpha
+    // is nothing through the whole travel, so no entry frost stands at all and the entry
+    // can be felt with the blur out of the way — the plate, the pill and the boxes stand
+    // untouched, and the field blur the plate strikes reads its own radius.
+    val libraryEntryBlurAlpha: () -> Float = {
         if (isRenderEffectSupported() && GlassLab.libraryEntryLiveBlur) {
             val entry = entryProgressNow(0f)
-            if (entry > 0f && pager.state.isScrollInProgress) with(liveBlurDensity) { (state.panelBlur * 13.5f).dp.toPx() } else 0f
+            if (entry > 0f && pager.state.isScrollInProgress) entry else 0f
         } else 0f
     }
-    val libraryLiveBlur: (() -> Float)? =
-        if (isRenderEffectSupported()) libraryLiveBlurRadius else null
+    val libraryEntryBlur: (() -> Float)? =
+        if (isRenderEffectSupported()) libraryEntryBlurAlpha else null
     // The widget page's frost (27.b.8.11.14): how far the pager stands turned toward the
     // widget page, read in the draw phase by the blurred copy in HomeBackground. The
     // folded stands only — unfolded, the page stands in the spread beside Home and the
@@ -1104,7 +1083,7 @@ internal fun LauncherScreen(
                 if (panelsOn && !homeEdit.active) { app: AppEntry -> haptic.perform(FolioHaptic.Open); overlays.panel = app.id } else null
             }) {
         val backdrops = HomeBackground(copyInHand, launcherActivity.showsWallpaper, nativePager, dim, removedIcons,
-            liveBlurRadius = libraryLiveBlur, todayBlurAlpha = todayBlur)
+            libraryEntryBlurAlpha = libraryEntryBlur, libraryEntryBlurRadiusPx = libraryEntryBlurRadiusPx, todayBlurAlpha = todayBlur)
         val pagerBackdrop = backdrops.pager
         val homeBackdrop = backdrops.home
         // The dock's own recorded layer, and the library ground's backdrop over Home's
@@ -1204,8 +1183,7 @@ internal fun LauncherScreen(
                 insertionTarget = insertionTarget, onLaunchFrom = onLaunchFrom, focusLock = focusLock,
                 onLockNotice = { lockNotice++ }, picker = picker, onSheetChange = { sheet = it },
                 onEmptyLongPress = onEmptyLongPress, onProblem = onProblem, model = model,
-                leftPageContent = leftPageContent, todayContent = todayContent, scrubberBounds = scrubberBounds,
-                liveBlurRadius = libraryLiveBlur)
+                leftPageContent = leftPageContent, todayContent = todayContent, scrubberBounds = scrubberBounds)
             val contentWidth = pagerLayout.contentWidth
             val contentHeight = pagerLayout.contentHeight
             val windowWidth = pagerLayout.windowWidth
@@ -1236,7 +1214,7 @@ internal fun LauncherScreen(
             DockSection(geometry = geometry, preset = preset, state = state, shownDock = shownDock,
                 previewDock = previewLayout.dock, appsById = appsById, drag = drag, insertionTarget = insertionTarget,
                 onLaunchFrom = onLaunchFrom, onChooseDockSlot = { dockSlot = it; sheet = "dock" },
-                onFolder = { overlays.folder = it }, homeBackdrop = homeBackdrop, liveBlurRadius = libraryLiveBlur,
+                onFolder = { overlays.folder = it }, homeBackdrop = homeBackdrop,
                 dockBackdrop = dockBackdrop, caseFitInset = caseFitInset,
                 hinge = hinge, contentWidth = contentWidth, pagerWidth = pagerWidth, controlsSpace = controlsSpace,
                 dockUnderControls = dockUnderControls, screenCenterShift = screenCenterShift,
@@ -1256,8 +1234,7 @@ internal fun LauncherScreen(
                 onUseAsHome = { sheet = ""; onMakeDefault() },
                 onExitPreview = { launcherActivity.moveTaskToBack(true) },
                 openDiscover = openDiscover, openLibrary = openLibrary, openPageOverview = openPageOverview,
-                onGoogleSearch = onGoogleSearch, entryProgressNow = entryProgressNow, focusLock = focusLock, launcherActivity = launcherActivity,
-                liveBlurRadius = libraryLiveBlur)
+                onGoogleSearch = onGoogleSearch, entryProgressNow = entryProgressNow, focusLock = focusLock, launcherActivity = launcherActivity)
             // The Undo pill is a passing offer: it fades after a few seconds. Undo stays in the edit bar, the rail and Home's menu.
             UndoPill(
                 editRevision = state.editRevision,
@@ -1360,7 +1337,7 @@ internal fun LauncherScreen(
                 homeView = homeView, geometry = geometry, preset = preset, windowWidth = windowWidth,
                 bottomSpace = bottomSpace, screenCenterShift = screenCenterShift,
                 homeBackdrop = homeBackdrop, groundBackdrop = groundBackdrop,
-                entryProgressNow = entryProgressNow, liveBlurRadius = libraryLiveBlur, density = density,
+                entryProgressNow = entryProgressNow, density = density,
                 launcherActivity = launcherActivity)
             // The status rail is composed after the library (the owner's layer order, restruck
             // 2026-12-06 in 27.b.8.7.65): on the Duo the ring stands over the open library

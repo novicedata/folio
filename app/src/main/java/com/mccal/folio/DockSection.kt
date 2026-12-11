@@ -30,8 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -61,7 +59,6 @@ internal fun BoxScope.DockSection(
     onChooseDockSlot: (Int) -> Unit,
     onFolder: (String) -> Unit,
     homeBackdrop: Backdrop,
-    liveBlurRadius: (() -> Float)? = null,
     /** The dock's own recorded layer (27.b.8.7.37): struck by this section's recording
      *  modifier below and sampled only by the library ground's backdrop, so the dock
      *  standing under the ground shows through its frost. Nothing else samples it — the
@@ -155,22 +152,11 @@ internal fun BoxScope.DockSection(
             // Composite the stationary dock independently of the shared pager layer (not while magnifying: it would clip).
             compositingStrategy = if (state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
                 else androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-            // The library's blur, on this same layer (27.b.8.6.6): the dock stands under
-            // the library's ground, and the ground's frost covers it, so the dock blurs
-            // its own layer while the entry travels — its drawn glass and apps as one
-            // field — exactly as the layers beside it do (the caller's gated radius: the
-            // travel's companion, standing down once the library seats, where the
-            // ground's own cover stands at its full alpha over everything). The dock
-            // wears no blur of its own past that: the seated library's blur of the dock
-            // is the ground's, struck into the plate from the dock's own recorded layer
-            // (below), so a second blur here would double it. 27.b.8.7.35 struck the
-            // dock over the ground with a blur of its own for as long as the library
-            // stood; 27.b.8.7.37 strikes that crossing back — the Duo keeps the dock
-            // under its library, seen through the frost.
-            if (liveBlurRadius != null) {
-                val radius = liveBlurRadius()
-                renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Decal) else null
-            }
+            // The dock stands sharp over the entry's frost (27.b.8.11.58): the live blur
+            // that blurred its own layer while the entry travelled is gone, and the frost
+            // is the wallpaper's still copy now — the dock rides out sharp over it, the
+            // way the pages do, and the seated library's blur of the dock is the ground's,
+            // struck into the plate from the dock's own recorded layer (below).
         }.layerBackdrop(dockBackdrop).then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
             effects = { folioGlassEffects(if (geometry.horizontalDock) glassRecipe.blurDp else FOLIO_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
             highlight = { rimHighlight },

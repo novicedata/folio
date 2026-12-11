@@ -38,9 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
@@ -99,13 +97,7 @@ internal fun BoxScope.HomePageStrip(
     onGoogleSearch: (android.graphics.Rect?) -> Boolean,
     entryProgressNow: (Float) -> Float,
     focusLock: FocusLock?,
-    launcherActivity: MainActivity,
-    /** The library's live blur (27.b.8.6.5 unfolded; every posture 27.b.8.6.6): the blur radius in pixels the strip
-     *  draws itself at, read in the draw phase, or null where the recorded ground still
-     *  covers the whole window. The strip stands in the open beside the unfolded library,
-     *  over the page that now blurs live, so it takes the same blur or it would stay sharp
-     *  over a blurred page. */
-    liveBlurRadius: (() -> Float)? = null
+    launcherActivity: MainActivity
 ) {
     // Unfolded, the pager carries the extra left page beside Home, so a row centred on the whole pager lands
     // over that page's widgets rather than under the Home it belongs to (reported 20 Sep 2026). The extra
@@ -196,10 +188,6 @@ internal fun BoxScope.HomePageStrip(
             translationY = ty
             alpha = 1f - travel
         }
-        .then(if (liveBlurRadius != null) Modifier.graphicsLayer {
-            val radius = liveBlurRadius()
-            renderEffect = if (radius > .5f) BlurEffect(radius, radius, TileMode.Decal) else null
-        } else Modifier)
         .padding(start = if (state.leftHanded) 0.dp else besideHome,
             end = if (state.leftHanded) besideHome else 0.dp,
             bottom = FolioSpace.SNUG.dp + stripDockRoom), horizontalAlignment = Alignment.CenterHorizontally) {

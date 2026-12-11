@@ -122,11 +122,6 @@ internal fun LibraryOverlay(
      *  it directly never refract the dock and the dock can never feed back on itself. */
     groundBackdrop: Backdrop,
     entryProgressNow: (Float) -> Float,
-    /** Home's live blur radius, read by the recording counters' probe (27.b.8.7.39): the
-     *  gate's own return, so a slow second in the FolioRec line names the radius it stood
-     *  at instead of the inputs the radius is read from. Null where the runtime has no
-     *  render effects, as at the layers that take it. */
-    liveBlurRadius: (() -> Float)?,
     density: Density,
     launcherActivity: MainActivity
 ) {
@@ -208,14 +203,12 @@ internal fun LibraryOverlay(
         val recGeometry by rememberUpdatedState(geometry)
         val recOpen by rememberUpdatedState(libraryOpen)
         val recEntry by rememberUpdatedState(entryProgressNow)
-        val recRadius by rememberUpdatedState(liveBlurRadius)
         DisposableEffect(Unit) {
             FolioRecCounters.inputProbe = {
                 "page=${pager.currentPage} pos=${"%.2f".format(java.util.Locale.US, pager.position)} " +
                     "scrolling=${pager.state.isScrollInProgress} expanded=${recGeometry.expanded} " +
                     "split=${recGeometry.splitColumns} wallRev=${SystemWallpaperCache.revision.intValue} " +
-                    "entry=${"%.2f".format(java.util.Locale.US, recEntry(0f))} open=$recOpen " +
-                    "radius=${recRadius?.let { "%.1f".format(java.util.Locale.US, it()) } ?: "off"}"
+                    "entry=${"%.2f".format(java.util.Locale.US, recEntry(0f))} open=$recOpen"
             }
             onDispose { FolioRecCounters.inputProbe = null }
         }
