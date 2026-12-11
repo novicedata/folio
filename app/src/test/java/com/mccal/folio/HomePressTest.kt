@@ -8,7 +8,7 @@ class HomePressTest {
         assertEquals(0, homePressPage(alreadyInFront = true, somethingOpen = false, focusPage = null, currentPage = 3, homePages = 5, lastHomePage = 3))
     }
 
-    @Test fun `already in front on the App Library goes to the first page`() {
+    @Test fun `already in front on the right widget page goes to the first page`() {
         assertEquals(0, homePressPage(true, false, null, currentPage = 5, homePages = 5, lastHomePage = 2))
     }
 
@@ -20,7 +20,7 @@ class HomePressTest {
         assertEquals(-1, homePressPage(alreadyInFront = false, somethingOpen = false, focusPage = null, currentPage = -1, homePages = 5, lastHomePage = 1))
     }
 
-    @Test fun `from an app while on the App Library returns to the last Home page`() {
+    @Test fun `from an app while on the right widget page returns to the last Home page`() {
         assertEquals(2, homePressPage(false, false, null, currentPage = 5, homePages = 5, lastHomePage = 2))
     }
 

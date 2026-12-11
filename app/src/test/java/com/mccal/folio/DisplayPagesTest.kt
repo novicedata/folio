@@ -23,7 +23,7 @@ class DisplayPagesTest {
         assertEquals(2, pageAfterScreenChange(settledPage = 0, homePages = 3, remembered = 9))
     }
 
-    @Test fun `the App Library stays the App Library`() {
+    @Test fun `the right widget page stays the right widget page`() {
         assertNull(pageAfterScreenChange(settledPage = 5, homePages = 5, remembered = 1))
     }
 
