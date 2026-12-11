@@ -243,8 +243,11 @@ internal fun PagerSection(
     leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
     /** The far-right page's Library content (8.11.65): takes the grid's centre (anchorX)
      *  and the screen centre (centreY), both struck by this section for the stand the
-     *  page is in (the folded page, or the spread's trailing pane). */
-    libraryContent: @Composable (Dp, Dp, Modifier) -> Unit,
+     *  page is in (the folded page, or the spread's trailing pane), and [visible] —
+     *  whether the page is (entering) the viewport. The Library loads and composes its
+     *  content only then (8.11.67), so the pre-composed off-screen page costs nothing
+     *  while the user scrolls Home. */
+    libraryContent: @Composable (Dp, Dp, Modifier, Boolean) -> Unit,
     /** The posture the window stands in, for the Library's per-posture spec. */
     layoutScreen: LayoutScreen,
     scrubberBounds: androidx.compose.ui.geometry.Rect,
@@ -548,9 +551,18 @@ internal fun PagerSection(
                     val libraryCentreX = ((maxWidth.value - leftInset + rightInset) / 2f - screenCenterShift.value - homeCenterShift.value).dp
                     val libraryCentreY = geometry.contentTop.dp + geometry.iconSize.dp / 2f - libraryFirstRowDy(layoutScreen).dp + (pagerLift?.top ?: 0.dp)
                     val libraryAnchorX = libraryCentreX + libraryGridDx(layoutScreen).dp
+                    // The Library loads and composes only when it enters the viewport
+                    // (8.11.67): the pager pre-composes two pages beyond the viewport, so
+                    // without this gate the Library's PackageManager load and its 49 icons
+                    // would run while the user scrolls Home. The Library's physical page
+                    // is firstHome + rightWidgetPage; it starts becoming visible when the
+                    // pager position passes the last Home page (one page before it).
+                    val libraryPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
+                    val libraryVisible = libraryPosition > (firstHome + rightWidgetPage - 1).toFloat()
                     CompositionLocalProvider(LocalPagerWindowLift provides pagerLift) {
                         libraryContent(libraryAnchorX, libraryCentreY,
-                            Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift))
+                            Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift),
+                            libraryVisible)
                     }
                 } else {
                     // Centered beside the rail when the grid is narrower than the space (short, wide windows).

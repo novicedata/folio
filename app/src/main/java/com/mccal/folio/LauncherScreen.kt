@@ -994,9 +994,12 @@ internal fun LauncherScreen(
             // not the mirrored Today widgets that stood there. The left widget page is
             // untouched. The lambda takes the grid's centre (anchorX) and the screen centre
             // (centreY), both struck by the pager section for the stand the page is in
-            // (the folded page, or the spread's trailing pane).
+            // (the folded page, or the spread's trailing pane), and [visible] — whether the
+            // page is (entering) the viewport. The Library loads and composes only then
+            // (8.11.67): the pager pre-composes two pages beyond the viewport, so without
+            // the gate the load and the icons would run while the user scrolls Home.
             val libraryApps = remember(state.apps, state.hiddenApps) { state.apps.filter { it.id !in state.hiddenApps } }
-            val libraryContent: @Composable (Dp, Dp, Modifier) -> Unit = { anchorX, centreY, pageModifier ->
+            val libraryContent: @Composable (Dp, Dp, Modifier, Boolean) -> Unit = { anchorX, centreY, pageModifier, visible ->
                 LibraryPage(
                     screen = layoutScreen,
                     anchorX = anchorX,
@@ -1005,6 +1008,7 @@ internal fun LauncherScreen(
                     backdrop = backdrops.wallpaper,
                     apps = libraryApps,
                     onLaunch = { app -> onLaunchFrom(app, null) },
+                    visible = visible,
                     modifier = pageModifier,
                 )
             }

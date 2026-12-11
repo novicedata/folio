@@ -171,6 +171,18 @@ private data class LibraryAppData(
     val installTimes: Map<String, Long>,
 )
 
+/** In-memory cache for the Library's per-app tags and install times, keyed on the
+ *  install state (the sorted distinct package names). It lives outside any
+ *  composition, so a LibraryPage dispose/recompose never reloads the data — only an
+ *  install/uninstall (a new key) does. All access is on the main thread: the
+ *  produceState producer reads and writes it outside its IO block. */
+private object LibraryAppDataCache {
+    private var key: String? = null
+    private var data: LibraryAppData? = null
+    fun get(installKey: String): LibraryAppData? = if (key == installKey) data else null
+    fun put(installKey: String, value: LibraryAppData) { key = installKey; data = value }
+}
+
 /** One box's contents: up to 3 single apps, then up to 4 overflow apps in the cluster. */
 private data class LibraryBoxData(
     val category: LibraryCategory,
@@ -326,6 +338,12 @@ private fun LibrarySearchPill(spec: LibrarySpec, left: Dp, top: Dp, backdrop: Ba
  * of the true screen centre — the caller strikes both from the window (see
  * PagerSection / ExpandedWorkspace). The pill rides the grid, not the screen's width
  * centre. The grid scrolls; the pill is a fixed header above it.
+ * [visible] is whether the page is (entering) the viewport (8.11.67): the pager
+ * pre-composes two pages beyond the viewport, so the page is composed while the user
+ * scrolls Home — and without this gate its PackageManager load and its 49 icons
+ * would run on the home-scroll path. While [visible] is false the shell alone stands
+ * (an empty page under the library-page tag); the load starts on first visible entry
+ * and the icons and glass plates compose only while visible.
  */
 @Composable
 internal fun LibraryPage(
@@ -336,21 +354,38 @@ internal fun LibraryPage(
     backdrop: Backdrop?,
     apps: List<AppEntry>,
     onLaunch: (AppEntry) -> Unit,
+    visible: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val spec = librarySpec(screen)
     val context = LocalContext.current
-    val appData by produceState<LibraryAppData?>(null, apps) {
-        value = withContext(Dispatchers.IO) {
-            val pm = context.packageManager
-            val packages = apps.map { it.packageName }.distinct()
-            LibraryAppData(
-                categories = packages.associateWith { pkg ->
-                    runCatching { pm.getApplicationInfo(pkg, 0).category }.getOrDefault(ApplicationInfo.CATEGORY_UNDEFINED)
-                },
-                installTimes = packages.associateWith { pkg ->
-                    runCatching { pm.getPackageInfo(pkg, 0).firstInstallTime }.getOrDefault(0L)
-                })
+    // The install-state key: the sorted distinct package names. The data cache is
+    // keyed on this, so an install/uninstall reloads but a dispose/recompose does not.
+    val installKey = remember(apps) { apps.map { it.packageName }.distinct().sorted().joinToString(",") }
+    // The load runs only when the page is visible, and the result is cached by install
+    // key: a later entry — or a dispose/recompose — reads the cache and never re-runs
+    // the IO. While the page is off-screen the producer does nothing, so no
+    // PackageManager call and no completion recomposition reach the home scroll.
+    val appData by produceState<LibraryAppData?>(LibraryAppDataCache.get(installKey), visible, installKey) {
+        if (visible) {
+            val cached = LibraryAppDataCache.get(installKey)
+            if (cached != null) {
+                value = cached
+            } else {
+                val loaded = withContext(Dispatchers.IO) {
+                    val pm = context.packageManager
+                    val packages = apps.map { it.packageName }.distinct()
+                    LibraryAppData(
+                        categories = packages.associateWith { pkg ->
+                            runCatching { pm.getApplicationInfo(pkg, 0).category }.getOrDefault(ApplicationInfo.CATEGORY_UNDEFINED)
+                        },
+                        installTimes = packages.associateWith { pkg ->
+                            runCatching { pm.getPackageInfo(pkg, 0).firstInstallTime }.getOrDefault(0L)
+                        })
+                }
+                LibraryAppDataCache.put(installKey, loaded)
+                value = loaded
+            }
         }
     }
     val collator = remember { Collator.getInstance() }
@@ -360,40 +395,45 @@ internal fun LibraryPage(
     val labelLineHeight = with(LocalDensity.current) { (labelSize.lineSp * labelFactor).sp.toDp() }
     val scrollState = rememberScrollState()
     BoxWithConstraints(modifier.fillMaxSize().testTag("library-page")) {
-        val pageWidth = maxWidth
-        val gridOffsetX = anchorX - pageWidth / 2f
-        // The first box's top edge, struck from the screen centre (scroll = 0 rests it
-        // exactly where Yeonwoo measured it).
-        val topPadding = centreY + spec.box1Dy.dp - (spec.boxSide / 2f).dp
-        val rowWidth = (spec.boxSide + spec.colPitch).dp
-        val colGap = (spec.colPitch - spec.boxSide).dp
-        val rowHeight = spec.rowPitch.dp
-        val lastRowHeight = (spec.boxSide.dp + labelGap + labelLineHeight + 2.dp)
-        val rows = boxes.chunked(2)
-        Column(Modifier.fillMaxSize().verticalScroll(scrollState).offset(x = gridOffsetX).padding(top = topPadding),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            // Four rows; each row's box centres sit exactly one row pitch apart, so the
-            // label's height never moves a box. The last row holds a single box in the
-            // left column, a spacer keeping the row's width (and the box's seat).
-            rows.forEachIndexed { rowIndex, row ->
-                val isLastRow = rowIndex == rows.size - 1
-                Box(Modifier.height(if (isLastRow) lastRowHeight else rowHeight)) {
-                    Row(Modifier.width(rowWidth), horizontalArrangement = Arrangement.spacedBy(colGap)) {
-                        row.forEach { box ->
-                            LibraryCategoryBox(stringResource(box.category.titleRes), box.singles, box.cluster,
-                                spec, labelGap, backdrop, onLaunch)
+        // The shell alone stands while the page is off-screen: the boxes, their 49
+        // icons and their 8 glass plates, and the pill, compose only while visible, so
+        // the pre-composed page costs the home scroll nothing.
+        if (visible) {
+            val pageWidth = maxWidth
+            val gridOffsetX = anchorX - pageWidth / 2f
+            // The first box's top edge, struck from the screen centre (scroll = 0 rests it
+            // exactly where Yeonwoo measured it).
+            val topPadding = centreY + spec.box1Dy.dp - (spec.boxSide / 2f).dp
+            val rowWidth = (spec.boxSide + spec.colPitch).dp
+            val colGap = (spec.colPitch - spec.boxSide).dp
+            val rowHeight = spec.rowPitch.dp
+            val lastRowHeight = (spec.boxSide.dp + labelGap + labelLineHeight + 2.dp)
+            val rows = boxes.chunked(2)
+            Column(Modifier.fillMaxSize().verticalScroll(scrollState).offset(x = gridOffsetX).padding(top = topPadding),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                // Four rows; each row's box centres sit exactly one row pitch apart, so the
+                // label's height never moves a box. The last row holds a single box in the
+                // left column, a spacer keeping the row's width (and the box's seat).
+                rows.forEachIndexed { rowIndex, row ->
+                    val isLastRow = rowIndex == rows.size - 1
+                    Box(Modifier.height(if (isLastRow) lastRowHeight else rowHeight)) {
+                        Row(Modifier.width(rowWidth), horizontalArrangement = Arrangement.spacedBy(colGap)) {
+                            row.forEach { box ->
+                                LibraryCategoryBox(stringResource(box.category.titleRes), box.singles, box.cluster,
+                                    spec, labelGap, backdrop, onLaunch)
+                            }
+                            if (row.size == 1) Spacer(Modifier.width(spec.boxSide.dp))
                         }
-                        if (row.size == 1) Spacer(Modifier.width(spec.boxSide.dp))
                     }
                 }
             }
+            // The pill, fixed above the scroll: its centre rides the grid's centre.
+            val pillCentreX = anchorX + spec.pillDxFromGrid.dp
+            val pillCentreY = centreY + spec.pillDy.dp
+            LibrarySearchPill(spec,
+                left = pillCentreX - (spec.pillW / 2f).dp,
+                top = pillCentreY - (spec.pillH / 2f).dp,
+                backdrop = backdrop)
         }
-        // The pill, fixed above the scroll: its centre rides the grid's centre.
-        val pillCentreX = anchorX + spec.pillDxFromGrid.dp
-        val pillCentreY = centreY + spec.pillDy.dp
-        LibrarySearchPill(spec,
-            left = pillCentreX - (spec.pillW / 2f).dp,
-            top = pillCentreY - (spec.pillH / 2f).dp,
-            backdrop = backdrop)
     }
 }

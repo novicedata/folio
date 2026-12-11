@@ -113,8 +113,11 @@ internal fun ExpandedWorkspace(
     leftPageContent: @Composable (Dp, Dp, Modifier) -> Unit,
     /** The far-right page's Library content (8.11.65): takes the grid's centre (anchorX)
      *  and the screen centre (centreY), both struck by this workspace for the trailing
-     *  pane's stand. */
-    libraryContent: @Composable (Dp, Dp, Modifier) -> Unit,
+     *  pane's stand, and [visible] — whether the page is (entering) the viewport. The
+     *  trailing pane is only composed when showTrailing holds (the pane stands in the
+     *  visible window), so the pane passes true; the folded page's own gate lives in
+     *  PagerSection (8.11.67). */
+    libraryContent: @Composable (Dp, Dp, Modifier, Boolean) -> Unit,
     /** The posture the window stands in, for the Library's per-posture spec. */
     layoutScreen: LayoutScreen,
     /** Whether the page before Home is the widget page (Today), as against Discover: the
@@ -432,9 +435,11 @@ internal fun ExpandedWorkspace(
                             // Library's page here), and the screen centre is struck from
                             // the pane's geometry the way the folded page strikes it from
                             // the window's. The pane's posture is the window's posture.
+                            // showTrailing already gates this pane on the visible window,
+                            // so the Library is visible when it is composed here.
                             val paneAnchorX = ((geometry.gridWidth + 16f) / 2f).dp
                             val paneCentreY = paneGeometry.contentTop.dp + paneGeometry.iconSize.dp / 2f - libraryFirstRowDy(layoutScreen).dp + paneLift.top
-                            libraryContent(paneAnchorX, paneCentreY, Modifier.fillMaxSize())
+                            libraryContent(paneAnchorX, paneCentreY, Modifier.fillMaxSize(), true)
                         }
                     }
                 }
