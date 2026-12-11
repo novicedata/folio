@@ -734,6 +734,14 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         SettingsSwitch(stringResource(R.string.glass_library_box_light_fixed), GlassLab.libraryBoxLightFixed, { GlassLab.applyLibraryBoxLightFixed(it) }, "glass-library-box-light-fixed-switch")
                         SettingsSwitch(stringResource(R.string.glass_library_box_depth_fixed), GlassLab.libraryBoxDepthFixed, { GlassLab.applyLibraryBoxDepthFixed(it) }, "glass-library-box-depth-fixed-switch")
                         SettingsSwitch(stringResource(R.string.glass_library_pill_glass), GlassLab.libraryPillGlass, { GlassLab.applyLibraryPillGlass(it) }, "glass-library-pill-glass-switch")
+                        // The library entry's live blur (27.b.8.11.57, diagnostic): the
+                        // entry still stutters with the radius fixed and the plate struck
+                        // once, so the live blur itself gets a switch — off, the four home
+                        // layers wear no blur through the travel at all, and the entry can
+                        // be felt with the blur out of the way. It stands on in this build,
+                        // so the app looks exactly as before, and it stands outside the
+                        // lab's own switch on purpose, like the rest.
+                        SettingsSwitch(stringResource(R.string.glass_library_entry_live_blur), GlassLab.libraryEntryLiveBlur, { GlassLab.applyLibraryEntryLiveBlur(it) }, "glass-library-entry-live-blur-switch")
                         if (GlassLab.enabled) {
                             CustomizationSlider(stringResource(R.string.glass_blur), "%.1f dp".format(GlassLab.blurDp), GlassLab.blurDp, 0f..8f, GlassLab.BAKED_BLUR_DP, peek = true) { GlassLab.setBlur(it) }
                             CustomizationSlider(stringResource(R.string.glass_band), "%.1f dp".format(GlassLab.bandDp), GlassLab.bandDp, 2f..32f, GlassLab.BAKED_BAND_DP, peek = true) { GlassLab.setBand(it) }
@@ -1557,6 +1565,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.glass_library_box_light_fixed to CustomizationPage.STATUS,
     R.string.glass_library_box_depth_fixed to CustomizationPage.STATUS,
     R.string.glass_library_pill_glass to CustomizationPage.STATUS,
+    R.string.glass_library_entry_live_blur to CustomizationPage.STATUS,
     R.string.glass_lab_compare to CustomizationPage.STATUS,
     R.string.glass_blur to CustomizationPage.STATUS,
     R.string.glass_band to CustomizationPage.STATUS,

@@ -677,8 +677,12 @@ internal fun LauncherScreen(
     // (27.b.8.11.56), so a radius that moved on every frame no longer re-strikes the
     // four layers' blur, and the plate's own alpha ramp carries the travel's fade —
     // and the moment a turn ends the radius is nothing, however the library came to stand.
+    // A Glass Lab switch stands over the radius (27.b.8.11.57, diagnostic): off, the radius
+    // is nothing through the whole travel, so the four layers wear no live blur at all and the
+    // entry's stutter can be felt with the blur out of the way — the plate, the pill and the
+    // boxes stand untouched, and the field blur the plate strikes reads its own radius.
     val libraryLiveBlurRadius: () -> Float = {
-        if (isRenderEffectSupported()) {
+        if (isRenderEffectSupported() && GlassLab.libraryEntryLiveBlur) {
             val entry = entryProgressNow(0f)
             if (entry > 0f && pager.state.isScrollInProgress) with(liveBlurDensity) { (state.panelBlur * 13.5f).dp.toPx() } else 0f
         } else 0f

@@ -185,6 +185,15 @@ object GlassLab {
      *  neither varies through a scroll.) */
     const val BAKED_LIBRARY_PILL_GLASS = true
 
+    /** The library entry's live blur, a diagnostic word since 27.b.8.11.57: whether
+     *  the four home layers wear the live blur through the library's entry travel.
+     *  It stands ON in this build; flip it off to feel the entry with the live blur
+     *  out of the way — the entry still stutters with the radius fixed and the plate
+     *  struck once, so the blur's own share of the stutter is what this switch
+     *  names. (The plate, the pill's glass and the boxes stand untouched, and the
+     *  field blur the plate strikes reads its own radius.) */
+    const val BAKED_LIBRARY_ENTRY_LIVE_BLUR = true
+
     private const val PREFS = "glass_lab"
     private var loaded = false
     private var appContext: Context? = null
@@ -309,6 +318,12 @@ object GlassLab {
      *  until the lab says otherwise, exactly as the other words do. */
     var libraryPillGlass by mutableStateOf(BAKED_LIBRARY_PILL_GLASS)
         private set
+    /** The library entry's live blur (27.b.8.11.57, diagnostic): false wears no live
+     *  blur on the four home layers through the entry travel, true blurs them as
+     *  before. Stands at its baked measure until the lab says otherwise, exactly as
+     *  the other words do. */
+    var libraryEntryLiveBlur by mutableStateOf(BAKED_LIBRARY_ENTRY_LIVE_BLUR)
+        private set
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -345,6 +360,7 @@ object GlassLab {
         libraryBoxLightFixed = prefs.getBoolean("library_box_light_fixed", BAKED_LIBRARY_BOX_LIGHT_FIXED)
         libraryBoxDepthFixed = prefs.getBoolean("library_box_depth_fixed", BAKED_LIBRARY_BOX_DEPTH_FIXED)
         libraryPillGlass = prefs.getBoolean("library_pill_glass", BAKED_LIBRARY_PILL_GLASS)
+        libraryEntryLiveBlur = prefs.getBoolean("library_entry_live_blur", BAKED_LIBRARY_ENTRY_LIVE_BLUR)
     }
 
     private fun save(key: String, value: Any) {
@@ -389,6 +405,7 @@ object GlassLab {
     fun applyLibraryBoxLightFixed(on: Boolean) { libraryBoxLightFixed = on; save("library_box_light_fixed", on) }
     fun applyLibraryBoxDepthFixed(on: Boolean) { libraryBoxDepthFixed = on; save("library_box_depth_fixed", on) }
     fun applyLibraryPillGlass(on: Boolean) { libraryPillGlass = on; save("library_pill_glass", on) }
+    fun applyLibraryEntryLiveBlur(on: Boolean) { libraryEntryLiveBlur = on; save("library_entry_live_blur", on) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -422,6 +439,7 @@ object GlassLab {
         applyLibraryBoxLightFixed(BAKED_LIBRARY_BOX_LIGHT_FIXED)
         applyLibraryBoxDepthFixed(BAKED_LIBRARY_BOX_DEPTH_FIXED)
         applyLibraryPillGlass(BAKED_LIBRARY_PILL_GLASS)
+        applyLibraryEntryLiveBlur(BAKED_LIBRARY_ENTRY_LIVE_BLUR)
     }
 }
 

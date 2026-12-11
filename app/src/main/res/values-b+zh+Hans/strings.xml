@@ -2854,6 +2854,7 @@
     <string name="glass_library_box_light_fixed">资料库方框光线固定</string>
     <string name="glass_library_box_depth_fixed">资料库方框深度固定</string>
     <string name="glass_library_pill_glass">资料库搜索药丸玻璃</string>
+    <string name="glass_library_entry_live_blur">资料库进入实时模糊</string>
     <string name="glass_blur">玻璃模糊</string>
     <string name="glass_band">折射带宽度</string>
     <string name="glass_strength">折射强度</string>

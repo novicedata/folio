@@ -2876,6 +2876,7 @@
     <string name="glass_library_box_light_fixed">보관함 상자 빛 고정</string>
     <string name="glass_library_box_depth_fixed">보관함 상자 딥 고정</string>
     <string name="glass_library_pill_glass">보관함 검색 알약 글래스</string>
+    <string name="glass_library_entry_live_blur">보관함 진입 라이브 블러</string>
     <string name="glass_blur">글래스 블러</string>
     <string name="glass_band">굴절 띠 폭</string>
     <string name="glass_strength">굴절 세기</string>
