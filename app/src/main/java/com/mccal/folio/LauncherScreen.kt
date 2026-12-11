@@ -672,13 +672,15 @@ internal fun LauncherScreen(
     // machinery — the machinery whose turns the entry's share is read from — when a turn
     // begins, and struck once when the turn ends, holding through a catch, a reversal
     // and a pull held still alike, since none of those ends the turn. No position is
-    // recomputed at the read and no landing is consulted: the share still sets the
-    // radius's size, never its gate, and the moment a turn ends the radius is nothing,
-    // however the library came to stand.
+    // recomputed at the read and no landing is consulted: the share opens the gate and
+    // nothing more — the radius stands at its settled value through the travel now
+    // (27.b.8.11.56), so a radius that moved on every frame no longer re-strikes the
+    // four layers' blur, and the plate's own alpha ramp carries the travel's fade —
+    // and the moment a turn ends the radius is nothing, however the library came to stand.
     val libraryLiveBlurRadius: () -> Float = {
         if (isRenderEffectSupported()) {
             val entry = entryProgressNow(0f)
-            if (entry > 0f && pager.state.isScrollInProgress) with(liveBlurDensity) { (state.panelBlur * 13.5f * entry).dp.toPx() } else 0f
+            if (entry > 0f && pager.state.isScrollInProgress) with(liveBlurDensity) { (state.panelBlur * 13.5f).dp.toPx() } else 0f
         } else 0f
     }
     val libraryLiveBlur: (() -> Float)? =

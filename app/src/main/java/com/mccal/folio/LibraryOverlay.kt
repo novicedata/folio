@@ -315,11 +315,15 @@ internal fun LibraryOverlay(
             drawLayer(plateBakeLayer)
         })
         // The field blur's radius, in pixels, read in the draw phase: the ground's own old
-        // strength, the radius the entry gives the live blur everywhere else — the plate
+        // strength, the settled radius the live blur wears everywhere else — the plate
         // strikes it into the field, and the header's glass (which keeps its own prepend,
-        // sampling the combined field instead) reads the same strike.
-        val libraryFieldBlurRadius: () -> Float =
-            { with(density) { (state.panelBlur * 13.5f * entryProgressNow(0f)).dp.toPx() } }
+        // sampling the combined field instead) reads the same strike. It stands at the
+        // settled value whenever the library stands or travels (27.b.8.11.56): a radius
+        // that followed the entry would strike the plate's one recording nearly sharp
+        // at the travel's start and the frozen plate would wear it for the whole stand.
+        val libraryFieldBlurRadius: () -> Float = {
+            if (entryProgressNow(0f) > 0f) with(density) { (state.panelBlur * 13.5f).dp.toPx() } else 0f
+        }
         Box(Modifier.fillMaxSize()
             .layout { measurable, constraints ->
                 val left = libraryInsets.getLeft(libraryDensity, libraryLayoutDirection)
@@ -573,17 +577,23 @@ private data class PlateRecordKey(val entry: Float, val panelBlur: Float,
 
 /**
  * The key's entry, struck in tenths (27.b.8.7.39, the entry-travel survey): of everything
- * the plate strikes, only the field blur's radius follows the entry, and the entry moves
+ * the plate strikes, only the field blur's radius followed the entry, and the entry moves
  * on every frame of the travel — so an unstepped key re-struck the whole window's field
  * twice a frame (the screen strike and the bake's) and set every box's lens running after
  * it, for a radius that moves by less than a tenth of itself between frames. Stepped, a
- * travel strikes about eleven times instead of once a frame, and each strike still reads
- * the moment's own radius and backdrop, so the field between strikes is at most a tenth
+ * travel struck about eleven times instead of once a frame, and each strike still read
+ * the moment's own radius and backdrop, so the field between strikes was at most a tenth
  * stale — a lag the field already wears, its pager half re-recording but a few times a
  * second under its blur. The last step is the seat itself: the share reaches exactly one
  * on the slot, the step to one strikes, and the settled field is the field it always was.
+ * Since 27.b.8.11.56 the radius no longer follows the entry — it stands at its settled
+ * value through the travel — so nothing the recording strikes from moves through the
+ * travel, and the key stands at the seat's own step for the whole travel: the plate
+ * strikes once, reading the settled radius, and the plate's own alpha ramp carries the
+ * travel's fade. At the seat and at rest the stepped key stands as it did.
  */
-private fun plateKeyEntry(entry: Float): Float = (entry * 10f).roundToInt() / 10f
+private fun plateKeyEntry(entry: Float): Float =
+    if (entry > 0f && entry < 1f) 1f else (entry * 10f).roundToInt() / 10f
 
 /**
  * The frost plate's backdrop (27.b.8.7.33): the backdrop library's layer backdrop, kept by
