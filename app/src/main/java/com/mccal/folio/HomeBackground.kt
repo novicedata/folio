@@ -26,10 +26,15 @@ internal class HomeBackdrops(
     val home: Backdrop
 )
 
-/** The widget page's frost is drawn at this fraction of the window (27.b.8.11.70):
- *  1/16, so the recorded layer is 1/256 of the pixels and the bilinear upscale
- *  softens the picture about as far as the old 17dp blur radius did. */
-private const val TODAY_FROST_LOW_RES_DIVISOR = 16f
+/** The widget page's frost is drawn at this fraction of the window (27.b.8.11.71):
+ *  1/64, so the recorded layer is 1/4096 of the pixels and the bilinear upscale
+ *  softens the picture about as far as the folder's 17dp Gaussian blur does. The
+ *  downscale is a box filter, not a Gaussian: a box of width W dp has variance
+ *  W²/12, so its effective σ is W/√12 — 64/√12 ≈ 18.5dp, a touch past the 17dp
+ *  Gaussian σ, which is what the folder's blur reads. The .70 value, 1/16, was
+ *  too sharp: its box is only 16dp wide, effective σ ≈ 4.6dp, so building shapes
+ *  still read through it on device. */
+private const val TODAY_FROST_LOW_RES_DIVISOR = 64f
 
 // Home's background, cut out of LauncherScreen's one large composition (section split S2): the kept copy of
 // Android's wallpaper (or the window showing through), its dim, and a removed icon's copy playing out. It makes
@@ -85,9 +90,11 @@ internal fun HomeBackground(
                 // The widget page's frost (27.b.8.11.14): a second copy of the wallpaper
                 // over the sharp one, drawn at low resolution (27.b.8.11.70) instead of
                 // blurred at the folder panel's struck radius — the wallpaper laid out
-                // at 1/16 of the window and scaled back up, so the picture is soft
-                // about as far as the old 17dp blur softened it, and the layer is
-                // struck at 1/256 of the pixels instead of paying a full-window blur
+                // at 1/64 of the window and scaled back up, so the picture is soft
+                // about as far as the folder's 17dp blur softens it (27.b.8.11.71: the
+                // .70 divisor 16 was too sharp on device, its box only 16dp wide for an
+                // effective σ of ≈4.6dp against the Gaussian 17dp), and the layer is
+                // struck at 1/4096 of the pixels instead of paying a full-window blur
                 // strike when the turn begins. The copy is a still picture, so its
                 // low-res layer is struck once — when the layer is first drawn as the
                 // turn begins, and again only when the wallpaper or the window's size
@@ -119,11 +126,12 @@ internal fun HomeBackground(
                             .foldMotionWallpaper()
                             .graphicsLayer { alpha = todayBlurAlpha() }
                     ) {
-                        // The low-res frost (27.b.8.11.70): the wallpaper laid out at
-                        // 1/16 of the window and scaled back up around the top-left
-                        // corner, so the recorded layer is 1/256 of the pixels and the
-                        // bilinear upscale softens it about as far as the old 17dp blur
-                        // did. The fold motion rides the outer box, at full scale, so
+                        // The low-res frost (27.b.8.11.70, divisor 27.b.8.11.71): the wallpaper laid out at
+                        // 1/64 of the window and scaled back up around the top-left
+                        // corner, so the recorded layer is 1/4096 of the pixels and the
+                        // bilinear upscale softens it about as far as the folder's 17dp blur
+                        // did — a 64dp box, effective σ ≈ 18.5dp against the Gaussian 17dp.
+                        // The fold motion rides the outer box, at full scale, so
                         // the frost keeps the sharp copy's place.
                         Box(
                             Modifier
