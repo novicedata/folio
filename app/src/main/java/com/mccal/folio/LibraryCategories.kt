@@ -18,7 +18,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.isRenderEffectSupported
+import com.kyant.backdrop.isRuntimeShaderSupported
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -283,19 +285,37 @@ internal fun CategoryCard(title: String, apps: List<AppEntry>, modifier: Modifie
             // where no box drew at all, and pass five takes the layer back out: a moving
             // glass surface's output changes every frame, so a raster of it can never
             // stand to be composited twice. The plate bake (A) stays — and since
-            // 27.b.8.11.58 the box's chain over the plate keeps nothing at all: the body's
-            // own lens covers it, so the box stands transparent and its lens is the body's
-            // one strike, not the box's.
-            // The box's glass (27.b.8.11.55, diagnostic; hoisted 27.b.8.11.58): over the
-            // frost plate the body's own lens covers the box (AppLibrary's root Box), so
-            // the box stands transparent there — its glass struck once for the whole body
-            // instead of once per box on every frame — and the body's lens carries the
-            // same tint. Off the overlay, where no plate is handed over, the box keeps
-            // its own draw over the sharp backdrop, field blur and all. The lab's glass
-            // switch stands it on the flat card either way when off; the trim below stands
-            // either way, its own light and depth pinned by their own switches.
+            // 27.b.8.11.58 the box's chain over the plate keeps no lens and no blur: the
+            // body's own lens covers it, so the box's glass is the body's one strike, not
+            // the box's — and since 27.b.8.11.59 the box keeps a highlight-only draw over
+            // the plate, because the rim is a drawBackdrop highlight slot and not part of
+            // the trim: a bare box lost its top light, and the settled library's boxes
+            // stood rimless. The draw below restrikes nothing the body already struck —
+            // no blur, no refraction — only the rim, the tint, and the lift the body's
+            // fused lens laid under the box (see the effects note), so the box and the
+            // gaps keep the same saturation.
+            // The box's glass (27.b.8.11.55, diagnostic; hoisted 27.b.8.11.58; rim restored
+            // 27.b.8.11.59): over the frost plate the body's own lens covers the box
+            // (AppLibrary's root Box), so the box strikes no lens and no blur of its own
+            // — its glass struck once for the whole body instead of once per box on every
+            // frame — and the body's lens carries the same tint. Off the overlay, where
+            // no plate is handed over, the box keeps its own draw over the sharp backdrop,
+            // field blur and all. The lab's glass switch stands it on the flat card either
+            // way when off; the trim below stands either way, its own light and depth
+            // pinned by their own switches.
             .then(when {
-                GlassLab.libraryBoxGlass && boxBackdrop != null && isRenderEffectSupported() -> Modifier
+                GlassLab.libraryBoxGlass && boxBackdrop != null && isRenderEffectSupported() -> Modifier.drawBackdrop(boxBackdrop, shape = { boxShape },
+                    effects = {
+                        // The lift the body's fused lens laid under the box, restruck here so
+                        // the box and the gaps keep the same saturation — only where the fused
+                        // lens runs. On a runtime without runtime shaders the plate's bake
+                        // already holds the lift and the box must not lay it again (the same
+                        // support test the lens reads, so the two never part).
+                        if (isRuntimeShaderSupported()) vibrancy()
+                    },
+                    highlight = { rimHighlight },
+                    shadow = null,
+                    onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
                 GlassLab.libraryBoxGlass && backdrop != null && isRenderEffectSupported() -> Modifier.drawBackdrop(backdrop, shape = { boxShape },
                     effects = {
                         backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }

@@ -144,7 +144,13 @@ internal fun HomeBackground(
                 // the way the widget page's pages stand sharp over its frost; the plate's
                 // own alpha ramp still covers the window as the entry lands.
                 if (libraryEntryBlurAlpha != null && libraryEntryBlurRadiusPx > .5f) {
-                    val entryBlurShown by remember(nativePager, libraryEntryBlurAlpha) {
+                    // The key is the pager alone (27.b.8.11.59): the alpha lambda is a fresh
+                    // instance on every recomposition of the caller, so keying on it recreated
+                    // this derived state on every frame of the travel — the very cost this
+                    // frost exists to take out. The lambda reads only the pager's own state
+                    // and the lab switch, both tracked by the derived state itself, so the
+                    // first instance stays correct for the travel.
+                    val entryBlurShown by remember(nativePager) {
                         derivedStateOf { libraryEntryBlurAlpha() > 0f }
                     }
                     if (entryBlurShown) Box(Modifier.graphicsLayer {
