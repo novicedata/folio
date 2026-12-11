@@ -433,6 +433,12 @@ internal fun LibraryPage(
                         }
                     }
                 }
+                // 200 dp of space below the last row: the scroll used to stop the
+                // moment the last box's label touched the screen's bottom edge, and the
+                // owner asked for the limit raised so the cover and portrait scrolls
+                // can be compared side by side. The rest position (scroll 0) is
+                // untouched — only the scroll range grows, in every posture.
+                Spacer(Modifier.height(200.dp))
             }
             // The pill, fixed above the scroll: its centre rides the grid's centre.
             val pillCentreX = anchorX + spec.pillDxFromGrid.dp
