@@ -9,7 +9,7 @@ import org.junit.Test
 /** A widget placed over apps pushes them along in order, on to the next page when this one runs out (#329). */
 class WidgetPushTest {
     private val rows = BASE_APP_ROWS + 2
-    private val widget = WidgetPlacement(0, BIG_CLOCK_WIDGET, 0, 0, 0, 4, 2)
+    private val widget = WidgetPlacement(0, 103, 0, 0, 0, 4, 2)
 
     /** Cell [i] of page [page] holds "p{page}a{i}" for each i in [cells]. */
     private fun apps(page: Int, cells: IntRange) = cells.associate { homeCellIndex(page, it) to "p${page}a$it" }
@@ -80,7 +80,7 @@ class WidgetPushTest {
     }
 
     @Test fun `apps skip rows a page doesn't show and cells other widgets hold`() {
-        val other = WidgetPlacement(1, DATE_WIDGET, 0, 0, 3, 2, 1)
+        val other = WidgetPlacement(1, 102, 0, 0, 3, 2, 1)
         val before = layout(apps(0, 0..7), other)
         val push = placeWidgetPushingApps(before, widget, BASE_APP_ROWS)!!
         assertTrue(!push.layout.appUnderAWidget())
@@ -89,7 +89,7 @@ class WidgetPushTest {
     }
 
     @Test fun `a widget never moves another widget, and an overlap is refused`() {
-        val other = WidgetPlacement(1, DATE_WIDGET, 0, 0, 0, 4, 2)
+        val other = WidgetPlacement(1, 102, 0, 0, 0, 4, 2)
         assertNull(placeWidgetPushingApps(layout(emptyMap(), other), widget.copy(slot = 2, row = 1), rows))
     }
 

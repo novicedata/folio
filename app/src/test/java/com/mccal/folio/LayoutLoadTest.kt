@@ -10,7 +10,8 @@ import org.junit.Test
 
 /** Saved Home layouts load, and older ones upgrade without moving anything (decodeLauncherState). */
 class LayoutLoadTest {
-    /** A 0.6.0 (schema 8) save: 24-cell pages, an unfolded-only page, the old overflow widget at row 6. */
+    /** A 0.6.0 (schema 8) save: 24-cell pages, an unfolded-only page, the old overflow widget at row 6, and a
+     *  built-in widget at slot 0 that no longer exists. */
     internal fun schema8Fixture(): JSONObject = schema8()
 
     private fun schema8(): JSONObject {
@@ -26,7 +27,7 @@ class LayoutLoadTest {
             .put("compact", JSONObject().put("iconSize", 60.0).put("rowGap", 12.0).put("dockWidth", 70.0).put("dockPosition", .5).put("dockAlignToGrid", false))
     }
 
-    @Test fun `a 0_6_0 layout upgrades with every app and widget in the same place`() {
+    @Test fun `a 0_6_0 layout upgrades with every app and system widget in the same place, and drops a built-in widget`() {
         val state = decodeLauncherState(schema8().toString(), legacyRaw = null)
         assertEquals("com.a/.A", state.homeSlots[homeCellIndex(0, 8)])
         assertEquals("com.b/.B", state.homeSlots[homeCellIndex(1, 13)])
@@ -35,7 +36,8 @@ class LayoutLoadTest {
         assertEquals("com.d/.D", state.dock[0])
         val overflow = state.widgetPlacements.first { it.slot == 5 }
         assertEquals(GRID_ROWS, overflow.row)
-        assertEquals(0, state.widgetPlacements.first { it.slot == 0 }.row)
+        // The old built-in widget (id -2) has no widget any more, so its slot is empty after the upgrade.
+        assertTrue("a built-in widget is dropped on upgrade", state.widgetPlacements.none { it.slot == 0 })
         // Per-screen settings keep their values, and new ones start at today's defaults.
         assertEquals(60f, state.compact.iconSize); assertEquals(12f, state.compact.rowGap); assertEquals(false, state.compact.dockAlignToGrid)
         assertEquals(DEFAULT_COLUMN_GAP, state.compact.columnGap); assertEquals(false, state.compact.pageTop)

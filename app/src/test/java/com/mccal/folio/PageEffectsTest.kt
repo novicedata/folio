@@ -157,7 +157,7 @@ class PageEffectsTest {
     }
 
     @Test fun `Home asks the gate and Reduce Motion before any of this runs`() {
-        val screen = source("LauncherScreen.kt")
+        val screen = source("LauncherScreen.kt") + source("PagerSection.kt")
         // REL-4a: the gate is asked where the work starts, not only where the setting is drawn.
         assertTrue("the effect itself should be gated", "rememberGateOpen(FeatureGate.PAGE_EFFECTS)" in screen)
         // DYN-11 / A11Y-14: spatial motion goes away with Reduce Motion on, and it is read through the composition local.
@@ -177,18 +177,14 @@ class PageEffectsTest {
         assertTrue("no alpha: it would cost an offscreen buffer per page", "alpha" !in effects.substringAfter("internal fun Modifier.pageEffect"))
     }
 
-    @Test fun `every page in the pager turns, including the two either side of Home`() {
-        // A cube whose neighbour slides in flat is not a cube, and the swipe from the last Home page to the App
-        // Library is the commonest one there is. So all three branches of the pager's page lambda carry the effect.
-        val screen = source("LauncherScreen.kt")
+    @Test fun `every page in the pager turns, including the one left of Home`() {
+        // A cube whose neighbour slides in flat is not a cube. The pager's page lambda has three branches —
+        // the page left of Home, the far-right library page, and Home — and each carries the effect.
+        val screen = source("LauncherScreen.kt") + source("PagerSection.kt")
         val calls = Regex("""\.pageEffect\(pageEffect, nativePager, physicalPage\)""").findAll(screen).count()
-        assertEquals("Discover, the App Library and Home should each turn", 3, calls)
+        assertEquals("the left page, Home and the right library page should each turn", 3, calls)
         assertTrue("the page on Home's left should turn",
-            ".fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage))" in screen)
-        // Outside the library's own layer, so the page turns as a whole and the two stack rather than fight.
-        assertTrue("the library's effect belongs outside its libraryBack layer",
-            screen.substringAfter("onActions = { overlays.menu = it.id }, modifier = Modifier.fillMaxSize()")
-                .substringBefore("libraryBack").contains(".pageEffect("))
+            ".fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift))" in screen)
         // The layer wraps the pane, not the full-width Row: a cube pivoting on the Row would hinge on the window
         // edge whenever the grid is centred and narrower than the window.
         assertTrue("Home's effect should wrap the pane, not the Row",

@@ -20,7 +20,7 @@ class WidgetGalleryCloseTest {
     @Test fun `the close button is called Close, and nothing is called Back`() {
         compose.setContent {
             VisualWidgetPicker(emptyList(), listOf(personal), personal, {}, {}, hiddenForDrag = false, footprint = { WidgetSpan(2, 2) },
-                onBack = {}, onTap = {}, onBuiltin = {}, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {})
+                onBack = {}, onTap = {}, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {})
         }
         compose.onAllNodesWithContentDescription("Close").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Back").assertCountEquals(0)

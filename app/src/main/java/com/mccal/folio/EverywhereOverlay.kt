@@ -98,7 +98,7 @@ internal class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
 }
 
 /**
- * Dock handle and Dynamic Island over every app, drawn from the shade-gesture accessibility service.
+ * Folio's panels, the pull-down strip and the big-buttons bar over every app, drawn from the shade-gesture accessibility service.
  * Windows are sized to their visible parts so the rest of the screen keeps working normally.
  */
 internal class EverywhereOverlay(private val service: AccessibilityService) {
@@ -107,23 +107,17 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
     private val owner = OverlayOwner()
     private val density get() = service.resources.displayMetrics.density
 
-    private var handle: View? = null
-    private var dock: ComposeView? = null
-    private var island: ComposeView? = null
     private var buttons: ComposeView? = null
     private var crackgate: ComposeView? = null
     private var buttonSettings: ButtonBarSettings? = null
     private var buttonParams: WindowManager.LayoutParams? = null
-    private val dockOpen = MutableStateFlow(false)
     private companion object { const val SHADE_WAIT_MS = 45_000L; const val PULL_ENTRY_WAIT_MS = 700L; const val SNAPSHOT_WAIT_MS = 260L; const val SHADE_CLOSE_MS = 450L }
 
-    private data class Settings(val dockEverywhere: Boolean, val islandEverywhere: Boolean, val leftHanded: Boolean, val dock: List<String>, val eventsOff: Set<String> = emptySet(),
-        val buttons: ButtonBarSettings = ButtonBarSettings(), val islandHideFullScreen: Boolean = true, val islandHideLandscape: Boolean = false, val islandHideLandscapeInner: Boolean = false,
+    private data class Settings(val buttons: ButtonBarSettings = ButtonBarSettings(),
         val reduceMotion: Boolean = false, val shadePull: Boolean = false, val shadeOverApps: Boolean = false, val folioPanels: Boolean = true,
-        val pullTarget: PullTarget = PullTarget.BOTH, val crackgate: Boolean = false, val shadePullTab: Boolean = true,
-        /** Home's Dock › Size for the phone-sized and the large-screen layouts; the one for the screen it is drawn on is used. */
-        val dockSizeCompact: Float = 1f, val dockSizeExpanded: Float = 1f)
-    /** Buttons in Every App (Settings › Dynamic Island › In Every App). */
+        val verticalStatus: Boolean = true,
+        val pullTarget: PullTarget = PullTarget.BOTH, val crackgate: Boolean = false, val shadePullTab: Boolean = true)
+    /** Buttons in Every App (Settings › In Every App). */
     internal data class ButtonBarSettings(val on: Boolean = false, val height: Float = 52f, val width: Float = .5f,
         val androidOrder: Boolean = false, val light: Boolean = false, val fade: Boolean = true)
     private val settings = MutableStateFlow(readSettings())
@@ -131,9 +125,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
         if (key != SettingKeys.STATE) return@OnSharedPreferenceChangeListener
         val next = readSettings()
         if (next == settings.value) return@OnSharedPreferenceChangeListener // layout saves don't touch overlays
-        val edgeMoved = next.leftHanded != settings.value.leftHanded
         settings.value = next
-        if (edgeMoved) { removeHandle(); removeDock() }
         sync()
     }
     private var foregroundJob: kotlinx.coroutines.Job? = null
@@ -143,17 +135,11 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
     private var fullScreen = false
     private var fullScreenJob: kotlinx.coroutines.Job? = null
 
-    /** What the island would show right now; the window only exists while this is non-null. */
-    private val islandContent = MutableStateFlow<IslandContent?>(null)
-
-    /** The island over an app is opened into its card (media controls, call buttons): a tap opens it, a swipe up or the time closes it (#395). */
-    private val islandExpanded = MutableStateFlow(false)
-
     private val recordingWatch = RecordingWatch(PrivateViewState.OVERLAY)
 
     fun start() {
         owner.start()
-        IslandEvents.acquire(service)
+        TriggerSignals.acquire(service)
         // The overlay can stay on screen over another app while that app is recorded, with Folio's own window stopped.
         PrivateRecording.load(service)
         ScreenshotSwap.load(service) // the saved Swap Apps rules, so a swapped app is never named without Home
@@ -163,24 +149,6 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
         foregroundJob = scope.launch { FolioForeground.visible.collect { sync(); if (it) removeShade() } }
         // The Crackgate joke: CrackgateOwner decides when it is up, this only draws it (and a window that is already up stays across a restart of the overlay).
         scope.launch { CrackgateOwner.shown.collect { showCrackgate(it) } }
-        scope.launch { islandExpanded.collect { islandContent.value?.let { c -> resizeIsland(c) } } }
-        scope.launch {
-            kotlinx.coroutines.flow.combine(IslandListenerService.activity, IslandEvents.latest) { a, e ->
-                a?.takeUnless { it is IslandActivity.Call && "CALL" in settings.value.eventsOff } to e }
-                .collectLatest { (activity, eventPair) ->
-                    // Folio's own notices belong to Home; they don't follow you into other apps.
-                    val remaining = eventPair?.takeIf { it.first.kind !in settings.value.eventsOff && it.first !is IslandEvent.Notice }
-                        ?.let { IslandEvents.showMs(service, it.first) - (System.currentTimeMillis() - it.second) } ?: 0L
-                    islandContent.value = if (remaining > 0) IslandContent.Event(eventPair!!.first) else activity?.let { IslandContent.Live(it) }
-                    if (islandContent.value !is IslandContent.Live) islandExpanded.value = false
-                    sync()
-                    if (remaining > 0) {
-                        kotlinx.coroutines.delay(remaining)
-                        islandContent.value = activity?.let { IslandContent.Live(it) }
-                        sync()
-                    }
-                }
-        }
         sync()
     }
 
@@ -188,15 +156,15 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
         prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
         scopeJob.cancel()
         fullScreenJob?.cancel(); fullScreenJob = null
-        removeHandle(); removeDock(); removeIsland(); removeButtons(); removeShade(); pullStrip.remove(); pullTabs.remove()
+        removeButtons(); removeShade(); pullStrip.remove(); pullTabs.remove()
         CrackgateOwner.stop(); removeCrackgate()
-        IslandEvents.release()
+        TriggerSignals.release()
         recordingWatch.stop(wm)
         owner.stop()
     }
 
     // The Crackgate window is left alone here on purpose: it is MATCH_PARENT, so it follows the display, and recreating it would fade it in again and replay its changes.
-    fun onConfigurationChanged() { removeHandle(); removeIsland(); removeButtons(); removeShade(); pullStrip.remove(); pullTabs.remove(); sync() }
+    fun onConfigurationChanged() { removeButtons(); removeShade(); pullStrip.remove(); pullTabs.remove(); sync() }
 
     /**
      * Draws the Crackgate joke over whatever is on screen, or takes it down for null. The window is click-through (not touchable, not focusable),
@@ -261,26 +229,20 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
 
     private fun readSettings(): Settings = runCatching {
         val j = JSONObject(prefs.getString(SettingKeys.STATE, "{}") ?: "{}")
-        val dockIds = j.optJSONArray(SettingKeys.DOCK)?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotBlank() && s != "null" } } }.orEmpty()
-        val sizeCompact = j.optJSONObject("compact")?.optDouble("dockSize", 1.0)?.toFloat() ?: 1f
-        val sizeExpanded = j.optJSONObject("expanded")?.optDouble("dockSize", 1.0)?.toFloat() ?: 1f
-        val off = j.optJSONArray(SettingKeys.ISLAND_EVENTS_OFF)?.let { a -> (0 until a.length()).map(a::getString).toSet() }.orEmpty()
-        Settings(j.optBoolean(SettingKeys.DOCK_EVERYWHERE, false), j.optBoolean(SettingKeys.ISLAND_EVERYWHERE, false), j.optBoolean(SettingKeys.LEFT_HANDED, false), dockIds, off,
-            ButtonBarSettings(j.optBoolean(SettingKeys.BUTTON_BAR, false),
+        Settings(ButtonBarSettings(j.optBoolean(SettingKeys.BUTTON_BAR, false),
                 j.optDouble(SettingKeys.BUTTON_BAR_HEIGHT, 52.0).toFloat().coerceIn(44f, 60f),
                 j.optDouble(SettingKeys.BUTTON_BAR_WIDTH, .5).toFloat().coerceIn(.3f, .8f),
                 j.optBoolean(SettingKeys.BUTTON_BAR_ANDROID_ORDER, false), j.optBoolean(SettingKeys.BUTTON_BAR_LIGHT, false),
                 j.optBoolean(SettingKeys.BUTTON_BAR_FADE, true)),
-            j.optBoolean(SettingKeys.ISLAND_HIDE_FULL_SCREEN, true), j.optBoolean(SettingKeys.ISLAND_HIDE_LANDSCAPE, false),
-            j.optBoolean(SettingKeys.ISLAND_HIDE_LANDSCAPE_INNER, false), j.optBoolean("reduceMotion", false),
+            j.optBoolean("reduceMotion", false),
             j.optBoolean("shadePull", false), j.optBoolean("shadeOverApps", false), j.optBoolean("folioPanels", true),
+            j.optBoolean("verticalStatus", true),
             pullTargetFrom(j.optString("pullTarget").ifEmpty { null }),
-            crackgate = j.optJSONObject("duet")?.optBoolean("crackgate", false) == true, shadePullTab = j.optBoolean("shadePullTab", true),
-            dockSizeCompact = sizeCompact, dockSizeExpanded = sizeExpanded)
-    }.getOrDefault(Settings(false, false, false, emptyList()))
+            crackgate = j.optJSONObject("duet")?.optBoolean("crackgate", false) == true, shadePullTab = j.optBoolean("shadePullTab", true))
+    }.getOrDefault(Settings())
 
     private fun sync() {
-        val s = settings.value.let { if (SafeMode.active) it.copy(dockEverywhere = false, islandEverywhere = false, buttons = ButtonBarSettings()) else it }
+        val s = settings.value.let { if (SafeMode.active) it.copy(buttons = ButtonBarSettings()) else it }
         val home = FolioForeground.visible.value
         // Over Folio itself the fault stays hidden (it keeps its timer and its shake and screen-off listeners); it shows again over other apps.
         crackgate?.visibility = if (crackgateVisible(home)) View.VISIBLE else View.INVISIBLE
@@ -288,42 +250,37 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
         if (CrackgateOwner.shown.value != null) {
             if (!s.crackgate || !FeatureGate.CRACKGATE.isOpen(service)) CrackgateOwner.stop() else CrackgateOwner.onFolioReduceMotion(s.reduceMotion)
         }
-        val content = islandContent.value
-        val islandWanted = s.islandEverywhere && !home && content != null
         val pullPossible = pullStripWanted(s.shadePull, s.shadeOverApps, s.folioPanels, SafeMode.active, home, false)
-        watchFullScreen(!home && (s.buttons.on || (islandWanted && s.islandHideFullScreen) || pullPossible))
-        val stripJoins = pullPossible && !fullScreen && !pullStrip.showing
-        if (pullPossible && !fullScreen) pullStrip.add() else pullStrip.remove()
+        // Over Home the strip stands on the status switch alone (27.b.8.11.27): the bar is hidden
+        // there, so without it the first pull from the top edge is spent revealing the bar and
+        // only the second opens the shade. The strip catches that first pull. It never reaches
+        // Home through the pull switch above — that rule keeps Folio's own Home out on purpose.
+        val homeStrip = home && homeStripWanted(s.verticalStatus, SafeMode.active)
+        watchFullScreen(!home && (s.buttons.on || pullPossible))
+        if ((pullPossible && !fullScreen) || homeStrip) pullStrip.add() else pullStrip.remove()
         // Where the app is full screen the system keeps the swipe from the top, so two small tabs stand in for the strip.
         if (pullTabWanted(pullPossible, s.shadePullTab, fullScreen)) pullTabs.add() else pullTabs.remove()
-        if (s.dockEverywhere && !home) addHandle(s.leftHanded) else { removeHandle(); removeDock() }
         // The bar presses the same buttons the system's does, so it steps aside where the system's bar does.
         if (s.buttons.on && !home && !fullScreen) addButtons(s.buttons) else removeButtons()
-        val stepAside = overlayStepsAside(s.islandHideFullScreen, s.islandHideLandscape, fullScreen, landscapeNow(), onUnfoldedScreen(), s.islandHideLandscapeInner)
-        // The newest window is on top: a strip added over a standing island would take its taps, so the island goes back above it.
-        if (stripJoins) removeIsland()
-        if (islandWanted && !stepAside) { addIsland(); resizeIsland(content!!) } else removeIsland()
     }
 
     // ---- Folio's panels over other apps ------------------------------------------------------
 
-    private data class ShadeConfig(val overApps: Boolean, val panels: Boolean, val clock: Boolean, val grouped: Boolean,
-        val controls: List<String>, val size: PanelSize, val centered: Boolean, val layout: NcLayout, val sections: Boolean = false, val left: Boolean = false,
+    private data class ShadeConfig(val overApps: Boolean, val panels: Boolean,
+        val controls: List<String>, val size: PanelSize, val centered: Boolean, val left: Boolean = false,
         val look: CcLook = CcLook.CLEAR, val options: CcOptions = CcOptions(), val ccLayout: CcSavedLayout? = null)
 
     private fun readShadeConfig(): ShadeConfig = runCatching {
         val j = JSONObject(prefs.getString(SettingKeys.STATE, "{}") ?: "{}")
         ShadeConfig(j.optBoolean("shadeOverApps", false), j.optBoolean("folioPanels", true),
-            j.optBoolean("notificationClock", true), j.optBoolean("groupNotifications", true),
             j.optJSONArray("ccControls")?.let { a -> (0 until a.length()).map(a::getString).filter { name -> CcControl.entries.any { it.name == name } } }
                 ?: CcControl.DEFAULTS,
             runCatching { PanelSize.valueOf(j.optString("ccSize")) }.getOrDefault(PanelSize.STANDARD), j.optBoolean("ccCentered", false),
-            ncLayoutFrom(j.optString("ncLayout").ifEmpty { null }, if (j.has("ncSplit")) j.optBoolean("ncSplit") else null),
-            j.optBoolean("notificationSections", false), j.optBoolean("ccLeft", false),
+            j.optBoolean("ccLeft", false),
             runCatching { CcLook.valueOf(j.optString("ccLook")) }.getOrDefault(CcLook.CLEAR), CcOptions.read(j),
             // The layout made in the editor, so over an app Control Center is arranged as it is on Home.
             ccLayoutFromJson(j.optJSONObject("ccLayout")))
-    }.getOrDefault(ShadeConfig(false, true, true, true, CcControl.DEFAULTS, PanelSize.STANDARD, false, NcLayout.FULL_SCREEN))
+    }.getOrDefault(ShadeConfig(false, true, CcControl.DEFAULTS, PanelSize.STANDARD, false))
 
     private var shade: ComposeView? = null
     private val shadePanel = MutableStateFlow<ShadePanel?>(null)
@@ -340,6 +297,8 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
      * the panels close by a tap outside, a swipe up, going Home, the screen turning off, or after a short wait.
      */
     fun openShade(panel: ShadePanel): Boolean {
+        // Folio's own Notification Center is gone: the phone's shade answers for notifications, so this draws nothing.
+        if (panel == ShadePanel.NOTIFICATIONS) return false
         val config = readShadeConfig()
         val locked = service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true
         if (!shadeOverAppsWanted(config.overApps, config.panels, SafeMode.active, locked, panel)) return false
@@ -363,7 +322,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
             val monitor = DeviceStatusMonitor(service).also { it.onStart(owner) }
             val view = ComposeView(service).apply {
                 setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner)
-                setContent {
+                setContent { FolioFontScope {
                     val current by shadePanel.collectAsStateWithLifecycle()
                     val status by monitor.state.collectAsStateWithLifecycle()
                     val reduceMotion = settings.collectAsStateWithLifecycle().value.reduceMotion
@@ -374,18 +333,17 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
                     val progress by rememberSettlingProgress(if (current != null && shown) 1f else 0f,
                         MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
                     val wide = androidx.compose.ui.platform.LocalConfiguration.current.fitsRegularHomeLayout()
-                    CompositionLocalProvider(LocalShadeOverApps provides true, LocalShadeReply provides { item -> replyFromShade(item) }, LocalDeviceStatus provides status,
+                    CompositionLocalProvider(LocalShadeOverApps provides true, LocalDeviceStatus provides status,
                         LocalReduceMotion provides reduceMotion, LocalShadeBackdropBlur provides (shadeBlurPx > 0), LocalShadeBackdropImage provides shadeBackdrop.collectAsStateWithLifecycle().value, LocalWallpaperTone provides wallpaperTone,
                         LocalTintOptions provides (look?.let { tintOptionsFor(it, wide) } ?: TintOptions()),
                         LocalGlassLook provides (look?.let { GlassLook(it.widgetGlass, it.glassOutline) } ?: GlassLook())) {
                         TopPanels(current, { progress }, status, onClose = { closeShade() },
                             // "Android notifications" and the like ask for the phone's own shade: ours closes while it opens.
                             onSystemPanel = { p -> closeShade(); SystemShadeAccessibilityService.open(service, p) },
-                            showClock = config.clock, grouped = config.grouped, sections = config.sections, ccControls = config.controls,
-                            ccSize = config.size, ccCentered = config.centered, ccLeft = config.left, ncLayout = config.layout, ccLook = config.look, ccOptions = config.options, ccLayout = config.ccLayout,
-                            onSwitchPanel = { p -> shadePanel.value = p })
+                            ccControls = config.controls,
+                            ccSize = config.size, ccCentered = config.centered, ccLeft = config.left, ccLook = config.look, ccOptions = config.options, ccLayout = config.ccLayout)
                     }
-                }
+                } }
             }
             val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -418,18 +376,6 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
             android.util.Log.i("FolioShade", "backdrop arrived late, after $tookMs ms")
             shadeBackdrop.value = snapshot.asImageBitmap()
         } else snapshot.recycle()
-    }
-
-    /** Reply over another app: close the panels and start the small box to type in; if Android does not let it start, open the conversation instead. */
-    private fun replyFromShade(item: NotificationItem) {
-        closeShade()
-        val before = ShadeReplyActivity.created.get()
-        val started = runCatching { ShadeReplyActivity.start(service, item) }.isSuccess
-        // A start the system quietly refuses leaves no error, only an activity that never appears.
-        scope.launch {
-            kotlinx.coroutines.delay(900)
-            if (!started || ShadeReplyActivity.created.get() == before) IslandListenerService.openNotification(service, item)
-        }
     }
 
     private fun closeShade() {
@@ -492,10 +438,10 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
     /** A pull on the strip or on one of the tabs: Folio's panel, or the phone's own, by the choice made in Settings. */
     private fun pullFromEdge(panel: ShadePanel) {
         // The choice is read now, at the pull, so changing it needs no restart. A panel that is not Folio's here is the phone's own.
-        if (!pullOpensFolio(panel, settings.value.pullTarget)) { SystemShadeAccessibilityService.open(service, panel); return }
+        if (panel == ShadePanel.NOTIFICATIONS || !pullOpensFolio(panel, settings.value.pullTarget)) { SystemShadeAccessibilityService.open(service, panel); return }
         // Through the same transparent entry a shortcut uses: a shade opened with an activity of ours in front gets the blur behind it,
         // and one opened from the service alone did not on the Android 17 emulator (the blur layer stayed invisible).
-        val entry = if (panel == ShadePanel.NOTIFICATIONS) ShadeShortcutNotifications::class.java else ShadeShortcutQuickSettings::class.java
+        val entry = ShadeShortcutQuickSettings::class.java
         val before = ShadeShortcutActivity.created.get()
         val started = runCatching { service.startActivity(Intent(service, entry).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         if (!started && !openShade(panel)) SystemShadeAccessibilityService.open(service, panel)
@@ -507,41 +453,6 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
     }
 
     private val pullTabs = PullTabs(service, wm) { panel -> pullFromEdge(panel) }
-
-    // ---- Dock handle -------------------------------------------------------------------------
-
-    private fun addHandle(leftHanded: Boolean) {
-        if (handle != null) return
-        val view = object : View(service) {
-            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0x8CFFFFFF.toInt() }
-            private var downX = 0f
-            override fun onDraw(canvas: android.graphics.Canvas) {
-                val w = 4 * density; val h = 56 * density
-                val x = if (leftHanded) 3 * density else width - 3 * density - w
-                canvas.drawRoundRect(x, (height - h) / 2, x + w, (height + h) / 2, w / 2, w / 2, paint)
-            }
-            override fun onTouchEvent(event: MotionEvent): Boolean {
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> downX = event.rawX
-                    MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(event.rawX - downX) > 18 * density) { openDock(); return true }
-                    MotionEvent.ACTION_UP -> { performClick(); openDock() }
-                }
-                return true
-            }
-            override fun performClick(): Boolean { super.performClick(); return true }
-        }
-        // As slim as can still be grabbed, so it barely overlaps the app or the back-gesture edge.
-        val params = WindowManager.LayoutParams((14 * density).toInt(), (96 * density).toInt(),
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT).apply {
-            gravity = (if (leftHanded) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
-            y = (-40 * density).toInt()
-        }
-        runCatching { wm.addView(view, params); handle = view }
-    }
-
-    private fun removeHandle() { handle?.let { runCatching { wm.removeView(it) } }; handle = null }
 
     // ---- Buttons in Every App ----------------------------------------------------------------
 
@@ -555,7 +466,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
         buttonSettings = s
         val view = ComposeView(service).apply {
             setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner)
-            setContent { ButtonBar(s, onAction = { service.performGlobalAction(it) }, onLift = ::liftButtons) }
+            setContent { FolioFontScope { ButtonBar(s, onAction = { service.performGlobalAction(it) }, onLift = ::liftButtons) } }
         }
         val params = WindowManager.LayoutParams(
             (service.resources.displayMetrics.widthPixels * s.width).toInt(), (s.height * density).toInt() + (20 * density).toInt(),
@@ -591,212 +502,7 @@ internal class EverywhereOverlay(private val service: AccessibilityService) {
         buttons?.let { runCatching { wm.removeView(it) } }; buttons = null; buttonSettings = null; buttonParams = null
     }
 
-    private fun openDock() {
-        if (dock != null) return
-        val s = settings.value
-        val config = service.resources.configuration
-        val plan = overlayDockPlan(config.screenHeightDp.toFloat(), s.dock.size, if (config.screenWidthDp >= EXPANDED_HOME_MIN_WIDTH_DP) s.dockSizeExpanded else s.dockSizeCompact, FolioSpace.MEDIUM.toFloat())
-        val apps = s.dock.mapNotNull { id -> resolveApp(id) }.take(plan.shown)
-        val view = ComposeView(service).apply {
-            setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner)
-            setContent {
-                val open by dockOpen.collectAsStateWithLifecycle()
-                LaunchedEffect(Unit) { dockOpen.value = true }
-                Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { closeDock() },
-                    contentAlignment = if (s.leftHanded) Alignment.CenterStart else Alignment.CenterEnd) {
-                    AnimatedVisibility(open, enter = fadeIn() + slideInHorizontally(FolioMotion.spring(FolioMotion.Appear)) { if (s.leftHanded) -it else it },
-                        exit = fadeOut() + slideOutHorizontally { if (s.leftHanded) -it else it }) {
-                        Column(Modifier.padding(horizontal = FolioSpace.MEDIUM.dp).width(plan.width.dp).clip(RoundedCornerShape(FolioRadius.RAIL.dp))
-                            .background(FolioColors.SecondaryBackground.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(FolioRadius.RAIL.dp))
-                            .padding(vertical = FolioSpace.MEDIUM.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
-                            apps.forEach { app ->
-                                val hostView = androidx.compose.ui.platform.LocalView.current
-                                Image(app.icon.asImageBitmap(), null, Modifier.size(plan.icon.dp).clip(RoundedCornerShape(13.dp * plan.icon / 50f))
-                                    .combinedClickable(onClick = { closeDock(); launch(app) }, onLongClick = {
-                                        // Drag beside the current app for split screen.
-                                        if (startSplitDrag(hostView, service, app.component, app.user, "", app.icon)) closeDock()
-                                    }))
-                            }
-                            if (apps.isNotEmpty()) HorizontalDivider(Modifier.width(40.dp), color = Color.White.copy(alpha = .2f))
-                            Box(Modifier.size(plan.icon.dp).clip(RoundedCornerShape(13.dp * plan.icon / 50f)).background(Color.White.copy(alpha = .16f)).clickable {
-                                closeDock(); service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-                            }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Home, stringResource(R.string.home_label), tint = Color.White) }
-                        }
-                    }
-                }
-            }
-        }
-        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_DIM_BEHIND,
-            PixelFormat.TRANSLUCENT).apply { dimAmount = .18f }
-        runCatching { wm.addView(view, params); dock = view }
-    }
 
-    private fun closeDock() {
-        dockOpen.value = false
-        dock?.postDelayed({ removeDock() }, 220)
-    }
-
-    private fun removeDock() { dock?.let { runCatching { wm.removeView(it) } }; dock = null; dockOpen.value = false }
-
-    private data class DockApp(val component: ComponentName, val user: android.os.UserHandle, val icon: Bitmap)
-    private val iconCache = android.util.LruCache<String, Bitmap>(16)
-
-    private fun resolveApp(id: String): DockApp? {
-        val identity = parseProfileAppId(id) ?: return null
-        val component = ComponentName.unflattenFromString(identity.component) ?: return null
-        val users = service.getSystemService(android.os.UserManager::class.java)
-        val user = identity.userSerial?.let { runCatching { users.getUserForSerialNumber(it) }.getOrNull() } ?: Process.myUserHandle()
-        val icon = iconCache.get(id) ?: runCatching {
-            val apps = service.getSystemService(android.content.pm.LauncherApps::class.java)
-            apps.getActivityList(component.packageName, user).firstOrNull { it.componentName == component }
-                ?.getBadgedIcon(0)?.toBitmap(144, 144)
-        }.getOrNull()?.also { iconCache.put(id, it) } ?: return null
-        return DockApp(component, user, icon)
-    }
-
-    private fun launch(app: DockApp) {
-        runCatching {
-            val launcherApps = service.getSystemService(android.content.pm.LauncherApps::class.java)
-            if (app.component.className.startsWith(SHORTCUT_CLASS_PREFIX))
-                launcherApps.startShortcut(app.component.packageName, app.component.className.removePrefix(SHORTCUT_CLASS_PREFIX), null, null, app.user)
-            else launcherApps.startMainActivity(app.component, app.user, null, null)
-        }
-    }
-
-    // ---- Island ------------------------------------------------------------------------------
-
-    private var islandParams: WindowManager.LayoutParams? = null
-    private var geometry: IslandGeometry? = null
-    private var islandWindowWidth = 0
-
-    private fun addIsland() {
-        if (island != null) return
-        val metrics = wm.currentWindowMetrics
-        val windowWidth = metrics.bounds.width(); val windowHeight = metrics.bounds.height()
-        // The same camera, saved spot and placement as Home's island, so both sit at the same height (#394).
-        val camera = islandCamera(metrics.windowInsets.displayCutout, wm.defaultDisplay, density)
-        val wide = islandWideWindow(windowWidth, density, service.resources.configuration.classScale)
-        val custom = IslandPosition.load(service, wide, windowWidth > windowHeight)
-        val g = islandPlacement(camera?.ltrb(), custom, windowWidth, windowHeight, density, IslandSize.load(service, wide, windowWidth > windowHeight), IslandNudge.load(service, wide, windowWidth > windowHeight), IslandStyle.active(service).size.scaleFor(camera?.ltrb(), density)).also { geometry = it }
-        islandWindowWidth = windowWidth
-        // Advanced island: the saved color only applies when the pill is not wrapping a camera hole Android reports.
-        val reportedCutout = metrics.windowInsets.displayCutout?.boundingRects?.any { !it.isEmpty } == true
-        val wraps = IslandStyle.wrapsRealCamera(custom, camera?.ltrb(), reportedCutout, windowWidth, windowHeight)
-        val view = ComposeView(service).apply {
-            setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner)
-            setContent {
-                val islandStrings = androidx.compose.ui.platform.LocalContext.current.strings()
-                val content = islandContent.collectAsStateWithLifecycle().value
-                val cardOpen = islandExpanded.collectAsStateWithLifecycle().value && content is IslandContent.Live
-                // Folio's own Reduce Motion (saved with the rest) or Android's Remove animations, as on Home (I-9).
-                @Composable fun androidRemovesAnimations(): Boolean {
-                    var removed by remember { mutableStateOf(reduceMotionEnabled(service)) }
-                    // Re-read while the overlay stays up: Remove animations can be switched on under a playing song.
-                    DisposableEffect(Unit) {
-                        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
-                            override fun onChange(selfChange: Boolean) { removed = reduceMotionEnabled(service) }
-                        }
-                        listOf(android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE).forEach {
-                            service.contentResolver.registerContentObserver(android.provider.Settings.Global.getUriFor(it), false, observer)
-                        }
-                        onDispose { service.contentResolver.unregisterContentObserver(observer) }
-                    }
-                    return removed
-                }
-                val reduceMotion = settings.collectAsStateWithLifecycle().value.reduceMotion || androidRemovesAnimations()
-                // Advanced island, read again whenever it is saved so the pill over an app follows at once.
-                val styleVersion by IslandLayoutChanges.version.collectAsStateWithLifecycle()
-                val style = remember(styleVersion) { IslandStyle.active(service) }
-                val speed = IslandStyle.speedMultiplier(style.speed, MotionSpeed.current.factor)
-                val colored = IslandStyle.colorApplies(wraps)
-                val surface = if (colored) Color(style.background) else Color.Black
-                val ink = if (colored) Color(IslandStyle.inkFor(style.background)) else Color.White
-                val radius = IslandStyle.pillRadius(style.corners, g.pillH, if (wraps) minOf(g.camW, g.camH) / 2f else 0f).dp
-                val gestures = style.gestures
-                val customGestures = !IslandStyle.gesturesAreDefault(gestures)
-                val w by animateDpAsState(content?.let { g.widthFor(it).dp } ?: 0.dp,
-                    if (reduceMotion) androidx.compose.animation.core.snap() else FolioMotion.spring(FolioMotion.scaled(FolioMotion.Appear, speed)), label = "overlay-island")
-                androidx.compose.runtime.CompositionLocalProvider(LocalReduceMotion provides reduceMotion, LocalIslandStyle provides style, LocalIslandInk provides ink) {
-                // Top, not center: with the card open the window wraps its content and can be taller than the pill.
-                Box(if (cardOpen) Modifier else Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    val popUp = (content as? IslandContent.Event)?.event is IslandEvent.Message
-                    // With Reduce Motion the pill fades in where it lands instead of growing from nothing.
-                    if (content != null && w > 1.dp) { val fade = rememberReducedFade().value; val open = {
-                            (content as? IslandContent.Live)?.let { IslandListenerService.open(service, it.activity) }
-                            ((content as? IslandContent.Event)?.event as? IslandEvent.Message)?.let { IslandListenerService.openKey(service, it.key, it.packageName) }
-                        }
-                        // Expand opens the card for a live activity (media, a call, a timer); a pop-up has no card, so Expand opens its app, as a tap always did. Dismiss puts a pop-up away.
-                        val act: (IslandAction) -> Unit = { a ->
-                            if (a == IslandAction.EXPAND && content is IslandContent.Live) islandExpanded.value = true
-                            else when (IslandStyle.overlayAction(a)) {
-                                IslandAction.OPEN_APP -> open()
-                                IslandAction.DISMISS -> if (content is IslandContent.Event) IslandEvents.dismiss()
-                                else -> Unit
-                            }
-                        }
-                        val tapLabel = stringResource(if (IslandStyle.overlayAction(gestures.getValue(IslandGesture.TAP)) == IslandAction.DISMISS) R.string.island_action_dismiss else R.string.open)
-                        val dismissLabel = stringResource(R.string.island_action_dismiss)
-                        val openLabel = stringResource(R.string.open)
-                        if (cardOpen) OverlayExpandedCard((content as IslandContent.Live).activity, g.pillH.dp, surface,
-                            onOpen = { islandExpanded.value = false; open() }, onClose = { islandExpanded.value = false })
-                        else Box(Modifier.size(w, g.pillH.dp).graphicsLayer { alpha = fade }.clip(RoundedCornerShape(radius)).background(surface)
-                        // Swipe a message or notification up to put it away early, like an iPhone banner.
-                        .pointerInput(popUp, gestures.getValue(IslandGesture.SWIPE_UP)) {
-                            if (!popUp || gestures.getValue(IslandGesture.SWIPE_UP) != IslandAction.DISMISS) return@pointerInput
-                            var pulled = 0f
-                            detectVerticalDragGestures(
-                                onDragStart = { pulled = 0f },
-                                onDragEnd = { if (pulled < -12.dp.toPx()) IslandEvents.dismiss() },
-                            ) { change, dy -> change.consume(); pulled += dy }
-                        }
-                        .then(if (!customGestures) Modifier.clickable(onClickLabel = service.getString(R.string.open)) { act(IslandAction.EXPAND) }
-                            else Modifier.islandGestureInput(gestures) { _, action -> act(action) })
-                        .semantics {
-                            contentDescription = describe(content, islandStrings); liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
-                            if (customGestures) {
-                                // Every action a gesture is set to is also a plain TalkBack action (the tap is the click).
-                                if (gestures.getValue(IslandGesture.TAP) != IslandAction.NOTHING) onClick(label = tapLabel) { act(gestures.getValue(IslandGesture.TAP)); true }
-                                customActions = IslandGesture.entries.map { IslandStyle.overlayAction(gestures.getValue(it)) }.distinct()
-                                    .filter { it == IslandAction.OPEN_APP || it == IslandAction.DISMISS }
-                                    .map { a -> CustomAccessibilityAction(if (a == IslandAction.DISMISS) dismissLabel else openLabel) { act(a); true } }
-                            }
-                        }) {
-                        IslandPillContent(content, g.wrapW.dp, g.pillH.dp)
-                    } }
-                }
-                }
-            }
-        }
-        val params = WindowManager.LayoutParams(1, (g.pillH * density).roundToInt(),
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.TOP or Gravity.START
-            y = (g.top * density).roundToInt()
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        }
-        runCatching { wm.addView(view, params); island = view; islandParams = params }
-    }
-
-    /** Keep the window exactly as wide as the pill will be, so nothing around it blocks touches. */
-    private fun resizeIsland(content: IslandContent) {
-        val view = island ?: return
-        val params = islandParams ?: return
-        val g = geometry ?: return
-        val card = islandExpanded.value && content is IslandContent.Live
-        val widthPx = ((if (card) minOf(g.maxW, OVERLAY_CARD_DP) else g.widthFor(content)) * density).toInt()
-        val heightPx = if (card) WindowManager.LayoutParams.WRAP_CONTENT else (g.pillH * density).roundToInt()
-        if (params.width == widthPx && params.height == heightPx) return
-        params.width = widthPx
-        params.height = heightPx
-        params.x = islandLeftPx(g.centerXPx, widthPx.toFloat(), islandWindowWidth, density).roundToInt()
-        runCatching { wm.updateViewLayout(view, params) }
-    }
-
-    private fun removeIsland() { island?.let { runCatching { wm.removeView(it) } }; island = null; islandParams = null; islandExpanded.value = false }
 }
 
 /**
@@ -884,38 +590,5 @@ private fun ButtonBar(s: EverywhereOverlay.ButtonBarSettings, onAction: (Int) ->
                 }
             }
         }
-    }
-}
-
-/** How wide the opened island card is over an app, in dp (never wider than the room the pill has). */
-private const val OVERLAY_CARD_DP = 340f
-/** An opened card closes by itself after this long, so it never sits over an app. */
-private const val OVERLAY_CARD_MS = 12_000L
-
-/**
- * The island over an app, opened: the same controls Home's card has ([ExpandedCardContent]), drawn below the camera strip.
- * The strip at the top closes it, so does a swipe up, and it closes on its own after [OVERLAY_CARD_MS].
- */
-@Composable
-private fun OverlayExpandedCard(live: IslandActivity, stripH: androidx.compose.ui.unit.Dp, surface: Color, onOpen: () -> Unit, onClose: () -> Unit) {
-    // Any touch on the card starts the countdown again, so it never closes while it is being used.
-    var touches by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    LaunchedEffect(live::class, touches) { kotlinx.coroutines.delay(OVERLAY_CARD_MS); onClose() }
-    val closeLabel = stringResource(R.string.close)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(surface)
-        .pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) {
-                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                    if (e.changes.any { it.pressed && !it.previousPressed }) touches++
-                }
-            }
-        }
-        .pointerInput(Unit) {
-            var pulled = 0f
-            detectVerticalDragGestures(onDragStart = { pulled = 0f }, onDragEnd = { if (pulled < -24.dp.toPx()) onClose() }) { change, dy -> change.consume(); pulled += dy }
-        }.testTag("overlay-island-card")) {
-        Box(Modifier.fillMaxWidth().height(stripH).clickable(onClickLabel = closeLabel) { onClose() })
-        ExpandedCardContent(live, onOpen)
     }
 }

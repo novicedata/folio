@@ -124,27 +124,3 @@ internal fun NewAppDot(packageName: String, size: androidx.compose.ui.unit.Dp = 
         .background(LocalAccent.current.fill, androidx.compose.foundation.shape.CircleShape)
         .semantics { contentDescription = newText })
 }
-
-/** New apps still downloading, as waiting icons with their progress, at the top of the App Library. */
-@androidx.compose.runtime.Composable
-internal fun DownloadingApps(labelColor: androidx.compose.ui.graphics.Color) {
-    val downloads = Installs.active.collectAsStateWithLifecycle().value.values.filter { it.newApp }.distinctBy { it.packageName }
-    if (downloads.isEmpty()) return
-    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxWidth().padding(bottom = FolioSpace.COMFY.dp).testTag("library-downloading")) {
-        androidx.compose.material3.Text(stringResource(R.string.downloading), color = labelColor.copy(alpha = .7f), fontSize = FolioType.FOOTNOTE.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-            modifier = androidx.compose.ui.Modifier.padding(start = FolioSpace.TINY.dp, bottom = FolioSpace.SMALL.dp))
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
-            items(downloads, key = { it.packageName }) { d ->
-                androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.width(72.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(56.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(FolioRadius.CARD.dp))
-                        .background(androidx.compose.ui.graphics.Color.White.copy(alpha = .16f))) {
-                        d.icon?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, androidx.compose.ui.Modifier.fillMaxSize()) }
-                        InstallRing(d.progress, androidx.compose.ui.Modifier.fillMaxSize())
-                    }
-                    androidx.compose.material3.Text(d.label ?: androidx.compose.ui.res.stringResource(R.string.install_waiting), color = labelColor, fontSize = FolioType.CAPTION.sp, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = androidx.compose.ui.Modifier.padding(top = FolioSpace.TINY.dp))
-                }
-            }
-        }
-    }
-}

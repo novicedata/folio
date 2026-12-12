@@ -45,7 +45,7 @@ internal fun AppIconEditor(app: AppEntry, current: AppIconOverride, onChange: (A
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The icon as it will look, whatever the launcher's look is.
             CompositionLocalProvider(LocalAppIconStyles provides mapOf(app.id to current)) {
-                AppIcon(app, null, Modifier.size(56.dp), shape = RoundedCornerShape(14.dp), badge = false)
+                AppIcon(app, null, Modifier.size(56.dp), shape = TileIconShape, badge = false)
             }
             Spacer(Modifier.width(12.dp))
             Text(stringResource(R.string.edit_icon_for_1, app.label), color = Color.White, fontSize = FolioType.TITLE.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

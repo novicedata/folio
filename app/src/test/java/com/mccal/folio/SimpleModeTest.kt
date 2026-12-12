@@ -23,13 +23,12 @@ class SimpleModeTest {
     /** A Home someone arranged, and settings Simple changes all set away from Simple's values. */
     private val mine = LauncherState(
         homeSlots = listOf("com.a/.A", null, folder, "com.b/.B"), dock = listOf("com.phone/.P", null, "com.web/.W", null),
-        widgetPlacements = listOf(WidgetPlacement(0, CLOCK_WIDGET, 0, 0, 0, 2, 2), WidgetPlacement(3, 42, 1, 2, 3, 2, 1)),
+        widgetPlacements = listOf(WidgetPlacement(0, 101, 0, 0, 0, 2, 2), WidgetPlacement(3, 42, 1, 2, 3, 2, 1)),
         folders = listOf(FolderEntry(folder, "Games", listOf("com.c/.C", "com.d/.D"))),
         widgetRestores = listOf(WidgetRestore(5, "com.x/.W", 0L, "Weather", "Personal", sourceScope = null)),
         leadingSlots = List(HOME_CELLS) { if (it == 1) "com.e/.E" else null }, minPages = 3,
-        island = true, folioPanels = true, swipeDownHome = "SPOTLIGHT", islandEverywhere = true, dockEverywhere = true,
-        standBy = true, standByCharging = true, standByTent = true, lockCover = true,
-        pageEffect = PageEffect.CUBE, foldEffect = true, wallpaperMotion = true, addNewAppsToHome = true,
+        folioPanels = true, swipeDownHome = "SPOTLIGHT",
+        pageEffect = PageEffect.CUBE, foldEffect = true,
         haptics = false, searchEngine = "DUCKDUCKGO",
     )
     private val apps = listOf("com.phone/.P", "com.msg/.M", "com.cam/.C")
@@ -39,7 +38,7 @@ class SimpleModeTest {
         assertEquals(ExperienceProfile.SIMPLE, on.profile())
         assertEquals(SimpleSetup(apps), on.simple)
         assertEquals(SimpleChanges.SIMPLE, SimpleChanges.of(on))
-        assertFalse(on.island); assertFalse(on.folioPanels); assertFalse(on.lockCover); assertFalse(on.standBy)
+        assertFalse(on.folioPanels)
         assertEquals(PageEffect.NONE, on.pageEffect)
         assertEquals("Home's layout is left alone", mine.layout, on.layout)
         assertEquals("settings Simple doesn't touch stay", mine.haptics, on.haptics)

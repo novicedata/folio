@@ -80,6 +80,17 @@ class LayoutBackupTest {
         assertTrue(docked.id in preview.layout.slots)
     }
 
+    @Test fun `a folder in the dock round-trips with its place and metadata`() {
+        val dockedFolder = state.copy(
+            homeSlots = MutableList<String?>(HOME_CELLS) { null }.apply { this[0] = home.id },
+            dock = listOf(docked.id, folder.id, null, null))
+        val raw = encodeLayoutBackup(dockedFolder, emptyList(), "this-phone")
+        val preview = decodeLayoutBackup(raw, dockedFolder.apps, emptyList(), "this-phone")
+        assertEquals(emptyList<String>(), preview.missingApps)
+        assertEquals(dockedFolder.dock, preview.layout.dock)
+        assertEquals(listOf(folder), preview.layout.folders)
+    }
+
     @Test fun `an app twice on Home, twice in the dock, or in a folder and the dock is still refused`() {
         fun refuses(change: LauncherState): Boolean = runCatching {
             decodeLayoutBackup(encodeLayoutBackup(change, emptyList(), "this-phone"), change.apps, emptyList(), "this-phone")
@@ -116,33 +127,28 @@ class LayoutBackupTest {
         assertEquals(emptyList<String>(), preview.missingApps)
     }
 
-    // The Music widget is a Folio-drawn widget like the Big Clock: the export used to drop it ("left out because its app is missing").
-    @Test fun `a Music widget is kept by the export and comes back on import`() {
-        val music = WidgetPlacement(7, MUSIC_WIDGET, 0, 0, 1, 3, 1)
-        val withMusic = state.copy(widgetPlacements = listOf(music))
-        val (portable, skipped) = withoutUnportableWidgets(withMusic, emptyList())
-        assertEquals(0, skipped)
-        assertEquals(listOf(MUSIC_WIDGET), portable.widgetPlacements.map { it.id })
-        val preview = decodeLayoutBackup(encodeLayoutBackup(portable, emptyList(), "this-phone"), state.apps, emptyList(), "this-phone")
-        assertEquals(listOf(music), preview.layout.widgetPlacements)
-        assertEquals(0, preview.skippedWidgets)
-    }
-
     // A backup from a newer build can carry a widget this one does not know. It used to refuse the whole file; now that item is left out and the rest restored.
     @Test fun `a widget of a kind this build does not have is skipped and the rest is restored`() {
-        val withTwo = state.copy(widgetPlacements = listOf(WidgetPlacement(7, MUSIC_WIDGET, 0, 0, 1, 3, 1), WidgetPlacement(8, CLOCK_WIDGET, 0, 2, 2, 2, 2)))
+        val restores = listOf(
+            WidgetRestore(7, "com.example.music/com.example.music.Widget", 0L, "Music", "Personal"),
+            WidgetRestore(8, "com.example.clock/com.example.clock.Widget", 0L, "Clock", "Personal"))
+        val withTwo = state.copy(widgetPlacements = listOf(
+            WidgetPlacement(7, NEEDS_BINDING_WIDGET, 0, 0, 1, 3, 1),
+            WidgetPlacement(8, NEEDS_BINDING_WIDGET, 0, 2, 2, 2, 2)),
+            widgetRestores = restores)
         val root = JSONObject(encodeLayoutBackup(withTwo, emptyList(), "this-phone"))
         val items = root.getJSONArray("widgets")
         (0 until items.length()).map { items.getJSONObject(it) }.first { it.getInt("slot") == 7 }.put("builtinId", -4242)
         val preview = decodeLayoutBackup(root.toString(), state.apps, emptyList(), "this-phone")
         assertEquals(1, preview.skippedWidgets)
-        assertEquals(listOf(CLOCK_WIDGET), preview.layout.widgetPlacements.map { it.id })
+        assertEquals(listOf(NEEDS_BINDING_WIDGET), preview.layout.widgetPlacements.map { it.id })
         assertEquals(1, preview.widgetCount)
         assertEquals(home.id, preview.layout.slots[0])
     }
 
     @Test fun `a malformed widget is still refused, not skipped`() {
-        val root = JSONObject(encodeLayoutBackup(state.copy(widgetPlacements = listOf(WidgetPlacement(7, CLOCK_WIDGET, 0, 0, 1, 2, 2))), emptyList(), "this-phone"))
+        val restore = WidgetRestore(7, "com.example.clock/com.example.clock.Widget", 0L, "Clock", "Personal")
+        val root = JSONObject(encodeLayoutBackup(state.copy(widgetPlacements = listOf(WidgetPlacement(7, NEEDS_BINDING_WIDGET, 0, 0, 1, 2, 2)), widgetRestores = listOf(restore)), emptyList(), "this-phone"))
         root.getJSONArray("widgets").getJSONObject(0).put("spanX", 99)
         val refused = runCatching { decodeLayoutBackup(root.toString(), state.apps, emptyList(), "this-phone") }.isFailure
         assertTrue(refused)
@@ -172,8 +178,9 @@ class LayoutBackupTest {
     }
 
     @Test fun `with every widget described nothing is left out`() {
-        val a = WidgetPlacement(5, CLOCK_WIDGET, 0, 0, 1, 2, 2)
-        val (_, skipped) = withoutUnportableWidgets(state.copy(widgetPlacements = listOf(a)), emptyList())
+        val restore = WidgetRestore(5, "com.example.clock/com.example.clock.Widget", 0L, "Clock", "Personal")
+        val a = WidgetPlacement(5, NEEDS_BINDING_WIDGET, 0, 0, 1, 2, 2)
+        val (_, skipped) = withoutUnportableWidgets(state.copy(widgetPlacements = listOf(a), widgetRestores = listOf(restore)), emptyList())
         assertEquals(0, skipped)
     }
 

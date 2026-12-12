@@ -278,7 +278,7 @@ class ExpandedWorkspaceIntegrationTest {
         }
     }
 
-    @Test fun coverRoundTripKeepsTheRightPagePreferencesDockAndFullLibrary() {
+    @Test fun coverRoundTripKeepsTheRightPagePreferencesDockAndWidgetPage() {
         ready(); val before = model().state.value.layout
         val originalSize = Regex("Override size: (\\d+x\\d+)").find(shell("wm size"))?.groupValues?.get(1)
         try {
@@ -300,13 +300,10 @@ class ExpandedWorkspaceIntegrationTest {
             assertEquals(saved, preferences())
             assertEquals(innerDock, compose.onNodeWithTag("dock").fetchSemanticsNode().boundsInRoot)
 
-            compose.onNodeWithTag("library-page-link").performClick()
-            waitForPage("All apps")
-            val library = compose.onNodeWithTag("library-page").fetchSemanticsNode().boundsInRoot
-            val viewport = pager().fetchSemanticsNode().boundsInRoot
-            assertEquals("All apps reaches the pager's trailing edge", viewport.right, library.right, 2f)
-            assertTrue("All apps uses the full expanded pager apart from its content padding",
-                library.width > viewport.width * .9f)
+            // A pull past the last Home page opens the far-right widget page — the same
+            // widget page as the far left, reached from the other side.
+            compose.onNodeWithTag("app-pager").performTouchInput { swipeLeft() }
+            waitForPage("Widgets")
         } finally {
             shell("wm size ${originalSize ?: "reset"}")
             restore(before)

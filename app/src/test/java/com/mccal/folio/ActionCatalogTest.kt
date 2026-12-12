@@ -44,9 +44,7 @@ class ActionCatalogTest {
         assertEquals(setOf("LOCK", "a11y.power", "SCREENSHOT"), disruptive.toSet())
     }
 
-    @Test fun `Folio's panel and Android's shade have names that tell them apart`() {
-        val folio = ActionCatalog.category(ActionCategory.FOLIO, registry, verdict(env())).single { it.spec.id == "NOTIFICATIONS" }
-        assertEquals(R.string.action_folio_notification_center, folio.label)
+    @Test fun `Android's shade keeps its own name in the picker`() {
         val android = ActionCatalog.category(ActionCategory.ACCESSIBILITY, registry, verdict(env())).single { it.spec.id == "a11y.shade" }
         assertEquals(R.string.action_a11y_shade, android.label)
     }

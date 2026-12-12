@@ -84,13 +84,13 @@ class ManagedProfileIntegrationTest {
         assertFalse(personalApp.isWork)
         assertTrue(workApp.isWork)
         assertFalse("Work icon should carry Android's profile badge", personalApp.icon.sameAs(workApp.icon))
-        compose.onNodeWithTag("library-page-link").performClick()
+        compose.openPinsSheet()
         compose.waitForIdle()
-        compose.onNodeWithTag("library-app-$personalId").assertExists()
-        compose.onNodeWithTag("library-app-$workId").assertDoesNotExist()
+        compose.onNodeWithTag("pin-app-$personalId").assertExists()
+        compose.onNodeWithTag("pin-app-$workId").assertDoesNotExist()
         compose.onNodeWithText("Work").performClick()
-        compose.onNodeWithTag("library-app-$workId").assertExists()
-        compose.onNodeWithTag("library-app-$personalId").assertDoesNotExist()
+        compose.onNodeWithTag("pin-app-$workId").assertExists()
+        compose.onNodeWithTag("pin-app-$personalId").assertDoesNotExist()
         val personalPinId = profileAppId(removableComponent.flattenToString(),
             userManager.getSerialNumberForUser(personal), userManager.getSerialNumberForUser(personal))
         val workPinId = profileAppId(removableComponent.flattenToString(), workSerial,
@@ -134,7 +134,7 @@ class ManagedProfileIntegrationTest {
             assertEquals(workPin.id, model().state.value.dock[dockIndex])
             assertEquals("Work", model().state.value.apps.first { it.id == workId }.profileLabel)
             assertFalse(model().state.value.apps.first { it.id == workId }.available)
-            compose.onNodeWithTag("library-page-link").performClick()
+            compose.openPinsSheet()
             compose.waitForIdle()
             // A work app can remain in the precomposed semantics tree while Personal is
             // selected, so its mere presence does not identify the active tab.

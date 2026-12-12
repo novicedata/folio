@@ -92,7 +92,6 @@ import androidx.compose.ui.semantics.dismiss
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
-import androidx.compose.animation.togetherWith
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
@@ -101,24 +100,24 @@ import java.time.format.DateTimeFormatter
 
 
 /**
- * Folio's Notification Center (top-left pull) and Control Center (top-right pull). [progress] is the
- * shared overlay animation (0 closed … 1 open); the launcher behind blurs with the same value.
+ * Folio's pull-down shade: Control Center alone since 27.b.8.7.53 (Notification Center was removed; notifications are the system's, and
+ * the caller opens the system shade for them instead). [progress] is the shared overlay animation (0 closed … 1 open); the launcher
+ * behind blurs with the same value.
  */
 @Composable
 internal fun TopPanels(panel: ShadePanel?, progress: () -> Float, status: DeviceStatus, onClose: () -> Unit,
-    onSystemPanel: (ShadePanel) -> Unit, showClock: Boolean = true, grouped: Boolean = true, sections: Boolean = false,
+    onSystemPanel: (ShadePanel) -> Unit,
     ccControls: List<String> = CcControl.DEFAULTS, onCcControls: (List<String>) -> Unit = {},
     ccLayout: CcSavedLayout? = null, onCcLayout: (CcSavedLayout?) -> Unit = {},
-    ccSize: PanelSize = PanelSize.STANDARD, ccCentered: Boolean = false, ccLeft: Boolean = false, ncLayout: NcLayout = NcLayout.FULL_SCREEN, ccLook: CcLook = CcLook.CLEAR,
+    ccSize: PanelSize = PanelSize.STANDARD, ccCentered: Boolean = false, ccLeft: Boolean = false, ccLook: CcLook = CcLook.CLEAR,
     ccOptions: CcOptions = CcOptions(),
-    focusModes: List<FocusMode> = emptyList(), activeFocus: String? = null, onFocus: (String?) -> Unit = {},
-    onSwitchPanel: ((ShadePanel) -> Unit)? = null) {
-    val open = panel == ShadePanel.NOTIFICATIONS || panel == ShadePanel.QUICK_SETTINGS
+    focusModes: List<FocusMode> = emptyList(), activeFocus: String? = null, onFocus: (String?) -> Unit = {}) {
+    val open = panel == ShadePanel.QUICK_SETTINGS
     // Each way out notes its reason in the bug-report trail first, so a panel that closes by itself says why.
     val closeBy: (PanelClose) -> Unit = { why -> Diagnostics.panelClosed(panel, why); onClose() }
     OverlayBackHandler(open) { closeBy(PanelClose.BACK) }
     val pageBack = remember { CcPageBack() }
-    // The swipe up that closes a panel pulls it with the finger; a panel opened again starts from rest.
+    // The swipe up that closes the panel pulls it with the finger; a panel opened again starts from rest.
     val pull = remember { PanelPull() }
     LaunchedEffect(open) { if (open) pull.reset() }
     val pullGesture = rememberPanelPull(pull, pageBack) { closeBy(PanelClose.SWIPE_UP) }
@@ -129,28 +128,12 @@ internal fun TopPanels(panel: ShadePanel?, progress: () -> Float, status: Device
     val lift = with(LocalDensity.current) { 28.dp.toPx() }
     val config = LocalConfiguration.current
     val wide = config.fitsRegularHomeLayout()
-    // The preview pane (0.7.0 gate): Full screen on a window 700 dp wide or more puts the open notification beside the list.
-    val previewPane = rememberGateOpen(FeatureGate.NC_PREVIEW_PANE)
-    val shape = shadeShape(ncLayout, wide, config.screenWidthDp > config.screenHeightDp, config.screenWidthDp,
-        LocalHinge.current?.active == true || LocalShadeOverApps.current, current, showClock, previewPane)
-    // A card or two cards leave Home visible, so the dim is lighter than for a panel that fills the screen.
-    val dim = if (shape == ShadeShape.CARD || shape == ShadeShape.BOTH) .6f else 1f
-    // The switch between the panels is only drawn where one panel stands alone (two cards side by side already show both) and while its gate is open.
-    val switcher: ((ShadePanel) -> Unit)? = onSwitchPanel?.takeIf { shape != ShadeShape.BOTH && FeatureGate.PANEL_SWITCH.isOpen(LocalContext.current) }
-    // Where both panels stand alone at the top (any width: a phone, the open screen, a tablet), the switch is drawn once, at the top centre, and stays where it
-    // is while the two panels cross-fade under it. A card, a clock beside the list or a window too short for the extra row keeps its switch inside the panel.
-    val hingedOrOverApps = LocalHinge.current?.active == true || LocalShadeOverApps.current
-    fun shapeOf(panel: ShadePanel) = shadeShape(ncLayout, wide, config.screenWidthDp > config.screenHeightDp, config.screenWidthDp, hingedOrOverApps, panel, showClock, previewPane)
-    val hoistSwitch = switcher != null && config.screenHeightDp >= HOIST_SWITCH_MIN_HEIGHT_DP &&
-        shapeOf(ShadePanel.NOTIFICATIONS).let { it == ShadeShape.SINGLE_TOP || it == ShadeShape.SPLIT_CLOCK || it == ShadeShape.LIST_DETAIL } && shapeOf(ShadePanel.QUICK_SETTINGS) == ShadeShape.SINGLE_TOP
-    // A card is as tall as its list, at most two thirds of the window; a panel that fills the window has no ceiling but the room it has.
-    val cardListMax = (config.screenHeightDp * .62f).dp
 
     // Clear glass is as light as the backdrop allows: how bright the backdrop picture is sets the dim and the tiles (the tone eases between values).
     val backdrop = LocalShadeBackdropImage.current
     val targetTone = androidx.compose.runtime.remember(backdrop, ccLook) {
         if (ccLook == CcLook.CLEAR && backdrop != null) {
-            ccClearTone(ccBrightness(IntArray(backdrop.width * backdrop.height).also { backdrop.readPixels(it) }), dimScale = dim)
+            ccClearTone(ccBrightness(IntArray(backdrop.width * backdrop.height).also { backdrop.readPixels(it) }), dimScale = 1f)
         } else CC_DEFAULT_TONE
     }
     val toneSpec = androidx.compose.animation.core.tween<Float>(220)
@@ -160,7 +143,7 @@ internal fun TopPanels(panel: ShadePanel?, progress: () -> Float, status: Device
     val tone = androidx.compose.runtime.remember(dimNow, blackNow, whiteNow) { CcGlassTone(dimNow, blackNow, whiteNow) }
 
     // Scrim: tap or swipe up anywhere to close.
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress() * dim * PanelPull.fade(pull.offset, size.height) }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress() * PanelPull.fade(pull.offset, size.height) }
         .then(if (LocalShadeBackdropImage.current != null || LocalShadeBackdropPending.current || (LocalShadeOverApps.current && !LocalShadeBackdropBlur.current)) Modifier else Modifier.background(FolioGlass.scrim))
         .then(if (open) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = { closeBy(PanelClose.TAP_OUTSIDE) })
             .then(pullGesture) else Modifier)
@@ -181,461 +164,53 @@ internal fun TopPanels(panel: ShadePanel?, progress: () -> Float, status: Device
         }
     }
 
-    // Unfolded, Notification Center can be iPad-style: big clock on the left, notifications on the right (Full screen), a card under the
-    // corner it was pulled from (Card), or beside Control Center (Side by side); see shadeShape.
-    val split = shape == ShadeShape.SPLIT_CLOCK
-    // The preview pane: the list on the left and the open notification beside it, filling the window's height like the split does.
-    val detail = shape == ShadeShape.LIST_DETAIL
-    val tall = split || detail
-    // Half folded, Control Center moves off the hinge like iPhone Duo's controls; Notification Center is a
-    // scrolling list, which adapts by scrolling instead.
-    val hinge = LocalHinge.current?.takeIf { it.active && current == ShadePanel.QUICK_SETTINGS }
+    // Half folded, Control Center moves off the hinge like iPhone Duo's controls.
+    val hinge = LocalHinge.current?.takeIf { it.active }
     CompositionLocalProvider(LocalWindowHinge provides LocalHinge.current, LocalHinge provides hinge, LocalCcLook provides ccLook, LocalCcTone provides tone, LocalPanelPull provides pull) {
     FoldAvoidingBox(Modifier.windowInsetsPadding(WindowInsets.folioSafeTop).navigationBarsPadding().padding(start = FolioSpace.LARGE.dp, end = FolioSpace.LARGE.dp, top = FolioSpace.XXL.dp, bottom = FolioSpace.MEDIUM.dp),
         contentAlignment = when {
-            shape == ShadeShape.BOTH -> Alignment.TopCenter
-            // Notification Center is pulled from the top left and Control Center from the top right: each card sits under its own corner.
-            shape == ShadeShape.CARD -> if (current == ShadePanel.NOTIFICATIONS) Alignment.TopStart else Alignment.TopEnd
-            split -> Alignment.TopEnd
-            current == ShadePanel.NOTIFICATIONS -> if (wide) Alignment.TopCenter else Alignment.TopStart
             wide && ccCentered -> Alignment.TopCenter
             wide && ccLeft -> Alignment.TopStart
             else -> Alignment.TopEnd
         }) {
-        // Notification Center uses the width; Control Center is a compact fixed grid (like iPad) so it isn't oversized.
-        // Beside the clock the list takes at most 60 percent of the width, so the clock (40 percent) is never drawn under it.
+        // Control Center is a compact fixed grid (like iPad) so it isn't oversized.
         // A compact Control Center slides in from the side it sits on and back to it when it closes (the same progress runs both ways); in the
         // middle, or without the compact panel, it grows from its corner as before. Reduce Motion keeps the corner's fade alone.
         val slideReduce = LocalReduceMotion.current
         val slideRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
         val slideSign = (if (ccCentered) 0f else if (ccLeft) -1f else 1f) * (if (slideRtl) -1f else 1f)
-        val slideCompact = ccOptions.compact && wide && shape == ShadeShape.SINGLE_TOP && !slideReduce && slideSign != 0f
-        fun panelModifier(which: ShadePanel) = (if (split) Modifier.fillMaxWidth(.6f) else Modifier).widthIn(max = when {
-                split -> 540.dp
-                detail && which == ShadePanel.NOTIFICATIONS -> LIST_DETAIL_MAX_DP.dp
-                shape == ShadeShape.CARD && which == ShadePanel.NOTIFICATIONS -> 420.dp
-                shape == ShadeShape.BOTH -> 440.dp
-                which == ShadePanel.QUICK_SETTINGS && shape == ShadeShape.SINGLE_TOP -> if (ccOptions.compact && wide) CC_COMPACT_WIDTH_DP.dp else Dp.Infinity // Control Center fills the window; its grid sets its own width
-                wide -> 460.dp
-                else -> 560.dp
-            })
-            .then(if ((which == ShadePanel.NOTIFICATIONS && shape != ShadeShape.BOTH) || (which == ShadePanel.QUICK_SETTINGS && shape == ShadeShape.SINGLE_TOP && !(ccOptions.compact && wide))) Modifier.fillMaxWidth() else Modifier)
-            .then(if (tall) Modifier.fillMaxHeight() else Modifier)
+        val slideCompact = ccOptions.compact && wide && !slideReduce && slideSign != 0f
+        val panelModifier = Modifier.widthIn(max = if (ccOptions.compact && wide) CC_COMPACT_WIDTH_DP.dp else Dp.Infinity) // Control Center fills the window; its grid sets its own width
+            .fillMaxWidth()
             // Taps on gaps inside the panel must not fall through to the scrim and close it. Control Center's own margins (beside and around the grid) are
             // the exception: a tap there closes it, as a tap outside does; the grid and the page strip take their own taps (see ControlCenter).
-            .pointerInput(which) { detectTapGestures(onTap = if (which == ShadePanel.QUICK_SETTINGS) ({ _: androidx.compose.ui.geometry.Offset -> closeBy(PanelClose.TAP_OUTSIDE) }) else null) }
+            .pointerInput(current) { detectTapGestures(onTap = { _: androidx.compose.ui.geometry.Offset -> closeBy(PanelClose.TAP_OUTSIDE) }) }
             // A swipe up that starts in Control Center's margins is the same swipe as one under it (it used to count as a tap there and close the panel from any page).
             .then(if (open) pullGesture else Modifier)
             .graphicsLayer {
                 val p = progress()
                 val pulled = pull.offset
-                if (which == ShadePanel.NOTIFICATIONS) {
-                    // iOS: Notification Center slides down from the top edge and doesn't zoom; it's fully opaque
-                    // early so the list reads as one sheet moving, not a fade.
-                    alpha = (OverlayBack.unpreviewed(p) * 1.6f).coerceAtMost(1f) * PanelPull.fade(pulled, size.height)
-                    translationY = -lift * 3f * (1f - p) + pulled
+                // Control Center grows out of the corner it was pulled from; it fades only as it closes, not in a back preview.
+                alpha = OverlayBack.unpreviewed(p) * PanelPull.fade(pulled, size.height)
+                if (slideCompact) {
+                    translationX = slideSign * (size.width + 48.dp.toPx()) * (1f - p)
+                    translationY = pulled
                 } else {
-                    // Control Center grows out of the corner it was pulled from; it fades only as it closes, not in a back preview.
-                    alpha = OverlayBack.unpreviewed(p) * PanelPull.fade(pulled, size.height)
-                    if (slideCompact) {
-                        translationX = slideSign * (size.width + 48.dp.toPx()) * (1f - p)
-                        translationY = pulled
-                    } else {
-                        translationY = -lift * (1f - p) + pulled
-                        scaleX = .92f + .08f * p; scaleY = scaleX
-                        transformOrigin = TransformOrigin(1f, 0f)
-                    }
+                    translationY = -lift * (1f - p) + pulled
+                    scaleX = .92f + .08f * p; scaleY = scaleX
+                    transformOrigin = TransformOrigin(1f, 0f)
                 }
             }
-        if (split) {
-            val clockLift = lift
-            SplitClock(Modifier.align(Alignment.CenterStart).fillMaxWidth(.4f).graphicsLayer {
-                val p = progress(); alpha = OverlayBack.unpreviewed(p) * PanelPull.fade(pull.offset, size.height); translationY = -clockLift * (1f - p) + pull.offset
-            })
-        }
-        if (shape == ShadeShape.BOTH) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp, Alignment.CenterHorizontally)) {
-            // Either pull opens both: Notification Center on the left and Control Center on the right, each with its own close button.
-            NotificationCenter(Modifier.weight(1f, fill = false).then(panelModifier(ShadePanel.NOTIFICATIONS)), false, grouped, sections, listMax = cardListMax, onClose = { closeBy(PanelClose.FROM_PANEL) }, onSystemQuickSettings = { onSystemPanel(ShadePanel.QUICK_SETTINGS) }) { onSystemPanel(ShadePanel.NOTIFICATIONS) }
-            ControlCenter(Modifier.weight(1f, fill = false).then(panelModifier(ShadePanel.QUICK_SETTINGS)), status, ccControls, onCcControls, ccSize, ccOptions, wide, onClose, focusModes, activeFocus, onFocus, panelOpen = open, pageBack = pageBack, ccLayout = ccLayout, onCcLayout = onCcLayout) { onSystemPanel(ShadePanel.QUICK_SETTINGS) }
-        }
-        else {
-            // Moving between the panels is a plain cross-fade in place: the container always spans the width, and each panel sits where it sits when it
-            // is open on its own, so the outgoing panel does not jump to the incoming one's place. With the switch drawn once (hoistSwitch) it does not move.
-            fun alignFor(which: ShadePanel): Alignment = when {
-                shape == ShadeShape.CARD -> if (which == ShadePanel.NOTIFICATIONS) Alignment.TopStart else Alignment.TopEnd
-                split -> Alignment.TopEnd
-                which == ShadePanel.NOTIFICATIONS -> if (wide) Alignment.TopCenter else Alignment.TopStart
-                wide && ccCentered -> Alignment.TopCenter
-                wide && ccLeft -> Alignment.TopStart
-                else -> Alignment.TopEnd
-            }
-            androidx.compose.animation.AnimatedContent(current, Modifier.fillMaxWidth().then(if (tall) Modifier.fillMaxHeight() else Modifier), transitionSpec = {
-                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200))
-                    .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)))
-                    .using(androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() })
-            }, contentAlignment = Alignment.TopStart, label = "panel switch") { which ->
-                Box(Modifier.fillMaxWidth().then(if (tall) Modifier.fillMaxHeight() else Modifier), contentAlignment = alignFor(which)) {
-                    if (which == ShadePanel.NOTIFICATIONS) NotificationCenter(panelModifier(ShadePanel.NOTIFICATIONS), showClock && !split && shape != ShadeShape.CARD, grouped, sections,
-                        listMax = if (shape == ShadeShape.CARD) cardListMax else Dp.Infinity, onClose = { closeBy(PanelClose.FROM_PANEL) }, onSwitch = switcher.takeUnless { hoistSwitch }, reserveSwitchRow = hoistSwitch,
-                        detail = detail, onSystemQuickSettings = { onSystemPanel(ShadePanel.QUICK_SETTINGS) }) { onSystemPanel(ShadePanel.NOTIFICATIONS) }
-                    else ControlCenter(panelModifier(ShadePanel.QUICK_SETTINGS), status, ccControls, onCcControls, ccSize, ccOptions, wide, onClose, focusModes, activeFocus, onFocus, panelOpen = open, pageBack = pageBack, ccLayout = ccLayout, onCcLayout = onCcLayout,
-                        onSwitch = switcher.takeUnless { hoistSwitch }, reserveSwitchRow = hoistSwitch) { onSystemPanel(ShadePanel.QUICK_SETTINGS) }
-                }
-            }
-            if (hoistSwitch) Box(Modifier.align(Alignment.TopCenter).graphicsLayer {
-                val p = progress(); alpha = (OverlayBack.unpreviewed(p) * 1.6f).coerceAtMost(1f) * PanelPull.fade(pull.offset, size.height); translationY = -lift * (1f - p) + pull.offset
-            }.semantics { isTraversalGroup = true; traversalIndex = -1f }) { PanelSwitch(current, switcher!!) }
+        // No switch to animate: [current] can only ever be QUICK_SETTINGS (see [open]), so the panel switch animation the
+        // AnimatedContent here used to run between Notification Center and Control Center has nothing left to switch between.
+        Box(Modifier.fillMaxWidth(), contentAlignment = when {
+            wide && ccCentered -> Alignment.TopCenter
+            wide && ccLeft -> Alignment.TopStart
+            else -> Alignment.TopEnd
+        }) {
+            ControlCenter(panelModifier, status, ccControls, onCcControls, ccSize, ccOptions, wide, onClose, focusModes, activeFocus, onFocus, panelOpen = open, pageBack = pageBack, ccLayout = ccLayout, onCcLayout = onCcLayout) { onSystemPanel(ShadePanel.QUICK_SETTINGS) }
         }
     }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Notification Center
-
-@Composable
-private fun NotificationCenter(modifier: Modifier, showClock: Boolean, grouped: Boolean, sections: Boolean = false, listMax: Dp = Dp.Infinity, onClose: () -> Unit, onSwitch: ((ShadePanel) -> Unit)? = null, reserveSwitchRow: Boolean = false,
-    detail: Boolean = false, onSystemQuickSettings: () -> Unit = {}, onSystem: () -> Unit) {
-    val context = LocalContext.current
-    val items by IslandListenerService.notifications.collectAsStateWithLifecycle()
-    val hasAccess = remember { IslandListenerService.hasAccess(context) }
-    val tick by rememberMinuteTick()
-    val now = displayNow(tick)
-    val clock = if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
-    var expandedGroup by remember { mutableStateOf<String?>(null) }
-    // Axon-style: a row of app icons above the list; tap one to show just that app, tap again for all.
-    var filterApp by remember { mutableStateOf<String?>(null) }
-    val allGroups = remember(items) { items.groupBy { it.packageName }.values.sortedByDescending { g -> g.maxOf { it.postTime } } }
-    LaunchedEffect(allGroups) { if (filterApp != null && allGroups.none { it.first().packageName == filterApp }) filterApp = null }
-    var quietOpen by remember { mutableStateOf(false) }
-    val sectioned = remember(items, filterApp, sections) { sectionNotifications(items.filter { filterApp == null || it.packageName == filterApp }, sections) }
-    // With the preview pane, a tap picks the notification the pane shows; the newest one shown is picked until then, and when the picked one
-    // goes (cleared, or filtered out by the app row) the pane moves to the newest one left rather than going blank.
-    var pickedKey by remember { mutableStateOf<String?>(null) }
-    val picked = if (!detail) null else sectioned.filter { (bucket, _) -> bucket != NotificationBucket.QUIET || quietOpen }
-        .flatMap { (_, groups) -> groups.flatten() }.let { shown -> previewPick(shown, pickedKey) }
-
-    // Keyboard for quick reply pushes the list up instead of covering it.
-    Column(modifier.windowInsetsPadding(WindowInsets.imeAnimationTarget).testTag("notification-center"), verticalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
-        if (onSwitch != null) PanelSwitch(ShadePanel.NOTIFICATIONS, onSwitch, Modifier.align(Alignment.CenterHorizontally))
-        // The switch is drawn once above both panels: this row keeps its place so the clock does not move up under it.
-        else if (reserveSwitchRow) Spacer(Modifier.height(PANEL_SWITCH_ROW_DP.dp))
-        if (showClock && !detail) Column(Modifier.fillMaxWidth().padding(top = FolioSpace.TINY.dp, bottom = FolioSpace.SMALL.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(now.format(DateTimeFormatter.ofPattern(stringResource(R.string.eeee_mmmm_d))), color = Color.White.copy(alpha = .9f), fontSize = FolioType.BODY.sp,
-                fontWeight = FontWeight.SemiBold)
-            Text(now.format(DateTimeFormatter.ofPattern(clock)), color = Color.White, fontSize = 76.sp, fontWeight = FontWeight.Bold,
-                lineHeight = 80.sp)
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = FolioSpace.TINY.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Beside a preview pane the window is wide, and the small clock leads the header in place of the 76 sp one above; when the
-            // hoisted switch already sits in the top middle, keep the date under the time so it never crowds the switch pill.
-            if (showClock && detail) Column(Modifier.weight(1f)) {
-                Text(now.format(DateTimeFormatter.ofPattern(clock)), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold, lineHeight = 42.sp)
-                Text(now.format(DateTimeFormatter.ofPattern(stringResource(R.string.eeee_mmmm_d))), color = Color.White.copy(alpha = .9f), fontSize = FolioType.FOOTNOTE.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            else Text(stringResource(R.string.notification_center), color = Color.White, fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            // Three different things wear a slider ("Tune") icon elsewhere: Folio's Control Center (panel switch, tile).
-            // So the two buttons that open the phone's own panels use other icons: the gear is the phone's Quick Settings,
-            // the phone glyph is the phone's own notification shade.
-            GlassIconButton(Icons.Rounded.Settings, stringResource(R.string.phone_quick_settings)) { onClose(); onSystemQuickSettings() }
-            Spacer(Modifier.width(8.dp))
-            GlassIconButton(Icons.Rounded.PhoneAndroid, stringResource(R.string.android_notifications)) { onClose(); onSystem() }
-            if (items.any { it.clearable }) {
-                Spacer(Modifier.width(8.dp))
-                // Like iPhone: the × turns into "Clear" and a second tap clears everything.
-                var confirmClear by remember { mutableStateOf(false) }
-                LaunchedEffect(confirmClear) { if (confirmClear) { kotlinx.coroutines.delay(3_000); confirmClear = false } }
-                androidx.compose.animation.AnimatedContent(confirmClear, label = "clear-all") { confirm ->
-                    if (confirm) PanelPill(stringResource(R.string.clear)) { confirmClear = false; IslandListenerService.dismissAll() }
-                    else GlassIconButton(Icons.Rounded.Close, stringResource(R.string.clear_all)) { confirmClear = true }
-                }
-            }
-        }
-        when {
-            !hasAccess -> EmptyNote(stringResource(R.string.allow_notification_access_to_see_notific), stringResource(R.string.allow)) {
-                onClose(); runCatching { context.startActivity(IslandListenerService.accessSettingsIntent(context)) }
-            }
-            items.isEmpty() -> Text(stringResource(R.string.no_notifications), color = Color.White.copy(alpha = .6f), fontSize = FolioType.SUBHEAD.sp,
-                modifier = Modifier.fillMaxWidth().padding(vertical = FolioSpace.XXL.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            else -> {
-            val appRow: @Composable () -> Unit = {
-            if (allGroups.size > 1 && LocalTintOptions.current.notificationAppRow) androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FolioSpace.COMPACT.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp)) {
-                items(allGroups, key = { it.first().packageName }) { group ->
-                    val first = group.first()
-                    val selected = filterApp == first.packageName
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp))
-                        .background(if (selected) Color.White.copy(alpha = .3f) else Color.Transparent)
-                        .clickable(onClickLabel = stringResource(R.string.show_notifications, first.appLabel)) { filterApp = if (selected) null else first.packageName }
-                        .padding(5.dp)) {
-                        first.icon?.let { Image(it.asImageBitmap(), first.appLabel, Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
-                            .graphicsLayer { alpha = if (filterApp == null || selected) 1f else .45f }) }
-                        if (group.size > 1) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)
-                            .background(FolioColors.RedLight, CircleShape).padding(horizontal = FolioSpace.TINY.dp), contentAlignment = Alignment.Center) {
-                            Text("${group.size}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp)
-                        }
-                    }
-                }
-            }
-            }
-            val list: @Composable ColumnScope.() -> Unit = {
-            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-            // The list takes what the column has left after the header and the app row, so it follows the window, not a fixed height.
-            // What the list cannot scroll any further up pulls the panel away, so a swipe up on the notifications closes the panel the way one beside them does.
-            val pullConnection = rememberPanelPullConnection(LocalPanelPull.current, onClose)
-            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = listMax).edgeFade(listState)
-                .then(if (pullConnection != null) Modifier.nestedScroll(pullConnection) else Modifier), state = listState,
-                verticalArrangement = Arrangement.spacedBy(FolioSpace.COMPACT.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-                sectioned.forEach { (bucket, bucketGroups) ->
-                  if (bucket == NotificationBucket.QUIET && !quietOpen) item("section-quiet") {
-                    SectionLabel(stringResource(R.string.nc_section_quiet, bucketGroups.sumOf { it.size }),
-                        settle().clickable(onClickLabel = stringResource(R.string.show_quiet_notifications)) { quietOpen = true })
-                  } else {
-                  // The main pile has no heading: it is what Notification Center always was.
-                  if (bucket != null && bucket != NotificationBucket.MAIN) item("section-$bucket") {
-                    SectionLabel(stringResource(when (bucket) {
-                        NotificationBucket.NOW -> R.string.nc_section_now
-                        NotificationBucket.CONVERSATIONS -> R.string.nc_section_conversations
-                        else -> R.string.nc_section_quiet_open
-                    }), settle()) { if (bucket == NotificationBucket.QUIET) PanelPill(stringResource(R.string.show_less)) { quietOpen = false } }
-                  }
-                bucketGroups.forEach { group ->
-                    val pkg = group.first().packageName
-                    val expanded = !grouped || expandedGroup == pkg || group.size == 1
-                    if (expanded) {
-                        if (group.size > 1) item("$bucket-$pkg-header") {
-                            Row(settle().fillMaxWidth().padding(horizontal = FolioSpace.SNUG.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(group.first().appLabel, color = Color.White, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                if (sections && group.any { it.clearable }) { ClearAppPill(group.filter { it.clearable }); Spacer(Modifier.width(8.dp)) }
-                                PanelPill(stringResource(R.string.show_less)) { expandedGroup = null }
-                            }
-                        }
-                        items(group, key = { it.key }) { item -> NotificationCard(item, Modifier.animateItem(fadeInSpec = FolioMotion.spring(FolioMotion.Settle),
-                            placementSpec = FolioMotion.spring(FolioMotion.Settle)), showMore = sections, picked = picked?.key == item.key, besidePane = detail) {
-                            // Beside the pane a tap shows the notification there; Open in the pane is what opens the app, as on iPad Mail.
-                            if (detail) pickedKey = item.key
-                            else { onClose(); IslandListenerService.openNotification(context, item) }
-                        } }
-                    } else item(group.first().key) {
-                        // Same key as the first card when expanded, so the stack slides apart instead of swapping.
-                        StackedNotification(group, Modifier.animateItem(fadeInSpec = FolioMotion.spring(FolioMotion.Settle),
-                            placementSpec = FolioMotion.spring(FolioMotion.Settle)), showMore = sections,
-                            picked = picked != null && group.any { it.key == picked.key }, besidePane = detail) { expandedGroup = pkg }
-                    }
-                }
-                  }
-                }
-            }
-            }
-            if (detail) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
-                Column(Modifier.weight(LIST_DETAIL_LIST_SHARE).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) { appRow(); list() }
-                NotificationPreviewPane(picked, Modifier.weight(1f - LIST_DETAIL_LIST_SHARE).fillMaxHeight().padding(bottom = 12.dp), onClose)
-            } else { appRow(); list() }
-            }
-        }
-    }
-}
-
-/**
- * The notification the preview pane shows, out of [shown] (in the order the list draws them): the one [pickedKey] names while it is still
- * there, otherwise the first, and null when there is none. Pure, so the fallback when the picked one is cleared can be tested.
- */
-internal fun previewPick(shown: List<NotificationItem>, pickedKey: String?): NotificationItem? =
-    shown.firstOrNull { it.key == pickedKey } ?: shown.firstOrNull()
-
-/**
- * The open notification beside the list (the preview pane): its app, title, whole text and its actions, which the cards beside it leave
- * out. Moving to another notification cross-fades the pane's content (160 ms; with Reduce Motion a plain 120 ms fade; nothing slides).
- */
-@Composable
-private fun NotificationPreviewPane(item: NotificationItem?, modifier: Modifier, onClose: () -> Unit) {
-    val context = LocalContext.current
-    val reduce = LocalReduceMotion.current
-    val overApps = LocalShadeOverApps.current
-    val replyOverApp = LocalShadeReply.current
-    val shape = RoundedCornerShape((FolioRadius.NOTIFICATION + 6).dp)
-    Box(modifier.clip(shape).background(NotifGlass).border(FolioGlass.edge, shape).testTag("notification-preview")) {
-        androidx.compose.animation.AnimatedContent(item, Modifier.fillMaxSize(), contentKey = { it?.key }, transitionSpec = {
-            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(if (reduce) 120 else 160))
-                .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(if (reduce) 120 else 150)))
-                .using(androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() })
-        }, label = "notification preview") { shown ->
-            if (shown == null) return@AnimatedContent
-            Column(Modifier.fillMaxSize().padding(FolioSpace.LARGE.dp), verticalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    shown.icon?.let { Image(it.asImageBitmap(), null, Modifier.size(28.dp).clip(RoundedCornerShape(7.dp))); Spacer(Modifier.width(FolioSpace.SMALL.dp)) }
-                    Text(shown.appLabel, color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text(relativeTime(shown.postTime), color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp)
-                }
-                Text(shown.title ?: shown.appLabel, color = Color.White, fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() })
-                // The whole text, line breaks kept: the card beside it shows at most four lines.
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    shown.text?.let { Text(it.trim(), color = Color.White.copy(alpha = .9f), fontSize = FolioType.BODY.sp, lineHeight = 22.sp) }
-                }
-                var replying by remember(shown.key) { mutableStateOf(false) }
-                if (replying) QuickReplyField(shown.title, onSend = { IslandListenerService.reply(context, shown.key, it) }, onDone = { replying = false })
-                else FlowRow(horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-                    MessageActionPill(stringResource(R.string.open)) { onClose(); IslandListenerService.openNotification(context, shown) }
-                    // Typing needs a focusable window, so over another app Reply starts a small box to type in, as the card's does.
-                    if (shown.canReply) MessageActionPill(stringResource(R.string.reply)) { if (overApps) (replyOverApp?.invoke(shown) ?: run { onClose(); IslandListenerService.openNotification(context, shown) }) else replying = true }
-                    if (shown.canMarkRead) MessageActionPill(stringResource(R.string.mark_as_read)) { IslandListenerService.markRead(shown.key) }
-                    if (shown.clearable) MessageActionPill(stringResource(R.string.clear)) { IslandListenerService.dismiss(shown.key) }
-                }
-            }
-        }
-    }
-}
-
-/**
- * An item that slides to its new place and fades in or out, the way a card does, so a section opening or closing is not a jump.
- * With Reduce Motion it only fades: it takes its new place at once (DYN-11).
- */
-@Composable
-private fun androidx.compose.foundation.lazy.LazyItemScope.settle(): Modifier {
-    val reduce = LocalReduceMotion.current
-    return Modifier.animateItem(fadeInSpec = FolioMotion.spring(FolioMotion.Settle),
-        placementSpec = if (reduce) androidx.compose.animation.core.snap<androidx.compose.ui.unit.IntOffset>() else FolioMotion.spring<androidx.compose.ui.unit.IntOffset>(FolioMotion.Settle))
-}
-
-/** Clears one app's clearable notifications; like Clear all, the first tap asks and a second one within three seconds does it. */
-@Composable
-private fun ClearAppPill(clearable: List<NotificationItem>) {
-    var confirm by remember(clearable.size) { mutableStateOf(false) }
-    LaunchedEffect(confirm) { if (confirm) { kotlinx.coroutines.delay(3_000); confirm = false } }
-    // The pill changes label in place, the way Clear all's does, instead of swapping with a jump; with Reduce Motion it only fades.
-    val reduce = LocalReduceMotion.current
-    androidx.compose.animation.AnimatedContent(confirm, label = "clear-app", transitionSpec = {
-        androidx.compose.animation.ContentTransform(
-            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(if (reduce) FolioMotion.FADE_MS else 220, delayMillis = if (reduce) 0 else 90)) +
-                (if (reduce) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.scaleIn(FolioMotion.spring(FolioMotion.Quick), initialScale = .92f)),
-            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)))
-    }) { asking ->
-        if (asking) PanelPill(stringResource(R.string.clear_n_notifications, clearable.size)) { confirm = false; clearable.forEach { IslandListenerService.dismiss(it.key) } }
-        else PanelPill(stringResource(R.string.clear)) { confirm = true }
-    }
-}
-
-/** A section's name above its cards; with [trailing] a control at the end (Quiet's Show Less). A heading for TalkBack. */
-@Composable
-private fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = FolioSpace.SNUG.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = Color.White.copy(alpha = .75f), fontSize = FolioType.SUBHEAD.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f).semantics { heading() })
-        trailing?.invoke()
-    }
-}
-
-@Composable
-private fun StackedNotification(group: List<NotificationItem>, modifier: Modifier, showMore: Boolean = false, picked: Boolean = false, besidePane: Boolean = false, onExpand: () -> Unit) {
-    Box(modifier.fillMaxWidth().padding(bottom = FolioSpace.MEDIUM.dp)) {
-        // Two receding cards behind, like an iPhone notification stack.
-        Box(Modifier.matchParentSize().padding(horizontal = FolioSpace.XXL.dp).offset(y = 14.dp).clip(RoundedCornerShape(FolioRadius.NOTIFICATION.dp)).background(FolioColors.SurfaceCard.copy(alpha = .45f)))
-        Box(Modifier.matchParentSize().padding(horizontal = FolioSpace.MEDIUM.dp).offset(y = 7.dp).clip(RoundedCornerShape(FolioRadius.NOTIFICATION.dp)).background(FolioColors.SurfaceCard.copy(alpha = .66f)))
-        key(group.first().key) { NotificationCard(group.first(), Modifier, extraCount = group.size - 1, showMore = showMore, picked = picked, besidePane = besidePane, onOpen = onExpand) }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NotificationCard(item: NotificationItem, modifier: Modifier, extraCount: Int = 0, showMore: Boolean = false, picked: Boolean = false, besidePane: Boolean = false, onOpen: () -> Unit) {
-    // iOS: swipe left to reveal Options and Clear; a long swipe clears; tapping the card closes the buttons.
-    val scope = rememberCoroutineScope()
-    val swipe = remember(item.key) { androidx.compose.animation.core.Animatable(0f) }
-    val density = LocalDensity.current
-    // Over another app there is no Options menu (it is a dialog, which needs an activity), so only Clear is revealed.
-    val overApps = LocalShadeOverApps.current
-    val reveal = with(density) { (if (item.clearable && !overApps) 176.dp else 92.dp).toPx() }
-    var options by remember(item.key) { mutableStateOf(false) }
-    fun settle(to: Float) = scope.launch { swipe.animateTo(to, MotionSpeed.spring(.85f, Spring.StiffnessMediumLow)) }
-    BoxWithConstraints(modifier.clip(RoundedCornerShape(FolioRadius.NOTIFICATION.dp))) {
-        val widthPx = constraints.maxWidth.toFloat()
-        if (swipe.value < -1f) Row(Modifier.matchParentSize().padding(start = FolioSpace.MEDIUM.dp).graphicsLayer {
-                // Buttons grow in as the card slides, like iOS, instead of popping in at full size.
-                val t = (-swipe.value / reveal).coerceIn(0f, 1f)
-                alpha = t; scaleX = .7f + .3f * t; scaleY = scaleX; transformOrigin = TransformOrigin(1f, .5f)
-            }, horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically) {
-            if (!overApps) SwipeAction(stringResource(R.string.options)) { settle(0f); options = true }
-            if (item.clearable) SwipeAction(stringResource(R.string.clear)) { scope.launch { swipe.animateTo(-widthPx); IslandListenerService.dismiss(item.key) } }
-        }
-        Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(swipe.value.roundToInt(), 0) }
-            .pointerInput(item.key, widthPx) {
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        when {
-                            item.clearable && swipe.value < -widthPx * .55f -> scope.launch { swipe.animateTo(-widthPx); IslandListenerService.dismiss(item.key) }
-                            swipe.value < -reveal / 2 -> settle(-reveal)
-                            else -> settle(0f)
-                        }
-                    },
-                    onDragCancel = { settle(0f) },
-                ) { change, amount -> change.consume(); scope.launch { swipe.snapTo((swipe.value + amount).coerceIn(-widthPx, 0f)) } }
-            }) {
-        val context = LocalContext.current
-        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-        var cardBounds by remember { mutableStateOf(android.graphics.Rect()) }
-        Box(Modifier.onGloballyPositioned { cardBounds = it.boundsInWindow().let { b -> android.graphics.Rect(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt()) } }) {
-        if (options) NotificationOptions(item, cardBounds) { options = false }
-        val cardAccent = if (LocalTintOptions.current.notifications) rememberAccent(item.icon) else null
-        val press = remember { MutableInteractionSource() }
-        val pressed by press.collectIsPressedAsState()
-        val pressScale by androidx.compose.animation.core.animateFloatAsState(if (pressed) .97f else 1f,
-            FolioMotion.spring(FolioMotion.Control), label = "notification press")
-        Row(Modifier.fillMaxWidth().graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-            .clip(RoundedCornerShape(FolioRadius.NOTIFICATION.dp)).background(mixColor(NotifGlass, cardAccent, .32f))
-            // The one the preview pane shows is lifted a step, as a selected row in iPad Mail is; TalkBack hears it as selected.
-            .then(if (picked) Modifier.background(Color.White.copy(alpha = .12f)) else Modifier)
-            .border(if (picked) androidx.compose.foundation.BorderStroke(1.5.dp, Color.White.copy(alpha = .45f)) else FolioGlass.edge, RoundedCornerShape(FolioRadius.NOTIFICATION.dp))
-            .then(if (besidePane) Modifier.semantics { selected = picked } else Modifier)
-            .combinedClickable(interactionSource = press, indication = null, onClick = { if (swipe.value < -1f) settle(0f) else onOpen() }, onLongClick = {
-                if (!overApps) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); options = true }
-            }, onLongClickLabel = stringResource(R.string.notification_options))
-            .padding(horizontal = FolioSpace.COMFY.dp, vertical = FolioSpace.MEDIUM.dp), verticalAlignment = Alignment.CenterVertically) {
-            item.icon?.let { Image(it.asImageBitmap(), null, Modifier.size(38.dp).clip(RoundedCornerShape(9.dp))) }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.title ?: item.appLabel, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = FolioType.SUBHEAD.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    Text(relativeTime(item.postTime), color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp)
-                }
-                item.text?.let { Text(it.lines().filter(String::isNotBlank).joinToString(" "), color = Color.White.copy(alpha = .88f),
-                    fontSize = FolioType.COMPACT.sp, maxLines = if (extraCount > 0 || besidePane) 2 else 4, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp) }
-                if (extraCount > 0) Text(pluralStringResource(R.plurals.more_from_app, extraCount, extraCount, item.appLabel),
-                    color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp, modifier = Modifier.padding(top = FolioSpace.HAIR.dp))
-                // Beside the preview pane, Reply and Mark as Read are in the pane, so the row stays a preview.
-                if (extraCount == 0 && !besidePane && (item.canReply || item.canMarkRead)) {
-                    var replying by remember(item.key) { mutableStateOf(false) }
-                    if (replying) QuickReplyField(item.title, Modifier.padding(top = FolioSpace.SMALL.dp),
-                        onSend = { IslandListenerService.reply(context, item.key, it) }, onDone = { replying = false })
-                    else Row(Modifier.padding(top = FolioSpace.SMALL.dp), horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-                        // Typing needs a focusable window, so over another app Reply starts a small box to type in; without one, the conversation opens.
-                        val replyOverApp = LocalShadeReply.current
-                        if (item.canReply) MessageActionPill(stringResource(R.string.reply)) { if (overApps) (replyOverApp?.invoke(item) ?: onOpen()) else replying = true }
-                        if (item.canMarkRead) MessageActionPill(stringResource(R.string.mark_as_read)) { IslandListenerService.markRead(item.key) }
-                    }
-                }
-            }
-            // The same menu as a long press or a swipe, always on screen (Settings › Notification sections).
-            // Not over other apps: the menu is a dialog, which needs an activity's window (Options are on Home only there).
-            if (showMore && !overApps) Box(Modifier.size(48.dp).clickable(onClickLabel = stringResource(R.string.notification_options),
-                role = androidx.compose.ui.semantics.Role.Button) { options = true }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.notification_options), tint = FolioGlass.secondary)
-            }
-        }
-        }
-    }
-}
-}
-
-@Composable
-private fun SwipeAction(label: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxHeight().width(80.dp).clip(RoundedCornerShape(FolioRadius.NOTIFICATION.dp)).background(NotifGlass)
-        .border(FolioGlass.edge, RoundedCornerShape(FolioRadius.NOTIFICATION.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(label, color = Color.White, fontSize = FolioType.COMPACT.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -667,9 +242,6 @@ internal fun shadeStandInAlpha(pending: Boolean, hasPicture: Boolean, fade: Floa
     hasPicture -> SHADE_STAND_IN_ALPHA * (1f - (fade / fadeEnd).coerceIn(0f, 1f))
     else -> 0f
 }
-
-/** Over another app, what Reply does: starts a box to type in (the overlay cannot take the keyboard). Null on Home, where the card has its own field. */
-internal val LocalShadeReply = androidx.compose.runtime.staticCompositionLocalOf<((NotificationItem) -> Unit)?> { null }
 
 /** How Notification Center sits on a wide screen: filling it with the clock beside the list, a card under the corner pulled from, or beside Control Center. */
 enum class NcLayout(@androidx.annotation.StringRes val label: Int) {
@@ -742,135 +314,6 @@ private val CcLook.edge: androidx.compose.foundation.BorderStroke get() = when (
     CcLook.SOLID -> FolioGlass.edge
 }
 
-/** The width of "00:00" in bold, in em, with air (measured about 2.72 at 112 sp): the time is sized by the room it has. */
-private const val SPLIT_CLOCK_EM_WIDTH = 2.95f
-
-/** iPad-style clock and date for the split (unfolded) Notification Center. */
-@Composable
-private fun SplitClock(modifier: Modifier) {
-    val context = LocalContext.current
-    val tick by rememberMinuteTick()
-    val now = displayNow(tick)
-    val pattern = if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
-    // The time is 112 sp where there is room and shrinks with the width it is given (a phone on its side), so it never runs into the list.
-    BoxWithConstraints(modifier) {
-        val room = (maxWidth - FolioSpace.XXL.dp).value
-        val timeSize = minOf(112f, room / SPLIT_CLOCK_EM_WIDTH).coerceAtLeast(48f)
-        Column(Modifier.padding(start = FolioSpace.XXL.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(now.format(DateTimeFormatter.ofPattern(stringResource(R.string.eeee_mmmm_d))), color = Color.White.copy(alpha = .9f), fontSize = minOf(22f, timeSize / 4f + 8f).sp, fontWeight = FontWeight.SemiBold)
-            Text(now.format(DateTimeFormatter.ofPattern(pattern)), color = Color.White, fontSize = timeSize.sp, fontWeight = FontWeight.Bold, lineHeight = (timeSize * 1.04f).sp)
-        }
-    }
-}
-
-/**
- * iPhone-style options for a long-pressed notification: the card lifts where it is over a blurred, dimmed
- * background and a compact menu appears under it (above it when there's no room).
- */
-@Composable
-private fun NotificationOptions(item: NotificationItem, bounds: android.graphics.Rect, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    val appear = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, FolioMotion.spring(FolioMotion.Appear)) }
-    fun act(action: () -> Unit) { onDismiss(); action() }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val view = androidx.compose.ui.platform.LocalView.current
-        LaunchedEffect(view) {
-            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
-                w.setDimAmount(0f)
-                // Same full-screen window as the launcher, so the lifted card lines up exactly with the original.
-                androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply {
-                    systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
-                }
-                w.attributes = w.attributes.apply { layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
-                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND); w.attributes = w.attributes.apply { blurBehindRadius = 40 }
-            }
-        }
-        var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-        BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() }
-            .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = .35f))
-            .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)) {
-            val screenH = with(density) { maxHeight.toPx() }
-            val top = bounds.top - origin.y
-            val left = bounds.left - origin.x
-            // The card stays exactly where the notification is; the menu goes under it, or above when it wouldn't fit.
-            val gap = with(density) { 10.dp.toPx() }
-            var cardH by remember { mutableIntStateOf(bounds.height()) }
-            var menuH by remember { mutableIntStateOf(with(density) { 230.dp.roundToPx() }) }
-            val below = top + cardH + gap + menuH + with(density) { 16.dp.toPx() } < screenH
-            Box(Modifier.fillMaxSize()) {
-                val card: @Composable () -> Unit = {
-                    Row(Modifier.offset { androidx.compose.ui.unit.IntOffset(left.toInt(), top.toInt()) }
-                        .width(with(density) { bounds.width().toDp() }).heightIn(min = with(density) { bounds.height().toDp() })
-                        .onSizeChanged { cardH = it.height }
-                        .graphicsLayer { val s = 1f + .03f * appear.value; scaleX = s; scaleY = s }
-                        .clip(RoundedCornerShape(FolioRadius.NOTIFICATION.dp)).background(FolioColors.SheetSurface).padding(horizontal = FolioSpace.COMFY.dp, vertical = FolioSpace.MEDIUM.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        item.icon?.let { Image(it.asImageBitmap(), null, Modifier.size(38.dp).clip(RoundedCornerShape(9.dp))) }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(item.title ?: item.appLabel, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = FolioType.SUBHEAD.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            item.text?.let { Text(it, color = Color.White.copy(alpha = .85f), fontSize = FolioType.COMPACT.sp, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-                        }
-                    }
-                }
-                val menu: @Composable () -> Unit = {
-                    Column(Modifier.offset { androidx.compose.ui.unit.IntOffset(left.toInt(),
-                            (if (below) top + cardH + gap else top - gap - menuH).toInt().coerceAtLeast(0)) }
-                        .width(minOf(280.dp, with(density) { bounds.width().toDp() })).onSizeChanged { menuH = it.height }
-                        .graphicsLayer { val s = .8f + .2f * appear.value; scaleX = s; scaleY = s
-                            transformOrigin = TransformOrigin(0f, if (below) 0f else 1f) }
-                        .clip(RoundedCornerShape(FolioRadius.GROUP.dp)).background(FolioColors.PopoverSurface.copy(alpha = .97f)).border(FolioGlass.edge, RoundedCornerShape(FolioRadius.GROUP.dp))
-                        .clickable(remember { MutableInteractionSource() }, null) {}) {
-                        MenuRow(stringResource(R.string.open), Icons.Rounded.OpenInNew) { act { IslandListenerService.openNotification(context, item) } }
-                        if (item.clearable) {
-                            MenuDivider()
-                            MenuRow(stringResource(R.string.snooze_for_1_hour), Icons.Rounded.Snooze) { act { IslandListenerService.snooze(item.key, 60 * 60_000L) } }
-                            MenuDivider()
-                            MenuRow(stringResource(R.string.snooze_until_tomorrow), Icons.Rounded.Bedtime) { act {
-                                val morning = java.time.LocalDate.now().plusDays(1).atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                                IslandListenerService.snooze(item.key, (morning - System.currentTimeMillis()).coerceAtLeast(60_000L))
-                            } }
-                        }
-                        MenuDivider()
-                        MenuRow(stringResource(R.string.notification_settings), Icons.Rounded.Tune) { act {
-                            val intent = item.channelId?.let { MessageChannel(item.packageName, item.appLabel, it, null, 0).settingsIntent() }
-                                ?: Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, item.packageName)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            runCatching { context.startActivity(intent) }
-                        } }
-                        if (item.clearable) { MenuDivider(); MenuRow(stringResource(R.string.clear), Icons.Rounded.Close, destructive = true) { act { IslandListenerService.dismiss(item.key) } } }
-                    }
-                }
-                card(); menu()
-            }
-        }
-    }
-}
-
-@Composable
-private fun relativeTime(time: Long): String {
-    val minutes = relativeMinutes(time, System.currentTimeMillis())
-    return when {
-        minutes < 1 -> stringResource(R.string.time_now)
-        minutes < 60 -> pluralStringResource(R.plurals.minutes_ago, minutes.toInt(), minutes)
-        minutes < 24 * 60 -> (minutes / 60).let { pluralStringResource(R.plurals.hours_ago, it.toInt(), it) }
-        else -> (minutes / (24 * 60)).let { pluralStringResource(R.plurals.days_ago, it.toInt(), it) }
-    }
-}
-
-/**
- * How long ago a notification was posted, in whole minutes, never negative: a phone whose clock has just been
- * corrected can hand back a notification posted in the future, and "-3m ago" is not a thing to show anybody.
- */
-internal fun relativeMinutes(time: Long, now: Long): Long = ((now - time) / 60_000).coerceAtLeast(0L)
-
-// ---------------------------------------------------------------------------------------------
-// Control Center: a strict 4-column grid; every module is a whole number of cells.
-
 /** Small (1×1) controls the user can add, remove and order. */
 internal enum class CcControl(@androidx.annotation.StringRes val label: Int) {
     ROTATION(R.string.rotation_lock), DND(R.string.do_not_disturb), FLASHLIGHT(R.string.flashlight), CAMERA(R.string.camera), TIMER(R.string.timer),
@@ -932,14 +375,13 @@ private fun ControlCenter(modifier: Modifier, status: DeviceStatus, controlNames
     val closeFor: (PanelClose) -> Unit = { why -> Diagnostics.panelClosed(ShadePanel.QUICK_SETTINGS, why); onClose() }
     val controls = remember { DeviceControls(context) }
     DisposableEffect(controls) { controls.start(); onDispose { controls.stop() } }
-    val media = (IslandListenerService.activity.collectAsStateWithLifecycle().value as? IslandActivity.Media)
     val open = { intent: Intent -> closeFor(PanelClose.CONTROL); runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit }
     // Starts the first intent a phone has an app for, and says so when none opens: a tap that silently does nothing reads as broken (#554).
     // Starting and catching is the check, because `resolveActivity` can't see another app's activities without a <queries> entry.
     val openFirst = { label: Int, intents: List<Intent> ->
         closeFor(PanelClose.CONTROL)
         val opened = intents.any { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
-        if (!opened) IslandEvents.notice(context, context.getString(R.string.folio_couldn_t_open_1_s_on_this_phone, context.getString(label)))
+        if (!opened) FolioNotice.show(context, context.getString(R.string.folio_couldn_t_open_1_s_on_this_phone, context.getString(label)))
     }
     fun launchFirst(packages: List<String>) = packages.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
     fun available(control: CcControl) = when (control) {
@@ -1027,7 +469,7 @@ private fun ControlCenter(modifier: Modifier, status: DeviceStatus, controlNames
             // (A main-thread post, not a composition scope: the panel leaves composition as it closes.)
             CcControl.SCREENSHOT -> { closeFor(PanelClose.CONTROL); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 if (!SystemShadeAccessibilityService.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT))
-                    IslandEvents.notice(context, context.getString(R.string.needs_accessibility_service)) }, 450) }
+                    FolioNotice.show(context, context.getString(R.string.needs_accessibility_service)) }, 450) }
             CcControl.LOCK -> { closeFor(PanelClose.CONTROL); if (!SystemShadeAccessibilityService.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)) onSystem() }
             CcControl.WALLET -> launchFirst(CcControl.WALLETS)?.let(open)
             CcControl.NOTES -> launchFirst(CcControl.NOTE_APPS)?.let(open)
@@ -1279,7 +721,6 @@ private fun ControlCenter(modifier: Modifier, status: DeviceStatus, controlNames
                 open(target)
             },
         )
-        val playing: () -> Unit = { media?.let { closeFor(PanelClose.CONTROL); IslandListenerService.open(context, it) } }
 
         // Focus, like iOS: the Focus that's on (or "Focus"); the icon toggles it, the rest opens the list. It stands under the modules on the first page, or on the Media page when the first has no row for it.
         val focusModuleAt: @Composable (Dp, Dp) -> Unit = { focusWidth, focusHeight ->
@@ -1394,7 +835,6 @@ private fun ControlCenter(modifier: Modifier, status: DeviceStatus, controlNames
                                                 }
                                             }
                                         }
-                                    CC_MEDIA -> MediaModule(media, Modifier.fillMaxSize(), cell, onOpen = { if (!edit.active) playing() }, slimWhenIdle = dedupe && !edit.active, slot = span(slot.h))
                                     CC_BRIGHTNESS -> brightnessSlider(span(slot.h))
                                     CC_VOLUME -> volumeSlider(span(slot.h))
                                     CC_FOCUS -> focusModuleAt(span(slot.w), span(slot.h))
@@ -1437,7 +877,6 @@ private fun ControlCenter(modifier: Modifier, status: DeviceStatus, controlNames
                                         }
                                     }
                                 }
-                                MediaModule(media, Modifier.size(span(if (cols >= 6) cols - 4 else 2), span(2)), cell, onOpen = playing, slimWhenIdle = dedupe, slot = span(2))
                             }
                         }
                         if (first) { if (cols >= 6) Row(horizontalArrangement = Arrangement.spacedBy(gap)) { topBlock(); sliders(span(2)) } else topBlock() }
@@ -1489,7 +928,6 @@ private fun ControlCenter(modifier: Modifier, status: DeviceStatus, controlNames
                         // The sliders stand here only if the first page has none (otherwise this page would repeat them); the larger Now Playing takes their width.
                         val slidersHere = ccMediaPageHasSliders(plan, dedupe)
                         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            MediaModule(media, Modifier.size(span(if (slidersHere) cols - 2 else cols), span(3)), cell, onOpen = playing, slimWhenIdle = dedupe, slot = span(3))
                             if (slidersHere) sliders(span(3))
                         }
                         // The sliders stand on the first page, so the volume has its own bar here, like the Music page of an iPhone.
@@ -1606,7 +1044,6 @@ private fun ControlCenter(modifier: Modifier, status: DeviceStatus, controlNames
                         else if (pages.getOrNull(current)?.page == CcPage.CONTROLS) GlassIconButton(Icons.Rounded.Add, stringResource(R.string.edit_controls)) { edit.start() }
                         Spacer(Modifier.weight(1f))
                         // The switch to Notification Center stands in the middle of the header while there is room beside the edit and power buttons.
-                        if (onSwitch != null && !grid.stripInHeader && gridWidth >= CC_SWITCH_BUTTON_MIN_GRID_DP.dp) { PanelSwitch(ShadePanel.QUICK_SETTINGS, onSwitch, compact = gridWidth < CC_SWITCH_PILL_MIN_GRID_DP.dp); Spacer(Modifier.weight(1f)) }
                         if (grid.stripInHeader) { strip(); Spacer(Modifier.weight(1f)) }
                         // A button for the way out, for anyone who does not know the swipe (a short, narrow window has no room for it: the swipe and a tap outside close there).
                         else GlassIconButton(Icons.Rounded.KeyboardArrowUp, closeLabel) { closeFor(PanelClose.CLOSE_BUTTON) }
@@ -1835,170 +1272,6 @@ private fun EditableControl(control: CcControl, on: Boolean, accent: Color, cell
 /** [detail] is the network or carrier name shown instead of "On" while the connection is on (null when Android does not give one). */
 private data class ConnectivityItem(val icon: ImageVector, val label: String, val on: Boolean, val accent: Color, val detail: String? = null, val onClick: () -> Unit)
 
-/** Elapsed and total position for a playing track, ticking once a second while playing. */
-@Composable
-private fun rememberMediaPosition(media: IslandActivity.Media): Pair<Long, Long> {
-    val tick by rememberSecondTick()
-    return remember(tick, media) {
-        val controller = runCatching { media.controller }.getOrNull()
-        val state = controller?.playbackState
-        val duration = controller?.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-        val elapsed = state?.let {
-            if (it.state == android.media.session.PlaybackState.STATE_PLAYING)
-                it.position + ((android.os.SystemClock.elapsedRealtime() - it.lastPositionUpdateTime) * it.playbackSpeed).toLong()
-            else it.position
-        } ?: 0L
-        elapsed.coerceIn(0L, duration.coerceAtLeast(0L)) to duration
-    }
-}
-
-internal fun formatMediaTime(ms: Long): String {
-    val total = (ms / 1000).coerceAtLeast(0)
-    return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
-}
-
-/**
- * Now Playing: album art, title and transport controls in its [modifier]-sized place on the page. With [slimWhenIdle], nothing playing shrinks it to one
- * cell high (the title alone, no dead buttons) at the top of that place; the place keeps its size, so nothing else on the page moves when playback starts
- * or stops. The height follows a FolioMotion spring and snaps under Reduce Motion. [slot] is the place's full height.
- */
-@Composable
-private fun MediaModule(media: IslandActivity.Media?, modifier: Modifier, cell: Dp, onOpen: () -> Unit, slimWhenIdle: Boolean = false, slot: Dp = cell) {
-    if (!slimWhenIdle) return MediaTile(media, modifier, cell, onOpen, slim = false)
-    val reduce = LocalReduceMotion.current
-    val height by androidx.compose.animation.core.animateDpAsState(if (media == null) cell else slot, if (reduce) androidx.compose.animation.core.snap() else FolioMotion.spring(FolioMotion.Sheet), label = "media tile height")
-    val shown = height.coerceIn(minOf(cell, slot), maxOf(cell, slot))
-    // The full card takes over once the tile has grown past a cell and a half, and the slim row again when it shrinks back below that.
-    Box(modifier) { MediaTile(media, Modifier.fillMaxWidth().height(shown), cell, onOpen, slim = shown < cell * 1.5f) }
-}
-
-/** Now Playing (2×2): album art, title and transport controls; or, [slim], one row with the title alone. */
-@Composable
-internal fun MediaTile(media: IslandActivity.Media?, modifier: Modifier, cell: Dp, onOpen: () -> Unit, slim: Boolean) {
-    val artAccent = if (LocalTintOptions.current.media) rememberAccent(media?.art) else null
-    val tint by androidx.compose.animation.animateColorAsState(mixColor(LocalCcLook.current.tile, artAccent, .45f), label = "music tint")
-    val context = LocalContext.current
-    val appLabel = media?.packageName?.let { pkg ->
-        remember(pkg) { runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrNull() }
-    }
-    val nowPlayingLabel = stringResource(R.string.now_playing)
-    val playingLabel = stringResource(R.string.playing)
-    val pausedLabel = stringResource(R.string.paused)
-    val playLabel = stringResource(R.string.play)
-    val pauseLabel = stringResource(R.string.pause)
-    val notPlayingLabel = stringResource(R.string.not_playing)
-    val description = if (media != null) "$nowPlayingLabel, ${media.title}" +
-        (media.subtitle?.let { ", $it" } ?: "") + (appLabel?.let { ", $it" } ?: "") + ", " + (if (media.playing) playingLabel else pausedLabel)
-    else notPlayingLabel
-    Module(modifier.clickable(enabled = media != null, onClick = onOpen)
-        .semantics(mergeDescendants = true) {
-            contentDescription = description
-        }, color = tint) {
-        if (slim) Row(Modifier.fillMaxSize().padding(horizontal = cell * .16f), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.MusicNote, null, tint = FolioGlass.secondary, modifier = Modifier.size(cell * .34f))
-            Spacer(Modifier.width(FolioSpace.SMALL.dp))
-            // Two lines, so "Not Playing" stays whole at large text instead of shortening to "Not Playi…".
-            Text(media?.title ?: stringResource(R.string.not_playing), color = if (media != null) Color.White else FolioGlass.secondary,
-                fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        } else Column(Modifier.fillMaxSize().padding(top = cell * .16f), verticalArrangement = Arrangement.SpaceBetween) {
-            // The sides are padded row by row: the transport row below runs the full width, so each of its three controls is a third of the tile.
-            Row(Modifier.padding(horizontal = cell * .16f), verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(cell * .58f).clip(RoundedCornerShape(cell * .13f)).background(FolioGlass.raised), contentAlignment = Alignment.Center) {
-                    val image = media?.art ?: media?.icon
-                    if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                    else Icon(Icons.Rounded.MusicNote, null, tint = FolioGlass.secondary, modifier = Modifier.size(cell * .26f))
-                }
-                Spacer(Modifier.width(cell * .1f))
-                Column(Modifier.weight(1f)) {
-                    Text(media?.title ?: stringResource(R.string.not_playing), color = if (media != null) Color.White else FolioGlass.secondary,
-                        fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    media?.subtitle?.let { Text(it, color = FolioGlass.secondary, fontSize = FolioType.GROUP_LABEL.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-            }
-            if (media != null) Box(Modifier.padding(horizontal = cell * .16f)) { MediaScrubber(media, artAccent?.let { Color(vividTint(it.toArgb())) }) } else Spacer(Modifier.height(1.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                val t = media?.controller?.transportControls
-                val tint = Color.White.copy(alpha = if (t != null) 1f else .35f)
-                // Each control draws as small as before and takes a third of the tile's width and at least 48 dp of height (A11Y-1): the glyph is not the only part that answers a tap.
-                Box(Modifier.testTag("cc-previous").weight(1f).heightIn(min = FolioTouch.MIN.dp).clip(CircleShape).clickable(t != null) { t?.skipToPrevious() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.FastRewind, stringResource(R.string.previous), tint = tint, modifier = Modifier.size(cell * .34f))
-                }
-                Box(Modifier.testTag("cc-play").weight(1f).heightIn(min = FolioTouch.MIN.dp).clip(CircleShape).clickable(t != null) { if (media?.playing == true) t?.pause() else t?.play() },
-                    contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(cell * .46f).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                        Icon(if (media?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            stringResource(if (media?.playing == true) R.string.pause else R.string.play),
-                            tint = if (t != null) Color.Black else Color.Black.copy(alpha = .35f), modifier = Modifier.size(cell * .26f))
-                    }
-                }
-                Box(Modifier.testTag("cc-next").weight(1f).heightIn(min = FolioTouch.MIN.dp).clip(CircleShape).clickable(t != null) { t?.skipToNext() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.FastForward, stringResource(R.string.next), tint = tint, modifier = Modifier.size(cell * .34f))
-                }
-            }
-        }
-    }
-}
-
-/** The scrub line plus elapsed and remaining times, so the control center shows real progress, not just a bare line. */
-@Composable
-private fun MediaScrubber(media: IslandActivity.Media, accent: Color?) {
-    val (position, duration) = rememberMediaPosition(media)
-    if (duration <= 0L) return
-    var scrub by remember { mutableStateOf<Float?>(null) }
-    val shown = scrub?.let { (it * duration).toLong() } ?: position
-    // The line and the times under it are one place to tap or drag, so the touch area is more than the 3 dp the line is drawn with.
-    Column(Modifier.padding(top = 3.dp).mediaSeekable(media, duration) { scrub = it }) {
-        Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = .22f))) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth((shown.toFloat() / duration).coerceIn(0f, 1f)).background(accent ?: Color.White))
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 1.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatMediaTime(shown), color = FolioGlass.secondary, fontSize = FolioType.GROUP_LABEL.sp)
-            Text("-" + formatMediaTime(duration - shown), color = FolioGlass.secondary, fontSize = FolioType.GROUP_LABEL.sp)
-        }
-    }
-}
-
-/** Whether the player lets a track be moved to a place ([PlaybackState.ACTION_SEEK_TO]); some, like a live stream, do not. */
-internal fun mediaCanSeek(actions: Long?): Boolean = ((actions ?: 0L) and android.media.session.PlaybackState.ACTION_SEEK_TO) != 0L
-
-/** The track position, in milliseconds, a finger at [x] of [width] points to on a line [duration] long; always inside the track. */
-internal fun mediaSeekTarget(x: Float, width: Float, duration: Long): Long =
-    if (width <= 0f || duration <= 0L) 0L else (duration * (x / width).coerceIn(0f, 1f)).toLong()
-
-/**
- * Lets a finger tap or drag along a progress line to move the track there, when the player allows it. [onScrub] gets the finger's place (0 to 1)
- * while it is down, so the line and times follow it, and null when it lifts, which is when the player is asked to seek. Right to left layouts
- * mirror the line, so the finger's place is mirrored back.
- */
-@Composable
-private fun Modifier.mediaSeekable(media: IslandActivity.Media, duration: Long, onScrub: (Float?) -> Unit): Modifier {
-    if (!mediaCanSeek(runCatching { media.controller.playbackState?.actions }.getOrNull())) return this
-    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-    val latestScrub = androidx.compose.runtime.rememberUpdatedState(onScrub)
-    fun seek(x: Float, width: Int) {
-        val at = if (rtl) width - x else x
-        runCatching { media.controller.transportControls.seekTo(mediaSeekTarget(at, width.toFloat(), duration)) }
-    }
-    return this
-        .pointerInput(media, duration, rtl) { detectTapGestures { seek(it.x, size.width) } }
-        .pointerInput(media, duration, rtl) {
-            var last = 0f
-            detectHorizontalDragGestures(
-                onDragStart = { last = if (rtl) size.width - it.x else it.x; latestScrub.value((last / size.width).coerceIn(0f, 1f)) },
-                onHorizontalDrag = { change, by -> change.consume(); last = (last + (if (rtl) -by else by)).coerceIn(0f, size.width.toFloat()); latestScrub.value(last / size.width) },
-                onDragEnd = { latestScrub.value(null); seek(if (rtl) size.width - last else last, size.width) },
-                onDragCancel = { latestScrub.value(null) },
-            )
-        }
-}
-
-@Composable
-private fun Module(modifier: Modifier, color: Color? = null, content: @Composable BoxScope.() -> Unit) {
-    val look = LocalCcLook.current
-    Box(modifier.clip(RoundedCornerShape(26.dp)).background(color ?: look.tile)
-        .border(look.edge, RoundedCornerShape(26.dp)), content = content)
-}
-
 /**
  * A tile dips a little under the finger and springs back (McCal 25 Oct 2026, finishing touches): a spring from FolioMotion that follows the finger and
  * can be interrupted, scale and alpha read while drawing, and under Reduce Motion no scale at all, only the dim (DYN-6, DYN-11).
@@ -2176,85 +1449,8 @@ private fun BoxScope.AutoBrightnessChip(on: Boolean, width: Dp, alpha: Float, on
     }
 }
 
-/** The narrowest grid that has room for the two-icon pill between the edit, close and power buttons (three 48 dp targets, the pill, and a little air). */
-private const val CC_SWITCH_PILL_MIN_GRID_DP = 280
-
 /** The height of the row the switch stands in at the top of a panel (the 48 dp touch target of its buttons), kept free where the switch is drawn once above both panels. */
 private const val PANEL_SWITCH_ROW_DP = 48
-
-/** The widest the preview pane's Notification Center grows: past it, on a big tablet or a monitor, the list and the pane stop stretching. */
-private const val LIST_DETAIL_MAX_DP = 1100
-
-/** The list's share of the width beside the preview pane; the pane takes the rest (the Lab's wide-panels-live split). */
-private const val LIST_DETAIL_LIST_SHARE = .42f
-
-/** A window shorter than this keeps the switch inside each panel: the extra row would cost Control Center a page. */
-private const val HOIST_SWITCH_MIN_HEIGHT_DP = 480
-
-/** Narrower than that and the header holds only its three buttons and one more: the switch becomes a single round button. */
-private const val CC_SWITCH_BUTTON_MIN_GRID_DP = 200
-
-/**
- * Moves between Notification Center and Control Center (FeatureGate.PANEL_SWITCH): two icons in a glass pill, the panel that is open filled. Each is a 48 dp
- * target with its own name for TalkBack; the fill eases in unless Reduce Motion is on, and the icons follow the font size like the other header buttons.
- */
-@Composable
-internal fun PanelSwitch(current: ShadePanel, onSwitch: (ShadePanel) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
-    // Where the header has no room for the pill, one round button opens the other panel (its icon says which).
-    if (compact) {
-        val other = if (current == ShadePanel.NOTIFICATIONS) ShadePanel.QUICK_SETTINGS else ShadePanel.NOTIFICATIONS
-        Box(modifier.testTag("panel-switch")) {
-            GlassIconButton(if (other == ShadePanel.NOTIFICATIONS) Icons.Rounded.Notifications else Icons.Rounded.Tune,
-                stringResource(if (other == ShadePanel.NOTIFICATIONS) R.string.open_notification_center else R.string.open_control_center)) { onSwitch(other) }
-        }
-        return
-    }
-    val grow = ccIconScale(LocalDensity.current.fontScale)
-    val reduce = LocalReduceMotion.current
-    val segments = listOf(
-        Triple(ShadePanel.NOTIFICATIONS, Icons.Rounded.Notifications, stringResource(R.string.notification_center)),
-        Triple(ShadePanel.QUICK_SETTINGS, Icons.Rounded.Tune, stringResource(R.string.control_center)),
-    )
-    Row(modifier.clip(CircleShape).background(NotifGlass).padding(horizontal = FolioSpace.TINY.dp).selectableGroup().testTag("panel-switch"), verticalAlignment = Alignment.CenterVertically) {
-        segments.forEach { (panel, icon, label) ->
-            val on = panel == current
-            val fill by androidx.compose.animation.core.animateFloatAsState(if (on) .3f else 0f, if (reduce) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220), label = "panel switch fill")
-            Box(Modifier.minimumInteractiveComponentSize().selectable(selected = on, role = Role.Tab, onClick = { if (!on) onSwitch(panel) }).semantics { contentDescription = label },
-                contentAlignment = Alignment.Center) {
-                Box(Modifier.size((34 * grow).dp).clip(CircleShape).background(Color.White.copy(alpha = fill)), contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = Color.White, modifier = Modifier.size((18 * grow).dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GlassIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    // The drawn circle and its icon follow the font size the person chose (up to a third larger), inside a target that never drops below 48 dp.
-    val grow = ccIconScale(LocalDensity.current.fontScale)
-    Box(Modifier.minimumInteractiveComponentSize().clickable(onClick = onClick).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center) { Box(Modifier.size((34 * grow).dp).clip(CircleShape).background(NotifGlass), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size((18 * grow).dp))
-    } }
-}
-
-@Composable
-private fun PanelPill(label: String, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = FolioTouch.MIN.dp).clip(RoundedCornerShape(50)).background(NotifGlass).clickable(onClick = onClick)
-        .padding(horizontal = FolioSpace.COMFY.dp, vertical = FolioSpace.MEDIUM.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = Color.White, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
-private fun EmptyNote(text: String, action: String?, onAction: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(FolioRadius.NOTIFICATION.dp)).background(NotifGlass).padding(FolioSpace.XL.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FolioSpace.COMPACT.dp)) {
-        Text(text, color = Color.White.copy(alpha = .85f), fontSize = FolioType.COMPACT.sp)
-        if (action != null) PanelPill(action, onAction)
-    }
-}
 
 private val NotifGlass = FolioGlass.card
 private val AccentBlue = FolioColors.Blue
@@ -2334,7 +1530,6 @@ private class DeviceControls(private val context: Context) {
             if (cameraId == torchId) {
                 val was = torchOn
                 torchOn = enabled
-                if (enabled != was) IslandEvents.post(IslandEvent.Torch(enabled))
             }
         }
     }
@@ -2442,258 +1637,29 @@ private class DeviceControls(private val context: Context) {
 private fun androidx.compose.ui.hapticfeedback.HapticFeedback.toggle(on: Boolean) = performHapticFeedback(
     if (on) androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOn else androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOff)
 
-internal enum class MusicShape { STRIP, CARD, POSTER }
 
-/** Which of the three shapes the Music widget draws at this size (dp). Pure, so the thresholds are tested. */
-internal fun musicShape(widthDp: Float, heightDp: Float): MusicShape = when {
-    heightDp < 110f -> MusicShape.STRIP
-    widthDp >= 160f && heightDp >= 180f -> MusicShape.POSTER
-    else -> MusicShape.CARD
-}
-
-/**
- * The playing track as a placeable Home widget: a compact Strip at short spans, a big Poster at tall or square
- * ones. One widget that morphs with its size, like the Big Clock, rather than two things to pick between.
- * LW audit 2026-10-02 Style B and C. Hides itself (shows "Nothing Playing") when there is no media session.
- */
 @Composable
-internal fun MusicWidgetCard(onEdit: () -> Unit) {
-    val media = IslandListenerService.media.collectAsStateWithLifecycle().value
-    val artAccent = if (LocalTintOptions.current.media) rememberAccent(media?.art) else null
-    // Lifted the same way MediaModule's scrubber is: raw album-art colors are often too dark to read as a thin
-    // line or a bar of wave bars against the Poster's blurred backdrop.
-    val accent = artAccent?.let { Color(vividTint(it.toArgb())) } ?: Color.White
-    val notPlayingLabel = stringResource(R.string.not_playing)
-    val playingLabel = stringResource(R.string.playing)
-    val pausedLabel = stringResource(R.string.paused)
-    BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp))
-        // Tappable either way: empty, it opens widget options the same as every other built-in widget does when
-        // there's nothing to show. It used to do nothing at all when nothing was playing.
-        .background(FolioGlass.module).clickable(onClick = onEdit)
-        .semantics(mergeDescendants = true) {
-            contentDescription = media?.let { "${it.title}${it.subtitle?.let { s -> ", $s" } ?: ""}, ${if (it.playing) playingLabel else pausedLabel}" } ?: notPlayingLabel
-        }) {
-        // Strip below ~110dp; Poster once there's room for big centered art and a wave; Card in between, the same
-        // shape as the Control Center's own now-playing tile. Nothing playing uses the same three shapes, not one small
-        // icon floating in whatever space a resized widget happens to have.
-        val shape = musicShape(maxWidth.value, maxHeight.value)
-        if (media == null) when (shape) {
-            MusicShape.STRIP -> EmptyMusicStrip(notPlayingLabel)
-            MusicShape.POSTER -> EmptyMusicPoster(notPlayingLabel)
-            MusicShape.CARD -> EmptyMusicCard(notPlayingLabel)
-        } else when (shape) {
-            MusicShape.STRIP -> MusicStrip(media, accent)
-            MusicShape.POSTER -> MusicPoster(media, accent)
-            MusicShape.CARD -> MusicCard(media, accent)
-        }
-    }
-}
-
-/** Sp to dp at the person's font size and display size, for the Music widget's text rows (see [musicCardPlan]). */
-@Composable
-private fun rememberSpToDp(): (Float) -> Float {
-    val density = LocalDensity.current
-    return remember(density) { { sp: Float -> with(density) { sp.sp.toDp().value } } }
+private fun Module(modifier: Modifier, color: Color? = null, content: @Composable BoxScope.() -> Unit) {
+    val look = LocalCcLook.current
+    Box(modifier.clip(RoundedCornerShape(26.dp)).background(color ?: look.tile)
+        .border(look.edge, RoundedCornerShape(26.dp)), content = content)
 }
 
 @Composable
-private fun MusicCard(media: IslandActivity.Media, accent: Color) {
-    val t = media.controller.transportControls
-    val (_, duration) = rememberMediaPosition(media)
-    val spToDp = rememberSpToDp()
-    BoxWithConstraints(Modifier.fillMaxSize().padding(14.dp)) {
-        // Same fixed-budget approach as the Poster: the art gets whatever height is left over after everything
-        // else, never a weight negotiation that starved it to zero the first time this was tried.
-        // The text rows are worked out from their type tokens at the font size in use, so a large font takes its room from the art, then the scrubber and the artist, and never from the title or the controls.
-        val plan = musicCardPlan(maxHeight.value, minOf(maxWidth * .3f, 64.dp).value, FolioType.SUBHEAD, FolioType.FOOTNOTE, media.subtitle != null, duration > 0L,
-            fixedDp = 8f, controlsDp = FolioTouch.MIN.toFloat(), spToDp = spToDp)
-        val art = plan.artDp.dp
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(art).clip(RoundedCornerShape(art * .2f)).background(FolioGlass.raised), contentAlignment = Alignment.Center) {
-                    val image = media.art ?: media.icon
-                    if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                    else Icon(Icons.Rounded.MusicNote, null, tint = FolioGlass.secondary, modifier = Modifier.size(art * .4f))
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(media.title, color = Color.White, fontSize = FolioType.SUBHEAD.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    media.subtitle?.takeIf { plan.subtitle }?.let { Text(it, color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-            }
-            if (plan.scrubber) MediaScrubber(media, accent)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                // Each control is a 48 dp touch box (A11Y-1) around its glyph, so the small glyphs are not the only tappable part.
-                Box(Modifier.size(FolioTouch.MIN.dp).clip(CircleShape).clickable { t.skipToPrevious() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.FastRewind, stringResource(R.string.previous), tint = Color.White, modifier = Modifier.size(22.dp))
-                }
-                Box(Modifier.size(FolioTouch.MIN.dp).clip(CircleShape).clickable { if (media.playing) t.pause() else t.play() }, contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                        Icon(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (media.playing) R.string.pause else R.string.play),
-                            tint = Color.Black, modifier = Modifier.size(18.dp))
-                    }
-                }
-                Box(Modifier.size(FolioTouch.MIN.dp).clip(CircleShape).clickable { t.skipToNext() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.FastForward, stringResource(R.string.next), tint = Color.White, modifier = Modifier.size(22.dp))
-                }
-            }
-        }
-    }
+private fun GlassIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    // The drawn circle and its icon follow the font size the person chose (up to a third larger), inside a target that never drops below 48 dp.
+    val grow = ccIconScale(LocalDensity.current.fontScale)
+    Box(Modifier.minimumInteractiveComponentSize().clickable(onClick = onClick).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center) { Box(Modifier.size((34 * grow).dp).clip(CircleShape).background(NotifGlass), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size((18 * grow).dp))
+    } }
 }
 
 @Composable
-private fun MusicStrip(media: IslandActivity.Media, accent: Color) {
-    val t = media.controller.transportControls
-    val (position, duration) = rememberMediaPosition(media)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        // A narrow Strip (a cover screen, a split window) keeps its title: the next button goes first, then the art (see musicStripPlan).
-        val plan = musicStripPlan(maxWidth.value)
-        Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (plan.art) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(FolioRadius.CONTROL.dp)).background(FolioGlass.raised), contentAlignment = Alignment.Center) {
-                    val image = media.art ?: media.icon
-                    if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                    else Icon(Icons.Rounded.MusicNote, null, tint = FolioGlass.secondary, modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.width(10.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(media.title, color = Color.White, fontSize = FolioType.SUBHEAD.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                media.subtitle?.let { Text(it, color = FolioGlass.secondary, fontSize = FolioType.GROUP_LABEL.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
-            Box(Modifier.size(FolioTouch.MIN.dp).clip(CircleShape).clickable { if (media.playing) t.pause() else t.play() }, contentAlignment = Alignment.Center) {
-                Icon(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (media.playing) R.string.pause else R.string.play),
-                    tint = Color.White, modifier = Modifier.size(28.dp))
-            }
-            if (plan.next) Box(Modifier.size(FolioTouch.MIN.dp).clip(CircleShape).clickable { t.skipToNext() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.FastForward, stringResource(R.string.next), tint = Color.White.copy(alpha = .85f), modifier = Modifier.size(22.dp))
-            }
-        }
-        if (duration > 0L) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth((position.toFloat() / duration).coerceIn(0f, 1f)).background(accent))
-        }
-    }
-}
-
-@Composable
-private fun MusicPoster(media: IslandActivity.Media, accent: Color) {
-    val t = media.controller.transportControls
-    val (position, duration) = rememberMediaPosition(media)
-    val reduceMotion = LocalReduceMotion.current
-    val image = media.art ?: media.icon
-    // Built once: the graphics layer block runs on every draw, and a blur effect is not free to make.
-    val backdropBlur = remember { android.graphics.RenderEffect.createBlurEffect(60f, 60f, android.graphics.Shader.TileMode.CLAMP).asComposeRenderEffect() }
-    val spToDp = rememberSpToDp()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize()
-            .graphicsLayer { renderEffect = backdropBlur; alpha = .55f }
-            .background(Color.Black), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .3f)))
-        // Everything but the art has a fixed height, so the art gets whatever is left over (never a weight
-        // negotiation, which can starve it to zero when the rest of the card already fills the box). The wave
-        // only shows once there is enough left over for a worthwhile art size with it still on screen.
-        val plan = musicCardPlan(maxHeight.value, Float.MAX_VALUE, FolioType.BODY, FolioType.FOOTNOTE, media.subtitle != null, duration > 0L,
-            fixedDp = 8f + 8f + 28f, controlsDp = 52f, spToDp = spToDp)
-        val art = plan.artDp.dp
-        val showWave = art - 26.dp >= 56.dp
-        val artSize = (if (showWave) art - 26.dp else art).coerceIn(32.dp, maxOf(32.dp, minOf(maxWidth * .6f, 120.dp)))
-        Column(Modifier.fillMaxSize().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.size(artSize).clip(RoundedCornerShape(artSize * .12f)).background(FolioGlass.raised).shadow(8.dp, RoundedCornerShape(artSize * .12f)), contentAlignment = Alignment.Center) {
-                if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                else Icon(Icons.Rounded.MusicNote, null, tint = FolioGlass.secondary, modifier = Modifier.size(artSize * .36f))
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(media.title, color = Color.White, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            media.subtitle?.takeIf { plan.subtitle }?.let { Text(it, color = Color.White.copy(alpha = .72f), fontSize = FolioType.FOOTNOTE.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-            if (showWave) MusicWave(media.playing && !reduceMotion, accent)
-            var scrub by remember { mutableStateOf<Float?>(null) }
-            val shown = scrub?.let { (it * duration).toLong() } ?: position
-            if (plan.scrubber) Column(Modifier.fillMaxWidth(.84f).padding(top = 4.dp).mediaSeekable(media, duration) { scrub = it }) {
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = .22f))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth((shown.toFloat() / duration).coerceIn(0f, 1f)).background(Color.White))
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatMediaTime(shown), color = Color.White.copy(alpha = .72f), fontSize = FolioType.GROUP_LABEL.sp)
-                    Text("-" + formatMediaTime(duration - shown), color = Color.White.copy(alpha = .72f), fontSize = FolioType.GROUP_LABEL.sp)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            // The Poster has room to spare, so previous and next get a real 48 dp touch box (A11Y-1) around their
-            // smaller glyph, instead of the glyph itself being the only tappable area.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(FolioTouch.MIN.dp).clip(CircleShape).clickable { t.skipToPrevious() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.FastRewind, stringResource(R.string.previous), tint = Color.White, modifier = Modifier.size(26.dp))
-                }
-                Box(Modifier.size(52.dp).clip(CircleShape).background(Color.White).clickable { if (media.playing) t.pause() else t.play() }, contentAlignment = Alignment.Center) {
-                    Icon(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (media.playing) R.string.pause else R.string.play),
-                        tint = Color.Black, modifier = Modifier.size(26.dp))
-                }
-                Box(Modifier.size(FolioTouch.MIN.dp).clip(CircleShape).clickable { t.skipToNext() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.FastForward, stringResource(R.string.next), tint = Color.White, modifier = Modifier.size(26.dp))
-                }
-            }
-        }
-    }
-}
-
-/** Nothing playing, at Strip size: the same icon box and row [MusicStrip] uses, just without a title or controls. */
-@Composable
-private fun EmptyMusicStrip(label: String) {
-    Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(FolioRadius.CONTROL.dp)).background(FolioGlass.raised), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.MusicNote, null, tint = FolioGlass.secondary, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(10.dp))
-        Text(label, color = FolioGlass.secondary, fontSize = FolioType.SUBHEAD.sp)
-    }
-}
-
-/** Nothing playing, at Card size: the same art box and title row [MusicCard] uses, just without a subtitle, scrubber or transport. */
-@Composable
-private fun EmptyMusicCard(label: String) {
-    BoxWithConstraints(Modifier.fillMaxSize().padding(14.dp)) {
-        val art = (maxHeight * .5f).coerceIn(32.dp, maxOf(32.dp, minOf(maxWidth * .3f, 64.dp)))
-        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(art).clip(RoundedCornerShape(art * .2f)).background(FolioGlass.raised), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.MusicNote, null, tint = FolioGlass.secondary, modifier = Modifier.size(art * .4f))
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(label, color = FolioGlass.secondary, fontSize = FolioType.SUBHEAD.sp)
-        }
-    }
-}
-
-/** Nothing playing, at Poster size: the same centered art square [MusicPoster] uses, just without a wave, scrubber or transport. */
-@Composable
-private fun EmptyMusicPoster(label: String) {
-    BoxWithConstraints(Modifier.fillMaxSize().padding(14.dp), contentAlignment = Alignment.Center) {
-        val artSize = (minOf(maxWidth, maxHeight) * .32f).coerceIn(40.dp, 96.dp)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(artSize).clip(RoundedCornerShape(artSize * .12f)).background(FolioGlass.raised), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.MusicNote, null, tint = FolioGlass.secondary, modifier = Modifier.size(artSize * .4f))
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(label, color = FolioGlass.secondary, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-/**
- * A decorative wave: it moves with play and pause, not the audio, since reading the mic would need RECORD_AUDIO.
- * Freezes on Reduce Motion or while paused, per LW's always-on and motion rules.
- */
-@Composable
-private fun MusicWave(animate: Boolean, accent: Color) {
-    val bars = remember { List(24) { i -> (.3 + .7 * kotlin.math.abs(kotlin.math.sin(i * .7)) * kotlin.math.abs(kotlin.math.cos(i * .23))).toFloat() } }
-    // Nothing runs while it is still (paused, or Reduce Motion): no transition is created, so no frames are spent on it.
-    val phase = if (animate) rememberInfiniteTransition(label = "music wave")
-        .animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "phase").value else 0f
-    Row(Modifier.fillMaxWidth(.7f).height(22.dp).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-        bars.forEachIndexed { i, base ->
-            val wobble = if (animate) (kotlin.math.sin((phase * 2 * Math.PI).toFloat() + i).let { (it + 1f) / 2f }) else 0f
-            val h = (base * .6f + wobble * .4f).coerceIn(.12f, 1f)
-            Box(Modifier.weight(1f).fillMaxHeight(h).clip(CircleShape).background(accent))
-        }
+private fun PanelPill(label: String, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = FolioTouch.MIN.dp).clip(RoundedCornerShape(50)).background(NotifGlass).clickable(onClick = onClick)
+        .padding(horizontal = FolioSpace.COMFY.dp, vertical = FolioSpace.MEDIUM.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = Color.White, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.Medium)
     }
 }
 

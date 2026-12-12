@@ -28,13 +28,11 @@ class HomeStripAndRingsTest {
         HomeStrip.entries.forEach { assertEquals(StripView.DOTS, stripView(it, idle = false, nothingOpen = true)) }
     }
 
-    @Test fun `at rest the strip shows what was chosen`() {
-        assertEquals(StripView.PILL, stripView(HomeStrip.SEARCH, idle = true, nothingOpen = true))
-        assertEquals(StripView.DOTS, stripView(HomeStrip.DOTS, idle = true, nothingOpen = true))
-        assertEquals(StripView.EMPTY, stripView(HomeStrip.NOTHING, idle = true, nothingOpen = true))
+    @Test fun `at rest the strip shows the dots, whatever was chosen`() {
+        HomeStrip.entries.forEach { assertEquals(StripView.DOTS, stripView(it, idle = true, nothingOpen = true)) }
     }
 
-    @Test fun `Nothing falls back to the dots when the option is not open to this phone`() {
+    @Test fun `Nothing shows the dots at rest too`() {
         assertEquals(StripView.DOTS, stripView(HomeStrip.NOTHING, idle = true, nothingOpen = false))
     }
 
@@ -54,10 +52,4 @@ class HomeStripAndRingsTest {
         assertTrue(.36f + .115f * RingLook.GAUGE_SCALE / 2f < .5f)
     }
 
-    @Test fun `stronger rings are saved with the status style, off by default`() {
-        assertFalse(StatusStyle.fromJson(null).strongRings)
-        assertFalse(StatusStyle.fromJson(JSONObject()).strongRings)
-        val saved = StatusStyle(strongRings = true).toJson()
-        assertTrue(StatusStyle.fromJson(saved).strongRings)
-    }
 }

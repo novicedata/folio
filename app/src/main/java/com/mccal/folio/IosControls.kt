@@ -27,6 +27,11 @@ import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlendMode
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.isRenderEffectSupported
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -40,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -78,7 +84,7 @@ internal fun IosChip(selected: Boolean, onClick: () -> Unit, label: @Composable 
     Box(modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(FolioRadius.CONTROL.dp)).background(background)
         .selectable(selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = FolioSpace.COMFY.dp, vertical = FolioSpace.SMALL.dp),
         contentAlignment = Alignment.Center) {
-        androidx.compose.material3.ProvideTextStyle(TextStyle(color = if (selected) Color.Black else Color.White, fontSize = FolioType.COMPACT.sp,
+        androidx.compose.material3.ProvideTextStyle(TextStyle(color = if (selected) Color.Black else Color.White, fontSize = FolioType.COMPACT.sp, fontFamily = FolioFonts.Text,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)) { label() }
     }
 }
@@ -109,23 +115,54 @@ internal fun IosSlider(value: Float, onValueChange: (Float) -> Unit, valueRange:
 /** iOS search field: frosted rounded capsule, magnifier, placeholder and a clear button. */
 @Composable
 internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
-    fieldModifier: Modifier = Modifier, ink: Color = Color.White, onSearch: (() -> Unit)? = null) {
+    fieldModifier: Modifier = Modifier, ink: Color = Color.White, onSearch: (() -> Unit)? = null,
+    /** A glass surface's field: over it the field is the Duo's full glass capsule,
+     *  its icon and placeholder centred as one group until typing starts. Null keeps the flat field. */
+    backdrop: Backdrop? = null,
+    /** The field blur under the shared recipe, in pixels, read in the draw phase, where the
+     *  backdrop handed over is Home's sharp field rather than a pre-blurred ground — the glass
+     *  elements since the ground became a tint (27.b.8.6.7). Null lays none. */
+    backdropBlurRadius: (() -> Float)? = null,
+    /** The glass capsule's minimum height where a surface strikes its own: a glass pill
+     *  takes its struck 48.6 there (27.b.8.7.46). The default keeps the capsule's standing
+     *  50, and the flat field never reads this — it keeps its 40 either way. */
+    capsuleMinHeight: Dp = 50.dp) {
     // 40 dp at the normal text size, taller only when larger text needs it (A11Y-12). The row is as tall as its
     // content (IntrinsicSize.Min), so the clear button's fillMaxHeight fills the field, not the space around it.
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(FolioRadius.ROW.dp)).background(ink.copy(alpha = .12f))
-        .heightIn(min = 40.dp).height(IntrinsicSize.Min).padding(start = FolioSpace.COMPACT.dp, end = FolioSpace.HAIR.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, null, tint = ink.copy(alpha = .55f), modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
+    // Over the library's field (a backdrop is passed) the field is the Duo's taller capsule: its
+    // measure there is about 50 dp, against the flat field's 40 (device sweep, 2026-12-01).
+    val glassRecipe = rememberGlassRecipe()
+    // The palette glass, as every non-rail surface takes; read here, the draw lambda cannot.
+    val glassTint = Glass
+    val rimHighlight = rememberFolioRimHighlight()
+    val centered = backdrop != null && query.isEmpty()
+    val fieldShape = if (backdrop != null) RoundedCornerShape(percent = 50) else RoundedCornerShape(FolioRadius.ROW.dp)
+    Box(modifier) {
+    Row(Modifier.fillMaxWidth()
+        .then(if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { fieldShape },
+            effects = { backdropBlurRadius?.let { fieldBlur -> val radius = fieldBlur(); if (radius > .5f) blur(radius) }
+                folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+            highlight = { rimHighlight },
+            shadow = null,
+            onDrawSurface = { drawRect(glassTint.copy(alpha = glassRecipe.tintAlpha ?: GlassLab.BAKED_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
+            .folioGlassTrim(fieldShape)
+        else Modifier.background(ink.copy(alpha = .12f)))
+        .clip(fieldShape)
+        .heightIn(min = if (backdrop != null) capsuleMinHeight else 40.dp).height(IntrinsicSize.Min).padding(start = FolioSpace.COMPACT.dp, end = FolioSpace.HAIR.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!centered) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, null, tint = ink.copy(alpha = .55f), modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+        }
         Box(Modifier.weight(1f)) {
             // The placeholder is drawn inside the field, so TalkBack takes it as the field's name. Beside the field it
             // lay under it, and Compose leaves a covered node out of what TalkBack sees: a nameless "Edit box".
             androidx.compose.foundation.text.BasicTextField(query, onQuery, fieldModifier.fillMaxWidth(), singleLine = true,
-                textStyle = TextStyle(color = ink, fontSize = FolioType.BODY.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink),
+                textStyle = TextStyle(fontFamily = FolioFonts.Text, color = ink, fontSize = FolioType.BODY.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch?.invoke() }),
                 decorationBox = { field ->
                     Box {
-                        if (query.isEmpty()) androidx.compose.material3.Text(placeholder, color = ink.copy(alpha = .55f), fontSize = FolioType.BODY.sp, maxLines = 1)
+                        if (query.isEmpty() && !centered) androidx.compose.material3.Text(placeholder, color = ink.copy(alpha = .55f), fontSize = FolioType.BODY.sp, maxLines = 1)
                         field()
                     }
                 })
@@ -135,6 +172,14 @@ internal fun IosSearchField(query: String, onQuery: (String) -> Unit, placeholde
             contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Cancel, stringResource(R.string.clear_search), tint = ink.copy(alpha = .5f), modifier = Modifier.size(20.dp))
         }
+    }
+    // The Duo's resting pill: magnifier and words centred as one group over the glass. It draws no
+    // touch target of its own, so taps fall through to the field beneath it.
+    if (centered) Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, null, tint = ink.copy(alpha = .55f), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        androidx.compose.material3.Text(placeholder, color = ink.copy(alpha = .55f), fontSize = FolioType.BODY.sp, maxLines = 1)
+    }
     }
 }
 

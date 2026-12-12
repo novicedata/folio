@@ -76,12 +76,6 @@ class WidgetPickerDetailLogicTest {
         val medium = WidgetSpanConstraints(WidgetSpan(4, 2), WidgetSpan(2, 2), WidgetSpan(4, 2), canResizeHorizontally = true, canResizeVertically = false)
         assertEquals(WidgetSpan(2, 2), mapResize(medium, 0, 0, 0, 0, 6))
     }
-
-    @Test fun `Folio's own widgets start at their own size`() {
-        assertEquals(WidgetSpan(4, 2), builtinDefaultSpan(BIG_CLOCK_WIDGET))
-        assertEquals(WidgetSpan(2, 2), builtinDefaultSpan(CLOCK_WIDGET))
-        assertEquals(WidgetSpan(4, 1), builtinDefaultSpan(SEARCH_WIDGET))
-    }
 }
 
 /** The picker's second step: a tap on a card opens the widget large, Add commits, and the page map says whether it fits. */
@@ -118,9 +112,9 @@ class WidgetPickerDetailTest {
 
     private fun show(placement: PickerPlacement? = placement()) = compose.setContent {
         VisualWidgetPicker(listOf(alarm), listOf(personal), personal, {}, {}, hiddenForDrag = false, footprint = { WidgetSpan(2, 2) },
-            onBack = {}, onTap = { taps += "tap" }, onBuiltin = { taps += "builtin-$it" }, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {},
+            onBack = {}, onTap = { taps += "tap" }, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {},
             constraintsOf = { limits }, placement = placement,
-            onAddAt = { provider, builtin, index, span -> added += Triple(if (provider != null) 1 else 0, index, span); builtin?.let { taps += "added-builtin-$it" } })
+            onAddAt = { provider, index, span -> added += Triple(if (provider != null) 1 else 0, index, span) })
     }
 
     private fun openAlarm() {
@@ -194,14 +188,5 @@ class WidgetPickerDetailTest {
         compose.onNodeWithTag("widget-detail-back", useUnmergedTree = true).performClick()
         compose.onAllNodes(hasTestTag("widget-detail"), useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithTag("widget-catalog-list", useUnmergedTree = true).assertIsDisplayed()
-    }
-
-    @Test fun `one of Folio's own widgets opens the same step and adds through the page map`() {
-        show()
-        compose.onNodeWithTag("widget-builtin-$CLOCK_WIDGET", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("widget-detail", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithTag("widget-detail-add", useUnmergedTree = true).performClick()
-        assertEquals(listOf("added-builtin-$CLOCK_WIDGET"), taps)
-        assertEquals(1, added.size)
     }
 }

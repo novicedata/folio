@@ -45,24 +45,41 @@ internal object WidgetStacks {
 internal val LocalWidgetStacks = androidx.compose.runtime.compositionLocalOf { emptyMap<Int, List<Int>>() }
 internal val LocalStackRotate = androidx.compose.runtime.compositionLocalOf { true }
 
-/** Size of a widget on the Today View's two-column grid. */
-enum class TodaySize(@androidx.annotation.StringRes val label: Int, val columns: Int, val rows: Int) {
-    SMALL(R.string.small, 1, 1), MEDIUM(R.string.medium, 2, 1), LARGE(R.string.large, 2, 2);
-
-    companion object {
-        /** iOS-style size for a widget's preferred Home footprint (in 4×6 grid cells). */
-        fun forSpan(width: Int, height: Int): TodaySize = when {
-            width <= 2 && height <= 2 -> SMALL
-            height <= 2 -> MEDIUM
-            else -> LARGE
-        }
-    }
+/**
+ * The span a size word saved by an older build stands for, in Home grid cells. A widget's size on
+ * the Today View was one of three words once (SMALL, MEDIUM, LARGE), folded from whatever its
+ * provider asked for; the page keeps the span itself now (27.b.8.11.6), and a saved word is read
+ * as the span it always drew at, so a saved page stands exactly as it stood.
+ */
+internal fun legacyTodaySpan(name: String?): WidgetSpan? = when (name) {
+    "SMALL" -> WidgetSpan(2, 2)
+    "MEDIUM" -> WidgetSpan(4, 2)
+    "LARGE" -> WidgetSpan(4, 4)
+    else -> null
 }
 
-/** One widget on the Today View: a bound app widget id (>= 0) or a Folio built-in card id (< 0). */
-data class TodayWidget(val id: Int, val size: TodaySize)
+/** A saved Today span, as text: a legacy size word, or "width x height" in Home grid cells. */
+internal fun parseTodaySpan(raw: String?): WidgetSpan? {
+    if (raw == null) return null
+    legacyTodaySpan(raw)?.let { return it }
+    val parts = raw.split('x')
+    if (parts.size != 2) return null
+    val width = parts[0].toIntOrNull() ?: return null
+    val height = parts[1].toIntOrNull() ?: return null
+    return WidgetSpan(width.coerceIn(1, GRID_COLUMNS), height.coerceIn(1, GRID_ROWS))
+}
 
-internal val DEFAULT_TODAY_WIDGETS = listOf(TodayWidget(CLOCK_WIDGET, TodaySize.SMALL), TodayWidget(DATE_WIDGET, TodaySize.SMALL))
+/** The text [parseTodaySpan] reads back: a Today span in Home grid cells. */
+internal fun todaySpanText(span: WidgetSpan) = "${span.width}x${span.height}"
+
+/**
+ * One widget on the Today View: a bound app widget id (>= 0) or a Folio built-in card id (< 0),
+ * at the span it stands at, in Home grid cells — the span its provider asked for, or the one the
+ * person gave it in the page's own size menu, never folded into a grade (27.b.8.11.6).
+ */
+data class TodayWidget(val id: Int, val span: WidgetSpan)
+
+internal val DEFAULT_TODAY_WIDGETS = emptyList<TodayWidget>()
 
 /** Pure edits for the Today View's widget list. */
 internal object TodayWidgets {
@@ -75,5 +92,16 @@ internal object TodayWidgets {
         if (from < 0 || to !in list.indices) return list
         return list.toMutableList().apply { add(to, removeAt(from)) }
     }
+    /** Moves a widget to [index] in the list, the order a drag leaves the page in. */
+    fun moveTo(list: List<TodayWidget>, id: Int, index: Int): List<TodayWidget> {
+        val from = list.indexOfFirst { it.id == id }
+        if (from < 0) return list
+        val to = index.coerceIn(0, list.lastIndex)
+        if (to == from) return list
+        return list.toMutableList().apply { add(to, removeAt(from)) }
+    }
+    /** Stands a widget at a new span, the size its menu chose. */
+    fun resize(list: List<TodayWidget>, id: Int, span: WidgetSpan): List<TodayWidget> =
+        list.map { if (it.id == id) it.copy(span = span) else it }
     fun retained(list: List<TodayWidget>): Set<Int> = list.map { it.id }.filter { it >= 0 }.toSet()
 }

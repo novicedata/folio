@@ -4,19 +4,29 @@ import kotlin.math.abs
 
 /**
  * Maps the native full-width pager position to the scroll distance shown by the
- * expanded workspace. Home pages advance by one pane while the pages outside
- * Home still enter and leave across the full pager width.
+ * expanded workspace. Home pages advance by one pane; the page before Home
+ * still enters and leaves across the full pager width while it is Discover,
+ * while the widget page past the last Home page advances by the same
+ * one pane — it is a page of the spread like any other, so the last Home page
+ * stays in the left pane instead of panning a full window away (27.b.8.6.2). When the page before Home is the widget page it
+ * stands in the spread like any other page too (27.b.8.11.10): its turn
+ * advances by the one pane as well, struck by [leftPageStride] — the pane
+ * stride for the widget page, the full pager width for Discover, which is
+ * the default every other stand keeps.
  */
 internal data class WorkspacePageMotion(
     val firstHome: Int,
     val homePages: Int,
     val pageWidth: Float,
     val homeStride: Float,
+    /** The visual distance one turn to the page before Home travels: see the note above. */
+    val leftPageStride: Float = pageWidth,
 ) {
     init {
         require(homePages > 0)
         require(pageWidth.isFinite() && pageWidth > 0f)
         require(homeStride.isFinite() && homeStride > 0f)
+        require(leftPageStride.isFinite() && leftPageStride > 0f)
     }
 
     private val lastHome = homePages - 1
@@ -26,18 +36,18 @@ internal data class WorkspacePageMotion(
     fun offset(position: Float): Float {
         val logical = position - firstHome
         return when {
-            logical < 0f -> logical * pageWidth
+            logical < 0f -> logical * leftPageStride
             logical <= lastHome -> logical * homeStride
-            else -> lastHomeOffset + (logical - lastHome) * pageWidth
+            else -> lastHomeOffset + (logical - lastHome) * homeStride
         }
     }
 
     /** Physical pager position for a visual scroll offset. */
     fun position(offset: Float): Float {
         val logical = when {
-            offset < 0f -> offset / pageWidth
+            offset < 0f -> offset / leftPageStride
             offset <= lastHomeOffset && lastHome > 0 -> offset / homeStride
-            else -> lastHome + (offset - lastHomeOffset) / pageWidth
+            else -> lastHome + (offset - lastHomeOffset) / homeStride
         }
         return logical + firstHome
     }

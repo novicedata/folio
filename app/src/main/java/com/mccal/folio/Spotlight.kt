@@ -7,6 +7,7 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
@@ -47,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -71,6 +73,8 @@ import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.isRenderEffectSupported
 
 /** Spotlight sections that can be turned off in settings. */
 internal enum class SpotlightSection(@androidx.annotation.StringRes val title: Int) { SUGGESTIONS(R.string.suggestions), CONTACTS(R.string.contacts), SETTINGS(R.string.phone_settings), CALCULATOR(R.string.calculator), WEB(R.string.search_the_web_ask_ai) }
@@ -81,8 +85,16 @@ private const val FOLIO_SETTING_ROWS = 3
 /** Below this much room above the keyboard Spotlight uses its compact chrome so the first result shows whole. */
 private val SPOTLIGHT_TIGHT_ABOVE_KEYBOARD = 320.dp
 
-/** Below this the field plus one compact result row no longer fits, so the top hit moves into the field. */
+/** Below this the field plus one compact result row no longer fits, so no panel is drawn at all. */
 private val SPOTLIGHT_INLINE_HIT_ABOVE_KEYBOARD = 170.dp
+
+/**
+ * The results panel's own blur (27.b.8.9.5), where every other Spotlight surface keeps the
+ * recipe's: the panel alone takes a Duo-depth frost, struck panel-only at the owner's word.
+ * A radius this size costs less than it reads — the platform's blur lowers its own resolution
+ * as the radius grows, so the deep frost is a downsampled one in all but name.
+ */
+private const val SPOTLIGHT_PANEL_BLUR_DP = 20f
 
 /**
  * Below this the field plus one row of suggestion icons no longer fits above the keyboard (the 48 dp field, the gaps around it
@@ -161,7 +173,9 @@ internal fun SpotlightOverlay(visible: Boolean, progress: () -> Float, state: La
     val lift = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
     // Reduce Motion: the card only fades (the Lab's "Spotlight summon"), no lift and no scale; the back swipe does not preview either.
     val still = LocalReduceMotion.current
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress() }.background(FolioGlass.scrim)
+    // No scrim and no blur of Home behind (27.b.8.9.0): the Duo's search stands on the sharp Home, its
+    // panel a frosted card of its own, so this layer only takes the tap that closes and the fade.
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress() }
         .then(if (visible) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onClose) else Modifier))
     Box(Modifier.fillMaxSize().graphicsLayer {
         val p = progress()
@@ -262,14 +276,32 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
     val q = query.trim()
     fun shows(section: SpotlightSection) = section.name !in state.spotlightHidden
     val appHits = remember(q, apps, frecency) { if (q.isEmpty()) emptyList() else rankApps(apps, q, frecency) }
+    // The declared category of every app on the phone, read off the package manager on the IO
+    // thread: the related fill below reads it, and nothing else does.
+    val appCategories by produceState(emptyMap<String, Int>(), apps) {
+        value = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            apps.map { it.packageName }.distinct().associateWith { pkg ->
+                runCatching { pm.getApplicationInfo(pkg, 0).category }.getOrDefault(ApplicationInfo.CATEGORY_UNDEFINED)
+            }
+        }
+    }
+    // Name hits first, exactly as ranked — the ranking above is untouched. The related fill
+    // (27.b.8.9.5) stands only where that ranking found nothing at all, so a word that names
+    // an app never meets it; the panel, the Search key and the room gate all read this one list.
+    val hits = remember(appHits, q, apps, appCategories) {
+        if (q.isEmpty() || appHits.isNotEmpty()) appHits
+        else relatedApps(apps, q) { appCategories[it.packageName] ?: ApplicationInfo.CATEGORY_UNDEFINED }
+    }
     val configuration = LocalConfiguration.current
     // The room above the keyboard. A flip's cover screen or a phone on its side leaves little more than the field and half a
     // result, so below this the chrome shrinks (less padding, no Top Hit heading, a smaller icon) and a hit shows whole.
     val aboveKeyboard = configuration.screenHeightDp.dp -
         with(androidx.compose.ui.platform.LocalDensity.current) { WindowInsets.imeAnimationTarget.getBottom(this).toDp() }
     val tight = aboveKeyboard < SPOTLIGHT_TIGHT_ABOVE_KEYBOARD
-    // Not even one compact row fits: the top hit rides in the field (below) and no row is drawn for the keyboard to cut in half.
-    val inlineHit = tight && aboveKeyboard < SPOTLIGHT_INLINE_HIT_ABOVE_KEYBOARD && appHits.isNotEmpty()
+    // Not even one compact row fits: no panel is drawn for the keyboard to cut in half, and no result
+    // rides in the field either (27.b.8.9.1) — the Search key still launches the top hit from there.
+    val noPanelRoom = tight && aboveKeyboard < SPOTLIGHT_INLINE_HIT_ABOVE_KEYBOARD && hits.isNotEmpty()
     val shortcuts = remember(context, configuration) { systemSettingShortcuts(context) }
     val settingsLabel = stringResource(R.string.settings)
     val settingsVisible = shows(SpotlightSection.SETTINGS)
@@ -296,33 +328,78 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
     // re-layout a single time instead of on each frame of the keyboard sliding in.
     // Half folded, Spotlight moves off the hinge like iPhone Duo's system panels.
     FoldAvoidingBox(contentAlignment = Alignment.TopCenter) {
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.folioSafeTop).windowInsetsPadding(WindowInsets.imeAnimationTarget).padding(horizontal = FolioSpace.LARGE.dp).padding(top = if (tight) FolioSpace.SMALL.dp else 18.dp),
+    // The Duo's frame (27.b.8.9.0), struck off the owner's Duo captures (search-duo-frame-survey):
+    // a black capsule at the very top and one frosted panel under it in the same column. This one
+    // surface is measured from the top, at the owner's word — search comes down from the top, so it
+    // sits on the phone's head — where every other Folio measure hangs from the centre. The column
+    // leaves the rail's zone alone on the cover screen (12 in from the left, 92 short of the width)
+    // and stands at a fixed 470 in the middle of the inner screens. The panel's fill was the folder
+    // panels' frost for the frame's first pass; the glass itself — both surfaces over the recorded
+    // ground, each with its own fall of tint — is 27.b.8.9.2, at the owner's read of the Duo.
+    val cover = !configuration.fitsRegularHomeLayout()
+    val solidGlass = LocalSolidGlass.current
+    // The search's own glass (27.b.8.9.2): the capsule and the panel stand in this window, over the
+    // ground Home records — the one ground the library stands on, posted by the screen that strikes
+    // it for the settled folder panels — so both sample it directly here and no split is needed.
+    // Solid glass (Reduce Transparency) and a runtime without render effects keep the flat fills.
+    val glassRecipe = rememberGlassRecipe()
+    val rimHighlight = rememberFolioRimHighlight()
+    val glassGround = if (solidGlass) null else PanelGlass.backdrop(context.asActivity(), PanelGlass.Kind.HOME)
+    val glassOk = glassGround != null && isRenderEffectSupported()
+    // The capsule's head room. On the cover screen alone the capsule's struck 24 put its top under
+    // the camera's punch hole and the hole ate it (the owner's device, 27.b.8.9.1), so there the
+    // capsule drops below the cutout itself — the lowest bounding rect that reaches into the
+    // column's span, read off the window, plus 8 — and keeps its 24 where no cutout reaches in.
+    // The inner screens keep their 14 untouched: their cameras stand clear of the column.
+    val pillTop = if (cover) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val cutoutFloor = remember(view, configuration) {
+            val rects = runCatching { androidx.core.view.ViewCompat.getRootWindowInsets(view)?.displayCutout?.boundingRects }
+                .getOrNull().orEmpty()
+            with(density) {
+                val columnStart = 12.dp.roundToPx()
+                val columnEnd = configuration.screenWidthDp.dp.roundToPx() - 92.dp.roundToPx()
+                rects.filter { it.right > columnStart && it.left < columnEnd }.maxOfOrNull { it.bottom }?.toDp() ?: 0.dp
+            }
+        }
+        maxOf(24.dp, cutoutFloor + 8.dp)
+    } else 14.dp
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.imeAnimationTarget),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        // A readable column on big screens (iPad Spotlight floats at about this width) rather than stretching edge to edge.
-        Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().testTag("spotlight"),
-            verticalArrangement = Arrangement.spacedBy(if (tight) FolioSpace.SMALL.dp else FolioSpace.COMFY.dp)) {
-            // Search field
+        Column(Modifier.weight(1f).testTag("spotlight")
+            .then(if (cover) Modifier.fillMaxWidth().padding(start = 12.dp, end = 92.dp) else Modifier.width(470.dp))
+            .padding(top = pillTop)) {
+            // The search capsule: the query and its cursor at the left, the microphone's seat at the
+            // right while nothing is typed and the clear button there once it is — no result rides
+            // in the capsule (27.b.8.9.1); every result stands in the panel below it.
             val fieldScope = rememberCoroutineScope()
-            // iOS: the search capsule with Cancel beside it.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(SpotGlass)
-                .border(FolioGlass.edge, RoundedCornerShape(18.dp))
+            val pillShape = RoundedCornerShape(50)
+            // The capsule's glass (27.b.8.9.2, the owner's read of the Duo): the shared chain over
+            // the ground, wearing the tint the Duo's capsule wears — black at its head, thinning
+            // as it falls until it stands transparent at its foot (see spotlightPillTint; the
+            // white the fall once ended in is gone since 27.b.8.9.4). The words stand at its
+            // middle, over the fall's dark half. Where the glass cannot stand, the flat black
+            // and its hairline stand as they did.
+            val pillSurface = if (glassOk) Modifier.drawBackdrop(glassGround!!, shape = { pillShape },
+                    effects = { folioGlassEffects(glassRecipe.blurDp, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                    highlight = { rimHighlight }, shadow = null,
+                    onDrawSurface = { drawRect(spotlightPillTint()) })
+                .folioGlassTrim(pillShape)
+            else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
+            Row(Modifier.fillMaxWidth().height(88.dp).then(pillSurface).clip(pillShape)
                 // The whole capsule is the tap target, not just the text line.
                 .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
-                // Fixed height: the capsule doesn't grow or jump when the clear button appears.
-                .heightIn(min = if (tight) FolioTouch.MIN.dp else 52.dp).padding(start = FolioSpace.COMFY.dp, end = FolioSpace.TINY.dp),
+                .padding(start = FolioSpace.XXL.dp, end = FolioSpace.SMALL.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Search, null, tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text(stringResource(R.string.search), color = Color.White.copy(alpha = .55f), fontSize = 18.sp)
+                    if (query.isEmpty()) Text(stringResource(R.string.search), color = Color.White.copy(alpha = .55f), fontSize = 20.sp)
                     BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus)
                         .onFocusChanged { fieldFocused = it.isFocused }.testTag("spotlight-field"),
-                        singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 18.sp), cursorBrush = SolidColor(Color.White),
+                        singleLine = true, textStyle = TextStyle(fontFamily = FolioFonts.Text, color = Color.White, fontSize = 20.sp), cursorBrush = SolidColor(Color.White),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = {
                             when {
-                                appHits.isNotEmpty() -> launch(appHits.first())
+                                hits.isNotEmpty() -> launch(hits.first())
                                 // The order the results are drawn in: Folio's own settings, then the phone's.
                                 folioHits.isNotEmpty() -> folioHits.first().let { hit -> onClose(); onOpenFolioSetting(hit.page, hit.focus) }
                                 settingHits.isNotEmpty() -> openSetting(settingHits.first())
@@ -330,90 +407,128 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                             }
                         }))
                 }
-                // With almost no room above the keyboard (a cover screen with a tall keyboard) not even a compact result row fits,
-                // so the top hit rides in the field: its icon opens it, the same thing the keyboard's search key does.
-                if (inlineHit) appHits.firstOrNull()?.let { top ->
-                    Box(Modifier.size(FolioTouch.MIN.dp).clip(CircleShape).clickable(onClickLabel = top.label) { launch(top) }.testTag("spotlight-inline-hit"),
-                        contentAlignment = Alignment.Center) {
-                        AppIcon(top, top.label, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
-                    }
-                }
+                // The capsule holds the words and their clearing alone (27.b.8.9.1, at the owner's
+                // word): the first build's run chip and top-hit icon at its right end read on the
+                // device as results floating in the search field itself, over the panel's head.
                 if (query.isNotEmpty()) Box(Modifier.minimumInteractiveComponentSize().size(44.dp).clip(CircleShape).clickable { query = "" }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Cancel, stringResource(R.string.clear_text), tint = Color.White.copy(alpha = .6f), modifier = Modifier.size(20.dp))
+                } else {
+                    // The microphone's seat, at the capsule's right end while nothing is typed.
+                    Box(Modifier.size(FolioTouch.MIN.dp), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Mic, null, tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(24.dp))
+                    }
                 }
             }
-            Text(stringResource(R.string.cancel), color = Color.White, fontSize = FolioType.BODY.sp,
-                modifier = Modifier.padding(start = FolioSpace.HAIR.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(FolioRadius.CONTROL.dp))
-                    .clickable { focusManager.clearFocus(force = true); keyboard?.hide(); onClose() }
-                    .padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.COMFY.dp).testTag("spotlight-cancel"))
-            }
 
-            val resultsState = androidx.compose.foundation.lazy.rememberLazyListState()
-            // The keyboard leaves only the field in that state, so nothing below it is drawn to be cut in half.
-            if (!inlineHit) LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).edgeFade(resultsState), state = resultsState, verticalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)) {
-                if (q.isEmpty()) {
-                    if (shows(SpotlightSection.SUGGESTIONS) && recent.isNotEmpty()) when (suggestionsShape(aboveKeyboard.value)) {
-                        SuggestionsShape.FULL -> item("suggestions") {
-                            Section(stringResource(R.string.suggestions)) { AppGrid(recent, launch, fullRows = true) }
-                        }
-                        SuggestionsShape.STRIP -> item("suggestions-strip") { SuggestionStrip(recent, launch) }
-                        SuggestionsShape.NONE -> Unit
+            // The one frosted panel under the capsule, as tall as its content and stopping 12 short
+            // of the keyboard, Home showing in the gap as it does under the Duo's panel
+            // (27.b.8.9.1). Its fill stood in for one pass as the folder panels' frost and sheen;
+            // since 27.b.8.9.2 it is the true glass below, over the sharp Home it frosts itself.
+            // The panel's outline (27.b.8.9.3): the folder panels' own corner — the icons'
+            // superellipse (2.33) at a 38 tangent, in the corner-based form the lens reads —
+            // where the plain 28 circular arc read as a squarish rectangle on the device. The
+            // one shape feeds the lens, the trim, the flat fill's border and the clip alike.
+            val panelShape = SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp)
+            val showPanel = if (q.isEmpty()) shows(SpotlightSection.SUGGESTIONS) && recent.isNotEmpty() &&
+                suggestionsShape(aboveKeyboard.value) != SuggestionsShape.NONE else !noPanelRoom
+            if (showPanel) {
+                Spacer(Modifier.height(14.dp))
+                // The cap is the room above the keys less the capsule's head, the capsule and the
+                // gap under the panel; the sheen rides matchParentSize, because as a filling child
+                // it stretched the first build's panel to the keyboard whatever the content — the
+                // tall empty sheet the empty search stood on, with Home's grid showing through it.
+                val panelMaxHeight = (aboveKeyboard - pillTop - 88.dp - 14.dp - 12.dp).coerceAtLeast(0.dp)
+                // The panel's glass (27.b.8.9.2): the capsule's own road — the shared chain over
+                // the ground, with one even murky grey laid flat over it (see spotlightPanelTint;
+                // the fall it wore at first is gone since 27.b.8.9.4) — in place of the folder
+                // frost and sheen that stood in for it. The flat fill stands, sheen and all,
+                // where the glass cannot. The chain's blur is the panel's own since 27.b.8.9.5
+                // (SPOTLIGHT_PANEL_BLUR_DP); its band and strength stay the recipe's.
+                val panelSurface = if (glassOk) Modifier.drawBackdrop(glassGround!!, shape = { panelShape },
+                        effects = { folioGlassEffects(SPOTLIGHT_PANEL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
+                        highlight = { rimHighlight }, shadow = null,
+                        onDrawSurface = { drawRect(spotlightPanelTint()) })
+                    .folioGlassTrim(panelShape)
+                else Modifier.background(FolderBackdrop.cardBrush(solidGlass)).border(FolioGlass.edge, panelShape)
+                Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = panelMaxHeight).then(panelSurface).clip(panelShape)) {
+                    if (!glassOk && !solidGlass) Box(Modifier.matchParentSize().background(FolderBackdrop.cardSheen()))
+                    val resultsState = androidx.compose.foundation.lazy.rememberLazyListState()
+                    // The list rewinds to its head when the words change (27.b.8.10.1): the state
+                    // is the saved kind and nothing ever rewound it, so a place scrolled to in one
+                    // search stood into the next — the new words' results opened at the old index,
+                    // clamped to the end of a shorter list, and the last section showed first.
+                    // The same words changing nothing, a place the owner scrolled to while they
+                    // stand is left exactly where they put it.
+                    LaunchedEffect(q) {
+                        if (resultsState.firstVisibleItemIndex > 0 || resultsState.firstVisibleItemScrollOffset > 0)
+                            resultsState.scrollToItem(0)
                     }
-                } else {
-                    math?.takeIf { shows(SpotlightSection.CALCULATOR) }?.let { result -> item("math") {
-                        Section(stringResource(R.string.calculator)) {
-                            ResultRow(Icons.Rounded.Calculate, "= $result", q) {
-                                val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-                                clip.setPrimaryClip(android.content.ClipData.newPlainText("Result", result))
+                    LazyColumn(Modifier.fillMaxWidth().edgeFade(resultsState), state = resultsState,
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
+                        if (q.isEmpty()) {
+                            when (suggestionsShape(aboveKeyboard.value)) {
+                                SuggestionsShape.FULL -> item("suggestions") { SuggestionRow(recent.take(4), launch) }
+                                SuggestionsShape.STRIP -> item("suggestions-strip") { SuggestionStrip(recent, launch) }
+                                SuggestionsShape.NONE -> Unit
+                            }
+                        } else {
+                            hits.firstOrNull()?.let { top -> item("top") {
+                                TopResultRow(top, homeOffer(state.layout, top.id),
+                                    onAdd = { onAddToHome(top) }, onLaunch = { launch(top) })
+                            } }
+                            math?.takeIf { shows(SpotlightSection.CALCULATOR) }?.let { result -> item("math") {
+                                PanelSection(stringResource(R.string.calculator)) {
+                                    ResultRow(Icons.Rounded.Calculate, "= $result", q) {
+                                        val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                                        clip.setPrimaryClip(android.content.ClipData.newPlainText("Result", result))
+                                    }
+                                }
+                            } }
+                            if (hits.size > 1) item("apps") {
+                                PanelSection(stringResource(R.string.apps)) {
+                                    hits.drop(1).take(8).forEachIndexed { index, app ->
+                                        if (index > 0) PanelDivider()
+                                        AppResultRow(app) { launch(app) }
+                                    }
+                                }
+                            }
+                            if (folioHits.isNotEmpty()) item("folio-settings") {
+                                PanelSection(stringResource(R.string.folio_settings)) {
+                                    folioHits.take(FOLIO_SETTING_ROWS).forEach { hit ->
+                                        ResultRow(Icons.Rounded.Tune, hit.title, hit.where ?: stringResource(R.string.settings)) { onClose(); onOpenFolioSetting(hit.page, hit.focus) }
+                                    }
+                                    if (folioHits.size > FOLIO_SETTING_ROWS) Text(stringResource(R.string.more_in_settings, folioHits.size - FOLIO_SETTING_ROWS),
+                                        color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp, modifier = Modifier.padding(horizontal = FolioSpace.SMALL.dp, vertical = FolioSpace.TINY.dp))
+                                }
+                            }
+                            if (settingHits.isNotEmpty()) item("settings") {
+                                PanelSection(stringResource(R.string.phone_settings)) { settingHits.forEach { setting ->
+                                    ResultRow(Icons.Rounded.Settings, setting.title, stringResource(R.string.phone_settings)) { openSetting(setting) }
+                                } }
+                            }
+                            if (shows(SpotlightSection.CONTACTS) && contacts.isNotEmpty()) item("contacts") {
+                                PanelSection(stringResource(R.string.contacts)) { contacts.forEach { c ->
+                                    ResultRow(Icons.Rounded.Person, c.name, c.address, trailing = c.address?.let { address -> {
+                                        // iPhone-style quick actions: message (default texting app or OpenBubbles) and call.
+                                        if (!address.contains('@')) SpotlightRoundAction(Icons.Rounded.Call, "Call ${c.name}") {
+                                            start(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null)))
+                                        }
+                                        SpotlightRoundAction(Icons.Rounded.ChatBubble, "Message ${c.name}") {
+                                            Messaging.conversationIntent(context, state.messagesApp, address)?.let(start)
+                                        }
+                                    } }) { start(Intent(Intent.ACTION_VIEW, c.uri)) }
+                                } }
+                            } else if (shows(SpotlightSection.CONTACTS) && !contactsGranted && q.length >= 2) item("contacts-permission") {
+                                PanelSection(stringResource(R.string.contacts)) { ResultRow(Icons.Rounded.PersonSearch, stringResource(R.string.search_your_contacts), stringResource(R.string.allow_contacts_access)) {
+                                    contactsPermission.launch(Manifest.permission.READ_CONTACTS)
+                                } }
+                            }
+                            if (math == null && hits.isEmpty() && contacts.isEmpty() && settingHits.isEmpty()) item("none") {
+                                Text(stringResource(R.string.no_results_on_this_phone), color = Color.White.copy(alpha = .6f), fontSize = FolioType.FOOTNOTE.sp,
+                                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                             }
                         }
-                    } }
-                    appHits.firstOrNull()?.let { top -> item("top") {
-                        Section(if (tight) null else stringResource(R.string.top_hit)) {
-                            TopHit(top, homeOffer(state.layout, top.id), compact = tight, onAdd = { onAddToHome(top) }) { launch(top) }
-                        }
-                    } }
-                    if (appHits.size > 1) item("apps") { Section(stringResource(R.string.apps)) { AppGrid(appHits.drop(1).take(8), launch) } }
-                    if (folioHits.isNotEmpty()) item("folio-settings") {
-                        Section(stringResource(R.string.folio_settings)) {
-                            folioHits.take(FOLIO_SETTING_ROWS).forEach { hit ->
-                                ResultRow(Icons.Rounded.Tune, hit.title, hit.where ?: stringResource(R.string.settings)) { onClose(); onOpenFolioSetting(hit.page, hit.focus) }
-                            }
-                            if (folioHits.size > FOLIO_SETTING_ROWS) Text(stringResource(R.string.more_in_settings, folioHits.size - FOLIO_SETTING_ROWS),
-                                color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp, modifier = Modifier.padding(horizontal = FolioSpace.SMALL.dp, vertical = FolioSpace.TINY.dp))
-                        }
-                    }
-                    if (settingHits.isNotEmpty()) item("settings") {
-                        Section(stringResource(R.string.phone_settings)) { settingHits.forEach { setting ->
-                            ResultRow(Icons.Rounded.Settings, setting.title, stringResource(R.string.phone_settings)) { openSetting(setting) }
-                        } }
-                    }
-                    if (shows(SpotlightSection.CONTACTS) && contacts.isNotEmpty()) item("contacts") {
-                        Section(stringResource(R.string.contacts)) { contacts.forEach { c ->
-                            ResultRow(Icons.Rounded.Person, c.name, c.address, trailing = c.address?.let { address -> {
-                                // iPhone-style quick actions: message (default texting app or OpenBubbles) and call.
-                                if (!address.contains('@')) SpotlightRoundAction(Icons.Rounded.Call, "Call ${c.name}") {
-                                    start(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null)))
-                                }
-                                SpotlightRoundAction(Icons.Rounded.ChatBubble, "Message ${c.name}") {
-                                    Messaging.conversationIntent(context, state.messagesApp, address)?.let(start)
-                                }
-                            } }) { start(Intent(Intent.ACTION_VIEW, c.uri)) }
-                        } }
-                    } else if (shows(SpotlightSection.CONTACTS) && !contactsGranted && q.length >= 2) item("contacts-permission") {
-                        Section(stringResource(R.string.contacts)) { ResultRow(Icons.Rounded.PersonSearch, stringResource(R.string.search_your_contacts), stringResource(R.string.allow_contacts_access)) {
-                            contactsPermission.launch(Manifest.permission.READ_CONTACTS)
-                        } }
-                    }
-                    if (shows(SpotlightSection.WEB)) item("web") {
-                        Section(stringResource(R.string.search_the_web_ask_ai)) {
-                            WebSearchChips(WebSearchTarget.chips(state.searchEngine)) { target -> onClose(); openWebSearch(context, target, q) }
-                        }
-                    }
-                    if (math == null && appHits.isEmpty() && contacts.isEmpty() && settingHits.isEmpty()) item("none") {
-                        Text(stringResource(R.string.no_results_on_this_phone), color = Color.White.copy(alpha = .6f), fontSize = FolioType.FOOTNOTE.sp,
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -422,21 +537,131 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
     }
 }
 
+/**
+ * The search capsule's tint over its glass (27.b.8.9.2), restruck at 27.b.8.9.4 off the owner's
+ * closer device read of the Duo: the capsule does not turn white at its foot at all — its black
+ * simply thins as it falls, growing transparent until the ground stands through it, and the pale
+ * foot the earlier strikes painted in was that show-through, with the trim's thin light at the
+ * very foot. So the fall is one colour now, black alone, fading as it goes: .96 at the head,
+ * .88 past the middle where the words stand, .32 at the foot. The white stops of 27.b.8.9.2 and
+ * 27.b.8.9.3 are gone — on the device they read as a pale band snapping on at the capsule's foot.
+ */
+private fun spotlightPillTint(): Brush = Brush.verticalGradient(
+    colorStops = arrayOf(0f to Color.Black.copy(alpha = .96f), .55f to Color.Black.copy(alpha = .88f),
+        1f to Color.Black.copy(alpha = .32f)))
+
+/**
+ * The results panel's tint over its glass: one even murky grey, no fall at all (27.b.8.9.4). The
+ * gradient of 27.b.8.9.2, deepened at 27.b.8.9.3, read wrong against the Duo, whose panel the
+ * owner reads as a flat clouded grey from head to foot — so the fall goes and a single tone
+ * stands in its place: [FolioColors.SpotlightPanel] over the glass, deeper than the old
+ * fall's average, so Home stands through it less than it did. The tint itself never moved
+ * since; the blur under it took the panel's own depth at 27.b.8.9.5 (SPOTLIGHT_PANEL_BLUR_DP).
+ * At 27.b.8.9.6 the tone lightens to .48: with the blur now carrying the panel's murk, the .74
+ * tone over it sealed the panel into a flat card and Home stood through it not at all, where
+ * the Duo's panel keeps its ground a smudge behind the grey — so the grey now only clothes
+ * the frost and the blurring does the hiding. At 27.b.8.9.7 the tone lightens again to .35 on
+ * the owner's word: the panel may stand more transparent yet, the ground showing through the
+ * frost a touch plainer while the grey still clothes it.
+ */
+private fun spotlightPanelTint(): Brush = SolidColor(FolioColors.SpotlightPanel.copy(alpha = .35f))
+
+/**
+ * A section inside the one panel (27.b.8.9.0): a small heading with its hairline, then the rows
+ * standing on the panel's own frost — where until this build every section was a card of its own
+ * standing on the blurred Home.
+ */
 @Composable
-private fun Section(title: String?, content: @Composable ColumnScope.() -> Unit) {
+private fun PanelSection(title: String?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-        if (title != null) Text(title, color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.SemiBold,
+        if (title != null) PanelHeader(title)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FolioSpace.HAIR.dp), content = content)
+    }
+}
+
+@Composable
+private fun PanelHeader(title: String) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(title, color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = FolioSpace.TINY.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(FolioRadius.GROUPED_CARD.dp)).background(SpotGlass)
-            .border(FolioGlass.edge, RoundedCornerShape(FolioRadius.GROUPED_CARD.dp)).padding(FolioSpace.COMPACT.dp),
-            verticalArrangement = Arrangement.spacedBy(FolioSpace.HAIR.dp), content = content)
+        Spacer(Modifier.height(FolioSpace.SMALL.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .12f)))
+    }
+}
+
+/** The hairline between two app rows, starting where the row's name starts (past its icon). */
+@Composable
+private fun PanelDivider() {
+    Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .12f)))
+}
+
+/** One app result in the panel: a 44 icon and its name on a 53 row, the Duo's struck measures. */
+@Composable
+private fun AppResultRow(app: AppEntry, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(53.dp).clip(RoundedCornerShape(FolioRadius.ROW.dp)).clickable(onClickLabel = app.label, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically) {
+        AppIcon(app, app.label, Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)))
+        Spacer(Modifier.width(12.dp))
+        Text(app.label, color = Color.White, fontSize = FolioType.CALLOUT.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The empty search's one row: four suggested apps, icon and name, the Duo's suggestion strip. */
+@Composable
+private fun SuggestionRow(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) {
+    Row(Modifier.fillMaxWidth()) {
+        apps.forEach { app ->
+            val view = androidx.compose.ui.platform.LocalView.current
+            val ctx = LocalContext.current
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(FolioRadius.CARD.dp))
+                .combinedClickable(onClick = { onLaunch(app) }, onLongClick = {
+                    // Long-press to drag into split screen beside the app that's open.
+                    startSplitDrag(view, ctx, app.component, app.user, app.label, app.icon)
+                }).padding(vertical = FolioSpace.SNUG.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                AppIcon(app, app.label, Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)))
+                Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
+            }
+        }
+        repeat(4 - apps.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
 /**
- * The chips under a search, in as many lines as the window needs. A single scrolling line cut the last chip off at the edge with
- * nothing to say it scrolled ("Ask ChatGPT" read "Ask ChatGF", 27 Oct sweep F07), and a scrolling row hides the other chips behind a swipe.
+ * The typed search's head row, standing at the panel's head (27.b.8.9.0): the top hit as a big icon
+ * with its name under it, and beside it the one round grey action Folio offers a hit — add to Home,
+ * when the hit is not on Home yet. The web targets that stood here and in their own section below
+ * are gone from the panel (27.b.8.9.1, at the owner's word): the panel is the app list, the Duo's
+ * way, and web search keeps its Search-key path and its settings, which are untouched.
  */
+@Composable
+private fun TopResultRow(top: AppEntry, offer: HomeOffer, onAdd: () -> Unit, onLaunch: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FolioSpace.LARGE.dp)) {
+        Column(Modifier.width(76.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)).clickable(onClickLabel = top.label, onClick = onLaunch)
+            .padding(vertical = FolioSpace.TINY.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            AppIcon(top, top.label, Modifier.size(56.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)))
+            Text(top.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
+        }
+        if (offer == HomeOffer.Add) SpotlightAction(Icons.Rounded.Add, stringResource(R.string.add_to_home), onAdd)
+    }
+}
+
+/** One round action in the head row: a grey circle and its name under it. */
+@Composable
+private fun SpotlightAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Column(Modifier.width(76.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)).clickable(onClickLabel = label, onClick = onClick)
+        .padding(vertical = FolioSpace.TINY.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
+        }
+        Text(label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
+    }
+}
+
 @Composable
 internal fun WebSearchChips(targets: List<WebSearchTarget>, onPick: (WebSearchTarget) -> Unit) {
     FlowRow(Modifier.fillMaxWidth().testTag("web-search-chips"), horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp),
@@ -471,74 +696,6 @@ private fun SuggestionStrip(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) 
 }
 
 @Composable
-private fun AppGrid(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit, fullRows: Boolean = false) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // As many ~84dp app cells as fit (four on a phone, up to eight on a wide column).
-        val columns = evenColumnsOnHinge((maxWidth / 84.dp).toInt().coerceIn(4, 8), 4)
-        // Suggestions show whole rows only, like iOS, so a wide column doesn't end in a lonely pair.
-        val shown = if (fullRows && apps.size > columns) apps.take(apps.size / columns * columns) else apps
-        Column(verticalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-            shown.chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { app ->
-                        val view = androidx.compose.ui.platform.LocalView.current
-                        val ctx = LocalContext.current
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(FolioRadius.CARD.dp))
-                            .combinedClickable(onClick = { onLaunch(app) }, onLongClick = {
-                                // Long-press to drag into split screen beside the app that's open.
-                                startSplitDrag(view, ctx, app.component, app.user, app.label, app.icon)
-                            }).padding(vertical = FolioSpace.SNUG.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            AppIcon(app, app.label, Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)))
-                            Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
-                        }
-                    }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TopHit(app: AppEntry, offer: HomeOffer, compact: Boolean = false, onAdd: () -> Unit, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(FolioRadius.CARD.dp)).clickable(onClick = onClick).padding(if (compact) FolioSpace.TINY.dp else FolioSpace.SMALL.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        AppIcon(app, null, Modifier.size(if (compact) 44.dp else 56.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(app.label, color = Color.White, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.SemiBold)
-            val kind = if (app.profileLabel == stringResource(R.string.personal)) stringResource(R.string.application) else stringResource(R.string.profile_app, app.profileLabel)
-            // Where the app already is, in words, instead of a button that could do nothing.
-            val where = when (offer) {
-                HomeOffer.Add -> null
-                HomeOffer.OnHome -> stringResource(R.string.on_home)
-                is HomeOffer.InFolder -> stringResource(R.string.in_folder_name, offer.title)
-            }
-            // The words fade into each other when the app lands on Home, and the + leaves with a fade and a shrink (a fade alone with
-            // Reduce Motion), so the row settles instead of jumping when Open takes its place.
-            androidx.compose.animation.AnimatedContent(if (where == null) kind else "$kind · $where", label = "top hit where",
-                transitionSpec = { androidx.compose.animation.ContentTransform(
-                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(FolioMotion.FADE_MS)),
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(FolioMotion.FADE_MS))) }) { text ->
-                Text(text, color = Color.White.copy(alpha = .6f), fontSize = FolioType.FOOTNOTE.sp)
-            }
-        }
-        val reduce = LocalReduceMotion.current
-        androidx.compose.animation.AnimatedVisibility(offer == HomeOffer.Add,
-            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(FolioMotion.FADE_MS)) +
-                (if (reduce) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandHorizontally(FolioMotion.spring(FolioMotion.Quick))),
-            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(FolioMotion.FADE_MS)) +
-                (if (reduce) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkHorizontally(FolioMotion.spring(FolioMotion.Quick)))) {
-            SpotlightRoundAction(Icons.Rounded.Add, stringResource(R.string.add_to_home), onAdd)
-        }
-        Text(stringResource(R.string.open), color = Color.White, fontSize = FolioType.FOOTNOTE.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .18f)).padding(horizontal = FolioSpace.COMFY.dp, vertical = FolioSpace.SNUG.dp))
-    }
-}
-
-@Composable
 private fun ResultRow(icon: ImageVector, title: String, subtitle: String?, trailing: (@Composable RowScope.() -> Unit)? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(FolioRadius.ROW.dp)).clickable(onClick = onClick).padding(horizontal = FolioSpace.SMALL.dp, vertical = FolioSpace.COMPACT.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -568,7 +725,7 @@ private fun SpotlightRoundAction(icon: ImageVector, label: String, onClick: () -
 // Search logic
 
 /**
- * Whether an app answers to [query] in a plain A–Z list (the App Library, the dock's and an icon stack's choosers):
+ * Whether an app answers to [query] in a plain A–Z list (the pin list, the dock's and an icon stack's choosers):
  * the name you gave it or the one Android gives it, as typed or in pinyin. Spotlight ranks its results, with [rankApps].
  */
 internal fun appMatches(app: AppEntry, query: String): Boolean =
@@ -584,6 +741,68 @@ internal fun rankApps(apps: List<AppEntry>, query: String, frecency: Map<String,
     val matched = hits.mapTo(mutableSetOf(), AppEntry::id)
     val renamed = apps.filter { it.label != it.systemLabel && it.id !in matched }
     return if (renamed.isEmpty()) hits else hits + rankByLabel(renamed, query, boost) { it.systemLabel }
+}
+
+/**
+ * One everyday word and its kin (27.b.8.9.5): the words that call it ([keys], Korean and
+ * English), the Android categories its apps declare ([categories]) and the words its apps
+ * carry in their package names and labels ([hints]).
+ */
+internal class RelatedKind(val keys: Set<String>, val categories: Set<Int>, val hints: Set<String>)
+
+/**
+ * The related words (27.b.8.9.5), a small table struck to grow: 사진 is the case that must
+ * land — the Duo answers it with the gallery, the camera and the magnifier, none of which
+ * the word names — and a few everyday words stand beside it, no wider. An app is kin when
+ * it declares one of the kind's categories or carries one of its hints in its package name
+ * or either of its names.
+ */
+internal val SPOTLIGHT_RELATED_KINDS: List<RelatedKind> = listOf(
+    RelatedKind(setOf("사진", "photo", "photos", "picture", "pictures"),
+        setOf(ApplicationInfo.CATEGORY_IMAGE),
+        setOf("camera", "gallery", "photo", "image", "pic", "magnifier", "카메라", "갤러리", "확대기", "돋보기")),
+    RelatedKind(setOf("음악", "노래", "music"),
+        setOf(ApplicationInfo.CATEGORY_AUDIO),
+        setOf("music", "audio", "spotify", "podcast", "melon", "멜론", "음악", "노래")),
+    RelatedKind(setOf("영상", "비디오", "동영상", "영화", "video", "videos"),
+        setOf(ApplicationInfo.CATEGORY_VIDEO),
+        setOf("video", "youtube", "netflix", "영상", "비디오", "동영상")),
+    RelatedKind(setOf("메모", "노트", "memo", "note", "notes"),
+        emptySet(),
+        setOf("note", "notes", "memo", "메모", "노트")),
+    RelatedKind(setOf("지도", "내비", "길찾기", "map", "maps"),
+        setOf(ApplicationInfo.CATEGORY_MAPS),
+        setOf("maps", "map", "navi", "navigation", "tmap", "지도", "내비", "티맵")),
+    RelatedKind(setOf("날씨", "weather"),
+        emptySet(),
+        setOf("weather", "날씨")),
+    RelatedKind(setOf("계산기", "calculator", "calc"),
+        emptySet(),
+        setOf("calculator", "calc", "계산기")),
+)
+
+/** The kind a query calls, if any: the query is the word, holds the word, or starts it. */
+private fun relatedKind(query: String): RelatedKind? {
+    val q = query.trim().lowercase()
+    if (q.length < 2) return null
+    return SPOTLIGHT_RELATED_KINDS.firstOrNull { kind ->
+        kind.keys.any { key -> q == key || q.contains(key) || key.startsWith(q) }
+    }
+}
+
+/**
+ * The Duo's related apps (27.b.8.9.5): when the name ranking finds nothing at all, the apps
+ * kin to the word stand in the Apps list instead — in the list's own order, which is the
+ * apps' label order. Pinned shortcuts are not apps and never fill. Pure, so it's unit-tested;
+ * the caller resolves each app's declared category.
+ */
+internal fun relatedApps(apps: List<AppEntry>, query: String, categoryOf: (AppEntry) -> Int): List<AppEntry> {
+    val kind = relatedKind(query) ?: return emptyList()
+    return apps.filter { app ->
+        !app.isShortcut && (categoryOf(app) in kind.categories || kind.hints.any { hint ->
+            app.packageName.lowercase().contains(hint) || app.label.contains(hint, true) || app.systemLabel.contains(hint, true)
+        })
+    }
 }
 
 /** Label ranking used by Spotlight; shorter labels win ties. Pure, so it's unit-tested. */

@@ -274,6 +274,12 @@ fun FoldTransitionHost(enabled: Boolean = true, intensity: Float = 1f, stayAwake
     }
 }
 
+/**
+ * Whether this phone folds, from the hinge sensor Android lists for it: a capability, not a list of models.
+ */
+internal fun hasHinge(context: android.content.Context): Boolean =
+    context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
+
 /** Which screen the fold effect believes it starts on: a cover until it is told otherwise on a phone that folds, the screen it is on for one that does not. */
 internal fun foldStartsExpanded(hasHinge: Boolean, expanded: Boolean): Boolean = if (hasHinge) false else expanded
 

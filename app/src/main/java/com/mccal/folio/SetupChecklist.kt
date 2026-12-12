@@ -68,15 +68,14 @@ internal fun rememberSetupTick(): MutableIntState {
 
 @Composable
 internal fun rememberSetupSteps(isDefaultHome: Boolean, onMakeDefault: () -> Unit, onShadeSetup: () -> Unit,
-    messagesApp: String? = null, onMessagesApp: (String?) -> Unit = {},
-    systemWallpaper: Boolean = false, onSystemWallpaper: (Boolean) -> Unit = {}): List<SetupStep> {
+    messagesApp: String? = null, onMessagesApp: (String?) -> Unit = {}): List<SetupStep> {
     val context = LocalContext.current
     val tickState = rememberSetupTick()
     val tick = tickState.intValue
     val contacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tickState.intValue++ }
     fun open(intent: Intent) = runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
-    return remember(tick, isDefaultHome, messagesApp, systemWallpaper) {
+    return remember(tick, isDefaultHome, messagesApp) {
         val notifications = context.getSystemService(NotificationManager::class.java)
         listOfNotNull(
             SetupStep(Icons.Rounded.Home, context.getString(R.string.make_folio_your_home_app), context.getString(R.string.so_home_gestures_and_the_fold_effect_are),
@@ -98,9 +97,6 @@ internal fun rememberSetupSteps(isDefaultHome: Boolean, onMakeDefault: () -> Uni
             },
             SetupStep(Icons.Rounded.DarkMode, context.getString(R.string.do_not_disturb_access), context.getString(R.string.lets_control_center_turn_do_not_disturb),
                 notifications.isNotificationPolicyAccessGranted, false, context.getString(R.string.allow)) { open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) },
-            SetupStep(Icons.Rounded.Wallpaper, context.getString(R.string.keep_your_wallpaper),
-                context.getString(R.string.coming_from_samsung_s_or_another_launche),
-                systemWallpaper, false, context.getString(R.string.use)) { onSystemWallpaper(true); context.asActivity()?.applyWallpaperWindow(true) },
             SetupStep(Icons.Rounded.Assistant, context.getString(R.string.folio_as_your_digital_assistant),
                 context.getString(R.string.holding_the_side_key_opens_folio_s_picke),
                 AssistPickerActivity.isDefaultAssistant(context), false, context.getString(R.string.choose)) { open(AssistPickerActivity.settingsIntent()) },

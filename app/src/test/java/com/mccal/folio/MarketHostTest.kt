@@ -21,10 +21,6 @@ class MarketHostTest {
             private set
         val themes = mutableListOf<FolioTheme>()
 
-        /** What is behind Home, as [BackgroundChoice.save] writes it, plus the art that has been installed. */
-        var background = BackgroundChoice.None.save()
-        val artwork = mutableMapOf<String, Artwork>()
-
         /** Each tweak added or taken out, in order: the real ones also flip the tweak's main switch. */
         val switched = mutableListOf<String>()
 
@@ -48,18 +44,6 @@ class MarketHostTest {
 
         override fun setFeatureScope(id: String, screen: FolioScreen, value: ScopeValue) {
             state = state.copy(featureScopes = FeatureScopes.set(state.featureScopes, id, screen, value))
-        }
-
-        override fun applyArtBackground(art: Artwork, bytes: ByteArray, sha256: String): String {
-            val was = background
-            artwork[art.id] = art
-            background = BackgroundChoice.Art(art.id).save()
-            return was
-        }
-
-        override fun restoreArtBackground(artId: String, snapshot: String) {
-            artwork -= artId
-            background = snapshot
         }
 
         override fun setDuet(options: com.mccal.folio.duet.DuetOptions, intensity: Float) {
@@ -87,24 +71,6 @@ class MarketHostTest {
         assertTrue("appPanels" in launcher.state.installedTweaks)
         host.restore(change, before)
         assertTrue("appPanels" !in launcher.state.installedTweaks)
-    }
-
-    @Test fun `StandBy 2's package turns it on, and keeps the options a person had set`() {
-        val standBy2 = PackageChange.Tweaks(bundle(com.mccal.folio.market.TweakSetting(TweakId.STANDBY_2, true)))
-        // A phone that never had it: the package installs it, and removing the package takes it out again.
-        val fresh = FakeLauncher()
-        val first = MarketHost(fresh).apply(standBy2)
-        assertTrue("standby2" in fresh.state.installedTweaks)
-        MarketHost(fresh).restore(standBy2, first)
-        assertTrue("standby2" !in fresh.state.installedTweaks)
-        // A phone that had it on with its own look: the package leaves the look alone, and so does removing it.
-        val options = mapOf("standby2" to mapOf("clock" to "neon", "nightMode" to "room"))
-        val had = FakeLauncher(LauncherState(installedTweaks = setOf("standby2"), tweakOptions = options))
-        val before = MarketHost(had).apply(standBy2)
-        assertEquals(options, had.state.tweakOptions)
-        MarketHost(had).restore(standBy2, before)
-        assertTrue("standby2" in had.state.installedTweaks)
-        assertEquals(options, had.state.tweakOptions)
     }
 
     @Test fun `removing a package leaves a tweak the user already had exactly as it was`() {
@@ -190,49 +156,28 @@ class MarketHostTest {
         val host = MarketHost(FakeLauncher())
         assertEquals(
             setOf(
-                Capability.THEME, Capability.WALLPAPER, Capability.APP_PANELS, Capability.DOCK_MAGNIFY,
+                Capability.THEME, Capability.APP_PANELS, Capability.DOCK_MAGNIFY,
                 Capability.NOTIFICATION_APP_ROW, Capability.TINT_NOTIFICATIONS, Capability.TINT_MEDIA,
                 Capability.PAGE_EFFECTS, Capability.PAGE_EFFECT_CHANNELS, Capability.FOLD_TRANSITION, Capability.STANDBY_2,
             ),
             host.capabilities,
         )
-        // Every built-in tweak has a capability, and every tweak capability has a built-in tweak.
-        assertEquals(TweakFeatures.map { it.id }.toSet(), TweakId.entries.map { it.id }.toSet())
+        // Every built-in tweak is in the package vocabulary, and every tweak capability is one Folio claims. The
+        // vocabulary still names StandBy 2, whose tweak this build no longer ships, so a package naming it parses
+        // and simply does nothing; that is the one id with no built-in tweak left.
+        assertTrue(TweakId.entries.map { it.id }.toSet().containsAll(TweakFeatures.map { it.id }))
         assertTrue(TweakId.entries.all { it.capability in host.capabilities })
     }
 
-    @Test fun `a wallpaper is shown, and removing it puts back what was there`() {
-        val launcher = FakeLauncher()
-        val host = MarketHost(launcher)
+    @Test fun `a wallpaper change is refused, Folio has no background of its own for a package to set`() {
+        val host = MarketHost(FakeLauncher())
         val change = com.mccal.folio.market.PackageChange.Wallpaper(
             path = "assets/hills.webp", bytes = byteArrayOf(1, 2, 3), id = "dev.example.hills",
             title = "Green Hills", artist = "A Painter", license = "CC0-1.0",
         )
-
-        val snapshot = host.apply(change)
-
-        assertEquals("nothing was behind Home before", BackgroundChoice.None.save(), snapshot)
-        assertEquals(BackgroundChoice.Art("dev.example.hills").save(), launcher.background)
-        assertEquals("A Painter", launcher.artwork.getValue("dev.example.hills").artist)
-
-        host.restore(change, snapshot)
-
-        assertEquals("removing it puts Home back", BackgroundChoice.None.save(), launcher.background)
-        assertTrue("and forgets the art", launcher.artwork.isEmpty())
-    }
-
-    @Test fun `a wallpaper with no artist or no license is refused`() {
-        val host = MarketHost(FakeLauncher())
-        val noArtist = com.mccal.folio.market.PackageChange.Wallpaper(
-            path = "assets/x.webp", bytes = byteArrayOf(1), id = "dev.example.x",
-            title = "X", artist = "", license = "CC0-1.0",
-        )
-        val noLicense = noArtist.copy(artist = "Someone", license = "")
-
-        for (change in listOf(noArtist, noLicense)) {
-            val failed = runCatching { host.apply(change) }.exceptionOrNull()
-            assertTrue("$change should not be applied", failed is IllegalStateException)
-        }
+        val failed = runCatching { host.apply(change) }.exceptionOrNull()
+        assertTrue("$change should not be applied", failed is IllegalStateException)
+        assertFalse("wallpapers are not among the host's capabilities", Capability.WALLPAPER in host.capabilities)
     }
 
     @Test fun `every package Folio ships can be applied by this host`() {

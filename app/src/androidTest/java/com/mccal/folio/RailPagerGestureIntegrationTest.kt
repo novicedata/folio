@@ -29,7 +29,7 @@ class RailPagerGestureIntegrationTest {
         compose.waitUntil(15_000) {
             !ViewModelProvider(compose.activity)[LauncherModel::class.java].state.value.loading
         }
-        compose.onNodeWithTag("library-page-link").performClick()
+        compose.openFarRightWidgetPage()
         compose.waitForIdle()
         compose.onNodeWithTag("app-pager").performTouchInput { swipeRight() }
         compose.waitForIdle()
@@ -68,9 +68,10 @@ class RailPagerGestureIntegrationTest {
         swipeOn("dock", deltaFraction = -.8f, reverseFraction = .72f)
         assertEquals(home, page())
 
-        // The same gesture beginning on the bottom rail reaches only the adjacent page.
-        swipeOn("search", deltaFraction = -3f)
-        assertEquals("All apps", page())
+        // A full-strength swipe reaches only the adjacent page. This half used to begin on the
+        // rail's Search button; that button is gone (27.b.8.7.1), so it begins on the page itself.
+        swipeOn("app-pager", deltaFraction = -3f)
+        assertEquals("Widgets", page())
     }
 
     @Test fun dockLongPressDragStillOwnsItsHeldPointer() {
@@ -94,7 +95,7 @@ class RailPagerGestureIntegrationTest {
         assertEquals(beforeWidgetBindings, model.state.value.widgetPlacements.map { it.slot to it.id })
     }
 
-    @Test fun railButtonsRemainClickableAndMatchTheDockIconVisualGeometry() {
+    @Test fun googleSearchSettingStaysAndNoRailSearchButtonStands() {
         readyOnLastHomePage()
         compose.onNodeWithTag("settings").assertDoesNotExist()
         compose.openHomeCustomization()
@@ -104,14 +105,9 @@ class RailPagerGestureIntegrationTest {
         compose.waitForIdle()
         compose.onNodeWithTag("google-search-switch").assertDoesNotExist()
 
-        val dockCenter = compose.onNodeWithTag("dock").fetchSemanticsNode().boundsInRoot.center.x
-        val search = compose.onNodeWithTag("search-visual", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val dockIcon = compose.onNodeWithTag(dockIconTag()).fetchSemanticsNode().boundsInRoot
-        val minimumTouchPx = 48f * compose.activity.resources.displayMetrics.density
-
-        assertTrue(abs(search.center.x - dockCenter) < 1f)
-        assertTrue(abs(search.width - dockIcon.width) < 1f)
-        assertTrue(compose.onNodeWithTag("search").fetchSemanticsNode().boundsInRoot.width >= minimumTouchPx)
+        // The rail's Search button is gone (27.b.8.7.1) — the setting above now serves only the
+        // page strip's search pill, and no "search" node stands at the rail's foot any more.
+        compose.onNodeWithTag("search").assertDoesNotExist()
     }
 }
 

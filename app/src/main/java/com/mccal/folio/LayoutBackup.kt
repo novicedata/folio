@@ -16,7 +16,6 @@ data class BackupWidgetDescriptor(
     val userSerial: Long?,
     val title: String,
     val profileLabel: String,
-    val builtinId: Int? = null,
     val isWork: Boolean = false,
 )
 
@@ -47,9 +46,6 @@ data class LayoutImportPreview(
     /** Widgets of a kind this Folio does not have (from a newer build): left out, and the rest restored. */
     val skippedWidgets: Int = 0,
 )
-
-/** The widgets Folio draws itself, which a backup carries by id. A kind missing here is dropped on export and skipped on import. */
-internal val BACKUP_BUILTIN_WIDGETS = setOf(CLOCK_WIDGET, DATE_WIDGET, INFO_WIDGET, UP_NEXT_WIDGET, SUGGESTIONS_WIDGET, BIG_CLOCK_WIDGET, MUSIC_WIDGET, PHOTO_WIDGET, SEARCH_WIDGET)
 
 fun layoutBackupScope(context: Context): String {
     val prefs = context.getSharedPreferences("layout_backup_identity", Context.MODE_PRIVATE)
@@ -86,7 +82,6 @@ fun encodeLayoutBackup(
         if (placement.offsetX != 0f) item.put("offsetX", placement.offsetX.toDouble())
         if (placement.offsetY != 0f) item.put("offsetY", placement.offsetY.toDouble())
         when {
-            placement.id in BACKUP_BUILTIN_WIDGETS -> item.put("builtinId", placement.id)
             saved != null -> item.put("provider", saved.providerComponent).put("userSerial", saved.userSerial)
                 .put("title", backupLabel(saved.title, widgetFallbackTitle(saved.providerComponent))).put("profileLabel", backupProfileLabel(saved.profileLabel, saved.isWork)).put("work", saved.isWork)
                 .put("sourceScope", exportedWidgetScope(saved, sourceScope))
@@ -140,7 +135,7 @@ internal fun widgetFallbackTitle(providerComponent: String?) =
 internal fun withoutUnportableWidgets(state: LauncherState, descriptors: List<BackupWidgetDescriptor>): Pair<LauncherState, Int> {
     val described = descriptors.filter { it.providerComponent != null && it.userSerial != null }.mapTo(mutableSetOf()) { it.slot }
     val restorable = state.widgetRestores.mapTo(mutableSetOf()) { it.slot }
-    val kept = state.widgetPlacements.filter { it.id in BACKUP_BUILTIN_WIDGETS || it.slot in restorable || it.slot in described }
+    val kept = state.widgetPlacements.filter { it.slot in restorable || it.slot in described }
     return state.copy(widgetPlacements = kept) to (state.widgetPlacements.size - kept.size)
 }
 
@@ -202,14 +197,15 @@ fun decodeLayoutBackup(raw: String, currentApps: List<AppEntry>, currentProfiles
     }
     require(importedFolders.map(FolderEntry::id).distinct().size == importedFolders.size)
     require(importedFolders.flatMap(FolderEntry::appIds).distinct().size == importedFolders.sumOf { it.appIds.size })
-    importedFolders.forEach { folder ->
-        require(isFolderId(folder.id) && folder.title.isNotBlank() && folder.appIds.size >= 2)
-        require(folder.appIds.none(::isReservedFolderId))
-        require((rawSlots + rawLeadingSlots).count(folder.id::equals) == 1)
-    }
     val dockArray = root.getJSONArray("dock")
     require(dockArray.length() in MIN_DOCK_SLOTS..MAX_DOCK_SLOTS)
     val rawDock = List(dockArray.length()) { index -> if (dockArray.isNull(index)) null else dockArray.getString(index) }
+    importedFolders.forEach { folder ->
+        require(isFolderId(folder.id) && folder.title.isNotBlank() && folder.appIds.size >= 2)
+        require(folder.appIds.none(::isReservedFolderId))
+        // A folder is referenced exactly once, on Home, the unfolded-only page, or in the dock.
+        require((rawSlots + rawLeadingSlots + rawDock).count(folder.id::equals) == 1)
+    }
     // The same rules Folio's own saved layout is held to (LauncherModel): an app on Home may also be in the dock, as a fresh setup puts
     // Phone, Chrome and Messages in both, so a backup Folio wrote can always be restored. Everything else still appears once.
     val dockApps = rawDock.filterNotNull()
@@ -233,7 +229,14 @@ fun decodeLayoutBackup(raw: String, currentApps: List<AppEntry>, currentProfiles
             ?: error("Orphan folder reference")
         else -> importedApp(value)
     } }
-    val dock = rawDock.map { value -> value?.also { require(!isReservedFolderId(it)) }?.let(::importedApp) }
+    // A dock place may hold a folder, resolved like a Home cell's folder: gone with all its apps
+    // missing, its last app alone when only one is left, the folder itself otherwise.
+    val dock = rawDock.map { value -> when {
+        value == null -> null
+        isReservedFolderId(value) -> folderResults[value]?.let { folder -> when (folder.appIds.size) { 0 -> null; 1 -> folder.appIds.single(); else -> folder.id } }
+            ?: error("Orphan folder reference")
+        else -> importedApp(value)
+    } }
     var layout = HomeLayout(slots.dropLastWhile { it == null }, dock, folders = folders, leadingSlots = leadingSlots)
     val profileSerials = currentProfiles.mapTo(mutableSetOf(), AppProfile::userSerial)
     val profileIssues = linkedSetOf<String>()
@@ -246,18 +249,18 @@ fun decodeLayoutBackup(raw: String, currentApps: List<AppEntry>, currentProfiles
         val slot = item.strictInt("slot")
         require(widgetSlots.add(slot)) { "Widget slots must be unique" }
         val builtin = if (item.has("builtinId")) item.strictInt("builtinId") else null
-        // A kind of widget this Folio does not have (a backup from a build with a newer one) is left out and counted, and the rest of the layout is restored.
-        // Its place stays empty: the item is not read any further, so nothing about it can refuse the whole file.
-        if (builtin != null && builtin !in BACKUP_BUILTIN_WIDGETS) { skippedWidgets++; return@repeat }
+        // An older backup's built-in widget has no provider to restore, so it is left out and counted, and the rest
+        // of the layout is restored. Its place stays empty: the item is not read any further, so nothing about it can refuse the whole file.
+        if (builtin != null) { skippedWidgets++; return@repeat }
         val provider = item.optString("provider").takeIf(String::isNotBlank)
-        val id = builtin ?: NEEDS_BINDING_WIDGET
+        val id = NEEDS_BINDING_WIDGET
         val placement = WidgetPlacement(slot, id, item.strictInt("page"), item.strictInt("column"), item.strictInt("row"),
             item.strictInt("spanX"), item.strictInt("spanY"),
             item.optDouble("offsetX", 0.0).toFloat().takeIf { it.isFinite() }?.coerceIn(-MAX_WIDGET_OFFSET, MAX_WIDGET_OFFSET) ?: 0f,
             item.optDouble("offsetY", 0.0).toFloat().takeIf { it.isFinite() }?.coerceIn(-MAX_WIDGET_OFFSET, MAX_WIDGET_OFFSET) ?: 0f).let { if (legacyGrid) migrateLegacyWidgetPlacement(it) else it }
         require(validBackupPlacement(placement) && layout.widgetPlacements.none { backupOverlaps(it, placement) })
         require(placement.coveredIndices().none { layout.slotAt(it) != null })
-        val restore = if (id == NEEDS_BINDING_WIDGET) {
+        val restore = run {
             require(provider != null && ComponentName.unflattenFromString(provider) != null)
             val savedSerial = item.strictLong("userSerial"); require(savedSerial >= 0)
             val title = item.getString("title"); val profileLabel = item.getString("profileLabel")
@@ -267,7 +270,7 @@ fun decodeLayoutBackup(raw: String, currentApps: List<AppEntry>, currentProfiles
             val serial = if (work) savedSerial else currentProfiles.firstOrNull { it.isPersonal }?.userSerial ?: savedSerial
             if ((work && widgetScope != currentScope) || serial !in profileSerials) profileIssues += "$title ($profileLabel profile requires explicit mapping)"
             WidgetRestore(slot, provider, serial, title, profileLabel, work, widgetScope)
-        } else null
+        }
         layout = layout.copy(widgetPlacements = (layout.widgetPlacements + placement).sortedBy { it.slot },
             widgetRestores = layout.widgetRestores + listOfNotNull(restore))
     }

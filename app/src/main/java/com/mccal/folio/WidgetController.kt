@@ -48,7 +48,7 @@ class WidgetController(
     var pendingStack by mutableStateOf(false)
         private set
     /** The pending widget goes to the Today View (its placement is only a sizing template). */
-    private var pendingTodaySize: TodaySize? = null
+    private var pendingTodaySpan: WidgetSpan? = null
     private val pendingStore = activity.getSharedPreferences("widget_pending", 0)
     private val reconfigureStore = activity.getSharedPreferences("widget_reconfigure_pending", 0)
     private val userManager = activity.getSystemService(UserManager::class.java)
@@ -75,7 +75,7 @@ class WidgetController(
         val restoredStatus = saved?.getString(PENDING_STATUS)?.let { runCatching { WidgetSetupStatus.valueOf(it) }.getOrNull() }
         val restoredOptions = saved?.getBundle(PENDING_OPTIONS)
         val restoredStack = saved?.getBoolean(PENDING_STACK, false) == true
-        val restoredToday = saved?.getString(PENDING_TODAY)?.let { runCatching { TodaySize.valueOf(it) }.getOrNull() }
+        val restoredToday = parseTodaySpan(saved?.getString(PENDING_TODAY))
         // A stack add is committed once the id is in that stack; Today once it's listed; a placement once Home shows it.
         val alreadyCommitted = restoredPlacement?.let {
             when {
@@ -100,7 +100,7 @@ class WidgetController(
             setupStatus = restoredStatus
             pendingOptions = restoredOptions
             pendingStack = restoredStack
-            pendingTodaySize = restoredToday
+            pendingTodaySpan = restoredToday
             persistPending()
             onExternalSetupChanged(true)
         } else {
@@ -125,7 +125,7 @@ class WidgetController(
         pendingProfile?.let { profile -> bundle.putLong(PENDING_PROFILE_SERIAL, userManager.getSerialNumberForUser(profile)) }
         setupStatus?.let { bundle.putString(PENDING_STATUS, it.name) }
         bundle.putBoolean(PENDING_STACK, pendingStack)
-        bundle.putString(PENDING_TODAY, pendingTodaySize?.name)
+        bundle.putString(PENDING_TODAY, pendingTodaySpan?.let(::todaySpanText))
         pendingOptions?.let { bundle.putBundle(PENDING_OPTIONS, it) }
         reconfigureWidgetId?.let { bundle.putInt(RECONFIGURE_ID, it) }
     }
@@ -200,17 +200,8 @@ class WidgetController(
         ), grid)
     }
 
-    fun setBuiltin(placement: WidgetPlacement) {
-        failureMessage = null
-        if (model.placement(placement.slot) == placement) return
-        if (!model.placeWidget(placement)) failureMessage = NO_ROOM
-    }
-
-    fun setBuiltin(slot: Int, id: Int) = setBuiltin(model.placement(slot)?.copy(id = id)
-        ?: legacyPlacement(slot, id))
-
     fun add(placement: WidgetPlacement, provider: AppWidgetProviderInfo, grid: WidgetGridSizing? = null,
-        contentSize: WidgetContentSize? = null, stack: Boolean = false, todaySize: TodaySize? = null) {
+        contentSize: WidgetContentSize? = null, stack: Boolean = false, todaySpan: WidgetSpan? = null) {
         if (reconfigureWidgetId != null) {
             failureMessage = activity.getString(R.string.finish_or_cancel_the_open_widget_setting)
             return
@@ -218,7 +209,7 @@ class WidgetController(
         cancel()
         failureMessage = null
         pendingStack = stack
-        pendingTodaySize = todaySize
+        pendingTodaySpan = todaySpan
         pendingId = host.allocateAppWidgetId()
         pendingPlacement = placement.copy(id = pendingId)
         pendingOriginal = model.placement(placement.slot)
@@ -244,9 +235,25 @@ class WidgetController(
     fun add(slot: Int, provider: AppWidgetProviderInfo) = add(model.placement(slot)
         ?: legacyPlacement(slot, EMPTY_WIDGET), provider)
 
-    /** Binds [provider] as a new Today View widget of [size]. Never touches Home's placements. */
-    fun addToToday(provider: AppWidgetProviderInfo, size: TodaySize, grid: WidgetGridSizing? = null) =
-        add(todayTemplate(size), provider, grid, todaySize = size)
+    /** Binds [provider] as a new Today View widget at [span], the span its provider asks for,
+     *  kept whole — the page folded it into one of three grades once, and a widget that declared
+     *  a small start and a large reach stood at the small one for good, the page having no way to
+     *  grow it (27.b.8.11.6). Never touches Home's placements. The bind is told the page's own
+     *  card size ([contentSize], struck by the caller from the page's geometry) rather than the
+     *  template placement's Home frame: [add] would otherwise size the options off the template
+     *  through the Home grid, some 22 dp taller than the card for a one-row widget (42 for a
+     *  large one), and a provider that never redraws on an options change would draw for the
+     *  taller frame and be cut by the card (27.b.8.11.4). */
+    fun addToToday(provider: AppWidgetProviderInfo, span: WidgetSpan, grid: WidgetGridSizing? = null,
+        contentSize: WidgetContentSize? = null) =
+        add(todayTemplate(span), provider, grid, contentSize, todaySpan = span)
+
+    /** Stands the Today View widget [id] at a new span, from the page's own size menu. The host
+     *  view tells its provider the new card size as it lays out at it, as it always has. */
+    fun resizeTodayWidget(id: Int, span: WidgetSpan) = model.resizeTodayWidget(id, span)
+
+    /** Keeps the Today View's order a drag through its masonry left it in. */
+    fun setTodayWidgets(widgets: List<TodayWidget>) = model.setTodayWidgets(widgets)
 
     /** Binds [provider] as a new widget in the Smart Stack at [slot], sized like that placement. */
     fun addToStack(slot: Int, provider: AppWidgetProviderInfo, grid: WidgetGridSizing? = null): Boolean {
@@ -283,7 +290,7 @@ class WidgetController(
     private fun complete() {
         val placement = pendingPlacement ?: return cancel()
         val originalStillPresent = model.placement(placement.slot) == pendingOriginal
-        val today = pendingTodaySize
+        val today = pendingTodaySpan
         val committed = originalStillPresent && pendingId >= 0 && when {
             today != null -> model.addTodayWidget(pendingId, today)
             pendingStack -> model.addToStack(placement.slot, pendingId)
@@ -318,8 +325,8 @@ class WidgetController(
             val state = model.state.value
             val lines = state.widgetPlacements.map { p ->
                 val where = "  id ${p.id} · page ${p.page} cell ${p.column},${p.row} span ${p.spanX}×${p.spanY} · " // english-only
-                // Folio's own widgets have negative ids Android does not know; asking it about them only fills the log with errors.
-                if (p.id < 0) return@map where + "built in" // english-only
+                // A widget waiting to be bound has no provider Android knows; asking it about that id only fills the log with errors.
+                if (p.id == NEEDS_BINDING_WIDGET) return@map where + "needs binding" // english-only
                 val info = manager.getAppWidgetInfo(p.id)
                 val options = runCatching { manager.getAppWidgetOptions(p.id) }.getOrNull()
                 val told = options?.let { "${it.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)}×${it.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)} dp" } ?: "?"
@@ -365,7 +372,7 @@ class WidgetController(
 
     private fun clearPending() {
         pendingStack = false
-        pendingTodaySize = null
+        pendingTodaySpan = null
         pendingId = -1
         pendingPlacement = null
         pendingOriginal = null
@@ -438,7 +445,7 @@ class WidgetController(
             .putLong(PENDING_PROFILE_SERIAL, userManager.getSerialNumberForUser(profile))
             .putString(PENDING_STATUS, status.name)
             .putBoolean(PENDING_STACK, pendingStack)
-            .putString(PENDING_TODAY, pendingTodaySize?.name)
+            .putString(PENDING_TODAY, pendingTodaySpan?.let(::todaySpanText))
         pendingOptions?.let { options ->
             editor.putInt(PENDING_WIDTH, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH))
                 .putInt(PENDING_HEIGHT, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT))
@@ -507,8 +514,8 @@ class WidgetController(
         /** Off-grid page for Today View sizing templates, so Home never draws or places them. */
         const val TODAY_TEMPLATE_PAGE = -100
 
-        fun todayTemplate(size: TodaySize) = WidgetPlacement(Int.MAX_VALUE, EMPTY_WIDGET, TODAY_TEMPLATE_PAGE, 0, 0,
-            size.columns * 2, size.rows * 2)
+        fun todayTemplate(span: WidgetSpan) = WidgetPlacement(Int.MAX_VALUE, EMPTY_WIDGET, TODAY_TEMPLATE_PAGE, 0, 0,
+            span.width, span.height)
         private const val NO_ROOM = "There isn't room for this widget here."
         private const val CHANGED = "Home changed while the widget was being configured. Choose a space again."
     }

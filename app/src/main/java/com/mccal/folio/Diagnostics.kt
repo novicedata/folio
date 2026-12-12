@@ -192,7 +192,7 @@ internal object Diagnostics {
             "font ${config.fontScale}×",
             "animations ${scale}×",
             "left page ${state?.optString("leftPage", "TODAY") ?: "?"}",
-            "wallpaper ${if (state?.optBoolean("systemWallpaper", false) == true) "Android" else "Folio"}",
+            "wallpaper Android${if (wallpaperCopyKept(context)) " (kept copy)" else ""}",
             "fold effect ${if (state?.optBoolean("foldEffect", true) != false) "on" else "off"}" +
                 " (Duet ${state?.optJSONObject("duet")?.optString("style")?.ifBlank { null } ?: "duo"}," +
                 " plays ${state?.optJSONObject("duet")?.optString("direction")?.ifBlank { null } ?: "both"})",
@@ -251,9 +251,8 @@ internal object Diagnostics {
     }.trimEnd()
 
     /**
-     * What Android shares about its wallpaper, and which background Folio puts behind Home (#353). With Android's
-     * wallpaper the Big Clock's colors come from the home colors here, then from the system palette when Android shares
-     * none; "none" means neither gave Folio any colors.
+     * What Android shares about its wallpaper (#353). The Big Clock's colors come from the home colors here,
+     * then from the system palette when Android shares none; "none" means neither gave Folio any colors.
      */
     /** What Discover needs and what happened the last time it was asked for: the Google app, Android's split support and the overlay's answer. */
     fun discoverReport(context: Context): String = buildString {
@@ -278,7 +277,7 @@ internal object Diagnostics {
             ?.let { c -> listOfNotNull(c.primaryColor.toArgb(), c.secondaryColor?.toArgb(), c.tertiaryColor?.toArgb()) }
         // AOSP's record of where the theme colors come from (a readable setting); One UI may keep its own instead.
         val themeSetting = runCatching { android.provider.Settings.Secure.getString(context.contentResolver, "theme_customization_overlay_packages") }.getOrNull()
-        return wallpaperReportText(usesSystemWallpaper(context), runCatching { launcherBackgroundEnabled(context) }.getOrDefault(false),
+        return wallpaperReportText(wallpaperCopyKept(context),
             colors(android.app.WallpaperManager.FLAG_SYSTEM), colors(android.app.WallpaperManager.FLAG_LOCK),
             systemPalette(context)?.colors, themeColorSource(themeSetting))
     }
@@ -287,18 +286,18 @@ internal object Diagnostics {
     internal fun themeColorSource(setting: String?): String? =
         setting?.let { Regex(""""android\.theme\.customization\.color_source"\s*:\s*"([^"]*)"""").find(it)?.groupValues?.get(1) }
 
-    internal fun wallpaperReportText(systemWallpaper: Boolean, folioPictureSaved: Boolean, home: List<Int>?, lock: List<Int>?,
+    internal fun wallpaperReportText(copyKept: Boolean, home: List<Int>?, lock: List<Int>?,
         palette: List<Int>? = null, themeColorSource: String? = null): String = buildString {
         fun text(colors: List<Int>?) = colors?.takeIf { it.isNotEmpty() }?.joinToString(" ") { String.format(java.util.Locale.ROOT, "#%06X", it and 0xFFFFFF) } ?: "none"
-        val clockSource = WallpaperTone(primary = home?.firstOrNull(), fromAndroid = systemWallpaper,
+        val clockSource = WallpaperTone(primary = home?.firstOrNull(), fromAndroid = true,
             palette = palette?.takeIf { it.size >= 3 }?.let { SystemPalette(it[0], it[1], it[2]) }).colorSource()
         appendLine("Wallpaper:")
-        appendLine("  behind Home: ${if (systemWallpaper) "Android's wallpaper" else "Folio's background"}" +
-            " (a Folio picture is ${if (folioPictureSaved) "saved" else "not saved"})")
+        appendLine("  behind Home: Android's wallpaper" +
+            if (copyKept) " (Folio draws its kept copy)" else " (showing through Folio's window)")
         appendLine("  Android's colors, home: ${text(home)}")
         appendLine("  Android's colors, lock: ${text(lock)}")
         appendLine("  system palette (accent 1, 2, 3 at 500): ${text(palette)}, theme color source: ${themeColorSource ?: "not set"}")
-        append("  Big Clock colors: " + if (!systemWallpaper) "from Folio's background" else when (clockSource) {
+        append("  Big Clock colors: " + when (clockSource) {
             WallpaperColorSource.ANDROID_COLORS -> "from Android's wallpaper colors"
             WallpaperColorSource.SYSTEM_PALETTE -> "from the system palette"
             WallpaperColorSource.NONE -> "none"
@@ -522,29 +521,6 @@ internal object Diagnostics {
         is InstallResult.NeedsHost -> "needs its tweak first (${result.tweaks.joinToString()})"
         is InstallResult.Failed -> "failed, ${result.reason.name}: ${result.message}"
     }
-
-    /** A wallpaper package's picture went on. [shown] is whether it is behind Home now (see ArtSelection). */
-    fun artOn(id: String, fresh: Boolean, shown: Boolean) =
-        event("Wallpaper $id on (${if (fresh) "new" else "again"}), ${if (shown) "behind Home" else "user's choice kept"}")
-
-    /** A wallpaper package's picture came off. [putBack] is whether the earlier background went back behind Home. */
-    fun artOff(id: String, putBack: Boolean) =
-        event("Wallpaper $id off, ${if (putBack) "earlier background put back" else "user's choice kept"}")
-
-    /** Why a wallpaper couldn't go on. The installer shows people one general message, so the reason is kept here. */
-    fun artRefused(id: String, why: String?) = event("Wallpaper $id refused: ${why ?: "no reason given"}")
-
-    fun artPruned(ids: List<String>) { if (ids.isNotEmpty()) event("Wallpaper art cleared: ${ids.joinToString()}") }
-
-    fun backgroundSet(choice: BackgroundChoice) = event("Background set: ${choice.save()}")
-
-    /** Home asked for its background and got nothing back from the decoder. */
-    fun backgroundUnreadable(choice: BackgroundChoice, width: Int = 0, height: Int = 0) =
-        event("Background ${choice.save()} couldn't be decoded" + if (width > 0) " (${width}x$height)" else "")
-
-    /** The background was bigger than Folio draws and was decoded smaller. Expected never to happen. */
-    fun backgroundSampled(choice: BackgroundChoice, width: Int, height: Int, sample: Int) =
-        event("Background ${choice.save()} is ${width}x$height, decoded at 1/$sample")
 
     /** A pin request turned away. [why] is one of [PinTrust]'s reasons; the package is the one the request named. */
     fun pinRefused(packageName: String?, why: String) = event("Pin request from ${packageName ?: "an unknown app"} refused: $why")

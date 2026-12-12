@@ -25,14 +25,10 @@
     <string name="folder_background">Folder background</string>
     <string name="status_bar_background">Status bar background</string>
     <string name="settings_keywords_folder_background">folder background glass blur look dim</string>
-    <string name="android_wallpaper">Android wallpaper</string>
-    <string name="folio_background">Folio background</string>
-    <string name="change_android_wallpaper">Change Android wallpaper</string>
     <string name="text_on_home">Text on Home</string>
     <string name="labels_status_page_dots_and_widget_text">Labels, status, page dots and widget text on the wallpaper. Automatic uses dark text over light wallpapers, like iPhone. Darken behind text adds a soft shade at the top and bottom of Home, the way iPhone does, so white text reads over a pale wallpaper; the middle of your wallpaper is left as it is.</string>
     <string name="tint_glass_with_wallpaper_color">Tint glass with wallpaper color</string>
     <string name="dark_appearance_dims_wallpaper">Dark appearance dims wallpaper</string>
-    <string name="darken_behind_text">Darken behind text</string>
     <string name="launcher_background">Launcher background</string>
     <string name="changes_the_image_behind_folio_s_home_sc">Changes the image behind Folio’s Home screens.\u0020</string>
     <string name="cancel">Cancel</string>
@@ -109,8 +105,6 @@
     <string name="left_of_home">Left of Home</string>
     <string name="today_view_is_iphone_s_widget_page_searc">Today View is iPhone\'s widget page: search, suggestions and your widgets. Google Discover needs the Google app.</string>
     <string name="when_unfolded">When unfolded</string>
-    <string name="app_library">App Library</string>
-    <string name="group_apps_into_categories">Group apps into categories</string>
     <string name="search">Search</string>
     <string name="swipe_down_on_home_for_spotlight">Swipe down on Home for Spotlight</string>
     <string name="drag_page_dots_to_flip_pages">Drag page dots to flip pages</string>
@@ -129,6 +123,7 @@
     <string name="show_app_names">Show app names</string>
     <string name="status">Status</string>
     <string name="show_status_in_the_rail">Show the status bar</string>
+    <string name="status_one_pull_needs_gestures">With the status bar hidden, one pull from the top edge opens the shade only while %1$s is on in Accessibility settings — otherwise the first pull just brings the bar back.</string>
     <string name="icon_style">Icon style</string>
     <string name="time">Time</string>
     <string name="date">Date</string>
@@ -296,8 +291,6 @@
     <string name="nothing_changes_until_you_choose_restore">Nothing changes until you choose Restore.</string>
     <string name="swipe_up_to_open">Swipe up to open</string>
     <string name="back">Back</string>
-    <string name="my_wallpaper">My Wallpaper</string>
-    <string name="folio_dunes">Folio background</string>
     <string name="all_set">All set</string>
     <string name="no_results_on_this_phone">No results on this phone</string>
     <string name="add_widgets_for_the_things_you_check_mos">Add widgets for the things you check most.</string>
@@ -358,7 +351,6 @@
     <string name="themes">Themes</string>
     <string name="advanced">Advanced</string>
     <string name="notifications_control_center">Notifications &amp; Control Center</string>
-    <string name="search_app_library">Search &amp; App Library</string>
     <string name="today_view">Today View</string>
     <string name="other_notifications">Other Notifications</string>
     <string name="privacy_permissions">Privacy &amp; Permissions</string>
@@ -367,7 +359,6 @@
     <string name="settings_accounts">Accounts</string>
     <string name="software_update">Software Update</string>
     <string name="supporter">Supporter</string>
-    <string name="photo_ready">Photo ready</string>
     <string name="custom">Custom</string>
     <string name="code_added">Code added</string>
     <string name="folio_is_free_and_always_will_be_if_it_m">Folio is free and always will be. If it made your phone feel like yours, you can buy me a coffee (or a beer) on Ko-fi.</string>
@@ -375,6 +366,7 @@
     <string name="rounded_corners">Rounded corners</string>
     <string name="draws_iphone_style_rounded_corners_over">Draws iPhone-style rounded corners over Home on both screens, like the iPhone Duo. Other apps aren’t changed.</string>
     <string name="text_color">Text Color</string>
+    <string name="status_ring_color">Status Ring Color</string>
     <string name="automatic">Automatic</string>
     <string name="choose_a_different_photo">Choose a Different Photo…</string>
     <string name="choose_a_photo">Choose a Photo…</string>
@@ -392,9 +384,6 @@
     <string name="nothing_to_the_left_of_home_swiping_righ">Nothing to the left of Home: swiping right on your first page does nothing.</string>
     <string name="no_today_view_while_unfolded_it_s_still">No Today View while unfolded; it\'s still there on the cover screen.</string>
     <string name="swipe_right_from_your_first_home_page_to">Swipe right from your first Home page to open it, folded or unfolded.</string>
-    <string name="work_apps">Work Apps</string>
-    <string name="add_new_apps_to_home_screen">Add New Apps to Home Screen</string>
-    <string name="off_new_downloads_go_to_the_app_library">Off, new downloads go to the App Library only. Either way they show a blue dot until you open them.</string>
     <string name="clock_calendar">Clock &amp; Calendar</string>
     <string name="app_icons_2">App Icons</string>
     <string name="live_automatic">Live, Automatic</string>
@@ -600,7 +589,7 @@
     <string name="where_folio_is_headed">Where Folio is headed.</string>
     <string name="suggest_a_feature">Suggest a Feature</string>
     <string name="app_icon">App Icon</string>
-    <string name="changes_folio_s_icon_in_the_app_library">Changes Folio\'s icon in the App Library and other launchers.</string>
+    <string name="changes_folio_s_icon_in_the_app_library">Changes Folio\'s icon in other launchers.</string>
     <string name="layout_history">Layout History</string>
     <string name="save_home_before_big_changes">Save Home Before Big Changes</string>
     <string name="restore_this_layout">Restore This Layout?</string>
@@ -653,7 +642,6 @@
     <string name="start_fresh">Start Fresh</string>
     <string name="apps_couldn_t_be_loaded">Apps Couldn’t Be Loaded</string>
     <string name="try_again">Try Again</string>
-    <string name="all_apps">All apps</string>
     <string name="this_widget_needs_a_bigger_space_than_th">This widget needs a bigger space than this stack. Resize the stack first.</string>
     <string name="there_isn_t_room_for_this_size_choose_an">There isn’t room for this size. Choose another page or move an item first.</string>
     <string name="there_isn_t_room_for_this_card_choose_an">There isn’t room for this card. Choose another page or move an item first.</string>
@@ -694,7 +682,6 @@
     <string name="no_approximate_location_provider_is_avai">No approximate location provider is available. Using the system theme.</string>
     <string name="location_timed_out_using_the_system_them">Location timed out. Using the system theme until you try again or enter a place.</string>
     <string name="location_is_unavailable_using_the_system">Location is unavailable. Using the system theme.</string>
-    <string name="the_system_wallpaper_preview_is_unavaila">The system wallpaper preview is unavailable.</string>
     <string name="eeee_mmmm_d">EEEE, MMMM d</string>
     <string name="allow_notification_access_to_see_notific">Allow notification access to see notifications here.</string>
     <string name="allow">Allow</string>
@@ -833,7 +820,6 @@
     <string name="lets_pull_downs_open_system_panels_and_s">Lets pull-downs open system panels, and shows the dock handle and island in other apps.</string>
     <string name="keeps_the_cover_screen_on_when_you_fold">Keeps the cover screen on when you fold from Home. Settings › Display › Continue apps on cover screen.</string>
     <string name="lets_control_center_change_brightness_an">Lets Control Center change brightness and rotation lock.</string>
-    <string name="coming_from_samsung_s_or_another_launche">Coming from Samsung’s or another launcher? Show the same wallpaper behind Folio.</string>
     <string name="holding_the_side_key_opens_folio_s_picke">Holding the side key opens Folio’s picker: ChatGPT, Claude, Perplexity, Gemini, or Google without AI.</string>
     <string name="choose">Choose</string>
     <string name="samsung_side_button_press_and_hold_digit">Samsung: Side button › Press and hold › Digital assistant, so holding the key reaches Folio’s picker.</string>
@@ -991,6 +977,14 @@
     <string name="shopping_food">Shopping &amp; Food</string>
     <string name="utilities">Utilities</string>
     <string name="other">Other</string>
+    <string name="library_title">App Library</string>
+    <string name="library_category_recent">Recently Added</string>
+    <string name="library_category_social">Social Media</string>
+    <string name="library_category_entertainment">Entertainment</string>
+    <string name="library_category_info_books">Information &amp; Books</string>
+    <string name="library_category_photo_video">Photos &amp; Videos</string>
+    <string name="library_category_finance_productivity">Finance &amp; Productivity</string>
+    <string name="library_category_other">Other</string>
     <string name="teal">Teal</string>
     <string name="olive">Olive</string>
     <string name="ios">iOS</string>
@@ -1033,6 +1027,7 @@
     <string name="stack_1">%1$s Stack</string>
     <string name="swipe_down_on_1_to_open_these_2_of_3">Swipe down on %1$s to open these. %2$d of %3$d</string>
     <string name="no_shortcuts_or_notifications_for_1">No shortcuts or notifications for %1$s right now.</string>
+    <string name="no_shortcuts_for_1">No shortcuts for %1$s right now.</string>
     <string name="home_editing_is_off_while_1_is_on">Home editing is off while %1$s is on</string>
     <string name="turn_off_1_to_edit_home_screen">Turn off %1$s to edit Home Screen</string>
     <string name="skip">Skip</string>
@@ -1294,8 +1289,8 @@
     <!-- The name a new folder gets until it is renamed. -->
     <string name="new_folder_name">Folder</string>
     <string name="stack_apps">Stack Apps…</string>
-    <string name="show_in_app_library">Show in App Library</string>
-    <string name="hide_from_app_library">Hide from App Library</string>
+    <string name="show_in_app_library">Show app</string>
+    <string name="hide_from_app_library">Hide app</string>
     <string name="info_for_app">Info for App</string>
     <string name="share_diagnostics">Share Diagnostics</string>
     <string name="diagnostics_copied">Copied</string>
@@ -1312,6 +1307,7 @@
     <string name="remove_widget_2">Remove Widget</string>
     <string name="widget_size_dimensions">%1$d × %2$d</string>
     <string name="widget_size_extra_large">Extra Large</string>
+    <string name="widget_size_extra_large_blocked">Extra Large — beyond this widget\'s own limit</string>
     <string name="move_to_page">Move to Page</string>
     <string name="edit_stack">Edit Stack</string>
     <string name="widget_page_full">No room for this widget on that page</string>
@@ -1378,8 +1374,6 @@
     <string name="what_s_new">What\'s New</string>
     <string name="support_folio">Support Folio</string>
     <string name="ko_fi" translatable="false">Ko-fi</string>
-    <string name="change_wallpaper">Change wallpaper</string>
-    <string name="uses_the_same_wallpaper_as_your_phone_s">Uses the same wallpaper as your phone’s home screen (including live wallpapers), so it matches what you had in Samsung’s or another launcher.</string>
     <string name="google_no_ai">Google (no AI)</string>
     <string name="none">None</string>
     <string name="swipe_to_it">Swipe to Open</string>
@@ -1444,6 +1438,7 @@
     <string name="settings_background_wallpaper">Background &amp; wallpaper</string>
     <string name="settings_keywords_background_wallpaper">wallpaper photo art android image</string>
     <string name="settings_keywords_text_on_home">light dark ink labels legibility</string>
+    <string name="settings_keywords_status_ring_color">status ring rail colour black white ink battery</string>
     <string name="settings_big_buttons_in_every_app">Big Buttons in every app</string>
     <string name="settings_keywords_big_buttons_in_every_app">navigation buttons back home recents big large accessibility bar</string>
     <string name="settings_dock_and_status_position">Dock and status position</string>
@@ -1461,7 +1456,6 @@
     <string name="settings_keywords_app_name_size">label name text size small large</string>
     <string name="settings_keywords_tint_glass_with_wallpaper_color">glass tint frost blur</string>
     <string name="settings_keywords_dark_appearance_dims_wallpaper">dim dark mode night</string>
-    <string name="settings_keywords_darken_behind_text">scrim gradient shade legibility readable contrast pale light wallpaper</string>
     <string name="settings_keywords_smart_clock_ink">clock ink text color wallpaper screenshot accessibility light dark contrast readable</string>
     <string name="settings_appearance_light_dark_sunset">Appearance (light, dark, sunset)</string>
     <string name="settings_keywords_appearance_light_dark_sunset">theme dark light sunrise</string>
@@ -1492,7 +1486,6 @@
     <string name="settings_keywords_notification_center">notifications clock stack group split blur panels iphone style</string>
     <string name="settings_keywords_control_center">control center size centered toggles pages media connectivity sliders brightness auto haptic reset edit controls close</string>
     <string name="settings_keywords_spotlight">search engine google duckduckgo contacts calculator sections messages openbubbles bing brave ecosia startpage qwant kagi custom url</string>
-    <string name="settings_keywords_app_library">library categories hidden apps</string>
     <string name="settings_search_button_swipe_down">Search button &amp; swipe down</string>
     <string name="settings_keywords_search_button_swipe_down">search pill swipe google</string>
     <string name="settings_page_dots_haptics">Page dots &amp; haptics</string>
@@ -1640,7 +1633,6 @@
     <string name="folio_gestures_service">Folio gestures service</string>
     <string name="continue_apps_on_cover_screen_always">Continue apps on cover screen: Always</string>
     <string name="lets_control_center_turn_do_not_disturb">Lets Control Center turn Do Not Disturb on and off.</string>
-    <string name="keep_your_wallpaper">Keep your wallpaper</string>
     <!-- Button on a setup step: starts using that wallpaper or messaging app. -->
     <string name="use">Use</string>
     <string name="folio_as_your_digital_assistant">Folio as your digital assistant</string>
@@ -1700,7 +1692,6 @@
     <string name="page_scrubber">Page scrubber</string>
     <string name="new_home_page">New home page</string>
     <string name="home_page">Home page %1$s</string>
-    <string name="all_apps_page">All apps page</string>
     <string name="search_google">Search Google</string>
     <string name="previous_home_page">Previous home page</string>
     <string name="next_home_page">Next home page</string>
@@ -1897,12 +1888,25 @@
     <string name="tweak_duet_credit">Styles use code from Duo Fold Live by joeconsorti and contributors, hingewave by Ant-lib and FoldFX by Gary Keeler, all MIT. Inspired by Duo Open.</string>
     <string name="follow_system">Follow System</string>
     <string name="sunset_to_sunrise">Sunset to Sunrise</string>
-    <string name="also_set_as_phone_wallpaper">Also set as phone wallpaper</string>
-    <string name="set_as_phone_wallpaper_note">Opens Android’s own preview, so the lock screen shows it too. That change can’t be undone from Folio, which is why it asks again there.</string>
-    <string name="wallpaper_group_note">Folio draws this behind Home. The phone’s own wallpaper is what the lock screen shows.</string>
     <string name="previewing_1">Previewing %1$s</string>
     <string name="wallpaper">Wallpaper</string>
-    <string name="wallpaper_moves_with_pages">Wallpaper moves with pages</string>
+    <string name="wallpaper_copy">Wallpaper copy</string>
+    <string name="wallpaper_copy_prompt">The dock and the rail bend the wallpaper behind them, but Android draws that wallpaper where Folio can\'t record it, so Folio keeps a copy of it instead. Reading the wallpaper needs All files access. Folio reads only the wallpaper, and the copy stays on this phone.</string>
+    <string name="wallpaper_copy_open_settings">Go to Settings</string>
+    <string name="wallpaper_copy_status_on">In use (%1$d × %2$d)</string>
+    <string name="wallpaper_copy_status_no_access">Not in use. All files access is needed: tap the row to open Settings.</string>
+    <string name="wallpaper_copy_status_live">Not in use. A live wallpaper has no picture to copy.</string>
+    <string name="wallpaper_copy_status_failed">Not in use. The wallpaper could not be read.</string>
+    <string name="folio_wallpaper_note">A picture chosen here is Folio\'s own for that screen: it is cropped to fill the screen and kept as the screen\'s copy, so Home and its glass draw it whatever the system wallpaper is. The system\'s own screens keep the system wallpaper.</string>
+    <string name="folio_wallpaper_cover">Cover screen</string>
+    <string name="folio_wallpaper_portrait">Inner screen (upright)</string>
+    <string name="folio_wallpaper_landscape">Inner screen (sideways)</string>
+    <string name="folio_wallpaper_status_on">Folio\'s picture is this screen\'s copy (%1$d × %2$d).</string>
+    <string name="folio_wallpaper_status_off">This screen follows the system wallpaper.</string>
+    <string name="folio_wallpaper_pick_cover">Choose a picture for the cover screen</string>
+    <string name="folio_wallpaper_pick_portrait">Choose a picture for the inner screen (upright)</string>
+    <string name="folio_wallpaper_pick_landscape">Choose a picture for the inner screen (sideways)</string>
+    <string name="folio_wallpaper_use_system">Use the system wallpaper for this screen</string>
     <plurals name="show_all_widgets">
         <item quantity="one">Show all %d</item>
         <item quantity="other">Show all %d</item>
@@ -2914,4 +2918,38 @@
     <string name="help_translate">Help Translate</string>
     <string name="known_issues">Known Issues</string>
     <string name="release_notes">Release Notes</string>
+    <string name="glass_lab">Glass Lab</string>
+    <string name="glass_lab_apply">Use lab values</string>
+    <string name="glass_blur">Glass blur</string>
+    <string name="glass_band">Refraction band</string>
+    <string name="glass_strength">Refraction strength</string>
+    <string name="glass_tint">Tint strength</string>
+    <string name="glass_fan">Corner fan light</string>
+    <string name="glass_glow_strength">Glow strength</string>
+    <string name="glass_glow_size">Glow size</string>
+    <string name="glass_fan_mode">Use corner fan</string>
+    <string name="glass_group_rail">Side Rail</string>
+    <string name="glass_rail_fan">Rail fan light</string>
+    <string name="glass_rail_glow_strength">Rail glow strength</string>
+    <string name="glass_rail_glow_size">Rail glow size</string>
+    <string name="glass_group_panel">Folder Panel</string>
+    <string name="glass_panel_tint">Panel tint</string>
+    <string name="glass_panel_opacity">Panel transparency</string>
+    <string name="glass_panel_brightness">Panel brightness</string>
+    <string name="glass_panel_fan">Panel fan light</string>
+    <string name="glass_panel_top_light">Panel top light</string>
+    <string name="glass_panel_glow_strength">Panel glow strength</string>
+    <string name="glass_folder_grow">Folder grow path start</string>
+    <string name="glass_folder_panel_tint">Folder panel tint</string>
+    <string name="glass_folder_speed">Folder opening speed</string>
+    <string name="glass_today_flow_speed">Widget page flow speed</string>
+    <string name="glass_today_frost_divisor">Library frost divisor</string>
+    <string name="glass_today_frost_brightness">Library frost brightness</string>
+    <string name="glass_folder_lens_interval">Folder glass strike interval</string>
+    <string name="glass_folder_lens_interval_value">every %1$d frames</string>
+    <string name="glass_lab_duo_home">Duo — Home</string>
+    <string name="glass_lab_folio">Folio — live</string>
+    <string name="glass_lab_compare">Compare with the Duo</string>
+    <string name="glass_lab_reset">Reset to the current recipe</string>
+    <string name="glass_lab_note">Temporary tuning for the dock and status glass. Values apply at once; when the recipe is settled the lab goes away and the values are baked in.</string>
 </resources>

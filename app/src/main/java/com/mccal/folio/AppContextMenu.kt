@@ -85,7 +85,7 @@ internal fun loadQuickActions(context: android.content.Context, app: AppEntry, l
  */
 internal fun startQuickAction(context: android.content.Context, app: AppEntry, action: QuickAction) {
     runCatching { context.getSystemService(LauncherApps::class.java).startShortcut(action.info, null, null) }
-        .onFailure { IslandEvents.notice(context, context.getString(R.string.app_is_unavailable, action.label.ifBlank { app.label }), app.icon) }
+        .onFailure { FolioNotice.show(context, context.getString(R.string.app_is_unavailable, action.label.ifBlank { app.label }), app.icon) }
 }
 
 /**
@@ -105,7 +105,7 @@ internal fun AppContextMenu(
     onStack: (() -> Unit)? = null,
     /** On Home: Remove App opens the choice to delete it or just take it off Home. Null keeps Remove from Home. */
     onRemoveApp: (() -> Unit)? = null,
-    /** In the App Library: Delete App, straight to Android's confirmation. Null where the app can't be deleted here. */
+    /** In the menu off Home: Delete App, straight to Android's confirmation. Null where the app can't be deleted here. */
     onDeleteApp: (() -> Unit)? = null,
     /** This icon's Icon Actions as menu rows ("Swipe up: Flashlight"), the path for a keyboard or Switch Access (INT-16). */
     iconActions: List<Pair<String, () -> Unit>> = emptyList(),
@@ -163,7 +163,7 @@ internal fun AppContextMenu(
             AppIcon(app, null, Modifier.offset { IntOffset(iconLeft.roundToInt(), iconTop.roundToInt()) }
                 .size(with(density) { iconSize.toDp() })
                 .graphicsLayer { if (!still) { val s = 1f + .1f * appear.value; scaleX = s; scaleY = s } }
-                , shape = RoundedCornerShape(with(density) { (iconSize * .24f).toDp() }))
+                , shape = TileIconShape)
 
             // Menu below the icon, or above when there's no room; aligned to the icon, kept on screen.
             val menuW = with(density) { 260.dp.toPx() }
@@ -238,7 +238,12 @@ internal fun AppContextMenu(
                 if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF) {
                     val activity = androidx.activity.compose.LocalActivity.current as? MainActivity
                     MenuRow(stringResource(R.string.clear_badge), Icons.Rounded.NotificationsOff) {
-                        activity?.let { BadgeClears.clear(app.packageName, it.latestNotifications, app.user) }; onDismiss()
+                        activity?.let { BadgeClears.clear(app.packageName, it.latestNotifications, app.user) }
+                        // A badge the warehouse holds is cleared the same way: remember what it showed,
+                        // so it stays away until the app's own total rises past it. A profile copy keeps
+                        // its tally, so only the bare package's count is remembered here.
+                        if (BadgeKey.of(app) == app.packageName) SamsungBadges.noteCleared(app.packageName)
+                        onDismiss()
                     }
                     MenuDivider()
                 }
@@ -327,7 +332,7 @@ internal fun RenameAppAlert(app: AppEntry, onDismiss: () -> Unit, onRename: (Str
                     Modifier.padding(top = FolioSpace.MEDIUM.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp))
                         .background(ink.copy(alpha = .08f)).padding(horizontal = FolioSpace.COMPACT.dp, vertical = FolioSpace.COMPACT.dp)
                         .focusRequester(focus).testTag("app-name"),
-                    singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = ink, fontSize = FolioType.BODY.sp),
+                    singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Text, color = ink, fontSize = FolioType.BODY.sp),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(ink),
                     decorationBox = { field ->
                         Box {

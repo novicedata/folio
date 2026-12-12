@@ -44,19 +44,19 @@ class DiscoverModelTest {
         model(discoverStore, LauncherModel.readOnlyFactory)
         discoverStore.clear() // Discover closes
 
-        // The Island tile, then any later change on Home that saves.
-        FolioSettingsBridge.set(context, SettingKeys.ISLAND_EVERYWHERE, true) { model, value -> model.setIslandEverywhere(value) }
-        home.setDockEverywhere(true)
+        // A tile change, then any later change on Home that saves.
+        FolioSettingsBridge.set(context, SettingKeys.BUTTON_BAR, true) { model, value -> model.setButtonBar(value) }
+        home.setLeftHanded(true)
 
-        assertTrue(saved().getBoolean(SettingKeys.ISLAND_EVERYWHERE))
-        assertTrue(saved().getBoolean(SettingKeys.DOCK_EVERYWHERE))
+        assertTrue(saved().getBoolean(SettingKeys.BUTTON_BAR))
+        assertTrue(saved().getBoolean(SettingKeys.LEFT_HANDED))
         assertSame("Home stays the model tiles and Focus go through", home, FolioSettingsBridge.liveModel?.get())
     }
 
     @Test fun `Discover's model never saves`() {
         val before = prefs.getString(SettingKeys.STATE, null)
         val discover = model(discoverStore, LauncherModel.readOnlyFactory)
-        discover.setStandBy(false)
+        discover.setLeftHanded(true)
         discover.flushPending()
         discoverStore.clear()
         assertEquals(before, prefs.getString(SettingKeys.STATE, null))

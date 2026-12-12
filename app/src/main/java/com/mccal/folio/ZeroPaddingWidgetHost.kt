@@ -22,12 +22,59 @@ internal class ZeroPaddingWidgetHost(context: Context, hostId: Int) : AppWidgetH
     }
 }
 
-private class ZeroPaddingWidgetHostView(context: Context) : AppWidgetHostView(context) {
+internal class ZeroPaddingWidgetHostView(context: Context) : AppWidgetHostView(context) {
     private var providerOwnsVerticalGesture = false
+    /**
+     * Held while the stand this view is in is still travelling (the unfolded workspace's word,
+     * 27.b.8.11.12): a size struck mid-travel is an in-between measure, and a provider handed
+     * one redraws for a size the widget never rests at — the gallery's story frame the owner
+     * saw on the move, where the settled size draws its plain rectangle. While held, a size
+     * change is only remembered; the release publishes the size the view rests at, once.
+     * Nothing holds a view the word never reaches — Home's tiles and the folded page never
+     * hear it — so their sizes are published the moment they are struck, as they always were.
+     */
+    private var sizePublishHeld = false
+    private var sizePublishPending = false
+
+    internal fun setSizePublishHeld(held: Boolean) {
+        if (sizePublishHeld == held) return
+        sizePublishHeld = held
+        if (!held && sizePublishPending) scheduleSizePublication()
+    }
+
+    // TEMPORARY (27.b.8.11.14): the frame inquiry's measure — the last size word this host
+    // put in the trail, so a run of identical readings is noted once (see reportSize).
+    private var lastSizeReport: String? = null
+
     private val publishCurrentSize = Runnable {
         if (!isAttachedToWindow || appWidgetId < 0 || width <= 0 || height <= 0) return@Runnable
         val density = resources.displayMetrics.density
-        publishExactWidgetSize(this, width / density, height / density)
+        val published = publishExactWidgetSize(this, width / density, height / density)
+        reportSize(published)
+    }
+
+    /**
+     * TEMPORARY (27.b.8.11.14): the frame inquiry's measure. Every size this host is about
+     * to stand at is noted once per change — the window it stands in, the view's own measure,
+     * the hold's word as the publication ran (a held word on a published line is the race
+     * the inquiry is watching for), and whether the options were sent or already stood — so
+     * one reading on the device in each stand settles what a provider is told here against
+     * what the folded page tells it. Removed, with the strike measure in TodayView, when
+     * the frame's cause is struck. (english-only trail)
+     */
+    private fun reportSize(published: Boolean) {
+        val density = resources.displayMetrics.density
+        val w = width / density
+        val h = height / density
+        if (w <= 0f || h <= 0f) return
+        val config = resources.configuration
+        val line = "Widget size: id=$appWidgetId win=${config.screenWidthDp}x${config.screenHeightDp}" +
+            (if (config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) "L" else "P") +
+            " view=${diagDp(w)}x${diagDp(h)} held=$sizePublishHeld published=$published" +
+            " opts=${w.toInt()}x${h.toInt()} sizes=${diagDp(w)}x${diagDp(h)}"
+        if (line == lastSizeReport) return
+        lastSizeReport = line
+        Diagnostics.event(line)
     }
 
     init {
@@ -96,6 +143,11 @@ private class ZeroPaddingWidgetHostView(context: Context) : AppWidgetHostView(co
     }
 
     private fun scheduleSizePublication() {
+        if (sizePublishHeld) {
+            sizePublishPending = true
+            return
+        }
+        sizePublishPending = false
         removeCallbacks(publishCurrentSize)
         post(publishCurrentSize)
     }
@@ -111,10 +163,11 @@ internal fun exactWidgetSizeOptions(widthDp: Float, heightDp: Float) = Bundle().
     putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(SizeF(width, height)))
 }
 
-private fun publishExactWidgetSize(view: AppWidgetHostView, widthDp: Float, heightDp: Float) {
-    if (view.appWidgetId < 0) return
+/** Whether the options were sent (false when they already stood as struck, or could not be read). */
+private fun publishExactWidgetSize(view: AppWidgetHostView, widthDp: Float, heightDp: Float): Boolean {
+    if (view.appWidgetId < 0) return false
     val options = exactWidgetSizeOptions(widthDp, heightDp)
-    val current = runCatching { AppWidgetManager.getInstance(view.context).getAppWidgetOptions(view.appWidgetId) }.getOrNull() ?: return
+    val current = runCatching { AppWidgetManager.getInstance(view.context).getAppWidgetOptions(view.appWidgetId) }.getOrNull() ?: return false
     val sameBounds = listOf(
         AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
         AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
@@ -123,5 +176,10 @@ private fun publishExactWidgetSize(view: AppWidgetHostView, widthDp: Float, heig
     ).all { current.getInt(it) == options.getInt(it) }
     val currentSizes = current.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
     val nextSizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
-    if (!sameBounds || currentSizes != nextSizes) runCatching { view.updateAppWidgetOptions(options) }
+    if (sameBounds && currentSizes == nextSizes) return false
+    runCatching { view.updateAppWidgetOptions(options) }
+    return true
 }
+
+/** One decimal place for the frame inquiry's measures (27.b.8.11.14); temporary, like them. */
+internal fun diagDp(value: Float): String = String.format(java.util.Locale.US, "%.1f", value)

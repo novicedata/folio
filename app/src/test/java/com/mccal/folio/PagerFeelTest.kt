@@ -44,6 +44,19 @@ class PagerFeelTest {
         assertEquals(0, PagerFeel.stretchSide(2.5f, 2.5f, count = 5, minPage = 0, leading = true))
     }
 
+    @Test fun `the spread's left end bands at Home's seat, for a pull anchored there only`() {
+        // Five pages: the widget page at 0, Home's seat at 1. A pull anchored at the seat,
+        // held there while the finger asks for the segment below it, bands at the seat
+        // (27.b.8.11.14) — the page past the seat already stands in view.
+        assertEquals(-1, PagerFeel.stretchSide(.6f, 1f, count = 5, minPage = 0, leading = true, bandPage = 1, anchor = 1))
+        // The same spill met from a later page is the one-page-per-swipe bound: a hard stop, as today.
+        assertEquals(0, PagerFeel.stretchSide(.6f, 1f, count = 5, minPage = 0, leading = true, bandPage = 1, anchor = 2))
+        // A pull anchored at the seat that never spills past it bands nothing.
+        assertEquals(0, PagerFeel.stretchSide(1.4f, 1.4f, count = 5, minPage = 0, leading = true, bandPage = 1, anchor = 1))
+        // With no band page struck, the seat is an ordinary page: the same spill is a hard stop.
+        assertEquals(0, PagerFeel.stretchSide(.6f, 1f, count = 5, minPage = 0, leading = true, anchor = 1))
+    }
+
     @Test fun `Discover keeps the first page's stop, and Today beside Home moves the first page`() {
         assertEquals(0, PagerFeel.stretchSide(-.3f, 0f, count = 5, minPage = 0, leading = false))
         assertEquals(1, PagerFeel.stretchSide(4.3f, 4f, count = 5, minPage = 0, leading = false))
@@ -52,17 +65,18 @@ class PagerFeelTest {
         assertEquals(4, PagerFeel.lastPage(count = 5))
     }
 
-    @Test fun `a flick passes a middle page by at most the overshoot and eases back`() {
-        // From 1.3 toward page 2 of 5: the spring's raw value passes the page by .3.
+    @Test fun `a flick never passes a middle page, the shown position stops at the page`() {
+        // From 1.3 toward page 2 of 5: however far the spring's raw value runs past the page on a hard
+        // flick's velocity, the shown position stops at the page itself — no bounce past it (27.b.8.7.3).
         val shown = PagerFeel.settlePosition(2.3f, start = 1.3f, target = 2, count = 5, minPage = 0)
-        assertTrue(shown > 2f && shown < 2f + PagerFeel.OVERSHOOT)
-        // A small overshoot is nearly untouched.
-        assertEquals(2.01f, PagerFeel.settlePosition(2.01f, start = 1.3f, target = 2, count = 5, minPage = 0), .001f)
+        assertEquals(2f, shown, .0001f)
+        // A small pass stops at the page too.
+        assertEquals(2f, PagerFeel.settlePosition(2.01f, start = 1.3f, target = 2, count = 5, minPage = 0), .0001f)
         // On the way to the page nothing changes.
         assertEquals(1.7f, PagerFeel.settlePosition(1.7f, start = 1.3f, target = 2, count = 5, minPage = 0), 0f)
         // Going the other way, the same.
         val back = PagerFeel.settlePosition(.7f, start = 1.6f, target = 1, count = 5, minPage = 0)
-        assertTrue(back < 1f && back > 1f - PagerFeel.OVERSHOOT)
+        assertEquals(1f, back, .0001f)
     }
 
     @Test fun `past a true end the overshoot is left for the rubber band`() {
@@ -70,14 +84,15 @@ class PagerFeelTest {
         assertEquals(-.05f, PagerFeel.settlePosition(-.05f, start = .5f, target = 0, count = 5, minPage = 0), 0f)
     }
 
-    @Test fun `a flick lands on Bounce, a stretch springs back on Settle, anything else keeps today's settle`() {
-        assertEquals(FolioMotion.Bounce, PagerFeel.settleSpring(velocity = -900f, flick = 500f, stretched = false, reduce = false))
-        assertEquals(FolioMotion.Bounce, PagerFeel.settleSpring(velocity = 900f, flick = 500f, stretched = true, reduce = false))
-        assertEquals(FolioMotion.Settle, PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = true, reduce = false))
-        assertNull(PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = false, reduce = false))
+    @Test fun `every release lands on the one measured spring, flick, slow or out of a stretch`() {
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = -900f, flick = 500f, stretched = false, reduce = false))
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 900f, flick = 500f, stretched = true, reduce = false))
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = true, reduce = false))
+        assertEquals(PagerFeel.PageSpring, PagerFeel.settleSpring(velocity = 100f, flick = 500f, stretched = false, reduce = false))
+        assertEquals(1f to 320f, PagerFeel.PageSpring)
     }
 
-    @Test fun `Reduce Motion keeps today's settle, never the overshoot`() {
+    @Test fun `Reduce Motion keeps today's settle`() {
         assertNull(PagerFeel.settleSpring(velocity = 9000f, flick = 500f, stretched = true, reduce = true))
     }
 
@@ -93,5 +108,38 @@ class PagerFeelTest {
         assertEquals(2, PagerFeel.caughtPage(1.6f, count = 5, minPage = 0))
         assertEquals(1, PagerFeel.caughtPage(.4f, count = 5, minPage = 1))
         assertEquals(4, PagerFeel.caughtPage(4.4f, count = 5, minPage = 0))
+    }
+
+    @Test fun `the library entry pull is the pager's travel from the last home page to the slot`() {
+        assertEquals(0f, PagerFeel.entryProgress(2f, lastHomePage = 2), .0001f)
+        assertEquals(.4f, PagerFeel.entryProgress(2.4f, lastHomePage = 2), .0001f)
+        assertEquals(1f, PagerFeel.entryProgress(3f, lastHomePage = 2), .0001f)
+        assertEquals(1f, PagerFeel.entryProgress(3.6f, lastHomePage = 2), .0001f)
+        assertEquals(0f, PagerFeel.entryProgress(1.5f, lastHomePage = 2), .0001f)
+    }
+
+    @Test fun `a landing's breath past the last home page is not the library entering`() {
+        // A settle can land up to about a fiftieth of a page past its page; the guarded share
+        // stays at zero through three hundredths and still reaches one exactly on the slot.
+        assertEquals(0f, PagerFeel.guardedEntryProgress(2.015f, lastHomePage = 2), .0001f)
+        assertEquals(0f, PagerFeel.guardedEntryProgress(2.03f, lastHomePage = 2), .0001f)
+        assertEquals(.5f, PagerFeel.guardedEntryProgress(2.515f, lastHomePage = 2), .0001f)
+        assertEquals(1f, PagerFeel.guardedEntryProgress(3f, lastHomePage = 2), .0001f)
+        assertEquals(0f, PagerFeel.guardedEntryProgress(1.9f, lastHomePage = 2), .0001f)
+    }
+
+    @Test fun `a caught gesture releases by the travel from where it caught the pages`() {
+        // Caught at 1.4 on the way to page 2 (the anchor a caught gesture is given) and let go
+        // almost where it was caught: the pages complete their journey to the destination
+        // instead of falling back a page, which measuring from the anchor itself would give.
+        assertEquals(2, releasePage(1.45f, anchor = 2, count = 6, velocity = 0f, threshold = 250f,
+            displacement = 1.45f - 1.4f))
+        // Dragged on from the catch by half a page and let go slowly: one page past the
+        // destination, no further — the same bound the drag itself is clamped by.
+        assertEquals(3, releasePage(1.9f, anchor = 2, count = 6, velocity = 0f, threshold = 250f,
+            displacement = 1.9f - 1.4f))
+        // Dragged back from the catch: one page back from the destination.
+        assertEquals(1, releasePage(1.1f, anchor = 2, count = 6, velocity = 0f, threshold = 250f,
+            displacement = 1.1f - 1.4f))
     }
 }

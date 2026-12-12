@@ -40,4 +40,10 @@ class ShadePullTest {
         assertFalse("Home is in front", pullStripWanted(true, true, true, false, true, false))
         assertFalse("a full screen app", pullStripWanted(true, true, true, false, false, true))
     }
+
+    @Test fun `the strip stands over Home too when the status bar is hidden there, and only then`() {
+        assertTrue("bar hidden", homeStripWanted(true, false))
+        assertFalse("bar shown: the system answers the pull itself", homeStripWanted(false, false))
+        assertFalse("Safe Mode", homeStripWanted(true, true))
+    }
 }

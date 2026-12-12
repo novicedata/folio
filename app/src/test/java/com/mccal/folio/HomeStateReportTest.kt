@@ -20,7 +20,7 @@ class HomeStateReportTest {
 
     @Test fun `the pager's other stops are named`() {
         assertEquals("the page left of Home", HomeStateReport.showing(info.copy(position = -1)))
-        assertEquals("the App Library", HomeStateReport.showing(info.copy(position = 4)))
+        assertEquals("the widget page", HomeStateReport.showing(info.copy(position = 4)))
     }
 
     @Test fun `a screen that has not been used yet says so`() {

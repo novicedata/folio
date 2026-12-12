@@ -232,7 +232,7 @@ private fun unlocksText(context: android.content.Context, scopes: Set<String>): 
                     Modifier.padding(top = FolioSpace.MEDIUM.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp))
                         .background(Color.White.copy(alpha = .1f)).padding(horizontal = FolioSpace.COMPACT.dp, vertical = FolioSpace.SMALL.dp)
                         .focusRequester(focus).testTag("redeem-code"),
-                    textStyle = TextStyle(color = Color.White, fontSize = FolioType.SUBHEAD.sp),
+                    textStyle = TextStyle(fontFamily = FolioFonts.Text, color = Color.White, fontSize = FolioType.SUBHEAD.sp),
                     cursorBrush = SolidColor(Color.White),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onRedeem(typed) }))

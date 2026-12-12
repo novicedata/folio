@@ -1,7 +1,6 @@
 package com.mccal.folio
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -24,7 +23,7 @@ class DisplayPagesTest {
         assertEquals(2, pageAfterScreenChange(settledPage = 0, homePages = 3, remembered = 9))
     }
 
-    @Test fun `the App Library stays the App Library`() {
+    @Test fun `the right library page stays the right library page`() {
         assertNull(pageAfterScreenChange(settledPage = 5, homePages = 5, remembered = 1))
     }
 
@@ -46,16 +45,5 @@ class DisplayPagesTest {
         assertEquals(3, used.page(FolioScreen.INNER))
         assertEquals(1, used.with(FolioScreen.INNER, 1).page(FolioScreen.INNER))
         assertEquals(0, used.with(FolioScreen.INNER, 1).page(FolioScreen.COVER))
-    }
-
-    @Test fun `the library place starts at the top of Personal and clears`() {
-        val place = LibraryPlace()
-        assertFalse(place.work)
-        assertNull(place.category)
-        place.work = true; place.category = LibraryCategory.OTHER; place.index = 4; place.offset = 12; place.scrollKey = "k"
-        place.clear()
-        assertFalse(place.work)
-        assertNull(place.category)
-        assertEquals(0, place.index); assertEquals(0, place.offset); assertNull(place.scrollKey)
     }
 }

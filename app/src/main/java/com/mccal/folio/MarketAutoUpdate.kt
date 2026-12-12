@@ -118,7 +118,7 @@ internal object MarketAutoUpdate {
         val installed = result.installed
         val before = result.replaced ?: return
         val update = com.mccal.folio.market.AutoUpdate(installed.id, installed.name, before.version, installed.version, System.currentTimeMillis())
-        IslandEvents.notice(context, context.getString(R.string.market_package_updated, installed.name), toastFallback = false,
+        FolioNotice.show(context, context.getString(R.string.market_package_updated, installed.name), toastFallback = false,
             action = NoticeAction(context.getString(R.string.undo)) {
                 // The same Undo as the Updated recently list: the earlier version goes back, Home is left alone, and this
                 // version is skipped so it isn't installed again at the next refresh. One package write at a time.

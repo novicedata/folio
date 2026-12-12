@@ -1,7 +1,5 @@
 package com.mccal.folio
 
-import kotlin.math.roundToInt
-
 const val GRID_COLUMNS = 4
 /** Stored rows per page: the two half-height widget rows and up to [MAX_APP_ROWS] app rows ("More rows"). */
 const val GRID_ROWS = 2 + 7
@@ -15,9 +13,6 @@ const val LEGACY_HOME_CELLS = GRID_COLUMNS * LEGACY_GRID_ROWS
 /** The furthest a freely placed widget is drawn from the cells it keeps, in cells. */
 const val MAX_WIDGET_OFFSET = 0.5f
 const val EMPTY_WIDGET = -1
-const val CLOCK_WIDGET = -2
-const val DATE_WIDGET = -3
-const val INFO_WIDGET = -4
 const val NEEDS_BINDING_WIDGET = -5
 
 /**
@@ -29,10 +24,7 @@ data class WidgetPlacement(val slot: Int, val id: Int, val page: Int, val column
 data class WidgetRestore(val slot: Int, val providerComponent: String, val userSerial: Long, val title: String,
     val profileLabel: String, val isWork: Boolean = false, val sourceScope: String? = null)
 
-val DEFAULT_WIDGET_PLACEMENTS = listOf(
-    WidgetPlacement(0, CLOCK_WIDGET, 0, 0, 0, 2, 2),
-    WidgetPlacement(1, DATE_WIDGET, 0, 2, 0, 2, 2),
-)
+val DEFAULT_WIDGET_PLACEMENTS = emptyList<WidgetPlacement>()
 
 fun homeCellPage(index: Int) = Math.floorDiv(index, HOME_CELLS)
 fun homeCellLocal(index: Int) = Math.floorMod(index, HOME_CELLS)
@@ -137,7 +129,9 @@ sealed interface DropTarget {
 }
 
 fun canPlaceInDock(layout: HomeLayout, id: String, capacity: Int = STANDARD_DOCK_SLOTS): Boolean =
-    id.isNotBlank() && !isReservedFolderId(id) && layout.folders.none { id in it.appIds } &&
+    // A folder itself may sit in the dock (iOS allows it); a folder-shaped id with no folder behind
+    // it may not, and neither may an app that lives in a folder.
+    id.isNotBlank() && (!isReservedFolderId(id) || layout.folder(id) != null) && layout.folders.none { id in it.appIds } &&
         (id in layout.dock || layout.dock.any { it == null } || layout.dock.size < capacity)
 
 fun WidgetPlacement.coveredIndices(): Set<Int> {
@@ -441,24 +435,6 @@ fun moveWidget(layout: HomeLayout, slot: Int, index: Int): HomeLayout {
  * page it is already on. It keeps the cells nearest that position, and is drawn the rest of the way, so the cells it keeps
  * can't hold apps or other widgets: a spot those cells make impossible leaves the layout as it was.
  */
-fun placeWidgetFreely(layout: HomeLayout, slot: Int, column: Float, row: Float): HomeLayout {
-    val placement = freePlacement(layout.placement(slot) ?: return layout, column, row) ?: return layout
-    return placeWidget(layout, placement)
-}
-
-/** The placement [old] would take at the fractional [column] and [row], or null for a position that isn't a number. */
-fun freePlacement(old: WidgetPlacement, column: Float, row: Float): WidgetPlacement? {
-    if (!column.isFinite() || !row.isFinite()) return null
-    val maxColumn = GRID_COLUMNS - old.spanX
-    val maxRow = GRID_ROWS - old.spanY
-    val cell = column.roundToInt().coerceIn(0, maxColumn)
-    val line = row.roundToInt().coerceIn(0, maxRow)
-    // At the page's edge there is nothing to drift towards: the widget stays inside the grid.
-    val x = (column - cell).coerceIn(if (cell == 0) 0f else -MAX_WIDGET_OFFSET, if (cell == maxColumn) 0f else MAX_WIDGET_OFFSET)
-    val y = (row - line).coerceIn(if (line == 0) 0f else -MAX_WIDGET_OFFSET, if (line == maxRow) 0f else MAX_WIDGET_OFFSET)
-    return old.copy(column = cell, row = line, offsetX = x, offsetY = y)
-}
-
 fun resizeWidget(layout: HomeLayout, slot: Int, spanX: Int, spanY: Int): HomeLayout {
     val old = layout.placement(slot) ?: return layout
     return placeWidget(layout, old.copy(spanX = spanX, spanY = spanY, offsetX = 0f, offsetY = 0f))
@@ -481,7 +457,8 @@ fun homeOffer(layout: HomeLayout, id: String): HomeOffer {
 fun removePlacement(layout: HomeLayout, source: DropTarget): HomeLayout = when (source) {
     is DropTarget.Home -> layout.slotAt(source.index)?.takeIf(::isFolderId)?.let { removeFolder(layout, it) }
         ?: layout.withSlot(source.index, null)
-    is DropTarget.Dock -> layout.copy(dock = layout.dock.mapIndexed { i, id -> if (i == source.index) null else id })
+    is DropTarget.Dock -> layout.dock.getOrNull(source.index)?.takeIf(::isFolderId)?.let { removeFolder(layout, it) }
+        ?: layout.copy(dock = layout.dock.mapIndexed { i, id -> if (i == source.index) null else id })
     is DropTarget.Widget -> layout.copy(widgetPlacements = layout.widgetPlacements.filterNot { it.slot == source.index },
         widgetRestores = layout.widgetRestores.filterNot { it.slot == source.index })
     else -> layout

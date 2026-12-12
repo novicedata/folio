@@ -30,14 +30,10 @@
     <string name="folder_background">폴더 배경</string>
     <string name="status_bar_background">상태 표시줄 배경</string>
     <string name="settings_keywords_folder_background">폴더 배경 유리 블러 모양</string>
-    <string name="android_wallpaper">Android 배경화면</string>
-    <string name="folio_background">Folio 배경</string>
-    <string name="change_android_wallpaper">Android 배경화면 변경</string>
     <string name="text_on_home">홈 화면 텍스트</string>
     <string name="labels_status_page_dots_and_widget_text">배경화면 위의 이름, 상태, 페이지 표시점 및 위젯 글자입니다. 자동으로 설정하면 iPhone처럼 밝은 배경화면에 어두운 글자를 표시합니다. 글자 뒤 어둡게는 iPhone처럼 홈 화면의 위아래에 부드러운 그늘을 더해, 밝은 배경화면에서도 흰 글자가 잘 읽히게 하며, 배경화면의 가운데는 그대로 둡니다.</string>
     <string name="tint_glass_with_wallpaper_color">배경화면 색상을 글래스에 적용</string>
     <string name="dark_appearance_dims_wallpaper">다크 모드에서 배경화면 어둡게</string>
-    <string name="wallpaper_moves_with_pages">페이지와 함께 배경화면 이동</string>
     <string name="launcher_background">런처 배경</string>
     <string name="changes_the_image_behind_folio_s_home_sc">Folio 홈 화면의 배경 이미지를 변경합니다.\u0020</string>
     <string name="cancel">취소</string>
@@ -114,8 +110,6 @@
     <string name="left_of_home">홈 화면 왼쪽</string>
     <string name="today_view_is_iphone_s_widget_page_searc">오늘 보기는 검색, 제안 및 위젯이 있는 iPhone의 위젯 페이지입니다. Google Discover를 사용하려면 Google 앱이 필요합니다.</string>
     <string name="when_unfolded">펼쳤을 때</string>
-    <string name="app_library">앱 보관함</string>
-    <string name="group_apps_into_categories">앱을 카테고리별로 분류</string>
     <string name="search">검색</string>
     <string name="swipe_down_on_home_for_spotlight">홈 화면을 쓸어내려 Spotlight 열기</string>
     <string name="drag_page_dots_to_flip_pages">페이지 표시점을 드래그하여 페이지 전환</string>
@@ -134,6 +128,7 @@
     <string name="show_app_names">앱 이름 표시</string>
     <string name="status">상태</string>
     <string name="show_status_in_the_rail">상태 막대 표시</string>
+    <string name="status_one_pull_needs_gestures">상태 막대를 숨기면 맨 위를 한 번 내렸을 때 알림창이 열리려면 접근성 설정에서 %1$s가 켜져 있어야 해 — 꺼져 있으면 첫 내리기는 상태 막대만 다시 보여줘.</string>
     <string name="icon_style">아이콘 스타일</string>
     <string name="time">시간</string>
     <string name="date">날짜</string>
@@ -301,8 +296,6 @@
     <string name="nothing_changes_until_you_choose_restore">복원을 선택하기 전까지는 아무것도 변경되지 않습니다.</string>
     <string name="swipe_up_to_open">위로 쓸어올려 열기</string>
     <string name="back">뒤로</string>
-    <string name="my_wallpaper">나의 배경화면</string>
-    <string name="folio_dunes">Folio 배경</string>
     <string name="all_set">준비 완료</string>
     <string name="no_results_on_this_phone">이 휴대전화에 검색 결과가 없습니다</string>
     <string name="add_widgets_for_the_things_you_check_mos">자주 확인하는 항목의 위젯을 추가하세요.</string>
@@ -363,7 +356,6 @@
     <string name="themes">테마</string>
     <string name="advanced">고급</string>
     <string name="notifications_control_center">알림 및 제어 센터</string>
-    <string name="search_app_library">검색 및 앱 보관함</string>
     <string name="today_view">오늘 보기</string>
     <string name="other_notifications">기타 알림</string>
     <string name="privacy_permissions">개인정보 보호 및 권한</string>
@@ -372,7 +364,6 @@
     <string name="settings_accounts">계정</string>
     <string name="software_update">소프트웨어 업데이트</string>
     <string name="supporter">후원자</string>
-    <string name="photo_ready">사진 준비 완료</string>
     <string name="custom">사용자 지정</string>
     <string name="code_added">코드 추가됨</string>
     <string name="folio_is_free_and_always_will_be_if_it_m">Folio는 지금도, 앞으로도 무료입니다. Folio 덕분에 휴대전화가 더 마음에 들었다면 Ko-fi에서 커피나 맥주 한 잔으로 응원해 주세요.</string>
@@ -380,6 +371,7 @@
     <string name="rounded_corners">둥근 모서리</string>
     <string name="draws_iphone_style_rounded_corners_over">iPhone Duo처럼 두 화면의 홈 화면 위에 iPhone 스타일의 둥근 모서리를 표시합니다. 다른 앱에는 영향을 주지 않습니다.</string>
     <string name="text_color">텍스트 색상</string>
+    <string name="status_ring_color">상태 링 색상</string>
     <string name="automatic">자동</string>
     <string name="choose_a_different_photo">다른 사진 선택…</string>
     <string name="choose_a_photo">사진 선택…</string>
@@ -397,9 +389,6 @@
     <string name="nothing_to_the_left_of_home_swiping_righ">홈 화면 왼쪽에 아무것도 표시하지 않습니다. 첫 페이지에서 오른쪽으로 쓸어넘겨도 동작하지 않습니다.</string>
     <string name="no_today_view_while_unfolded_it_s_still">펼쳤을 때는 오늘 보기를 표시하지 않습니다. 커버 화면에서는 계속 사용할 수 있습니다.</string>
     <string name="swipe_right_from_your_first_home_page_to">접거나 펼친 상태에서 홈 화면 첫 페이지를 오른쪽으로 쓸어넘겨 여세요.</string>
-    <string name="work_apps">업무용 앱</string>
-    <string name="add_new_apps_to_home_screen">새 앱을 홈 화면에 추가</string>
-    <string name="off_new_downloads_go_to_the_app_library">끄면 새로 다운로드한 앱은 앱 보관함에만 추가됩니다. 어느 쪽이든 앱을 처음 열기 전까지 파란 점이 표시됩니다.</string>
     <string name="clock_calendar">시계 및 캘린더</string>
     <string name="app_icons_2">앱 아이콘</string>
     <string name="live_automatic">실시간, 자동</string>
@@ -605,7 +594,7 @@
     <string name="where_folio_is_headed">Folio가 나아갈 방향입니다.</string>
     <string name="suggest_a_feature">기능 제안</string>
     <string name="app_icon">앱 아이콘</string>
-    <string name="changes_folio_s_icon_in_the_app_library">앱 보관함 및 다른 런처에 표시되는 Folio 아이콘을 변경합니다.</string>
+    <string name="changes_folio_s_icon_in_the_app_library">다른 런처에 표시되는 Folio 아이콘을 변경합니다.</string>
     <string name="layout_history">레이아웃 기록</string>
     <string name="save_home_before_big_changes">큰 변경 전에 홈 화면 저장</string>
     <string name="restore_this_layout">이 레이아웃을 복원할까요?</string>
@@ -658,7 +647,6 @@
     <string name="start_fresh">새로 시작</string>
     <string name="apps_couldn_t_be_loaded">앱을 불러오지 못했습니다</string>
     <string name="try_again">다시 시도</string>
-    <string name="all_apps">모든 앱</string>
     <string name="this_widget_needs_a_bigger_space_than_th">이 위젯은 현재 스택보다 더 큰 공간이 필요합니다. 먼저 스택 크기를 조절하세요.</string>
     <string name="there_isn_t_room_for_this_size_choose_an">이 크기로 배치할 공간이 부족합니다. 다른 페이지를 선택하거나 먼저 항목을 옮기세요.</string>
     <string name="there_isn_t_room_for_this_card_choose_an">이 카드를 배치할 공간이 부족합니다. 다른 페이지를 선택하거나 먼저 항목을 옮기세요.</string>
@@ -699,7 +687,6 @@
     <string name="no_approximate_location_provider_is_avai">대략적인 위치를 제공하는 서비스를 사용할 수 없습니다. 시스템 테마를 사용합니다.</string>
     <string name="location_timed_out_using_the_system_them">위치 요청 시간이 초과되었습니다. 다시 시도하거나 장소를 입력할 때까지 시스템 테마를 사용합니다.</string>
     <string name="location_is_unavailable_using_the_system">위치를 사용할 수 없습니다. 시스템 테마를 사용합니다.</string>
-    <string name="the_system_wallpaper_preview_is_unavaila">시스템 배경화면 미리보기를 사용할 수 없습니다.</string>
     <string name="eeee_mmmm_d">M월 d일 EEEE</string>
     <string name="allow_notification_access_to_see_notific">여기에 알림을 표시하려면 알림 접근을 허용하세요.</string>
     <string name="allow">허용</string>
@@ -838,7 +825,6 @@
     <string name="lets_pull_downs_open_system_panels_and_s">아래로 쓸어내려 시스템 패널을 열고, 다른 앱 위에 Dock 핸들과 Dynamic Island를 표시합니다.</string>
     <string name="keeps_the_cover_screen_on_when_you_fold">홈 화면에서 접을 때 커버 화면을 켠 상태로 유지합니다. 설정 › 디스플레이 › 커버 화면에서 앱 계속 사용에서 설정하세요.</string>
     <string name="lets_control_center_change_brightness_an">제어 센터에서 밝기와 화면 회전 잠금을 변경할 수 있습니다.</string>
-    <string name="coming_from_samsung_s_or_another_launche">삼성이나 다른 런처에서 옮겨 오셨나요? Folio에도 같은 배경화면을 표시해 보세요.</string>
     <string name="holding_the_side_key_opens_folio_s_picke">측면 버튼을 길게 누르면 ChatGPT, Claude, Perplexity, Gemini 또는 AI 없는 Google 검색을 선택하는 Folio 화면이 열립니다.</string>
     <string name="choose">선택</string>
     <string name="samsung_side_button_press_and_hold_digit">삼성: 측면 버튼 › 길게 누르기 › 디지털 어시스턴트로 설정하면 길게 눌러 Folio 선택 화면을 열 수 있습니다.</string>
@@ -994,6 +980,14 @@
     <string name="shopping_food">쇼핑 및 음식</string>
     <string name="utilities">유틸리티</string>
     <string name="other">기타</string>
+    <string name="library_title">보관함</string>
+    <string name="library_category_recent">최근 추가된 항목</string>
+    <string name="library_category_social">소셜 미디어</string>
+    <string name="library_category_entertainment">엔터테인먼트</string>
+    <string name="library_category_info_books">정보 및 도서</string>
+    <string name="library_category_photo_video">사진 및 비디오</string>
+    <string name="library_category_finance_productivity">금융 및 생산성</string>
+    <string name="library_category_other">기타</string>
     <string name="teal">청록색</string>
     <string name="olive">올리브색</string>
     <string name="ios">iOS</string>
@@ -1036,6 +1030,7 @@
     <string name="stack_1">%1$s 스택</string>
     <string name="swipe_down_on_1_to_open_these_2_of_3">%1$s에서 아래로 쓸어내려 여세요. %2$d / %3$d</string>
     <string name="no_shortcuts_or_notifications_for_1">현재 %1$s의 바로가기나 알림이 없습니다.</string>
+    <string name="no_shortcuts_for_1">현재 %1$s의 바로가기가 없습니다.</string>
     <string name="home_editing_is_off_while_1_is_on">%1$s 사용 중에는 홈 화면을 편집할 수 없습니다</string>
     <string name="turn_off_1_to_edit_home_screen">홈 화면을 편집하려면 %1$s을(를) 끄세요</string>
     <string name="skip">건너뛰기</string>
@@ -1274,8 +1269,8 @@
     <string name="add_1_s_to_a_folder">%1$s을(를) 폴더에 추가</string>
     <string name="new_folder_name">폴더</string>
     <string name="stack_apps">앱 쌓기…</string>
-    <string name="show_in_app_library">앱 보관함에 표시</string>
-    <string name="hide_from_app_library">앱 보관함에서 숨기기</string>
+    <string name="show_in_app_library">앱 표시</string>
+    <string name="hide_from_app_library">앱 숨기기</string>
     <string name="info_for_app">앱 정보</string>
     <string name="share_diagnostics">진단 정보 공유</string>
     <string name="diagnostics_copied">복사했습니다</string>
@@ -1292,6 +1287,7 @@
     <string name="remove_widget_2">위젯 제거</string>
     <string name="widget_size_dimensions">%1$d × %2$d</string>
     <string name="widget_size_extra_large">특대</string>
+    <string name="widget_size_extra_large_blocked">특대 — 이 위젯이 허용하는 최대 크기보다 큼</string>
     <string name="move_to_page">페이지로 이동</string>
     <string name="edit_stack">스택 편집</string>
     <string name="widget_page_full">그 페이지에는 이 위젯을 놓을 공간이 없습니다</string>
@@ -1357,8 +1353,6 @@
     <string name="whats_new_in_1_s">%1$s의 새로운 기능</string>
     <string name="what_s_new">새로운 기능</string>
     <string name="support_folio">Folio 후원</string>
-    <string name="change_wallpaper">배경화면 변경</string>
-    <string name="uses_the_same_wallpaper_as_your_phone_s">라이브 배경화면을 포함하여 휴대전화의 홈 화면과 같은 배경화면을 사용합니다. 삼성이나 다른 런처에서 사용하던 배경을 유지할 수 있습니다.</string>
     <string name="google_no_ai">Google(AI 없음)</string>
     <string name="none">없음</string>
     <string name="swipe_to_it">쓸어넘겨 열기</string>
@@ -1422,6 +1416,7 @@
     <string name="settings_background_wallpaper">배경 및 배경화면</string>
     <string name="settings_keywords_background_wallpaper">배경화면 사진 그림 작품 안드로이드 Android 이미지</string>
     <string name="settings_keywords_text_on_home">밝게 어둡게 글자 이름 가독성</string>
+    <string name="settings_keywords_status_ring_color">상태 링 레일 색상 검정 하양 배터리</string>
     <string name="settings_big_buttons_in_every_app">모든 앱에서 큰 버튼 사용</string>
     <string name="settings_keywords_big_buttons_in_every_app">탐색 버튼 뒤로 홈 최근 앱 크게 접근성 막대</string>
     <string name="settings_dock_and_status_position">Dock 및 상태 막대 위치</string>
@@ -1468,7 +1463,6 @@
     <string name="settings_keywords_notification_center">알림 시계 스택 그룹 분할 흐림 패널 아이폰 스타일</string>
     <string name="settings_keywords_control_center">제어 센터 크기 가운데 스위치 페이지 미디어 연결 슬라이더 밝기 자동 햅틱 재설정 편집 닫기</string>
     <string name="settings_keywords_spotlight">검색 엔진 Google 구글 DuckDuckGo 덕덕고 연락처 계산기 섹션 메시지 OpenBubbles bing brave ecosia startpage qwant kagi custom url</string>
-    <string name="settings_keywords_app_library">보관함 카테고리 숨긴 앱</string>
     <string name="settings_search_button_swipe_down">검색 버튼 및 쓸어내리기</string>
     <string name="settings_keywords_search_button_swipe_down">검색 알약 쓸어내리기 Google 구글</string>
     <string name="settings_page_dots_haptics">페이지 표시점 및 햅틱</string>
@@ -1602,7 +1596,6 @@
     <string name="folio_gestures_service">Folio 제스처 서비스</string>
     <string name="continue_apps_on_cover_screen_always">커버 화면에서 앱 계속 사용: 항상</string>
     <string name="lets_control_center_turn_do_not_disturb">제어 센터에서 방해 금지를 켜고 끌 수 있습니다.</string>
-    <string name="keep_your_wallpaper">기존 배경화면 유지</string>
     <!-- Button on a setup step: starts using that wallpaper or messaging app. -->
     <string name="use">사용</string>
     <string name="folio_as_your_digital_assistant">Folio를 디지털 어시스턴트로 사용</string>
@@ -1662,7 +1655,6 @@
     <string name="page_scrubber">페이지 탐색 막대</string>
     <string name="new_home_page">새 홈 페이지</string>
     <string name="home_page">홈 화면 %1$s페이지</string>
-    <string name="all_apps_page">모든 앱 페이지</string>
     <string name="search_google">Google 검색</string>
     <string name="previous_home_page">이전 홈 페이지</string>
     <string name="next_home_page">다음 홈 페이지</string>
@@ -1779,8 +1771,6 @@
     <string name="home_pages_turn_in_3d_as_you_swipe_off_w">쓸어넘길 때 홈 페이지가 3D로 움직입니다. 홈 화면에 두 페이지를 나란히 표시하거나 동작 줄이기가 켜져 있으면 효과가 꺼집니다. 계속 사용하기 전에 화면이 끊기지 않는지 확인해 보세요.</string>
     <!-- Added after #143, drafted for 0.6.7; please review. -->
     <string name="a_picture_you_choose_in_folio_only_behind">Folio에서 고른 그림을 Folio 뒤에만 표시합니다.</string>
-    <string name="also_set_as_phone_wallpaper">휴대전화 배경화면으로도 설정</string>
-    <string name="darken_behind_text">글자 뒤 어둡게</string>
     <string name="follow_system">시스템 설정 따르기</string>
     <string name="from_folio">Folio 제공</string>
     <string name="home_page_1_d_of_2_d">홈 화면 %2$d페이지 중 %1$d</string>
@@ -1792,8 +1782,6 @@
     <string name="market_welcome_sources_title">직접 선택하는 소스</string>
     <string name="no_background_behind_home">홈 화면 뒤에 배경이 없습니다.</string>
     <string name="previewing_1">%1$s 미리보기 중</string>
-    <string name="set_as_phone_wallpaper_note">Android 자체 미리보기를 열어 잠금 화면에도 표시되게 합니다. 이 변경은 Folio에서 되돌릴 수 없으므로 거기에서 다시 확인합니다.</string>
-    <string name="settings_keywords_darken_behind_text">스크림 어둡게 글자 가독성 배경</string>
     <string name="settings_keywords_smart_clock_ink">시계 글자색 배경화면 스크린샷 손쉬운 사용 밝은 어두운 대비 가독성</string>
     <string name="sunset_to_sunrise">일몰부터 일출까지</string>
     <string name="tweak_cabinet_detail">앱 아이콘을 위로 밀면 바로가기, 최근 알림, 음악 컨트롤이 담긴 작은 패널이 열립니다.</string>
@@ -1803,6 +1791,23 @@
     <string name="tweak_palette_detail">알림 카드가 해당 앱 색의 부드러운 색조를 띱니다.</string>
     <string name="tweak_roll_call_detail">알림 센터 위에 앱 아이콘이 한 줄로 표시됩니다. 하나를 누르면 그 앱만 표시합니다.</string>
     <string name="wallpaper">배경화면</string>
+    <string name="wallpaper_copy">배경화면 복제본</string>
+    <string name="wallpaper_copy_prompt">독과 레일은 뒤에 있는 배경화면을 굴절시킵니다. 그런데 Android가 배경화면을 그리는 위치는 Folio가 기록할 수 없어, Folio가 배경화면 복제본을 대신 보관합니다. 배경화면을 읽으려면 모든 파일 접근이 필요합니다. Folio는 배경화면만 읽고, 복제본은 이 휴대폰 안에만 둡니다.</string>
+    <string name="wallpaper_copy_open_settings">설정으로 이동</string>
+    <string name="wallpaper_copy_status_on">사용 중 (%1$d × %2$d)</string>
+    <string name="wallpaper_copy_status_no_access">사용 안 됨. 모든 파일 접근 허용이 필요합니다. 행을 누르면 설정이 열립니다.</string>
+    <string name="wallpaper_copy_status_live">사용 안 됨. 라이브 배경화면은 복사할 그림이 없습니다.</string>
+    <string name="wallpaper_copy_status_failed">사용 안 됨. 배경화면을 읽지 못했습니다.</string>
+    <string name="folio_wallpaper_note">여기서 고른 사진은 그 화면의 Folio 전용 배경입니다. 화면을 빈틈없이 채우도록 잘려 그 화면의 복제본으로 보관되므로, 시스템 배경화면이 무엇이든 홈과 글래스가 그 사진을 그립니다. 시스템 자체 화면은 시스템 배경화면을 그대로 씁니다.</string>
+    <string name="folio_wallpaper_cover">커버 화면</string>
+    <string name="folio_wallpaper_portrait">내부 화면 (세로)</string>
+    <string name="folio_wallpaper_landscape">내부 화면 (가로)</string>
+    <string name="folio_wallpaper_status_on">Folio 사진이 이 화면의 복제본입니다 (%1$d × %2$d).</string>
+    <string name="folio_wallpaper_status_off">이 화면은 시스템 배경화면을 따릅니다.</string>
+    <string name="folio_wallpaper_pick_cover">커버 화면 사진 고르기</string>
+    <string name="folio_wallpaper_pick_portrait">내부 화면 (세로) 사진 고르기</string>
+    <string name="folio_wallpaper_pick_landscape">내부 화면 (가로) 사진 고르기</string>
+    <string name="folio_wallpaper_use_system">이 화면은 시스템 배경화면 쓰기</string>
     <string name="wallpaper_by_artist">%1$s, %2$s 작품</string>
     <string name="wallpaper_preview">배경화면 미리보기</string>
     <string name="wallpaper_tweak_everything">전체</string>
@@ -1818,7 +1823,6 @@
     <string name="wallpaper_tweak_preset_rose">장미</string>
     <string name="wallpaper_tweak_preset_amber">호박색</string>
     <string name="wallpaper_tweak_preset_slate">슬레이트</string>
-    <string name="wallpaper_group_note">Folio가 홈 화면 뒤에 이 그림을 그립니다. 잠금 화면에는 휴대전화 자체의 배경화면이 표시됩니다.</string>
     <string name="wallpapers_you_install_from_the_market">마켓에서 설치한 배경화면이 여기에 함께 제공된 작가와 라이선스 정보와 함께 표시됩니다. Folio는 출처를 밝힐 수 있는 작품만 보여 줍니다.</string>
     <string name="your_photo">내 사진</string>
     <plurals name="show_all_widgets">
@@ -2861,4 +2865,38 @@
     <string name="help_translate">번역 돕기</string>
     <string name="known_issues">알려진 문제</string>
     <string name="release_notes">릴리스 노트</string>
+    <string name="glass_lab">글래스 실험실</string>
+    <string name="glass_lab_apply">실험실 값 사용</string>
+    <string name="glass_blur">글래스 블러</string>
+    <string name="glass_band">굴절 띠 폭</string>
+    <string name="glass_strength">굴절 세기</string>
+    <string name="glass_tint">틴트 세기</string>
+    <string name="glass_fan">모서리 부채 빛</string>
+    <string name="glass_glow_strength">빛 세기</string>
+    <string name="glass_glow_size">빛 크기</string>
+    <string name="glass_fan_mode">모서리 부채 사용</string>
+    <string name="glass_group_rail">사이드 레일</string>
+    <string name="glass_rail_fan">레일 부채 빛</string>
+    <string name="glass_rail_glow_strength">레일 빛 세기</string>
+    <string name="glass_rail_glow_size">레일 빛 크기</string>
+    <string name="glass_group_panel">폴더 판</string>
+    <string name="glass_panel_tint">판 틴트</string>
+    <string name="glass_panel_opacity">판 투명도</string>
+    <string name="glass_panel_brightness">판 밝기</string>
+    <string name="glass_panel_fan">판 부채 빛</string>
+    <string name="glass_panel_top_light">판 윗변 빛</string>
+    <string name="glass_panel_glow_strength">판 빛 세기</string>
+    <string name="glass_folder_grow">폴더 커지기 경로 시작</string>
+    <string name="glass_folder_panel_tint">폴더 판 틴트</string>
+    <string name="glass_folder_speed">폴더 열기 속도</string>
+    <string name="glass_today_flow_speed">위젯 페이지 흐름 속도</string>
+    <string name="glass_today_frost_divisor">보관함 프로스트 배율</string>
+    <string name="glass_today_frost_brightness">보관함 프로스트 밝기</string>
+    <string name="glass_folder_lens_interval">폴더 유리 찍기 간격</string>
+    <string name="glass_folder_lens_interval_value">%1$d프레임마다</string>
+    <string name="glass_lab_duo_home">듀오 — 홈</string>
+    <string name="glass_lab_folio">폴리오 — 실시간</string>
+    <string name="glass_lab_compare">듀오와 비교</string>
+    <string name="glass_lab_reset">현재 레시피로 되돌리기</string>
+    <string name="glass_lab_note">독과 상태 캡슐의 글래스를 조정하는 임시 실험실입니다. 값이 바로 적용되고, 레시피가 확정되면 실험실은 사라지고 그 값이 고정됩니다.</string>
 </resources>

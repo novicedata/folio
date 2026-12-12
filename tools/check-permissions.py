@@ -35,7 +35,10 @@ def documented() -> set[str]:
         if not line.startswith("| `"):
             continue
         first_column = line.split("|")[1]
-        names.update(re.findall(r"`([A-Z][A-Z_]+)`", first_column))
+        # Names are a bare Android name (BIND_APPWIDGET) or a dotted custom name
+        # (com.sec.android.provider.badge.permission.READ): the old capitals-only
+        # pattern could never read the dotted form, so the row was invisible.
+        names.update(re.findall(r"`([A-Za-z][A-Za-z0-9_.]*)`", first_column))
     return names
 
 

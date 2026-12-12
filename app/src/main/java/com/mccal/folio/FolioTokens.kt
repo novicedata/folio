@@ -138,6 +138,8 @@ internal object FolioColors {
     val SegmentThumb = Color(0xFF636366)
     /** What floating menus and action sheets are drawn on, at 80 to 97% depending on the blur behind. */
     val PopoverSurface = Color(0xFF2A2A2E)
+    /** The murky grey laid flat over the search results panel's glass, one even tone (27.b.8.9.4). */
+    val SpotlightPanel = Color(0xFF2E2E30)
     /** The outline and handle of a widget that can't be dropped where it is: softer than [Red], which is for destructive actions. */
     val InvalidDrop = Color(0xFFFF6B6B)
     /** The bezel drawn around a phone in the Customization previews. */
@@ -364,18 +366,6 @@ internal object FolioMotion {
     /** Reduce Motion's stand-in for anything that would slide or grow in: a fade where it lands, this long. */
     const val FADE_MS = 150
 
-    // Advanced island › Animation speed (docs/mockups/lab/island-adjust.html, 2d). Multipliers on the island's own springs and
-    // fades, on top of Settings › Gestures › Animation Speed. Reduce Motion still wins; nothing loops at any step.
-    /** Slower: the island's morph and fades take about two thirds longer. */
-    const val ISLAND_SLOWER = .6f
-    /** Standard: exactly the island's motion before the option existed. */
-    const val ISLAND_STANDARD = 1f
-    /** Faster: half again as quick. */
-    const val ISLAND_FASTER = 1.5f
-    /** The most the island's step times Animation Speed may reach, so a change is never so quick it reads as a flicker (WCAG 2.3.1). */
-    const val ISLAND_FASTEST = 2.2f
-    /** The shortest an island fade may be made, in ms. */
-    const val ISLAND_MIN_FADE_MS = 60
 
     /** A (damping, stiffness) pair with its stiffness scaled by [multiplier]; 1 gives the pair back unchanged. */
     fun scaled(pair: Pair<Float, Float>, multiplier: Float) = if (multiplier == 1f) pair else pair.first to pair.second * multiplier

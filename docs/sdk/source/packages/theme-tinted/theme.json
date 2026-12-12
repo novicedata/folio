@@ -6,7 +6,7 @@
   "iconTintFromWallpaper": true,
   "iconShape": "DEFAULT",
   "iconPack": null,
-  "badgeStyle": "DOT",
+  "badgeStyle": "COUNT",
   "badgeColor": "APP",
   "liveIcons": true,
   "homeInk": "AUTO",
@@ -18,7 +18,7 @@
     "showBatteryPercent": true,
     "glyph": "GAUGE",
     "colorfulBattery": true,
-    "railGlass": 0.26,
+    "railGlass": 0.33,
     "showSilent": true,
     "background": true,
     "compactSpacing": false

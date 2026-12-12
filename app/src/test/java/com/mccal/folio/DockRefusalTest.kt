@@ -34,7 +34,15 @@ class DockRefusalTest {
         val layout = HomeLayout(listOf("home"), listOf("a", null), folders = listOf(social))
         assertEquals(DockRefusal.NotAnApp, dockRefusal(layout, ""))
         assertEquals(DockRefusal.NotAnApp, dockRefusal(layout, " "))
-        assertEquals(DockRefusal.NotAnApp, dockRefusal(layout, social.id))
+        // A folder-shaped id with no folder behind it is still not a thing the dock can hold.
+        assertEquals(DockRefusal.NotAnApp, dockRefusal(layout, "folder:00000000-0000-0000-0000-000000000099"))
+    }
+
+    @Test fun `a folder that exists can sit in the dock`() {
+        val layout = HomeLayout(listOf("home"), listOf("a", null), folders = listOf(social))
+        assertNull(dockRefusal(layout, social.id))
+        val full = HomeLayout(listOf("home"), listOf("a", "b", "c", "d", "e", "f"), folders = listOf(social))
+        assertEquals(DockRefusal.Full, dockRefusal(full, social.id))
     }
 
     @Test fun `agrees with canPlaceInDock`() {

@@ -4,9 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** In split screen Folio shows a Home page, not the App Library or Today it was left on. */
+/** In split screen Folio shows a Home page, not the right Library page or Today it was left on. */
 class SplitViewHomeTest {
-    @Test fun `on the App Library or Today it goes to the last Home page`() {
+    @Test fun `on the right library page or Today it goes to the last Home page`() {
         assertEquals(2, splitViewHomePage(inSplitScreen = true, currentPage = 4, homePages = 4, lastHomePage = 2))
         assertEquals(0, splitViewHomePage(inSplitScreen = true, currentPage = -1, homePages = 4, lastHomePage = 0))
     }
