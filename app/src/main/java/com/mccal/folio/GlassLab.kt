@@ -138,9 +138,24 @@ object GlassLab {
      *  Gaussian, a touch short, and the colour keeps more of itself than the .71
      *  divisor 64 did (σ ≈ 18.5dp, soft as the folder but greyish, a 64dp box
      *  mixing colour over too wide an area), while the .70 divisor 16 (σ ≈ 4.6dp)
-     *  still let building shapes read through. The span runs 8 to 64: 8 is already
-     *  sharp, and 1 would be the full window again, no low-res at all. */
+     *  still let building shapes read through. The span runs 4 to 64 since
+     *  27.b.8.11.74: the owner read the frost on device at the .73 span's foot
+     *  of 8 and still saw blocks, so the foot drops to 4 — a 4 dp box, σ ≈ 1.2 dp,
+     *  still a low-res, still soft next to the sharp copy — and 1 would be the
+     *  full window again, no low-res at all. */
     const val BAKED_TODAY_FROST_DIVISOR = 48f
+
+    /** The widget page frost's brightness, a lab word since 27.b.8.11.74: a flat
+     *  white veil over the low-res frost, so the frost stands as bright as the
+     *  folder panel's ground — the owner read the frost on device as dark beside
+     *  the panel, which opens bright: the panel's grey tint (FolioGlass.kt's
+     *  FOLDER_PANEL_TINT, 0xFF808080) at its baked .47 reads ≈1.39 of the dark
+     *  band's ground (L 70), and white at the baked .15 reads ≈1.40 there, so
+     *  the baked stand is the panel's own brightness, struck through white
+     *  instead of grey. The span runs 0 to .5: 0 is the frost exactly as the
+     *  low-res leaves it, and .5 lifts the dark band to ≈2.3 of itself. A solid
+     *  colour only, never a blur: one flat draw, no texture read. */
+    const val BAKED_TODAY_FROST_BRIGHTNESS = .15f
 
     private const val PREFS = "glass_lab"
     private var loaded = false
@@ -229,6 +244,11 @@ object GlassLab {
      *  A whole number: the slider's fractions are rounded off on the way in. */
     var todayFrostDivisor by mutableStateOf(BAKED_TODAY_FROST_DIVISOR)
         private set
+    /** The widget page frost's brightness (27.b.8.11.74): stands at its baked
+     *  measure until the lab says otherwise, exactly as the divisor's word does.
+     *  A share of white over the frost: 0 is none, .5 is half white. */
+    var todayFrostBrightness by mutableStateOf(BAKED_TODAY_FROST_BRIGHTNESS)
+        private set
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -257,7 +277,8 @@ object GlassLab {
         folderSpeed = prefs.getFloat("folder_speed", BAKED_FOLDER_SPEED)
         folderLensStrikeInterval = prefs.getInt("folder_lens_strike_interval", BAKED_FOLDER_LENS_STRIKE_INTERVAL).coerceIn(1, 8)
         todayFlowSpeed = prefs.getFloat("today_flow_speed", BAKED_TODAY_FLOW_SPEED)
-        todayFrostDivisor = prefs.getFloat("today_frost_divisor", BAKED_TODAY_FROST_DIVISOR).coerceIn(8f, 64f)
+        todayFrostDivisor = prefs.getFloat("today_frost_divisor", BAKED_TODAY_FROST_DIVISOR).coerceIn(4f, 64f)
+        todayFrostBrightness = prefs.getFloat("today_frost_brightness", BAKED_TODAY_FROST_BRIGHTNESS).coerceIn(0f, 0.5f)
     }
 
     private fun save(key: String, value: Any) {
@@ -294,7 +315,8 @@ object GlassLab {
     fun applyFolderSpeed(value: Float) { folderSpeed = value; save("folder_speed", value) }
     fun applyFolderLensStrikeInterval(value: Int) { val struck = value.coerceIn(1, 8); folderLensStrikeInterval = struck; save("folder_lens_strike_interval", struck) }
     fun applyTodayFlowSpeed(value: Float) { todayFlowSpeed = value; save("today_flow_speed", value) }
-    fun applyTodayFrostDivisor(value: Int) { val struck = value.coerceIn(8, 64); todayFrostDivisor = struck.toFloat(); save("today_frost_divisor", struck.toFloat()) }
+    fun applyTodayFrostDivisor(value: Int) { val struck = value.coerceIn(4, 64); todayFrostDivisor = struck.toFloat(); save("today_frost_divisor", struck.toFloat()) }
+    fun applyTodayFrostBrightness(value: Float) { val struck = value.coerceIn(0f, 0.5f); todayFrostBrightness = struck; save("today_frost_brightness", struck) }
 
     fun reset() {
         applyEnabled(enabled)
@@ -321,6 +343,7 @@ object GlassLab {
         applyFolderLensStrikeInterval(BAKED_FOLDER_LENS_STRIKE_INTERVAL)
         applyTodayFlowSpeed(BAKED_TODAY_FLOW_SPEED)
         applyTodayFrostDivisor(BAKED_TODAY_FROST_DIVISOR.toInt())
+        applyTodayFrostBrightness(BAKED_TODAY_FROST_BRIGHTNESS)
     }
 }
 
@@ -373,7 +396,13 @@ internal class GlassRecipe(val blurDp: Float, val bandDp: Float, val strengthDp:
      *  otherwise. The frost's own Box reads it for its layout share and its
      *  upscale; no other surface reads it, and the frost's fade and gate do not
      *  move with it. */
-    val todayFrostDivisor: Float = GlassLab.BAKED_TODAY_FROST_DIVISOR)
+    val todayFrostDivisor: Float = GlassLab.BAKED_TODAY_FROST_DIVISOR,
+    /** The widget page frost's brightness (27.b.8.11.74), riding beside the
+     *  divisor's word: the lab's while the lab is on, its baked measure
+     *  otherwise. The frost's own Box reads it for its white veil over the
+     *  low-res copy; no other surface reads it, and the frost's fade and gate
+     *  do not move with it. */
+    val todayFrostBrightness: Float = GlassLab.BAKED_TODAY_FROST_BRIGHTNESS)
 
 @Composable
 internal fun rememberGlassRecipe(): GlassRecipe {
@@ -385,7 +414,7 @@ internal fun rememberGlassRecipe(): GlassRecipe {
         GlassLab.panelTopLight, GlassLab.panelGlowStrength, folderGrowPathStart = GlassLab.folderGrowPathStart,
         folderPanelTintAlpha = GlassLab.folderPanelTintAlpha, folderSpeed = GlassLab.folderSpeed,
         folderLensStrikeInterval = GlassLab.folderLensStrikeInterval, todayFlowSpeed = GlassLab.todayFlowSpeed,
-        todayFrostDivisor = GlassLab.todayFrostDivisor)
+        todayFrostDivisor = GlassLab.todayFrostDivisor, todayFrostBrightness = GlassLab.todayFrostBrightness)
     else GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
 }
 

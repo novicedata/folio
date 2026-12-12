@@ -727,7 +727,15 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             // window laid out at 1/N and scaled back up, settled by
                             // opening the Library on the device — a whole number, so
                             // the slider's fractions are rounded off on the way in.
-                            CustomizationSlider(stringResource(R.string.glass_today_frost_divisor), "×${GlassLab.todayFrostDivisor.roundToInt()}", GlassLab.todayFrostDivisor, 8f..64f, GlassLab.BAKED_TODAY_FROST_DIVISOR, peek = true) { GlassLab.applyTodayFrostDivisor(it.roundToInt()) }
+                            // The span's foot drops to 4 in 27.b.8.11.74: the owner
+                            // still saw blocks at 8 on device.
+                            CustomizationSlider(stringResource(R.string.glass_today_frost_divisor), "×${GlassLab.todayFrostDivisor.roundToInt()}", GlassLab.todayFrostDivisor, 4f..64f, GlassLab.BAKED_TODAY_FROST_DIVISOR, peek = true) { GlassLab.applyTodayFrostDivisor(it.roundToInt()) }
+                            // The widget page frost's brightness (27.b.8.11.74): a flat
+                            // white veil over the low-res frost, settled by opening
+                            // the Library on the device — the folder panel's tint
+                            // read through white, so the frost stands as bright
+                            // as the panel's ground.
+                            CustomizationSlider(stringResource(R.string.glass_today_frost_brightness), "${(GlassLab.todayFrostBrightness * 100).toInt()}%", GlassLab.todayFrostBrightness, 0f..0.5f, GlassLab.BAKED_TODAY_FROST_BRIGHTNESS, peek = true) { GlassLab.applyTodayFrostBrightness(it) }
                             // The folder panel glass's strike interval (27.b.8.10.20): how
                             // many frames pass between the lens's strikes while a spring
                             // rolls the travel — a whole number of frames, settled by
@@ -1528,6 +1536,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.glass_folder_speed to CustomizationPage.STATUS,
     R.string.glass_today_flow_speed to CustomizationPage.STATUS,
     R.string.glass_today_frost_divisor to CustomizationPage.STATUS,
+    R.string.glass_today_frost_brightness to CustomizationPage.STATUS,
     R.string.glass_folder_lens_interval to CustomizationPage.STATUS,
     R.string.glass_fan to CustomizationPage.STATUS,
     R.string.glass_glow_strength to CustomizationPage.STATUS,

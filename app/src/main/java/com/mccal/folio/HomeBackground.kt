@@ -54,10 +54,13 @@ internal fun HomeBackground(
     // moves it (DYN-11: Reduce Motion leaves it still); the copy is a picture with no spare width to slide,
     // so it stays where it is.
     val backgroundMoves = !LocalReduceMotion.current
-    // The widget page frost's low-res divisor (27.b.8.11.73): read off the recipe,
-    // so the lab's slider recomposes this with the new share — the lab's word
-    // while the lab is on, its baked 48 otherwise.
-    val frostDivisor = rememberGlassRecipe().todayFrostDivisor
+    // The widget page frost's low-res divisor (27.b.8.11.73) and brightness
+    // (27.b.8.11.74): read off the recipe, so the lab's sliders recompose this
+    // with the new shares — the lab's words while the lab is on, their baked
+    // measures otherwise.
+    val recipe = rememberGlassRecipe()
+    val frostDivisor = recipe.todayFrostDivisor
+    val frostBrightness = recipe.todayFrostBrightness
     // Floating-rail patch, step 5: the live backdrop the Side Bar's glass samples. The wallpaper and the
     // pager are recorded into separate layers and combined; the rail and the dock are never recorded, so
     // the glass cannot feed back on itself (MainActivity's homeLayer records the whole screen, rail
@@ -144,6 +147,19 @@ internal fun HomeBackground(
                                     transformOrigin = TransformOrigin(0f, 0f)
                                 }
                         ) { DuneWallpaper() }
+                        // The frost's brightness (27.b.8.11.74): a flat white veil
+                        // over the low-res copy, so the frost stands as bright as
+                        // the folder panel's ground. A solid colour only, never a
+                        // blur — one flat draw, no texture read — and it rides
+                        // inside the frost's own Box, so it fades with the turn
+                        // and is recorded into the layer the glass samples.
+                        // Drawn only above none: at 0 the frost stands exactly
+                        // as the low-res leaves it.
+                        if (frostBrightness > 0f) Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.White.copy(alpha = frostBrightness))
+                        )
                     }
                 }
             }
