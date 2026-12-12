@@ -2943,6 +2943,7 @@
     <string name="glass_folder_panel_tint">Folder panel tint</string>
     <string name="glass_folder_speed">Folder opening speed</string>
     <string name="glass_today_flow_speed">Widget page flow speed</string>
+    <string name="glass_today_frost_divisor">Library frost divisor</string>
     <string name="glass_folder_lens_interval">Folder glass strike interval</string>
     <string name="glass_folder_lens_interval_value">every %1$d frames</string>
     <string name="glass_lab_duo_home">Duo — Home</string>

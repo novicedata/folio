@@ -2890,6 +2890,7 @@
     <string name="glass_folder_panel_tint">폴더 판 틴트</string>
     <string name="glass_folder_speed">폴더 열기 속도</string>
     <string name="glass_today_flow_speed">위젯 페이지 흐름 속도</string>
+    <string name="glass_today_frost_divisor">보관함 프로스트 배율</string>
     <string name="glass_folder_lens_interval">폴더 유리 찍기 간격</string>
     <string name="glass_folder_lens_interval_value">%1$d프레임마다</string>
     <string name="glass_lab_duo_home">듀오 — 홈</string>

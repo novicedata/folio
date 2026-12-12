@@ -723,6 +723,11 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                             // re-sizing widgets on the page itself, as the folder's words
                             // above are settled on Home.
                             CustomizationSlider(stringResource(R.string.glass_today_flow_speed), "×%.1f".format(GlassLab.todayFlowSpeed), GlassLab.todayFlowSpeed, 0.5f..2f, GlassLab.BAKED_TODAY_FLOW_SPEED, peek = true) { GlassLab.applyTodayFlowSpeed(it) }
+                            // The widget page frost's low-res divisor (27.b.8.11.73): the
+                            // window laid out at 1/N and scaled back up, settled by
+                            // opening the Library on the device — a whole number, so
+                            // the slider's fractions are rounded off on the way in.
+                            CustomizationSlider(stringResource(R.string.glass_today_frost_divisor), "×${GlassLab.todayFrostDivisor.roundToInt()}", GlassLab.todayFrostDivisor, 8f..64f, GlassLab.BAKED_TODAY_FROST_DIVISOR, peek = true) { GlassLab.applyTodayFrostDivisor(it.roundToInt()) }
                             // The folder panel glass's strike interval (27.b.8.10.20): how
                             // many frames pass between the lens's strikes while a spring
                             // rolls the travel — a whole number of frames, settled by
@@ -1522,6 +1527,7 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.glass_folder_panel_tint to CustomizationPage.STATUS,
     R.string.glass_folder_speed to CustomizationPage.STATUS,
     R.string.glass_today_flow_speed to CustomizationPage.STATUS,
+    R.string.glass_today_frost_divisor to CustomizationPage.STATUS,
     R.string.glass_folder_lens_interval to CustomizationPage.STATUS,
     R.string.glass_fan to CustomizationPage.STATUS,
     R.string.glass_glow_strength to CustomizationPage.STATUS,

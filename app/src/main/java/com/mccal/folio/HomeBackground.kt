@@ -26,17 +26,10 @@ internal class HomeBackdrops(
     val home: Backdrop
 )
 
-/** The widget page's frost is drawn at this fraction of the window (27.b.8.11.72):
- *  1/48, so the recorded layer is 1/2304 of the pixels and the bilinear upscale
- *  softens the picture most of the way to the folder's 17dp Gaussian blur. The
- *  downscale is a box filter, not a Gaussian: a box of width W dp has variance
- *  W²/12, so its effective σ is W/√12 — 48/√12 ≈ 13.9dp, a touch short of the 17dp
- *  Gaussian σ, which is what the folder's blur reads. The .71 value, 1/64, matched
- *  the folder's softness (σ ≈ 18.5dp) but washed the colour out to greyish: a 64dp
- *  box mixes colour over too wide an area. The .70 value, 1/16, was too sharp: its
- *  box is only 16dp wide, effective σ ≈ 4.6dp, so building shapes still read
- *  through it on device. */
-private const val TODAY_FROST_LOW_RES_DIVISOR = 48f
+// The widget page frost's low-res divisor lives in GlassLab now (27.b.8.11.73):
+// the recipe's todayFrostDivisor, the lab's word while the lab is on, its baked
+// 48 otherwise — the history of the struck values (16 too sharp, 64 soft but
+// greyish, 48 the compromise) stands at the baked constant's own note.
 
 // Home's background, cut out of LauncherScreen's one large composition (section split S2): the kept copy of
 // Android's wallpaper (or the window showing through), its dim, and a removed icon's copy playing out. It makes
@@ -61,6 +54,10 @@ internal fun HomeBackground(
     // moves it (DYN-11: Reduce Motion leaves it still); the copy is a picture with no spare width to slide,
     // so it stays where it is.
     val backgroundMoves = !LocalReduceMotion.current
+    // The widget page frost's low-res divisor (27.b.8.11.73): read off the recipe,
+    // so the lab's slider recomposes this with the new share — the lab's word
+    // while the lab is on, its baked 48 otherwise.
+    val frostDivisor = rememberGlassRecipe().todayFrostDivisor
     // Floating-rail patch, step 5: the live backdrop the Side Bar's glass samples. The wallpaper and the
     // pager are recorded into separate layers and combined; the rail and the dock are never recorded, so
     // the glass cannot feed back on itself (MainActivity's homeLayer records the whole screen, rail
@@ -92,13 +89,10 @@ internal fun HomeBackground(
                 // The widget page's frost (27.b.8.11.14): a second copy of the wallpaper
                 // over the sharp one, drawn at low resolution (27.b.8.11.70) instead of
                 // blurred at the folder panel's struck radius — the wallpaper laid out
-                // at 1/48 of the window and scaled back up, so the picture is soft
-                // most of the way to the folder's 17dp blur (27.b.8.11.72: the .71
-                // divisor 64 matched the folder's softness but washed the colour out
-                // to greyish, and the .70 divisor 16 was too sharp on device, its box
-                // only 16dp wide for an effective σ of ≈4.6dp against the Gaussian
-                // 17dp), and the layer is struck at 1/2304 of the pixels instead of
-                // paying a full-window blur
+                // at 1/N of the window and scaled back up, N the lab's word
+                // (27.b.8.11.73, baked 48), so the picture is soft most of the way
+                // to the folder's 17dp blur and the layer is struck at 1/N² of the
+                // pixels instead of paying a full-window blur
                 // strike when the turn begins. The copy is a still picture, so its
                 // low-res layer is struck once — when the layer is first drawn as the
                 // turn begins, and again only when the wallpaper or the window's size
@@ -130,21 +124,23 @@ internal fun HomeBackground(
                             .foldMotionWallpaper()
                             .graphicsLayer { alpha = todayBlurAlpha() }
                     ) {
-                        // The low-res frost (27.b.8.11.70, divisor 27.b.8.11.72): the wallpaper laid out at
-                        // 1/48 of the window and scaled back up around the top-left
-                        // corner, so the recorded layer is 1/2304 of the pixels and the
-                        // bilinear upscale softens it most of the way to the folder's 17dp blur
-                        // — a 48dp box, effective σ ≈ 13.9dp against the Gaussian 17dp, a
-                        // compromise that keeps more of the wallpaper's colour than the .71
-                        // divisor 64, which washed it out to greyish.
+                        // The low-res frost (27.b.8.11.70, divisor a lab word since
+                        // 27.b.8.11.73): the wallpaper laid out at 1/N of the window
+                        // and scaled back up around the top-left corner, N read off
+                        // the recipe — the lab's while the lab is on, its baked 48
+                        // otherwise — so the recorded layer is 1/N² of the pixels
+                        // and the bilinear upscale softens it most of the way to
+                        // the folder's 17dp blur. Moving the lab's slider
+                        // recomposes this Box at the new share, so the layer is
+                        // struck again at it the next time the frost is drawn.
                         // The fold motion rides the outer box, at full scale, so
                         // the frost keeps the sharp copy's place.
                         Box(
                             Modifier
-                                .fillMaxSize(1f / TODAY_FROST_LOW_RES_DIVISOR)
+                                .fillMaxSize(1f / frostDivisor)
                                 .graphicsLayer {
-                                    scaleX = TODAY_FROST_LOW_RES_DIVISOR
-                                    scaleY = TODAY_FROST_LOW_RES_DIVISOR
+                                    scaleX = frostDivisor
+                                    scaleY = frostDivisor
                                     transformOrigin = TransformOrigin(0f, 0f)
                                 }
                         ) { DuneWallpaper() }
