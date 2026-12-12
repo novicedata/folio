@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -33,10 +34,12 @@ internal class HomeBackdrops(
 // the recipe's todayFrostDivisor, the lab's word while the lab is on, its baked
 // 48 otherwise — the history of the struck values (16 too sharp, 64 soft but
 // greyish, 48 the compromise) stands at the baked constant's own note.
-// Experiment A (27.b.8.11.75) restores the full-res 17dp blur copy in place of
-// the low-res one, so the divisor slider is temporarily inactive: the lab keeps
-// the preference and the UI, but nothing in this file reads it until a rendering
-// path is selected after the device measurement.
+// Experiment B (27.b.8.11.76) blurs a quarter-scale copy instead (17dp/4 on
+// the small layer, scaled back up), so the divisor slider stays temporarily
+// inactive: the lab keeps the preference and the UI, but nothing in this file
+// reads it until a rendering path is selected after the device measurement.
+// Experiment A (27.b.8.11.75) restored the full-res 17dp blur copy and regressed
+// on device (cover scroll stutter + heat), which is what B is testing past.
 
 // Home's background, cut out of LauncherScreen's one large composition (section split S2): the kept copy of
 // Android's wallpaper (or the window showing through), its dim, and a removed icon's copy playing out. It makes
@@ -64,9 +67,10 @@ internal fun HomeBackground(
     // The widget page frost's brightness (27.b.8.11.74): read off the recipe,
     // so the lab's slider recomposes this with the new share — the lab's word
     // while the lab is on, its baked measure otherwise. The low-res divisor
-    // (27.b.8.11.73) is not read here in Experiment A (27.b.8.11.75): the frost
-    // is the full-res 17dp blur copy again, so the divisor slider is
-    // temporarily inactive and the preference stands untouched in GlassLab.
+    // (27.b.8.11.73) is not read here in Experiment B (27.b.8.11.76) either:
+    // the frost is a fixed quarter-scale blur, not the divisor's low-res, so
+    // the divisor slider stays temporarily inactive and the preference stands
+    // untouched in GlassLab.
     val recipe = rememberGlassRecipe()
     val frostBrightness = recipe.todayFrostBrightness
     // Floating-rail patch, step 5: the live backdrop the Side Bar's glass samples. The wallpaper and the
@@ -101,13 +105,18 @@ internal fun HomeBackground(
                 // over the sharp one, blurred at the folder panel's struck radius
                 // (FOLDER_PANEL_BLUR_DP — the owner's word: the page's frost at the
                 // folder's own strength) and faded in by the turn toward the page, the
-                // Duo's Today View ground. Experiment A (27.b.8.11.75) restores this
-                // full-res blur copy: the low-res copy (27.b.8.11.70–.74) read as
-                // blocks on device at every divisor, even 4 — a box filter spreads
-                // as squares, never like a Gaussian — so the test is whether the
-                // historical blur was ever the cover lag's cause (the .70 change
-                // landed with the Side Bar stepping aside, so the cause is still
-                // unknown). The copy is a still picture, so its blurred layer is
+                // Duo's Today View ground. Experiment B (27.b.8.11.76) blurs a
+                // quarter-scale copy: the wallpaper laid out at 1/4 of each dimension
+                // (1/16 of the pixels), blurred at 17dp/4 on that small layer, then
+                // scaled back up 4x around the top-left corner — the blur's smooth
+                // spread without the full-res blur's cost. Experiment A (27.b.8.11.75)
+                // restored the full-res 17dp blur and regressed on device (cover
+                // first-entry scroll stutter + heat after a few scrolls), so B is the
+                // test of whether the blur can be cheap and smooth at once; the
+                // low-res copy (27.b.8.11.70–.74) read as blocks on device at every
+                // divisor, even 4 — a box filter spreads as squares, never like a
+                // Gaussian — so the blur itself, not the downscale, has to do the
+                // spreading. The copy is a still picture, so its blurred layer is
                 // struck once — when the layer is first drawn as the turn begins,
                 // and again only when the wallpaper or the window's size changes —
                 // and the fade is a draw-phase read of the pager's place: no frame
@@ -138,26 +147,40 @@ internal fun HomeBackground(
                             .foldMotionWallpaper()
                             .graphicsLayer { alpha = todayBlurAlpha() }
                     ) {
-                        // The full-res blur frost (Experiment A, 27.b.8.11.75): the
-                        // historical 17dp blur copy restored — the pre-.70 frost
-                        // (commit 94b8c55a) blurred the full-size copy with
-                        // BlurEffect(FOLDER_PANEL_BLUR_DP.dp.toPx(), ...,
-                        // TileMode.Clamp), the folder panel's own radius, and the
-                        // low-res Box (27.b.8.11.70–.74) read as blocks on device
-                        // at every divisor, even 4 — a box filter can never spread
-                        // like a Gaussian. The effect is remembered on its radius,
-                        // so it is struck once per density, and it is not animated.
-                        // The fold motion rides the outer box, at full scale, so
-                        // the frost keeps the sharp copy's place.
-                        val radiusPx = with(LocalDensity.current) { FOLDER_PANEL_BLUR_DP.dp.toPx() }
+                        // The quarter-scale blur frost (Experiment B, 27.b.8.11.76):
+                        // the wallpaper laid out at 1/4 of each dimension and the
+                        // blur applied on that small layer — 17dp/4, the folder
+                        // panel's radius scaled to the small layer's own pixels —
+                        // then scaled back up 4x around the top-left corner by a
+                        // separate outer graphicsLayer, the same layout-and-scale
+                        // shape the low-res frost used (27.b.8.11.70–.74). The
+                        // small layer is 1/16 of the pixels, so the blur's sampling
+                        // is struck there, not over the full window; the upscale is
+                        // a bilinear stretch of an already-blurred picture, so it
+                        // carries the blur's smooth spread instead of the low-res's
+                        // squares. The effect is remembered on its radius, so it is
+                        // struck once per density, and it is not animated. The fold
+                        // motion rides the outer box, at full scale, so the frost
+                        // keeps the sharp copy's place.
+                        val radiusPx = with(LocalDensity.current) { FOLDER_PANEL_BLUR_DP.dp.toPx() / 4f }
                         val frostEffect = remember(radiusPx) {
                             BlurEffect(radiusPx, radiusPx, TileMode.Clamp)
                         }
                         Box(
-                            Modifier.fillMaxSize().graphicsLayer {
-                                renderEffect = frostEffect
-                            }
-                        ) { DuneWallpaper() }
+                            Modifier
+                                .fillMaxSize(1f / 4f)
+                                .graphicsLayer {
+                                    scaleX = 4f
+                                    scaleY = 4f
+                                    transformOrigin = TransformOrigin(0f, 0f)
+                                }
+                        ) {
+                            Box(
+                                Modifier.fillMaxSize().graphicsLayer {
+                                    renderEffect = frostEffect
+                                }
+                            ) { DuneWallpaper() }
+                        }
                         // The frost's brightness (27.b.8.11.74): a flat white veil
                         // over the blurred copy, so the frost stands as bright as
                         // the folder panel's ground. A solid colour only, never a
