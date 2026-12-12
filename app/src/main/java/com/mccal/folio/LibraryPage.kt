@@ -215,23 +215,41 @@ private fun buildLibraryBoxes(
     }
 }
 
+/** The Library box's white veil (27.b.8.11.77, panel-only frost): a flat white
+ *  haze over the box's blurred ground, the mockup's soft frosted look — struck
+ *  from the mockup, a touch past the old background frost's 0.15 brightness
+ *  because the plate stands alone now, with no frosted ground behind it to
+ *  lift it. A solid colour only, never a blur: one flat draw, no texture read. */
+private const val LIBRARY_BOX_VEIL_ALPHA = 0.20f
+
 /**
- * The folder ICON's glass (HomeTiles.kt `FolderTile`, spec §4), exactly as-is: the same
- * 1.9dp rail blur, the same 8dp band / 80 strength, the same rim highlight, the same
- * DockGlassTint luminosity rect, the same trim — only the shape differs (the box takes
- * the squircle, the pill the capsule). No folder colour tint: the boxes and the pill
- * are uncoloured, so the onDrawSurface is only the luminosity rect.
+ * The Library box's and search pill's plate (27.b.8.11.77, panel-only frost):
+ * the 1.9dp rail blur only, no refraction — the fused lens (folioGlassEffects)
+ * is gone from this plate — plus the white veil above, so the plate reads as
+ * a frosted panel, not liquid glass. The rim highlight, the DockGlassTint
+ * luminosity rect and the trim stand as they stood. The background frost is
+ * gone with the same build: the wallpaper stands sharp and only the plates
+ * blur, so the blur's area is the plates, not the whole window. No folder
+ * colour tint: the boxes and the pill are uncoloured, so the onDrawSurface is
+ * only the luminosity rect.
  */
 @Composable
 private fun libraryGlassPlate(backdrop: Backdrop?, lensShape: Shape, silhouette: Shape): Modifier {
-    val glassRecipe = rememberGlassRecipe()
     val rimHighlight = rememberFolioRimHighlight()
     val railTint = DockGlassTint
     return if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { lensShape },
-        effects = { folioGlassEffects(FOLIO_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
+        effects = {
+            // Blur only: the rail's 1.9dp, the same radius the fused-lens chain
+            // struck, with the same padding raise the chain laid so the kernel
+            // does not starve at the plate's edge. No fused lens, no vibrancy.
+            val blurPx = FOLIO_RAIL_BLUR_DP.dp.toPx()
+            blur(blurPx)
+            if (blurPx > padding) padding = blurPx
+        },
         highlight = { rimHighlight },
         shadow = null,
         onDrawSurface = { drawRect(railTint.copy(alpha = FOLIO_RAIL_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
+        .background(Color.White.copy(alpha = LIBRARY_BOX_VEIL_ALPHA))
         .folioGlassTrim(silhouette)
     else Modifier.background(Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), silhouette)
 }
