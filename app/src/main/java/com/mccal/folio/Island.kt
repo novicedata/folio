@@ -127,12 +127,19 @@ class IslandListenerService : NotificationListenerService() {
         .sortedByDescending { it.postTime }
         .map { sbn ->
             val n = sbn.notification
+            val media = isMediaNotification(n)
+            // Diagnostic (27.b.8.11.87, temporary): log a YouTube Music notification's real properties so the
+            // rail's media cut can be checked against the device instead of a 2020 dump. Kept on one line so the
+            // HardcodedTextTest // english-only skip covers the whole statement.
+            if (sbn.packageName == "com.google.android.apps.youtube.music") {
+                android.util.Log.d("FolioDiag", "ytm template=${n.extras.getString(Notification.EXTRA_TEMPLATE)} cat=${n.category} sess=${BundleCompat.getParcelable(n.extras, Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java) != null} flags=0x${n.flags.toString(16)} ongoing=${n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0} media=$media title=${n.extras.getCharSequence(Notification.EXTRA_TITLE)}") // english-only
+            }
             NotificationItem(sbn.key, sbn.packageName, user = sbn.user,
                 group = sbn.groupKey.takeIf { sbn.isGroup }, groupUnread = summaryCounts[sbn.groupKey] ?: 0,
                 unread = UnreadCount.of(n),
                 ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0,
                 smallIcon = n.smallIcon, category = n.category,
-                isMedia = isMediaNotification(n))
+                isMedia = media)
         }
     }
 
