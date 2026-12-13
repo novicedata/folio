@@ -47,7 +47,7 @@ data class NotificationItem(val key: String, val packageName: String,
 private fun isMediaNotification(n: Notification): Boolean {
     val template = n.extras.getString(Notification.EXTRA_TEMPLATE)
     if (template?.contains("Media") == true) return true
-    if (template?.endsWith("DecoratedCustomViewStyle") == true) return true
+    if (template?.endsWith("DecoratedCustomViewStyle") == true) return true // english-only
     return BundleCompat.getParcelable(n.extras, Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java) != null
 }
 
