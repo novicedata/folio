@@ -7,7 +7,6 @@ import android.os.UserHandle
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,8 +14,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Badges show a real unread number where Android gives a reliable source and a dot where Folio only knows a
- * notification exists (#561, second half).
+ * Badges show a real unread number where Android gives a reliable source, and nothing at all where it does not —
+ * badges are numbers only (27.b.8.11.80), never a dot for a notification Folio only knows exists (#561, second half).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -69,14 +68,14 @@ class BadgeCountsTest {
         assertEquals(BadgeTally(8, exact = true), BadgeTally.of(listOf(note("a", 5), note("b", 3))))
     }
 
-    @Test fun `nothing reliable gives a dot, counting the notifications for the seen rule`() {
-        assertEquals(BadgeTally(2, exact = false), BadgeTally.of(listOf(note("a"), note("b"))))
+    @Test fun `nothing reliable gives no badge`() {
+        assertEquals(BadgeTally(0, exact = true), BadgeTally.of(listOf(note("a"), note("b"))))
     }
 
-    @Test fun `one notification that cannot be counted turns the number into a dot`() {
+    @Test fun `one notification that cannot be counted leaves the number alone`() {
         val tally = BadgeTally.of(listOf(note("a", 5), note("b")))
         assertEquals(5, tally.count)
-        assertFalse(tally.exact)
+        assertTrue(tally.exact)
     }
 
     @Test fun `an ongoing notification does not spoil a number`() {
@@ -112,9 +111,9 @@ class BadgeCountsTest {
         assertEquals(40, counts[BadgeKey.of(kakao, clone)])
     }
 
-    @Test fun `only the keys with an unreliable count are dots`() {
+    @Test fun `no key is a dot any more`() {
         val items = listOf(note("a", 5), note("b", pkg = "com.example.mail"))
-        assertEquals(setOf("com.example.mail"), BadgeClears.dots(items, emptySet()))
+        assertTrue(BadgeClears.dots(items, emptySet()).isEmpty())
     }
 
     @Test fun `a dot stays a dot and a number is a number`() {

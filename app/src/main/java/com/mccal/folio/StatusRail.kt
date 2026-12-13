@@ -2232,8 +2232,11 @@ private fun DrawScope.clearGlyphHoles(androidPath: android.graphics.Path) {
  * kind cut out (27.b.8.11.30): an ongoing one — charging, a call, a download, media
  * playing in the background — is not an app's alert, and neither is a media or system
  * notice, so the charging bolt and the music play mark the owner saw never reach the
- * grid. The cut is here, in the grid, not in the listener's shared filter: an ongoing
- * one still draws its badge dot, so the badges keep reading the list whole.
+ * grid. A media notice is cut by its MediaStyle template as well (27.b.8.11.80), because
+ * a player can post one with no transport category and no ongoing flag and still slip
+ * through. The cut is here, in the grid, not in the listener's shared filter, so the
+ * badges keep reading the list whole — and a media or running notice draws no badge at
+ * all, badges being numbers only since 27.b.8.11.80.
  */
 @Composable
 internal fun NotificationIconGrid(items: List<NotificationItem>, ink: Color, onOpen: () -> Unit) {
@@ -2241,7 +2244,7 @@ internal fun NotificationIconGrid(items: List<NotificationItem>, ink: Color, onO
     // doc above). The distinct apps are counted after the cut, so a running app's icon
     // never takes a cell from an app with a real alert.
     val apps = remember(items) {
-        items.filter { !it.ongoing && it.category != android.app.Notification.CATEGORY_TRANSPORT &&
+        items.filter { !it.ongoing && !it.isMedia && it.category != android.app.Notification.CATEGORY_TRANSPORT &&
             it.category != android.app.Notification.CATEGORY_SYSTEM }.distinctBy { it.packageName }
     }
     if (apps.isEmpty()) return

@@ -32,11 +32,13 @@ data class NotificationItem(val key: String, val packageName: String,
     /** The small icon, which the rail's grid draws tinted in the stack's ink (27.b.8.11.27). */
     val smallIcon: android.graphics.drawable.Icon? = null,
     /** The notification's own category, when it carries one — the grid reads it, never the icon's shape, to keep media and system notices out (27.b.8.11.30). */
-    val category: String? = null)
+    val category: String? = null,
+    /** A media playback notification (MediaStyle template) — the grid reads it to keep media notices out even when the app sets no transport category and no ongoing flag (27.b.8.11.80). */
+    val isMedia: Boolean = false)
 
 /**
  * Folio's notification listener, kept for one job: counting what each app's badge should say. It publishes the
- * active notifications cut down to [NotificationItem]'s eight fields; Folio no longer shows, opens, answers or
+ * active notifications cut down to [NotificationItem]'s nine fields; Folio no longer shows, opens, answers or
  * dismisses a notification anywhere — the system's own shade does that now. Nothing is stored or sent anywhere.
  */
 class IslandListenerService : NotificationListenerService() {
@@ -114,7 +116,8 @@ class IslandListenerService : NotificationListenerService() {
                 group = sbn.groupKey.takeIf { sbn.isGroup }, groupUnread = summaryCounts[sbn.groupKey] ?: 0,
                 unread = UnreadCount.of(n),
                 ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0,
-                smallIcon = n.smallIcon, category = n.category)
+                smallIcon = n.smallIcon, category = n.category,
+                isMedia = n.extras.getString(Notification.EXTRA_TEMPLATE)?.endsWith("MediaStyle") == true)
         }
     }
 
