@@ -134,6 +134,11 @@ class IslandListenerService : NotificationListenerService() {
             if (sbn.packageName == "com.google.android.apps.youtube.music") {
                 android.util.Log.d("FolioDiag", "ytm template=${n.extras.getString(Notification.EXTRA_TEMPLATE)} cat=${n.category} sess=${BundleCompat.getParcelable(n.extras, Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java) != null} flags=0x${n.flags.toString(16)} ongoing=${n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0} media=$media title=${n.extras.getCharSequence(Notification.EXTRA_TITLE)}") // english-only
             }
+            // Diagnostic (27.b.8.11.88, temporary): log every notification the listener reads, so the rail grid's
+            // real contents can be read off the device — the YT Music media notice reads media=true yet its mark
+            // still stands, so the mark must come from another item in the grid. Kept on one line so the
+            // HardcodedTextTest // english-only skip covers the whole statement.
+            android.util.Log.d("FolioDiag", "grid pkg=${sbn.packageName} media=$media ongoing=${n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0} cat=${n.category} unread=${UnreadCount.of(n)}") // english-only
             NotificationItem(sbn.key, sbn.packageName, user = sbn.user,
                 group = sbn.groupKey.takeIf { sbn.isGroup }, groupUnread = summaryCounts[sbn.groupKey] ?: 0,
                 unread = UnreadCount.of(n),
