@@ -2235,18 +2235,23 @@ private fun DrawScope.clearGlyphHoles(androidPath: android.graphics.Path) {
  * grid. A media notice is cut by any media template and by the media session token a
  * player carries as well (27.b.8.11.82 — the MediaStyle-only read of 27.b.8.11.80 left a
  * YouTube Music mark standing), because a player can post one with no transport category
- * and no ongoing flag and still slip through. The cut is here, in the grid, not in the
- * listener's shared filter, so the badges keep reading the list whole — and a media or
- * running notice draws no badge at all, badges being numbers only since 27.b.8.11.80.
+ * and no ongoing flag and still slip through. A SystemUI notice is cut by package
+ * (27.b.8.11.89): the owner's device log proved the spiral mark is one — it carries no
+ * category at all, so the system-category cut never sees it, and it is the only item left
+ * in the grid once YouTube Music is cut as media and Meta AI's notice is off. The cut is
+ * here, in the grid, not in the listener's shared filter, so the badges keep reading the
+ * list whole — and a media or running notice draws no badge at all, badges being numbers
+ * only since 27.b.8.11.80.
  */
 @Composable
 internal fun NotificationIconGrid(items: List<NotificationItem>, ink: Color, onOpen: () -> Unit) {
-    // App alerts only: ongoing, media and system notices never reach the grid (see the
-    // doc above). The distinct apps are counted after the cut, so a running app's icon
-    // never takes a cell from an app with a real alert.
+    // App alerts only: ongoing, media, system and SystemUI notices never reach the grid
+    // (see the doc above). The distinct apps are counted after the cut, so a running
+    // app's icon never takes a cell from an app with a real alert.
     val apps = remember(items) {
         items.filter { !it.ongoing && !it.isMedia && it.category != android.app.Notification.CATEGORY_TRANSPORT &&
-            it.category != android.app.Notification.CATEGORY_SYSTEM }.distinctBy { it.packageName }
+            it.category != android.app.Notification.CATEGORY_SYSTEM &&
+            it.packageName != "com.android.systemui" }.distinctBy { it.packageName } // english-only
     }
     if (apps.isEmpty()) return
     val cell = 19.8.dp
