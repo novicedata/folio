@@ -2238,25 +2238,15 @@ private fun DrawScope.clearGlyphHoles(androidPath: android.graphics.Path) {
  * and no ongoing flag and still slip through. The cut is here, in the grid, not in the
  * listener's shared filter, so the badges keep reading the list whole — and a media or
  * running notice draws no badge at all, badges being numbers only since 27.b.8.11.80.
- * The grid is an allowlist now (27.b.8.11.83): only a notice that carries a countable
- * unread reaches it, the same signal the badge reads, so a player whose notice carries
- * no count never takes a cell however its template or session is shaped. A grouped
- * notice counts through its group summary too (27.b.8.11.84), the way the badge counts
- * it. An alert that carries no count at all — no number and no group count — does not
- * reach the grid; that is the allowlist's own edge, and the badge reads it the same way.
  */
 @Composable
 internal fun NotificationIconGrid(items: List<NotificationItem>, ink: Color, onOpen: () -> Unit) {
     // App alerts only: ongoing, media and system notices never reach the grid (see the
-    // doc above), and only a notice that carries a countable unread does — the same signal
-    // the badge reads (27.b.8.11.83; 27.b.8.11.84 also admits a grouped notice whose count
-    // lives in its group summary) — so a player whose notice carries no count never
-    // takes a cell however its template or session is shaped. The distinct apps are
-    // counted after the cut, so a running app's icon never takes a cell from an app with
-    // a real alert.
+    // doc above). The distinct apps are counted after the cut, so a running app's icon
+    // never takes a cell from an app with a real alert.
     val apps = remember(items) {
         items.filter { !it.ongoing && !it.isMedia && it.category != android.app.Notification.CATEGORY_TRANSPORT &&
-            it.category != android.app.Notification.CATEGORY_SYSTEM && (it.unread > 0 || it.groupUnread > 0) }.distinctBy { it.packageName }
+            it.category != android.app.Notification.CATEGORY_SYSTEM }.distinctBy { it.packageName }
     }
     if (apps.isEmpty()) return
     val cell = 19.8.dp

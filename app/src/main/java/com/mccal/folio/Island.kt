@@ -35,16 +35,19 @@ data class NotificationItem(val key: String, val packageName: String,
     val smallIcon: android.graphics.drawable.Icon? = null,
     /** The notification's own category, when it carries one — the grid reads it, never the icon's shape, to keep media and system notices out (27.b.8.11.30). */
     val category: String? = null,
-    /** A media playback notification — the grid reads it to keep media notices out even when the app sets no transport category and no ongoing flag (27.b.8.11.80; broadened 27.b.8.11.82 after the MediaStyle-only read left a YouTube Music mark standing). */
+    /** A media playback notification — the grid reads it to keep media notices out even when the app sets no transport category and no ongoing flag (27.b.8.11.80; broadened 27.b.8.11.82 after the MediaStyle-only read left a YouTube Music mark standing; broadened again 27.b.8.11.85 to a custom-view template a player lays its own controls in). */
     val isMedia: Boolean = false)
 
 /**
  * Whether this notification is media playback. The template alone is not enough: the owner's device showed a
  * YouTube Music mark still standing after the MediaStyle-only cut (27.b.8.11.80), so the cut reads any media
- * template (MediaStyle, DecoratedMediaCustomViewStyle) and the media session token a player carries.
+ * template (MediaStyle, DecoratedMediaCustomViewStyle), a custom-view template a player lays its own controls
+ * in (DecoratedCustomViewStyle, 27.b.8.11.85), and the media session token a player carries.
  */
 private fun isMediaNotification(n: Notification): Boolean {
-    if (n.extras.getString(Notification.EXTRA_TEMPLATE)?.contains("Media") == true) return true
+    val template = n.extras.getString(Notification.EXTRA_TEMPLATE)
+    if (template?.contains("Media") == true) return true
+    if (template?.endsWith("DecoratedCustomViewStyle") == true) return true
     return BundleCompat.getParcelable(n.extras, Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java) != null
 }
 
