@@ -2232,11 +2232,12 @@ private fun DrawScope.clearGlyphHoles(androidPath: android.graphics.Path) {
  * kind cut out (27.b.8.11.30): an ongoing one — charging, a call, a download, media
  * playing in the background — is not an app's alert, and neither is a media or system
  * notice, so the charging bolt and the music play mark the owner saw never reach the
- * grid. A media notice is cut by its MediaStyle template as well (27.b.8.11.80), because
- * a player can post one with no transport category and no ongoing flag and still slip
- * through. The cut is here, in the grid, not in the listener's shared filter, so the
- * badges keep reading the list whole — and a media or running notice draws no badge at
- * all, badges being numbers only since 27.b.8.11.80.
+ * grid. A media notice is cut by any media template and by the media session token a
+ * player carries as well (27.b.8.11.82 — the MediaStyle-only read of 27.b.8.11.80 left a
+ * YouTube Music mark standing), because a player can post one with no transport category
+ * and no ongoing flag and still slip through. The cut is here, in the grid, not in the
+ * listener's shared filter, so the badges keep reading the list whole — and a media or
+ * running notice draws no badge at all, badges being numbers only since 27.b.8.11.80.
  */
 @Composable
 internal fun NotificationIconGrid(items: List<NotificationItem>, ink: Color, onOpen: () -> Unit) {
