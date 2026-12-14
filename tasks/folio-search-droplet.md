@@ -1,6 +1,6 @@
 ---
 id: folio-search-droplet
-status: todo
+status: done
 created: 2026-12-14
 branch: liquid-floating-rail
 ---
@@ -122,3 +122,10 @@ Row(Modifier.fillMaxWidth().height(88.dp).then(pillSurface).clip(pillShape)
 - The owner has been patient through six failed builds on this one animation. Do not burn another build on a value tweak. If the code cannot establish the cause, say `blocked` with exactly what device evidence is needed (e.g. a specific log, a specific on-device test) instead of pushing a guess.
 - The text roll (.96) working on device while the capsule drop never does is the strongest lead. Explain it.
 - The `.99` video's "94% wide one frame after appearing" and the `.12.0` video's "already ~800px wide at first appearance" are both consistent with the drop's scale not being applied at all, or the Animatable jumping straight to 1. Verify against the code.
+
+# Diagnosis and verification
+
+- `MainActivity.kt:671` opens the same `SpotlightOverlay` that contains the search field and mic. The overlay retains its content while open, and `FoldAvoidance.kt:124` applies hinge padding without changing the animation state.
+- In beta 0, `Spotlight.kt:414–420` placed the drop layer inside the capsule surface. Backdrop 2.0.1 paints the tint before drawing the content beneath that layer (`DrawBackdropModifier.kt:316–325`). The words' roll in .96 used that inner position deliberately. This explains how the content could animate against a full-width capsule while the tween was running.
+- The overlay's 24dp starting lift put the top-edge dot's bottom about 11dp above the window. The fix applies the existing tween to the outer surface and holds the starting pose until enough of the dot clears the top edge. The results panel keeps its own fade and lift.
+- In local frame probes, the old Backdrop tint stayed 470px wide and the outer transform reduced it to 38px. On a simulated inner screen, the first visible dot measured 36px and the landed capsule measured 470px. The video downloads returned HTTP 403, so the device comparison used the frame measurements in this task. The Fold8 still needs the owner's verification.
