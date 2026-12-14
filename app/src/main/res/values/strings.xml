@@ -1998,6 +1998,8 @@
     <string name="custom_search_invalid" formatted="false">That is not a web address Folio can use. It needs http or https, a site name, and %s where the search goes.</string>
     <string name="edit_icon">Edit Icon</string>
     <string name="edit_icon_for_1">Icon for %1$s</string>
+    <string name="icon_zoom">Icon Zoom</string>
+    <string name="icon_zoom_value" translatable="false">%1$.1f×</string>
     <string name="like_other_icons">Like other icons</string>
     <string name="edit_icon_note">Changes only this app\'s icon, here and everywhere Folio shows it. Settings › Icons &amp; Side Bar still sets the look for the rest.</string>
     <string name="your_picture">Your Picture</string>

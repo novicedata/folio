@@ -32,10 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -85,12 +87,21 @@ internal object LiveIcons {
 enum class IconStyle(@androidx.annotation.StringRes val label: Int) { DEFAULT(R.string.default_choice), DARK(R.string.dark), TINTED(R.string.tinted), CLEAR(R.string.clear) }
 
 enum class IconShape(@androidx.annotation.StringRes val label: Int) { DEFAULT(R.string.default_choice), SQUIRCLE(R.string.squircle), CIRCLE(R.string.circle), ROUNDED(R.string.rounded_square) }
+
+internal val APP_ICON_ZOOM_RANGE = .5f..2.5f
+private const val DEFAULT_ICON_ZOOM = 1f
+
 /**
  * One app's own icon look, over the launcher's: a null part follows it. Applied when the icon is drawn, never in the
  * saved or cached icon pictures, so changing or clearing it can't leave a stale icon behind.
  */
-data class AppIconOverride(val style: IconStyle? = null, val shape: IconShape? = null, val picture: Long = 0L) {
-    val isDefault: Boolean get() = style == null && shape == null && picture == 0L
+data class AppIconOverride(
+    val style: IconStyle? = null,
+    val shape: IconShape? = null,
+    val picture: Long = 0L,
+    val zoom: Float = DEFAULT_ICON_ZOOM,
+) {
+    val isDefault: Boolean get() = style == null && shape == null && picture == 0L && zoom == DEFAULT_ICON_ZOOM
 
     /** Whether the app has a picture of its own ([picture] is the time it was set, so a new one redraws). */
     val hasPicture: Boolean get() = picture > 0L
@@ -99,17 +110,22 @@ data class AppIconOverride(val style: IconStyle? = null, val shape: IconShape? =
 
     fun toJson(): org.json.JSONObject = org.json.JSONObject().also { o ->
         style?.let { o.put("style", it.name) }; shape?.let { o.put("shape", it.name) }; if (hasPicture) o.put("picture", picture)
+        if (zoom != DEFAULT_ICON_ZOOM) o.put("zoom", zoom.toDouble())
     }
 
     companion object {
         fun fromJson(o: org.json.JSONObject?): AppIconOverride = AppIconOverride(
             style = o?.optString("style")?.let { n -> IconStyle.entries.firstOrNull { it.name == n } },
             shape = o?.optString("shape")?.let { n -> IconShape.entries.firstOrNull { it.name == n } },
-            picture = o?.optLong("picture", 0L)?.coerceAtLeast(0L) ?: 0L)
+            picture = o?.optLong("picture", 0L)?.coerceAtLeast(0L) ?: 0L,
+            zoom = (o?.opt("zoom") as? Number)?.toDouble()?.takeIf { it.isFinite() }
+                ?.coerceIn(APP_ICON_ZOOM_RANGE.start.toDouble(), APP_ICON_ZOOM_RANGE.endInclusive.toDouble())
+                ?.toFloat() ?: DEFAULT_ICON_ZOOM,
+        )
     }
 }
 
-/** Backups carry the style and shape choices but not the pictures, which stay on this phone, so no stamp is left pointing at nothing. */
+/** Backups keep the style, shape and zoom choices. The pictures stay on this phone. */
 fun withoutPictures(map: Map<String, AppIconOverride>): Map<String, AppIconOverride> =
     map.mapValues { it.value.copy(picture = 0L) }.filterValues { !it.isDefault }
 
@@ -216,6 +232,7 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
     val src = app.iconFrom ?: app
     // This app's own look, if it has one, over the launcher's.
     val override = LocalAppIconStyles.current[src.id]
+    val zoom = override?.zoom ?: DEFAULT_ICON_ZOOM
     val look = remember(launcherLook, override) { override?.applyTo(launcherLook) ?: launcherLook }
     val kind = remember(src.component.packageName, look.liveIcons) { if (look.liveIcons) LiveIcons.kind(context, src.component.packageName) else null }
     val accent = if (look.style == IconStyle.TINTED) look.tint else null
@@ -253,6 +270,11 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
     val badgeStyle = badgeShape(look.badges, badgeKey in LocalBadgeDots.current)
     Box(modifier.semantics { contentDescription?.let { this.contentDescription = it } }) {
         val fill = Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier)
+        val artworkFrame = when {
+            clipShape != null || zoom <= DEFAULT_ICON_ZOOM -> fill
+            packIcon == null && look.style != IconStyle.CLEAR -> fill.clip(TileIconShape)
+            else -> fill.clipToBounds()
+        }
         // The soft shadow every iOS icon sits on — strongest at the bottom edge, gone within a few dp; it is what
         // lifts a white icon off a light wallpaper. The tile's outline casts it, so the artwork itself is untouched.
         if (clipShape != null) Box(Modifier.fillMaxSize()
@@ -260,15 +282,19 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
         // Saved bitmaps are normalised to fill their tile, and the live icons fill theirs too: one visual size.
         when {
             // Real icons come masked; a picture is a plain square, so with no shape to clip to it gets the usual rounded corners.
-            picture != null -> { val shown = remember(picture) { picture!!.asImageBitmap() }; Image(shown, null, if (clipShape != null) fill else Modifier.fillMaxSize().clip(TileIconShape)) }
+            picture != null -> {
+                val shown = remember(picture) { picture!!.asImageBitmap() }
+                val pictureFrame = if (clipShape != null) fill else Modifier.fillMaxSize().clip(TileIconShape)
+                Image(shown, null, pictureFrame.zoomIconArtwork(zoom))
+            }
             liveKind == LiveIcons.Kind.CALENDAR -> CalendarIcon(Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette)
             liveKind == LiveIcons.Kind.CLOCK -> ClockIcon(Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier), palette)
-            look.style == IconStyle.CLEAR -> ClearIcon(src, packIcon, fill)
+            look.style == IconStyle.CLEAR -> ClearIcon(src, packIcon, artworkFrame, zoom)
             else -> {
                 val source = packIcon ?: src.icon
                 val bitmap = remember(source) { source.asImageBitmap() }
                 val filter = remember(look.style, look.tint) { filterFor(look) }
-                Image(bitmap, null, fill, colorFilter = filter)
+                Image(bitmap, null, artworkFrame.zoomIconArtwork(zoom), colorFilter = filter)
             }
         }
         // The iOS 27 glass light, measured from Apple's own icon artwork: a specular band across the top, a weaker
@@ -336,12 +362,20 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
     }
 }
 
+/** Apply the transform inside the frame and leave the default drawing path as-is. */
+private fun Modifier.zoomIconArtwork(zoom: Float): Modifier =
+    if (zoom == DEFAULT_ICON_ZOOM) this else graphicsLayer {
+        transformOrigin = TransformOrigin.Center
+        scaleX = zoom
+        scaleY = zoom
+    }
+
 /**
  * iOS-style Clear icon: a frosted tile with the app's own one-color symbol in white. That symbol is the monochrome
  * layer apps provide for Android 13's themed icons; apps (and icon packs) without one get a light, colorless icon.
  */
 @Composable
-private fun ClearIcon(app: AppEntry, packIcon: android.graphics.Bitmap?, modifier: Modifier) {
+private fun ClearIcon(app: AppEntry, packIcon: android.graphics.Bitmap?, modifier: Modifier, zoom: Float) {
     val context = LocalContext.current
     val glyph by produceState(if (packIcon == null) ClearGlyphs.cached(app.id) else null, app.id, packIcon) {
         if (packIcon == null && value == null)
@@ -351,12 +385,13 @@ private fun ClearIcon(app: AppEntry, packIcon: android.graphics.Bitmap?, modifie
     Box(modifier.background(if (onLight) ClearTileOnLight else ClearTile)
         .border(1.dp, (if (onLight) Color.Black else Color.White).copy(alpha = .3f), RoundedCornerShape(22)), contentAlignment = Alignment.Center) {
         val symbol = glyph
-        if (symbol != null) Image(remember(symbol) { symbol.asImageBitmap() }, null, Modifier.fillMaxSize(),
+        if (symbol != null) Image(remember(symbol) { symbol.asImageBitmap() }, null, Modifier.fillMaxSize().zoomIconArtwork(zoom),
             colorFilter = if (onLight) androidx.compose.ui.graphics.ColorFilter.tint(ClearInkOnLight) else null)
         else {
             val source = packIcon ?: app.icon
             val bitmap = remember(source) { source.asImageBitmap() }
-            Image(bitmap, null, Modifier.fillMaxSize(.78f), colorFilter = remember(onLight) { if (onLight) clearOnLightFilter else filterFor(IconLook(style = IconStyle.CLEAR)) })
+            Image(bitmap, null, Modifier.fillMaxSize(.78f).zoomIconArtwork(zoom),
+                colorFilter = remember(onLight) { if (onLight) clearOnLightFilter else filterFor(IconLook(style = IconStyle.CLEAR)) })
         }
     }
 }
