@@ -401,17 +401,26 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             // capsule lands exactly when the search window is fully open — the owner's
             // word (00:20): in the Duo the pill and the search window finish together,
             // while .12.1's separate 250ms drop finished after the overlay. The drop
-            // runs over the overlay's last quarter (progress .75 → 1.0). The dot's
-            // start height is pillTop itself (no +13dp): the 12dp-tall dot's top sits
-            // on the top edge at dropFrac 0, so at the .75f gate — where the parent's
-            // lift is 6dp — its bottom 6dp clears the top edge and the tiny circular
-            // dot is seen from the first frame. (The .12.2 build kept the .12.1
-            // dropPx = pillTop + 13dp, which put the 12dp dot's bottom 6.8dp above
-            // the edge at .75f, so the dot was never seen at 12dp and first appeared
-            // already ~40dp wide — verification FAIL.) By 1.0f it has landed as the
-            // full capsule. The panel below, the words inside, the
-            // keyboard and Home stay exactly as they stood. Reduce Motion leaves the
-            // capsule on the shared fade alone.
+            // splits into two motions, as the Duo's droplet does: it FALLS slowly and
+            // STRETCHES horizontally as it lands. The fall (translationY) runs over
+            // the overlay's second half (progress .5 → 1.0), so the droplet descends
+            // for ~220ms — the Duo's fall takes ~233ms, and .12.3's single
+            // progress .75 → 1.0 drop took only ~100ms, which the owner (00:52) called
+            // too fast and snappy against the Duo's smooth, chewy feel. The growth
+            // (scaleX/scaleY) runs over the last quarter (.75 → 1.0), so the droplet
+            // stays a tiny 12dp dot while it falls and only stretches into the full
+            // capsule as it lands — the dot is first seen while still a dot, not
+            // already wide. Starting the fall at .5f also moves the pill together
+            // with the panel and the keyboard, instead of after them: .12.3 gated
+            // everything on .75f, so the panel was already fully visible while the
+            // pill was still a dot falling — the owner's (00:52) "the search window
+            // still settles before the pill". The dot's start height is pillTop
+            // itself: the 12dp-tall dot's top sits on the top edge at fallFrac 0, so
+            // at the .75f gate — where the parent's lift is 6dp — its bottom 6dp
+            // clears the top edge and the tiny circular dot is seen from the first
+            // frame. By 1.0f it has landed as the full capsule. The panel below,
+            // the words inside, the keyboard and Home stay exactly as they stood.
+            // Reduce Motion leaves the capsule on the shared fade alone.
             // The haptic (27.b.8.12.2, the owner's word): a strong short buzz the
             // moment the search opens.
             val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -424,10 +433,11 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             Box(Modifier.fillMaxWidth().height(88.dp)
                 .graphicsLayer {
                     if (still) return@graphicsLayer
-                    val dropFrac = ((progress() - .75f) / .25f).coerceIn(0f, 1f)
-                    translationY = -dropPx * (1f - dropFrac)
-                    scaleX = .025f + .975f * dropFrac
-                    scaleY = .14f + .86f * dropFrac
+                    val fallFrac = ((progress() - .5f) / .5f).coerceIn(0f, 1f)
+                    val growFrac = ((progress() - .75f) / .25f).coerceIn(0f, 1f)
+                    translationY = -dropPx * (1f - fallFrac)
+                    scaleX = .025f + .975f * growFrac
+                    scaleY = .14f + .86f * growFrac
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
                 }) {
             Row(Modifier.fillMaxSize().then(pillSurface).clip(pillShape)
