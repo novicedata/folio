@@ -386,31 +386,36 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
-            // The words' roll (27.b.8.11.96): only the letters inside the capsule roll down.
-            // The .95 roll rode the shared spring, so it finished while the capsule was still
-            // fading in and the owner could not see it on device; the rotation also
-            // foreshortened the words and hid the slide. The roll now runs on its own slower
-            // animation that outlasts the capsule's fade, so the words slide down into the
-            // already-visible capsule and the motion is unmistakable. The rotation is gone,
-            // only the downward slide stays. The capsule itself stays put. Reduce Motion
-            // leaves the words on the shared fade alone.
+            // The capsule's drop (27.b.8.11.97): the black capsule falls from above the screen
+            // like a water droplet — the owner's standing ask (18:33, restated 20:39). The .94
+            // drop rode the shared spring, so it finished while the capsule was still fading
+            // in and the owner could not see it on device; the .95/.96 text roll was a
+            // misreading of that report and is gone. The drop now runs on its own slower
+            // animation that outlasts the capsule's fade, so the capsule is seen falling
+            // from above the screen and growing from a droplet into the full capsule as it
+            // lands. The panel below, the words inside, the keyboard and Home stay exactly
+            // as they stood. Reduce Motion leaves the capsule on the shared fade alone.
             val still = LocalReduceMotion.current
-            val rollPx = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.toPx() }
-            val rollAnim = remember { androidx.compose.animation.core.Animatable(0f) }
+            val dropPx = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + 88.dp + 24.dp).toPx() }
+            val dropAnim = remember { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(active) {
-                if (active) rollAnim.animateTo(1f, androidx.compose.animation.core.tween(
-                    durationMillis = 550, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                else rollAnim.snapTo(0f)
+                if (active) dropAnim.animateTo(1f, androidx.compose.animation.core.tween(
+                    durationMillis = 600, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                else dropAnim.snapTo(0f)
             }
             Row(Modifier.fillMaxWidth().height(88.dp).then(pillSurface).clip(pillShape)
+                .graphicsLayer {
+                    if (still) return@graphicsLayer
+                    translationY = -dropPx * (1f - dropAnim.value)
+                    val s = .85f + .15f * dropAnim.value
+                    scaleX = s; scaleY = s
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
+                }
                 // The whole capsule is the tap target, not just the text line.
                 .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
                 .padding(start = FolioSpace.XXL.dp, end = FolioSpace.SMALL.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).graphicsLayer {
-                    if (still) return@graphicsLayer
-                    translationY = -rollPx * (1f - rollAnim.value)
-                }) {
+                Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) Text(stringResource(R.string.search), color = Color.White.copy(alpha = .55f), fontSize = 20.sp)
                     BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus)
                         .onFocusChanged { fieldFocused = it.isFocused }.testTag("spotlight-field"),
