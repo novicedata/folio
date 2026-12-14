@@ -41,6 +41,24 @@ class AppIconOverrideTest {
 
     @Test fun `nothing set writes nothing`() {
         assertFalse(appIconStylesToJson(mapOf(mail to AppIconOverride())).has(mail))
+        assertFalse(AppIconOverride(shape = IconShape.CIRCLE).toJson().has("zoom"))
+    }
+
+    @Test fun `zoom survives saving and backups and reset removes a zoom-only override`() {
+        val choice = AppIconOverride(zoom = 1.7f)
+        val chosen = editAppIcon(emptyMap(), mail, choice)
+        val saved = JSONObject().put("appIconStyles", appIconStylesToJson(chosen)).toString()
+        assertEquals(chosen, decodeLauncherState(saved, legacyRaw = null).appIconStyles)
+        assertEquals(chosen, withoutPictures(mapOf(mail to choice.copy(picture = 123L))))
+        assertTrue(editAppIcon(chosen, mail, AppIconOverride()).isEmpty())
+    }
+
+    @Test fun `stored zoom defaults for damaged data and clamps numeric values`() {
+        for (invalid in listOf(JSONObject.NULL, "NaN", "1.7", true, JSONObject())) {
+            assertEquals(1f, AppIconOverride.fromJson(JSONObject().put("zoom", invalid)).zoom, 0f)
+        }
+        assertEquals(.5f, AppIconOverride.fromJson(JSONObject().put("zoom", -1e30)).zoom, 0f)
+        assertEquals(2.5f, AppIconOverride.fromJson(JSONObject().put("zoom", 1e30)).zoom, 0f)
     }
 
     @Test fun `an app that is only remembered for its icon look is still tracked, so uninstalling it clears the look`() {

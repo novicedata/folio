@@ -1,6 +1,6 @@
 ---
 id: folio-icon-zoom
-status: todo
+status: done
 created: 2026-12-14
 branch: liquid-floating-rail
 ---
