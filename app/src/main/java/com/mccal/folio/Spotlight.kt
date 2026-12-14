@@ -386,27 +386,26 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
-            // The capsule's drop (27.b.8.11.94): it falls from above like a water droplet —
-            // fully clear of the top edge at the spring's start (its own 88 height plus its
-            // head room, and a little air), growing from a droplet into the full capsule as
-            // it lands — while the panel below keeps the shared lift and fade exactly as it
-            // stood. Reduce Motion leaves the capsule on the shared fade alone.
+            // The words' roll (27.b.8.11.95): only the letters inside the capsule roll down
+            // as Spotlight opens — the capsule itself stays put on the shared lift and fade
+            // (the .94 water-droplet drop of the whole capsule is gone, at the owner's word).
+            // The words start a line above their seat and roll down to it on the shared
+            // spring, turning around their top edge as they land. Reduce Motion leaves the
+            // words on the shared fade alone.
             val still = LocalReduceMotion.current
-            val dropPx = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + 88.dp + 24.dp).toPx() }
+            val rollPx = with(androidx.compose.ui.platform.LocalDensity.current) { 32.dp.toPx() }
             Row(Modifier.fillMaxWidth().height(88.dp).then(pillSurface).clip(pillShape)
-                .graphicsLayer {
-                    if (still) return@graphicsLayer
-                    val p = progress()
-                    translationY = -dropPx * (1f - p)
-                    val s = .85f + .15f * p
-                    scaleX = s; scaleY = s
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
-                }
                 // The whole capsule is the tap target, not just the text line.
                 .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
                 .padding(start = FolioSpace.XXL.dp, end = FolioSpace.SMALL.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
+                Box(Modifier.weight(1f).graphicsLayer {
+                    if (still) return@graphicsLayer
+                    val p = progress()
+                    translationY = -rollPx * (1f - p)
+                    rotationX = -45f * (1f - p)
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
+                }) {
                     if (query.isEmpty()) Text(stringResource(R.string.search), color = Color.White.copy(alpha = .55f), fontSize = 20.sp)
                     BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus)
                         .onFocusChanged { fieldFocused = it.isFocused }.testTag("spotlight-field"),
