@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Shader
@@ -776,7 +777,9 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             val isWork = item.optBoolean("work", identity.userSerial != null)
             val baseIcon = application.packageManager.defaultActivityIcon
             val icon = runCatching { application.packageManager.getUserBadgedIcon(baseIcon, user) }.getOrDefault(baseIcon)
-            AppEntry(id, item.getString("label"), launcherIcon(icon), component, user, serial,
+            // A cached entry is a stand-in until the live list loads, but it still shows the zoom its editor set.
+            val zoom = (mutable.value.appIconStyles[id]?.zoom ?: DEFAULT_ICON_ZOOM).coerceIn(APP_ICON_ZOOM_RANGE)
+            AppEntry(id, item.getString("label"), launcherIcon(icon, zoom), component, user, serial,
                 item.optString("profile", if (isWork) "Work" else "Personal"), isWork, available = false,
                 kind = storedProfileKind(item.optString("kind").takeIf(String::isNotEmpty), isWork))
         }
@@ -834,8 +837,11 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         invalidated: Set<Pair<Long, String>>): AppEntry {
         val sourceDir = info.applicationInfo?.sourceDir.orEmpty()
         val canSave = savedIconsChecked && sourceDir.isNotEmpty()
+        // The editor's zoom is baked into this app's icon (see launcherIcon), so a saved icon only counts
+        // when it was drawn at the same zoom; a changed zoom falls through and is drawn again below.
+        val zoom = (mutable.value.appIconStyles[id]?.zoom ?: DEFAULT_ICON_ZOOM).coerceIn(APP_ICON_ZOOM_RANGE)
         if (canSave && iconCache[id] == null && (descriptor.userSerial to info.componentName.packageName) !in invalidated) {
-            savedIcons.read(id, info.componentName, sourceDir)?.let { (label, icon) ->
+            savedIcons.read(id, info.componentName, sourceDir, zoom)?.let { (label, icon) ->
                 return AppEntry(id, label, icon, info.componentName, profile, descriptor.userSerial, descriptor.label,
                     !descriptor.isPersonal, available = true, kind = descriptor.kind).also { iconCache[id] = it }
             }
@@ -843,11 +849,11 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         val label = info.label.toString()
         return iconCache[id]?.takeIf { it.label == label && it.available && it.component == info.componentName } ?: run {
             val icon = runCatching { info.getBadgedIcon(0) }.getOrElse { getApplication<Application>().packageManager.defaultActivityIcon }
-            val tile = IconSubstitution.icon(getApplication(), info.componentName.packageName) ?: launcherIcon(icon)
+            val tile = IconSubstitution.icon(getApplication(), info.componentName.packageName, zoom) ?: launcherIcon(icon, zoom)
             AppEntry(id, label, tile, info.componentName, profile, descriptor.userSerial, descriptor.label,
                 !descriptor.isPersonal, available = true, kind = descriptor.kind).also {
                 iconCache[id] = it
-                if (canSave) unsavedIcons += SavedIcons.Saved(id, label, it.icon, info.componentName, sourceDir)
+                if (canSave) unsavedIcons += SavedIcons.Saved(id, label, it.icon, info.componentName, sourceDir, zoom)
             }
         }
     }
@@ -1570,7 +1576,12 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     fun setAppIconStyle(id: String, override: AppIconOverride) {
         // A picture that is no longer chosen (Reset Icon, Remove Picture) is deleted, so nothing stale is kept.
         if (!override.hasPicture && mutable.value.appIconStyles[id]?.hasPicture == true) AppIconPictures.delete(getApplication(), id)
+        val oldZoom = mutable.value.appIconStyles[id]?.zoom ?: DEFAULT_ICON_ZOOM
         updateSettings(soon = false) { it.copy(appIconStyles = editAppIcon(it.appIconStyles, id, override)) }
+        // The zoom is baked into the icon, so changing it draws that app's icon again: the refresh drops its
+        // cached entry and its saved icon, and activityEntry bakes it at the new zoom. Style, shape and picture
+        // are drawn on top and need no re-bake. Rapid slider moves coalesce in refresh itself.
+        if (override.zoom != oldZoom) mutable.value.apps.firstOrNull { it.id == id }?.let { app -> refresh(app.packageName, app.user) }
     }
     fun setIconActions(id: String, actions: IconActions) = updateSettings(soon = false) { it.copy(iconActions = editIconActions(it.iconActions, id, actions)) }
     /** Every icon's actions at once: Reset All, and its Undo. An icon with no gesture left has no entry. */
@@ -1831,14 +1842,20 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
  * one corner baked in — the tile's own radius, so a clipped tile and a bare bitmap agree on the shape. Drawing it
  * differently needs [SavedIcons.FORMAT] bumped, or starts keep showing icons saved the old way.
  */
-private fun launcherIcon(drawable: Drawable): Bitmap {
+private fun launcherIcon(drawable: Drawable, zoom: Float = DEFAULT_ICON_ZOOM): Bitmap {
     // Baked at 288: the Fold's screens draw a tile at 160-odd physical pixels, so a 144 bake is drawn
     // larger than itself and smears — the swapped-in iOS tiles have been 288 all along for this reason.
     // Cropped at a high alpha threshold, like the substituted tiles: a legacy icon's own soft shadow halo
     // otherwise counts as picture, and the tile inside it lands small with a dark rim. The threshold raise
     // (.90) turned out to be the wrong path for Claude — its icon is adaptive, not legacy, so the legacy
     // branch never ran for it and the tile did not move at all (orange 150px before, 153px after: noise).
-    if (drawable !is AdaptiveIconDrawable) return bakeGlassLight(tileClip(fillTile(drawable.toBitmap(288, 288), 128)))
+    //
+    // The zoom an icon's editor sets is applied here, to the artwork alone, before the squircle and the
+    // glass light are baked: fillTile has already normalised the artwork to the tile, so scaling it now
+    // grows or shrinks only the picture, and tileClip and bakeGlassLight then lay the squircle and the
+    // light at the tile's own fixed size. The .92 draw-time scale did it the other way round — it scaled
+    // the finished bitmap, light and squircle included — so the squircle and the light grew with the icon.
+    if (drawable !is AdaptiveIconDrawable) return bakeGlassLight(tileClip(scaleArtwork(fillTile(drawable.toBitmap(288, 288), 128), zoom)))
     val bitmap = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     drawable.setBounds(0, 0, 288, 288)
@@ -1849,7 +1866,7 @@ private fun launcherIcon(drawable: Drawable): Bitmap {
     // the layer — arrives inset, the orange only ~150px of a 260px tile. A normal adaptive icon's opaque
     // background already fills the canvas, so this passes through untouched; only an inset foreground is
     // scaled up to fill, the way a legacy icon's artwork already is. (.91)
-    return bakeGlassLight(tileClip(fillTile(bitmap, 128)))
+    return bakeGlassLight(tileClip(scaleArtwork(fillTile(bitmap, 128), zoom)))
 }
 
 /**
@@ -1921,9 +1938,11 @@ internal object IconSubstitution {
     private val cache = HashMap<String, Bitmap>()
 
     /** The counterpart's tile for [packageName], normalised like every other icon, or null when it has none. */
-    fun icon(context: Context, packageName: String): Bitmap? {
+    fun icon(context: Context, packageName: String, zoom: Float = DEFAULT_ICON_ZOOM): Bitmap? {
         val asset = ASSETS[packageName] ?: return null
-        synchronized(cache) { cache[asset]?.let { return it } }
+        // The zoom is baked into the tile, so it is part of the cache key: a changed zoom draws again.
+        val key = "$asset|$zoom"
+        synchronized(cache) { cache[key]?.let { return it } }
         val tile = runCatching {
             // The artwork rides as base64 text: the push pipeline carries text files only.
             val text = context.assets.open("icons27/$asset.b64").bufferedReader().readText()
@@ -1932,10 +1951,11 @@ internal object IconSubstitution {
             // Baked at 288 like every icon: these tiles carry fine detail (gear teeth, map lines) that a
             // smaller bake smears when the screen draws it larger than the bitmap. And cropped at a high alpha
             // threshold: the artwork's own soft shadow halo otherwise counts as picture, and the tile inside
-            // it lands about 4% small with rounder-looking corners than every other icon.
-            if (raw == null) null else tileClip(Bitmap.createScaledBitmap(fillTile(raw, 128), 288, 288, true))
+            // it lands about 4% small with rounder-looking corners than every other icon. The zoom is applied
+            // to the artwork alone, before the squircle clip, the way launcherIcon does it.
+            if (raw == null) null else tileClip(scaleArtwork(Bitmap.createScaledBitmap(fillTile(raw, 128), 288, 288, true), zoom))
         }.getOrNull() ?: return null
-        synchronized(cache) { cache[asset] = tile }
+        synchronized(cache) { cache[key] = tile }
         return tile
     }
 }
@@ -2342,3 +2362,17 @@ fun LauncherState.withSolidGlass(): LauncherState =
  */
 internal fun assetsSequence(configuration: String): Int =
     Regex("""\bas\.(\d+)""").find(configuration)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
+/**
+ * Scales artwork about the tile centre, into a fresh tile-sized bitmap. At 1.0x it is the bitmap itself.
+ * The zoom an icon's editor sets is applied to the artwork alone, before [tileClip] and [bakeGlassLight]
+ * lay the squircle and the light at the tile's own fixed size.
+ */
+internal fun scaleArtwork(bitmap: Bitmap, zoom: Float): Bitmap {
+    if (zoom == DEFAULT_ICON_ZOOM) return bitmap
+    val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    val matrix = Matrix().apply { setScale(zoom, zoom, bitmap.width / 2f, bitmap.height / 2f) }
+    canvas.drawBitmap(bitmap, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+    return out
+}

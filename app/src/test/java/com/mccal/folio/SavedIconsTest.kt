@@ -53,6 +53,16 @@ class SavedIconsTest {
         assertEquals(Color.BLUE, icons("420|en-US|17|0").read("maps", maps, mapsApk)!!.second.getPixel(72, 72))
     }
 
+    @Test fun `a changed zoom draws the icon again, the same zoom reuses it`() {
+        val icons = icons().apply {
+            write(listOf(SavedIcons.Saved("maps", "Maps", icon(Color.RED), maps, mapsApk, 1.7f)))
+        }
+        assertNotNull("drawn at 1.7x, read at 1.7x", icons.read("maps", maps, mapsApk, 1.7f))
+        assertNull("drawn at 1.7x, now asked at 1.0x", icons.read("maps", maps, mapsApk, 1f))
+        icons.write(listOf(SavedIcons.Saved("maps", "Maps", icon(Color.BLUE), maps, mapsApk, 1f)))
+        assertEquals(Color.BLUE, icons.read("maps", maps, mapsApk, 1f)!!.second.getPixel(72, 72))
+    }
+
     @Test fun `apps no longer listed are forgotten, and clearing forgets everything`() {
         val icons = icons().apply { save("maps", maps, mapsApk); save("notes", notes, "/data/app/notes/base.apk") }
         icons.prune(setOf("maps"))

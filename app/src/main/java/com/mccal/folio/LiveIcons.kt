@@ -89,7 +89,7 @@ enum class IconStyle(@androidx.annotation.StringRes val label: Int) { DEFAULT(R.
 enum class IconShape(@androidx.annotation.StringRes val label: Int) { DEFAULT(R.string.default_choice), SQUIRCLE(R.string.squircle), CIRCLE(R.string.circle), ROUNDED(R.string.rounded_square) }
 
 internal val APP_ICON_ZOOM_RANGE = .5f..2.5f
-private const val DEFAULT_ICON_ZOOM = 1f
+internal const val DEFAULT_ICON_ZOOM = 1f
 
 /**
  * One app's own icon look, over the launcher's: a null part follows it. Applied when the icon is drawn, never in the
@@ -270,10 +270,13 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
     val badgeStyle = badgeShape(look.badges, badgeKey in LocalBadgeDots.current)
     Box(modifier.semantics { contentDescription?.let { this.contentDescription = it } }) {
         val fill = Modifier.fillMaxSize().then(if (clipShape != null) Modifier.clip(clipShape) else Modifier)
+        // Only content scaled here (a pack icon, or Clear's glyph) is clipped back to the tile. The saved
+        // bitmap already carries its squircle — launcherIcon and IconSubstitution both clip it — so it
+        // needs no re-clip, and the .92 squircle branch for it is gone.
         val artworkFrame = when {
             clipShape != null || zoom <= DEFAULT_ICON_ZOOM -> fill
-            packIcon == null && look.style != IconStyle.CLEAR -> fill.clip(TileIconShape)
-            else -> fill.clipToBounds()
+            packIcon != null || look.style == IconStyle.CLEAR -> fill.clipToBounds()
+            else -> fill
         }
         // The soft shadow every iOS icon sits on — strongest at the bottom edge, gone within a few dp; it is what
         // lifts a white icon off a light wallpaper. The tile's outline casts it, so the artwork itself is untouched.
@@ -294,7 +297,11 @@ internal fun AppIcon(app: AppEntry, contentDescription: String?, modifier: Modif
                 val source = packIcon ?: src.icon
                 val bitmap = remember(source) { source.asImageBitmap() }
                 val filter = remember(look.style, look.tint) { filterFor(look) }
-                Image(bitmap, null, artworkFrame.zoomIconArtwork(zoom), colorFilter = filter)
+                // A pack icon is drawn raw, so it takes the zoom here, under the overlay light. The saved
+                // bitmap already carries its zoom (baked before its squircle and light), so scaling it
+                // again would grow the squircle and the light with the artwork — the .92 fault.
+                val drawZoom = if (packIcon != null) zoom else DEFAULT_ICON_ZOOM
+                Image(bitmap, null, artworkFrame.zoomIconArtwork(drawZoom), colorFilter = filter)
             }
         }
         // The iOS 27 glass light, measured from Apple's own icon artwork: a specular band across the top, a weaker
@@ -390,7 +397,10 @@ private fun ClearIcon(app: AppEntry, packIcon: android.graphics.Bitmap?, modifie
         else {
             val source = packIcon ?: app.icon
             val bitmap = remember(source) { source.asImageBitmap() }
-            Image(bitmap, null, Modifier.fillMaxSize(.78f).zoomIconArtwork(zoom),
+            // A pack icon is drawn raw, so it takes the zoom here. The saved bitmap already carries its
+            // zoom (baked before its squircle and light), so scaling it again would grow those with it.
+            val drawZoom = if (packIcon != null) zoom else DEFAULT_ICON_ZOOM
+            Image(bitmap, null, Modifier.fillMaxSize(.78f).zoomIconArtwork(drawZoom),
                 colorFilter = remember(onLight) { if (onLight) clearOnLightFilter else filterFor(IconLook(style = IconStyle.CLEAR)) })
         }
     }

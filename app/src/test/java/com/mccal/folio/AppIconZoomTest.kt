@@ -22,7 +22,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,7 +44,7 @@ class AppIconZoomTest {
             Canvas(this).drawRect(25f, 25f, 75f, 75f, paint)
         })
 
-    @Test fun `only the artwork scales around the tile centre`() {
+    @Test fun `a saved icon is not scaled again at draw time`() {
         val override = mutableStateOf(AppIconOverride())
         compose.setContent {
             CompositionLocalProvider(LocalAppIconStyles provides mapOf(app.id to override.value)) {
@@ -56,31 +55,44 @@ class AppIconZoomTest {
         }
         val tile = compose.onNodeWithTag("tile")
         val original = tile.captureToImage().toPixelMap()
-        val middle = original.height / 2
-        val left = (original.width * .15f).toInt()
-        val right = (original.width * .85f).toInt()
-        assertEquals(Color.Blue, original[left, middle])
-        assertEquals(Color.Blue, original[right, middle])
 
+        // The zoom is baked into the saved bitmap, so drawing it again must not grow the artwork, the
+        // squircle or the light: the tile renders exactly as it did at 1.0x.
         compose.runOnIdle { override.value = AppIconOverride(zoom = 1.7f) }
         val enlarged = tile.captureToImage().toPixelMap()
-        assertEquals(Color.Red, enlarged[left, middle])
-        assertEquals(Color.Red, enlarged[right, middle])
-        assertEquals(original[0, 0], enlarged[0, 0])
-        assertEquals(original.width, enlarged.width)
-        assertEquals(original.height, enlarged.height)
+        for (y in 0 until original.height) {
+            for (x in 0 until original.width) assertEquals(original[x, y], enlarged[x, y])
+        }
 
         compose.runOnIdle { override.value = AppIconOverride(zoom = .5f) }
         val reduced = tile.captureToImage().toPixelMap()
-        assertNotEquals(Color.Blue, reduced[left, middle])
-        assertNotEquals(Color.Blue, reduced[right, middle])
-        assertEquals(Color.Red, reduced[original.width / 2, middle])
+        for (y in 0 until original.height) {
+            for (x in 0 until original.width) assertEquals(original[x, y], reduced[x, y])
+        }
 
         compose.runOnIdle { override.value = AppIconOverride() }
         val reset = tile.captureToImage().toPixelMap()
         for (y in 0 until original.height) {
             for (x in 0 until original.width) assertEquals(original[x, y], reset[x, y])
         }
+    }
+
+    @Test fun `scaleArtwork grows and shrinks the artwork around the tile centre`() {
+        val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.BLUE)
+            val paint = Paint().apply { color = android.graphics.Color.RED }
+            Canvas(this).drawRect(25f, 25f, 75f, 75f, paint)
+        }
+        assertTrue(scaleArtwork(bitmap, 1f) === bitmap)
+        val enlarged = scaleArtwork(bitmap, 1.7f)
+        assertEquals(100, enlarged.width)
+        assertEquals(100, enlarged.height)
+        assertEquals(android.graphics.Color.RED, enlarged.getPixel(15, 50))
+        assertEquals(android.graphics.Color.RED, enlarged.getPixel(50, 50))
+        assertEquals(android.graphics.Color.BLUE, enlarged.getPixel(0, 0))
+        val reduced = scaleArtwork(bitmap, .5f)
+        assertEquals(0, reduced.getPixel(15, 50))
+        assertEquals(android.graphics.Color.RED, reduced.getPixel(50, 50))
     }
 
     @Test fun `dragging the editor slider saves the zoom and reset restores it`() {
