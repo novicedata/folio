@@ -386,29 +386,34 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
-            // The capsule's drop (27.b.8.11.97): the black capsule falls from above the screen
-            // like a water droplet — the owner's standing ask (18:33, restated 20:39). The .94
-            // drop rode the shared spring, so it finished while the capsule was still fading
-            // in and the owner could not see it on device; the .95/.96 text roll was a
-            // misreading of that report and is gone. The drop now runs on its own slower
-            // animation that outlasts the capsule's fade, so the capsule is seen falling
-            // from above the screen and growing from a droplet into the full capsule as it
-            // lands. The panel below, the words inside, the keyboard and Home stay exactly
-            // as they stood. Reduce Motion leaves the capsule on the shared fade alone.
+            // The capsule's drop (27.b.8.11.98): the black capsule falls from above the
+            // screen like a water droplet — the owner's standing ask (18:33, restated
+            // 20:39, frames re-sent 21:01). The .97 drop was the wrong shape: it fell
+            // slowly (600ms) and grew uniformly (0.85→1.0 both axes), so it looked like a
+            // balloon inflating, not a droplet. The owner's Duo frames, measured at 15fps
+            // (d_10→d_13), show the droplet is a horizontal spread, not a uniform grow:
+            // the mid-drop blob (d_11) is 587 wide and 133 tall with its top at the very
+            // screen top (y=0); the landed capsule (d_13) is 771 wide and 136 tall with
+            // its top at y=36. Width grows 0.76→1.0 while height stays ~1.0, and the whole
+            // fall takes ~200ms. So the drop is now fast (250ms) and widens horizontally
+            // only (scaleX 0.76→1.0, scaleY fixed 1.0) as it falls from above the screen
+            // and lands at pillTop. The panel below, the words inside, the keyboard and
+            // Home stay exactly as they stood. Reduce Motion leaves the capsule on the
+            // shared fade alone.
             val still = LocalReduceMotion.current
             val dropPx = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + 88.dp + 24.dp).toPx() }
             val dropAnim = remember { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(active) {
                 if (active) dropAnim.animateTo(1f, androidx.compose.animation.core.tween(
-                    durationMillis = 600, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                    durationMillis = 250, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                 else dropAnim.snapTo(0f)
             }
             Row(Modifier.fillMaxWidth().height(88.dp).then(pillSurface).clip(pillShape)
                 .graphicsLayer {
                     if (still) return@graphicsLayer
                     translationY = -dropPx * (1f - dropAnim.value)
-                    val s = .85f + .15f * dropAnim.value
-                    scaleX = s; scaleY = s
+                    scaleX = .76f + .24f * dropAnim.value
+                    scaleY = 1f
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
                 }
                 // The whole capsule is the tap target, not just the text line.
