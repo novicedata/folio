@@ -387,40 +387,42 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
-            // The capsule's drop (27.b.8.12.1): a very small black droplet at the top
+            // The capsule's drop (27.b.8.12.2): a very small black droplet at the top
             // of the screen detaches with a "ttuk" and falls, stretching horizontally
             // into the full capsule as it lands — the owner's words (21:27). The glass
-            // takes a single snapshot as it does now; the drop animates that one image.
-            // The backdrop node paints the tint before the content, so a transform on
-            // the Row itself never moved the tint — only the words and mic moved inside
-            // a static full-width capsule (the owner's "only the search text and mic
-            // icon apply", and the reason .94 through .12.0 all failed on device). The
-            // parent Box's layer holds the capsule's full rendering (glass snapshot +
-            // tint + words + mic) and the drop scales and lowers that one image from a
-            // tiny dot at the top edge into the full capsule. The drop holds its tiny
-            // pose until the parent overlay's lift clears the top edge (progress >= .75f),
-            // so the dot is seen from the first frame. The panel below, the words inside,
-            // the keyboard and Home stay exactly as they stood. Reduce Motion leaves the
+            // takes a single snapshot as it does now; the drop animates that one image
+            // (the parent Box's layer holds the capsule's full rendering — glass snapshot
+            // + tint + words + mic — and the drop scales and lowers that one image).
+            // The .12.1 video showed the drop as a small rectangle growing into a big
+            // rectangle, not a dot: its start (scaleX .08, scaleY .3) was a 38x26dp
+            // wide slab. The drop now starts as a tiny circular dot (scaleX .025,
+            // scaleY .14 — about a 12dp dot) and stretches horizontally into the full
+            // capsule. The drop is driven by the parent overlay's progress, so the
+            // capsule lands exactly when the search window is fully open — the owner's
+            // word (00:20): in the Duo the pill and the search window finish together,
+            // while .12.1's separate 250ms drop finished after the overlay. The drop
+            // runs over the overlay's last quarter (progress .75 → 1.0): before .75f
+            // the dot holds its tiny pose above the top edge (the parent's lift hides
+            // it), at .75f about 7dp of the dot clears the top edge, and by 1.0f it
+            // has landed as the full capsule. The panel below, the words inside, the
+            // keyboard and Home stay exactly as they stood. Reduce Motion leaves the
             // capsule on the shared fade alone.
+            // The haptic (27.b.8.12.2, the owner's word): a strong short buzz the
+            // moment the search opens.
+            val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+            LaunchedEffect(active) {
+                if (active) haptics.performHapticFeedback(
+                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            }
             val still = LocalReduceMotion.current
             val dropPx = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + 13.dp).toPx() }
-            val dropAnim = remember { androidx.compose.animation.core.Animatable(0f) }
-            LaunchedEffect(active) {
-                // Hold the current pose while the parent fades out. A fresh opening starts from the dot.
-                if (!active) return@LaunchedEffect
-                dropAnim.snapTo(0f)
-                // The parent adds up to 24dp of lift, putting the dot's bottom above the top edge
-                // initially. At 75% the lift is 6dp and about 7dp of the still-tiny dot clears the top edge.
-                snapshotFlow { progress() }.first { it >= .75f }
-                dropAnim.animateTo(1f, androidx.compose.animation.core.tween(
-                    durationMillis = 250, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            }
             Box(Modifier.fillMaxWidth().height(88.dp)
                 .graphicsLayer {
                     if (still) return@graphicsLayer
-                    translationY = -dropPx * (1f - dropAnim.value)
-                    scaleX = .08f + .92f * dropAnim.value
-                    scaleY = .3f + .7f * dropAnim.value
+                    val dropFrac = ((progress() - .75f) / .25f).coerceIn(0f, 1f)
+                    translationY = -dropPx * (1f - dropFrac)
+                    scaleX = .025f + .975f * dropFrac
+                    scaleY = .14f + .86f * dropFrac
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
                 }) {
             Row(Modifier.fillMaxSize().then(pillSurface).clip(pillShape)
