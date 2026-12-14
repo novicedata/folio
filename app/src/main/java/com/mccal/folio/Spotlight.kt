@@ -184,11 +184,11 @@ internal fun SpotlightOverlay(visible: Boolean, progress: () -> Float, state: La
         if (still) return@graphicsLayer
         translationY = -lift * (1f - p); scaleX = .96f + .04f * p; scaleY = scaleX
         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
-    }) { SpotlightContent(state, active = visible, onClose, onLaunch, onAddToHome, onOpenFolioSetting) }
+    }) { SpotlightContent(state, active = visible, progress = progress, onClose, onLaunch, onAddToHome, onOpenFolioSetting) }
 }
 
 @Composable
-private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () -> Unit, onLaunch: (AppEntry) -> Unit, onAddToHome: (AppEntry) -> Unit,
+private fun SpotlightContent(state: LauncherState, active: Boolean, progress: () -> Float, onClose: () -> Unit, onLaunch: (AppEntry) -> Unit, onAddToHome: (AppEntry) -> Unit,
     onOpenFolioSetting: (CustomizationPage, String?) -> Unit) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -386,7 +386,22 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
+            // The capsule's drop (27.b.8.11.94): it falls from above like a water droplet —
+            // fully clear of the top edge at the spring's start (its own 88 height plus its
+            // head room, and a little air), growing from a droplet into the full capsule as
+            // it lands — while the panel below keeps the shared lift and fade exactly as it
+            // stood. Reduce Motion leaves the capsule on the shared fade alone.
+            val still = LocalReduceMotion.current
+            val dropPx = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + 88.dp + 24.dp).toPx() }
             Row(Modifier.fillMaxWidth().height(88.dp).then(pillSurface).clip(pillShape)
+                .graphicsLayer {
+                    if (still) return@graphicsLayer
+                    val p = progress()
+                    translationY = -dropPx * (1f - p)
+                    val s = .85f + .15f * p
+                    scaleX = s; scaleY = s
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
+                }
                 // The whole capsule is the tap target, not just the text line.
                 .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
                 .padding(start = FolioSpace.XXL.dp, end = FolioSpace.SMALL.dp),
