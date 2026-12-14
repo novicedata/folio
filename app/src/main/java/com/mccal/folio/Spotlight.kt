@@ -386,25 +386,29 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
-            // The capsule's drop (27.b.8.11.99): a very small black droplet at the top
+            // The capsule's drop (27.b.8.12.0): a very small black droplet at the top
             // of the screen detaches with a "ttuk" and falls, stretching horizontally
-            // into the full capsule as it lands — the owner's words (21:27), after the
-            // .98 video showed the capsule popping in at full size with no drop at all.
-            // The .98 start (scaleX 0.76) was already nearly full width, so there was no
-            // droplet to see; the Duo's droplet starts as a tiny dot, far smaller than
-            // 0.76, and only reaches 0.76 mid-fall. So the capsule now starts as a tiny
-            // dot (scaleX 0.08, scaleY 0.3) above the screen and, as it falls, stretches
-            // horizontally to the capsule's full width and grows to its full height,
-            // landing at pillTop. The fall is 350ms so the tiny-to-full growth is
-            // unmistakable. The panel below, the words inside, the keyboard and Home
-            // stay exactly as they stood. Reduce Motion leaves the capsule on the
-            // shared fade alone.
+            // into the full capsule as it lands — the owner's words (21:27). ROOT CAUSE
+            // found in the owner's .99 video (30fps, g_006→g_010): the capsule DID fall,
+            // but the tiny-dot phase was invisible. The .99 drop started the capsule
+            // fully off-screen (dropPx = pillTop + 88.dp + 24.dp, its bottom 24dp above
+            // the screen top), so while it was a tiny dot (scaleX 0.08, scaleY 0.3) it
+            // was entirely hidden above the screen; by the time it descended into view
+            // it had already grown to near-full width, so the owner only ever saw a
+            // wide capsule sliding down — "only the search text and mic icon apply."
+            // The fix is the start position, not the scale: the droplet now starts
+            // half-visible at the top edge (dropPx = pillTop + 13.dp, the 26dp-tall dot
+            // spanning y=-13dp to y=+13dp), so the tiny dot is seen from the first
+            // frame, then falls the short way to pillTop while stretching horizontally
+            // to the capsule's full width and growing to its full height over 250ms.
+            // The panel below, the words inside, the keyboard and Home stay exactly as
+            // they stood. Reduce Motion leaves the capsule on the shared fade alone.
             val still = LocalReduceMotion.current
-            val dropPx = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + 88.dp + 24.dp).toPx() }
+            val dropPx = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + 13.dp).toPx() }
             val dropAnim = remember { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(active) {
                 if (active) dropAnim.animateTo(1f, androidx.compose.animation.core.tween(
-                    durationMillis = 350, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                    durationMillis = 250, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                 else dropAnim.snapTo(0f)
             }
             Row(Modifier.fillMaxWidth().height(88.dp).then(pillSurface).clip(pillShape)

@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.8.12] - Unreleased
+
+### Changed
+- **The search capsule's droplet is now visible from the first frame — it starts at the top edge, not fully off-screen:** (27.b.8.12.0) The .99 video (30fps) showed the capsule DID fall, but the tiny-dot phase was invisible: the .99 drop started the capsule fully off-screen (dropPx = pillTop + 88.dp + 24.dp, its bottom 24dp above the screen top), so while it was a tiny dot it was entirely hidden above the screen, and by the time it descended into view it had already grown to near-full width — the owner only ever saw a wide capsule sliding down, "only the search text and mic icon apply." The droplet now starts half-visible at the top edge (dropPx = pillTop + 13.dp, the 26dp-tall dot spanning y=-13dp to y=+13dp), so the tiny dot is seen from the first frame, then falls the short way to its place while stretching horizontally to the capsule's full width and growing to its full height over 250ms. Nothing else moves: the panel, the words inside, the suggestions, the keyboard and Home stand exactly as .99 struck them. <!-- beta 0 -->
+
 ## [27.b.8.11] - Unreleased
 
 ### Changed
