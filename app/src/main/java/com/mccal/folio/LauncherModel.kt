@@ -1835,15 +1835,21 @@ private fun launcherIcon(drawable: Drawable): Bitmap {
     // Baked at 288: the Fold's screens draw a tile at 160-odd physical pixels, so a 144 bake is drawn
     // larger than itself and smears — the swapped-in iOS tiles have been 288 all along for this reason.
     // Cropped at a high alpha threshold, like the substituted tiles: a legacy icon's own soft shadow halo
-    // otherwise counts as picture, and the tile inside it lands small with a dark rim — the Claude icon
-    // (27.b.8.11.90) wore exactly that rim until the threshold was raised.
+    // otherwise counts as picture, and the tile inside it lands small with a dark rim. The threshold raise
+    // (.90) turned out to be the wrong path for Claude — its icon is adaptive, not legacy, so the legacy
+    // branch never ran for it and the tile did not move at all (orange 150px before, 153px after: noise).
     if (drawable !is AdaptiveIconDrawable) return bakeGlassLight(tileClip(fillTile(drawable.toBitmap(288, 288), 128)))
     val bitmap = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     drawable.setBounds(0, 0, 288, 288)
     drawable.background?.draw(canvas)
     drawable.foreground?.draw(canvas)
-    return bakeGlassLight(tileClip(bitmap))
+    // The layers are drawn full-bleed, but an adaptive icon whose background is transparent and whose
+    // foreground is the tile itself — Claude's orange rounded square, drawn for the safe zone, about half
+    // the layer — arrives inset, the orange only ~150px of a 260px tile. A normal adaptive icon's opaque
+    // background already fills the canvas, so this passes through untouched; only an inset foreground is
+    // scaled up to fill, the way a legacy icon's artwork already is. (.91)
+    return bakeGlassLight(tileClip(fillTile(bitmap, 128)))
 }
 
 /**
