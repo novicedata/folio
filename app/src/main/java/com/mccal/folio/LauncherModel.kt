@@ -1834,7 +1834,10 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
 private fun launcherIcon(drawable: Drawable): Bitmap {
     // Baked at 288: the Fold's screens draw a tile at 160-odd physical pixels, so a 144 bake is drawn
     // larger than itself and smears — the swapped-in iOS tiles have been 288 all along for this reason.
-    if (drawable !is AdaptiveIconDrawable) return bakeGlassLight(tileClip(fillTile(drawable.toBitmap(288, 288))))
+    // Cropped at a high alpha threshold, like the substituted tiles: a legacy icon's own soft shadow halo
+    // otherwise counts as picture, and the tile inside it lands small with a dark rim — the Claude icon
+    // (27.b.8.11.90) wore exactly that rim until the threshold was raised.
+    if (drawable !is AdaptiveIconDrawable) return bakeGlassLight(tileClip(fillTile(drawable.toBitmap(288, 288), 128)))
     val bitmap = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     drawable.setBounds(0, 0, 288, 288)
