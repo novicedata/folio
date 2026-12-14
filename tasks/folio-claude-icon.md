@@ -1,6 +1,6 @@
 ---
 id: folio-claude-icon
-status: todo
+status: blocked
 created: 2026-12-14
 branch: liquid-floating-rail
 ---
@@ -24,6 +24,12 @@ The Claude app icon must fill its squircle tile edge-to-edge like every other ap
 - APK `1.260721.20` (`aapt2 dump xmltree`): both launcher resources inflate as `AdaptiveIconDrawable` with the same `VectorDrawable` layers. The background covers the complete 108×108 viewport with an orange gradient `#ffdc6038` → `#ffd97757`, both stops alpha 255. The foreground is the star: an ~80×80 path scaled by 0.66, occupying ~49% of the layer on either axis before Android's adaptive-icon overscan.
 - With those layers, .91's composited bitmap has alpha 255 to all four edges, so `fillTile(bitmap, 128)` returns it unchanged — the orange already fills the stock background. Those resources explain the .91 no-op but **cannot** account for the ~58% orange span on the Fold. There was no attached Android device to inspect `getBadgedIcon(0)` or which bitmap `AppIcon` actually selected on that phone.
 - Blocked pending the installed Claude APK from the affected Fold or a runtime capture of the selected icon source, drawable class, and layer bounds and alpha on that device. **The version finding above (installed `1.261211.51` vs inspected `1.260721.20`) is the first lead that may resolve the block: re-inspect against the installed version before asking for device evidence.**
+
+### December APK comparison
+
+- The public release index for `com.anthropic.claude` lists the signed base APK `1.261211.19` (version code `26121119`). Its APK signature matches the July build's signing certificate. The archive does not list the Fold's `1.261211.51` build. [APK archive and release index](https://github.com/wyrtensi/wystore-library/releases/tag/com.anthropic.claude-library)
+- In `1.261211.19`, both launcher resources declare an adaptive icon and now both include a monochrome layer. The XML for the color layers, including their referenced gradients, matches July after normalizing resource IDs. The background still covers the entire 108 × 108 viewport with an opaque orange gradient. The star still occupies about 49% of the layer before adaptive icon overscan. Folio's current bake draws the background and foreground, so its alpha crop leaves the color bitmap unchanged for this build.
+- The Fold's exact APK is still needed to check its resource configuration. The public app store and APK mirror requests returned HTTP 403 from the Cloud environment, and Android Debug Bridge listed no attached phone. A capture from the Fold showing the icon source, drawable class, and layer bounds and alpha would also resolve the evidence gap.
 
 ## Requirements
 
