@@ -184,11 +184,11 @@ internal fun SpotlightOverlay(visible: Boolean, progress: () -> Float, state: La
         if (still) return@graphicsLayer
         translationY = -lift * (1f - p); scaleX = .96f + .04f * p; scaleY = scaleX
         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
-    }) { SpotlightContent(state, active = visible, progress = progress, onClose, onLaunch, onAddToHome, onOpenFolioSetting) }
+    }) { SpotlightContent(state, active = visible, onClose, onLaunch, onAddToHome, onOpenFolioSetting) }
 }
 
 @Composable
-private fun SpotlightContent(state: LauncherState, active: Boolean, progress: () -> Float, onClose: () -> Unit, onLaunch: (AppEntry) -> Unit, onAddToHome: (AppEntry) -> Unit,
+private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () -> Unit, onLaunch: (AppEntry) -> Unit, onAddToHome: (AppEntry) -> Unit,
     onOpenFolioSetting: (CustomizationPage, String?) -> Unit) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -386,14 +386,22 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
-            // The words' roll (27.b.8.11.95): only the letters inside the capsule roll down
-            // as Spotlight opens — the capsule itself stays put on the shared lift and fade
-            // (the .94 water-droplet drop of the whole capsule is gone, at the owner's word).
-            // The words start a line above their seat and roll down to it on the shared
-            // spring, turning around their top edge as they land. Reduce Motion leaves the
-            // words on the shared fade alone.
+            // The words' roll (27.b.8.11.96): only the letters inside the capsule roll down.
+            // The .95 roll rode the shared spring, so it finished while the capsule was still
+            // fading in and the owner could not see it on device; the rotation also
+            // foreshortened the words and hid the slide. The roll now runs on its own slower
+            // animation that outlasts the capsule's fade, so the words slide down into the
+            // already-visible capsule and the motion is unmistakable. The rotation is gone,
+            // only the downward slide stays. The capsule itself stays put. Reduce Motion
+            // leaves the words on the shared fade alone.
             val still = LocalReduceMotion.current
-            val rollPx = with(androidx.compose.ui.platform.LocalDensity.current) { 32.dp.toPx() }
+            val rollPx = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.toPx() }
+            val rollAnim = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(active) {
+                if (active) rollAnim.animateTo(1f, androidx.compose.animation.core.tween(
+                    durationMillis = 550, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                else rollAnim.snapTo(0f)
+            }
             Row(Modifier.fillMaxWidth().height(88.dp).then(pillSurface).clip(pillShape)
                 // The whole capsule is the tap target, not just the text line.
                 .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
@@ -401,10 +409,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).graphicsLayer {
                     if (still) return@graphicsLayer
-                    val p = progress()
-                    translationY = -rollPx * (1f - p)
-                    rotationX = -45f * (1f - p)
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
+                    translationY = -rollPx * (1f - rollAnim.value)
                 }) {
                     if (query.isEmpty()) Text(stringResource(R.string.search), color = Color.White.copy(alpha = .55f), fontSize = 20.sp)
                     BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus)
