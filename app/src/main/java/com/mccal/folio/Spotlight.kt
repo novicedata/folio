@@ -401,10 +401,15 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             // capsule lands exactly when the search window is fully open — the owner's
             // word (00:20): in the Duo the pill and the search window finish together,
             // while .12.1's separate 250ms drop finished after the overlay. The drop
-            // runs over the overlay's last quarter (progress .75 → 1.0): before .75f
-            // the dot holds its tiny pose above the top edge (the parent's lift hides
-            // it), at .75f about 7dp of the dot clears the top edge, and by 1.0f it
-            // has landed as the full capsule. The panel below, the words inside, the
+            // runs over the overlay's last quarter (progress .75 → 1.0). The dot's
+            // start height is pillTop itself (no +13dp): the 12dp-tall dot's top sits
+            // on the top edge at dropFrac 0, so at the .75f gate — where the parent's
+            // lift is 6dp — its bottom 6dp clears the top edge and the tiny circular
+            // dot is seen from the first frame. (The .12.2 build kept the .12.1
+            // dropPx = pillTop + 13dp, which put the 12dp dot's bottom 6.8dp above
+            // the edge at .75f, so the dot was never seen at 12dp and first appeared
+            // already ~40dp wide — verification FAIL.) By 1.0f it has landed as the
+            // full capsule. The panel below, the words inside, the
             // keyboard and Home stay exactly as they stood. Reduce Motion leaves the
             // capsule on the shared fade alone.
             // The haptic (27.b.8.12.2, the owner's word): a strong short buzz the
@@ -415,7 +420,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
             }
             val still = LocalReduceMotion.current
-            val dropPx = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + 13.dp).toPx() }
+            val dropPx = with(androidx.compose.ui.platform.LocalDensity.current) { pillTop.toPx() }
             Box(Modifier.fillMaxWidth().height(88.dp)
                 .graphicsLayer {
                     if (still) return@graphicsLayer
