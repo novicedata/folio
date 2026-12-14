@@ -1,6 +1,6 @@
 ---
 id: folio-claude-icon
-status: todo
+status: blocked
 created: 2026-12-14
 branch: liquid-floating-rail
 ---
@@ -61,3 +61,13 @@ The Claude app icon must fill its squircle tile edge-to-edge like every other ap
 - Prior art in the same function: `IconSubstitution.icon` already crops soft shadow halos at `fillTile(raw, 128)` for the iOS substitute tiles, and the legacy branch uses 128 since .90. The .90/.91 history is in `CHANGELOG.md` (beta 90, beta 91 entries) and in the code comments above `launcherIcon` — read them before assuming anything about this icon.
 - If the cause turns out to be caching rather than drawing (the new code never runs for this icon), the fix is in the loading path, not in `launcherIcon` — follow the evidence.
 - If anything in this spec is ambiguous or contradicts the code, stop and say so in the task file / commit message instead of guessing.
+
+## Investigation
+
+The default Home path is `SharedHomeGrid` → `AppTile` → `AppIcon` → `AppEntry.icon`. For a fresh icon, `LauncherModel.activityEntry()` reads `LauncherActivityInfo.getBadgedIcon(0)`, and Claude has no `IconSubstitution` entry. `LiveIcons` handles calendar and clock apps. A custom picture or icon pack can supply a different bitmap in `AppIcon`. The in-memory cache starts empty, the disk fingerprint includes Folio's version code, and `SavedIcons.read()` returns null before decoding the PNG when its first integer differs from `FORMAT`.
+
+`aapt2 dump xmltree` on the signed `com.anthropic.claude` APK (version `1.260721.20`) shows that both launcher resources inflate as `AdaptiveIconDrawable`. Both use the same `VectorDrawable` layers. The background covers the complete 108 × 108 viewport with an orange gradient from `#ffdc6038` to `#ffd97757`. Both stops have alpha 255. The foreground is the star. Its approximately 80 × 80 path is scaled by 0.66, so it occupies about 49% of the layer on either axis before Android's adaptive-icon overscan. [APK inspected](https://github.com/Fimallory/claude-android/blob/9e4feb6e4e8e4f9cdb6956dcd5a344489e68a329/apk/com.anthropic.claude.apk)
+
+With those layers, beta 91's composited bitmap has alpha 255 to all four edges, so `fillTile(bitmap, 128)` returns it unchanged. The orange already fills the stock background. Those resources explain the no-op but cannot account for the approximately 58% orange span reported on the Fold. There was no attached Android device to inspect the result of `getBadgedIcon(0)` or check which bitmap `AppIcon` actually selected on that phone.
+
+Blocked pending the installed Claude APK from the affected Fold or a runtime capture of the selected icon source, drawable class, and layer bounds and alpha on that device. A rendering change needs that evidence.
