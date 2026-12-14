@@ -184,11 +184,12 @@ internal fun SpotlightOverlay(visible: Boolean, progress: () -> Float, state: La
         if (still) return@graphicsLayer
         translationY = -lift * (1f - p); scaleX = .96f + .04f * p; scaleY = scaleX
         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
-    }) { SpotlightContent(state, active = visible, onClose, onLaunch, onAddToHome, onOpenFolioSetting) }
+    }) { SpotlightContent(state, active = visible, progress, onClose, onLaunch, onAddToHome, onOpenFolioSetting) }
 }
 
 @Composable
-private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () -> Unit, onLaunch: (AppEntry) -> Unit, onAddToHome: (AppEntry) -> Unit,
+private fun SpotlightContent(state: LauncherState, active: Boolean, progress: () -> Float,
+    onClose: () -> Unit, onLaunch: (AppEntry) -> Unit, onAddToHome: (AppEntry) -> Unit,
     onOpenFolioSetting: (CustomizationPage, String?) -> Unit) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -386,39 +387,43 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
-            // The capsule's drop (27.b.8.12.0): a very small black droplet at the top
+            // The capsule's drop (27.b.8.12.1): a very small black droplet at the top
             // of the screen detaches with a "ttuk" and falls, stretching horizontally
-            // into the full capsule as it lands — the owner's words (21:27). ROOT CAUSE
-            // found in the owner's .99 video (30fps, g_006→g_010): the capsule DID fall,
-            // but the tiny-dot phase was invisible. The .99 drop started the capsule
-            // fully off-screen (dropPx = pillTop + 88.dp + 24.dp, its bottom 24dp above
-            // the screen top), so while it was a tiny dot (scaleX 0.08, scaleY 0.3) it
-            // was entirely hidden above the screen; by the time it descended into view
-            // it had already grown to near-full width, so the owner only ever saw a
-            // wide capsule sliding down — "only the search text and mic icon apply."
-            // The fix is the start position, not the scale: the droplet now starts
-            // half-visible at the top edge (dropPx = pillTop + 13.dp, the 26dp-tall dot
-            // spanning y=-13dp to y=+13dp), so the tiny dot is seen from the first
-            // frame, then falls the short way to pillTop while stretching horizontally
-            // to the capsule's full width and growing to its full height over 250ms.
-            // The panel below, the words inside, the keyboard and Home stay exactly as
-            // they stood. Reduce Motion leaves the capsule on the shared fade alone.
+            // into the full capsule as it lands — the owner's words (21:27). The glass
+            // takes a single snapshot as it does now; the drop animates that one image.
+            // The backdrop node paints the tint before the content, so a transform on
+            // the Row itself never moved the tint — only the words and mic moved inside
+            // a static full-width capsule (the owner's "only the search text and mic
+            // icon apply", and the reason .94 through .12.0 all failed on device). The
+            // parent Box's layer holds the capsule's full rendering (glass snapshot +
+            // tint + words + mic) and the drop scales and lowers that one image from a
+            // tiny dot at the top edge into the full capsule. The drop holds its tiny
+            // pose until the parent overlay's lift clears the top edge (progress >= .75f),
+            // so the dot is seen from the first frame. The panel below, the words inside,
+            // the keyboard and Home stay exactly as they stood. Reduce Motion leaves the
+            // capsule on the shared fade alone.
             val still = LocalReduceMotion.current
             val dropPx = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + 13.dp).toPx() }
             val dropAnim = remember { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(active) {
-                if (active) dropAnim.animateTo(1f, androidx.compose.animation.core.tween(
+                // Hold the current pose while the parent fades out. A fresh opening starts from the dot.
+                if (!active) return@LaunchedEffect
+                dropAnim.snapTo(0f)
+                // The parent adds up to 24dp of lift, putting the dot's bottom above the top edge
+                // initially. At 75% the lift is 6dp and about 7dp of the still-tiny dot clears the top edge.
+                snapshotFlow { progress() }.first { it >= .75f }
+                dropAnim.animateTo(1f, androidx.compose.animation.core.tween(
                     durationMillis = 250, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                else dropAnim.snapTo(0f)
             }
-            Row(Modifier.fillMaxWidth().height(88.dp).then(pillSurface).clip(pillShape)
+            Box(Modifier.fillMaxWidth().height(88.dp)
                 .graphicsLayer {
                     if (still) return@graphicsLayer
                     translationY = -dropPx * (1f - dropAnim.value)
                     scaleX = .08f + .92f * dropAnim.value
                     scaleY = .3f + .7f * dropAnim.value
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
-                }
+                }) {
+            Row(Modifier.fillMaxSize().then(pillSurface).clip(pillShape)
                 // The whole capsule is the tap target, not just the text line.
                 .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
                 .padding(start = FolioSpace.XXL.dp, end = FolioSpace.SMALL.dp),
@@ -450,6 +455,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, onClose: () 
                         Icon(Icons.Rounded.Mic, null, tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(24.dp))
                     }
                 }
+            }
             }
 
             // The one frosted panel under the capsule, as tall as its content and stopping 12 short
