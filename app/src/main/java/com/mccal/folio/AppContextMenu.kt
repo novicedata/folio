@@ -207,11 +207,10 @@ internal fun AppContextMenu(
             val iconTop = icon.top - origin.y
             val iconSize = icon.width().toFloat()
 
-            // Lifted icon, exactly where it was.
-            AppIcon(app, null, Modifier.offset { IntOffset(iconLeft.roundToInt(), iconTop.roundToInt()) }
-                .size(with(density) { iconSize.toDp() })
-                .graphicsLayer { if (!still) { val s = 1f + .1f * appear.value; scaleX = s; scaleY = s } }
-                , shape = TileIconShape)
+            // No lifted copy here: the grid icon itself is the lifted one (PressFeedback
+            // LIFT 1.06x + shadow while its menu is open), so drawing a second icon in
+            // the Dialog only made a duplicate. The menu still positions from the same
+            // icon bounds below.
 
             // Menu below the icon, or above when there's no room; aligned to the icon, kept on screen.
             // Duo's menu is about 55% of the screen width; Folio's was content-sized (180-260dp), much narrower.
@@ -221,7 +220,7 @@ internal fun AppContextMenu(
             val gap = with(density) { 14.dp.toPx() }
             val safeTop = with(density) { 56.dp.toPx() }      // clear of the camera and island
             val safeBottom = with(density) { 32.dp.toPx() }
-            val spaceBelow = screenH - (iconTop + iconSize * 1.1f + gap) - safeBottom
+            val spaceBelow = screenH - (iconTop + iconSize * 1.06f + gap) - safeBottom
             val spaceAbove = iconTop - gap - safeTop
             // Folio's own rows only, plus the app panel and the icon's custom actions when they exist —
             // the app's own quick actions (Upload, My Drive, …) are not shown: Duo's menu is just the
