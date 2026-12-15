@@ -180,11 +180,10 @@ internal fun AppContextMenu(
             val spaceBelow = screenH - (iconTop + iconSize * 1.1f + gap) - safeBottom
             val spaceAbove = iconTop - gap - safeTop
             // Folio's own rows, all shown directly now (no More): Edit Home Screen and Remove/Add, the
-            // icon actions, Clear Badge when the app has one, and the rows that used to sit behind More
-            // (folder/widgets/stack/rename/edit icon/hide/info on Home; the folder's own rows in a folder).
+            // icon actions, Clear Badge when the app has one, and the short list Duo keeps — Hide and
+            // Widgets on Home; the folder's own rows in a folder.
             val extraRows = if (folderActions != null) 1
-            else (if (lockedBy == null) 1 else 0) + (if (onWidgets != null) 1 else 0) + (if (onStack != null) 1 else 0) +
-                (if (app.iconFrom == null) 1 else 0) + (if (app.iconFrom == null && onEditIcon != null) 1 else 0) + 1 + 1
+            else (if (onWidgets != null) 1 else 0) + 1
             val folioRows = 2 + iconActions.size + (if (openPanel != null) 1 else 0) +
                 (if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF && lockedBy == null) 1 else 0) + extraRows
             val estimatedH = with(density) { (49.dp * (actions.size + folioRows)).toPx() }
@@ -203,14 +202,14 @@ internal fun AppContextMenu(
             val menuShape = RoundedCornerShape(26.dp)
             // Duo's menu is frosted glass: translucent, the home behind it blurred through the card.
             // The tint is drawn over the backdrop blur; without a backdrop it falls back to the old fill.
-            val menuBg = Color(0xFFF3F2F7).copy(alpha = if (solid) 1f else .55f)
+            val menuBg = Color(0xFFF3F2F7).copy(alpha = if (solid) 1f else .8f)
             val menuGround = if (!solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
             val menuRecipe = rememberGlassRecipe()
             val menuGlass = if (menuGround != null && isRenderEffectSupported()) {
                 Modifier.drawBackdrop(menuGround, shape = { menuShape },
                     effects = { folioGlassEffects(menuRecipe.blurDp, menuRecipe.bandDp, menuRecipe.strengthDp) },
                     highlight = null, shadow = null,
-                    onDrawSurface = { drawRect(Color.White.copy(alpha = .55f)) })
+                    onDrawSurface = { drawRect(Color.White.copy(alpha = .8f)) })
             } else null
             CompositionLocalProvider(LocalLightIconMenu provides true) {
             Column(Modifier.offset {
@@ -270,20 +269,11 @@ internal fun AppContextMenu(
                     MenuRow(stringResource(R.string.delete_app), Icons.Rounded.DeleteOutline, destructive = true, tag = "menu-delete-app") { it() }
                 }
                 }
-                // Duo shows every action directly; there is no More row. The rows that used to sit
-                // behind it are listed here, and the folder's own rows in a folder.
+                // Duo keeps the menu short: four rows. Hide and Widgets, and the folder's own rows in a folder.
                 if (folderActions != null) folderActions()
                 else {
-                    if (lockedBy == null) MenuRow(if (hasFolders) stringResource(R.string.add_to_folder) else stringResource(R.string.create_folder), Icons.Rounded.CreateNewFolder) { onCreateFolder() }
-                    onWidgets?.let { MenuRow(stringResource(R.string.widgets), Icons.Rounded.Widgets) { it() } }
-                    onStack?.let { MenuRow(stringResource(R.string.stack_apps), Icons.Rounded.Layers) { it() } }
-                    // Screenshot Mode: Rename and Edit Icon would change the real app under the stand-in's name.
-                    if (app.iconFrom == null) {
-                        MenuRow(stringResource(R.string.rename), Icons.Rounded.DriveFileRenameOutline) { onRename() }
-                        onEditIcon?.let { MenuRow(stringResource(R.string.edit_icon), Icons.Rounded.Palette) { it() } }
-                    }
                     MenuRow(if (hidden) stringResource(R.string.show_in_app_library) else stringResource(R.string.hide_from_app_library), if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff) { onToggleHidden() }
-                    MenuRow(if (app.isShortcut) stringResource(R.string.info_for_app) else stringResource(R.string.app_info), Icons.Rounded.Info) { onInfo() }
+                    onWidgets?.let { MenuRow(stringResource(R.string.widgets), Icons.Rounded.Widgets) { it() } }
                 }
             }
             }
@@ -305,13 +295,13 @@ internal fun MenuRow(label: String, icon: ImageVector? = null, bitmap: Bitmap? =
     onClick: () -> Unit) {
     val light = LocalLightIconMenu.current
     val ink = if (light) {
-        if (destructive) Color(0xFFB5262D) else Color(0xFF202027)
+        if (destructive) Color(0xFFB5262D) else Color.Black
     } else if (destructive) FolioColors.RedOnDark else Color.White
     val tint = if (enabled) ink else ink.copy(alpha = .35f)
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, onClick = onClick)
         .then(if (tag != null) Modifier.testTag(tag) else Modifier)
         .then(if (checked != null) Modifier.semantics { selected = checked } else Modifier)
-        .padding(horizontal = FolioSpace.LARGE.dp, vertical = FolioSpace.MEDIUM.dp),
+        .padding(horizontal = 20.dp, vertical = FolioSpace.MEDIUM.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (checked != null) {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.CenterStart) {
