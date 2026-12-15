@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -40,6 +41,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.isRenderEffectSupported
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -115,7 +118,6 @@ internal fun AppContextMenu(
     // The app panel without the flick (A11Y-2); null where the panel is off.
     val openPanel = LocalAppPanel.current.takeIf { folderActions == null }
     val appear = remember { Animatable(0f) }
-    var more by remember { mutableStateOf(false) }
     // The 0.6.9 motion pass (MO5, the Lab's "Grow from the icon"): the menu opens on the Menu token instead of its own numbers,
     // closes back into the icon instead of vanishing, and under Reduce Motion only fades. Without the pass it is as before.
     val pass = FolioMotion.v2
@@ -169,22 +171,29 @@ internal fun AppContextMenu(
                 , shape = TileIconShape)
 
             // Menu below the icon, or above when there's no room; aligned to the icon, kept on screen.
-            var menuW by remember { mutableFloatStateOf(with(density) { 220.dp.toPx() }) }
+            // Duo's menu is about 55% of the screen width; Folio's was content-sized (180-260dp), much narrower.
+            val menuWidthPx = screenW * 0.55f
+            var menuW by remember { mutableFloatStateOf(menuWidthPx) }
             val gap = with(density) { 14.dp.toPx() }
             val safeTop = with(density) { 56.dp.toPx() }      // clear of the camera and island
             val safeBottom = with(density) { 32.dp.toPx() }
             val spaceBelow = screenH - (iconTop + iconSize * 1.1f + gap) - safeBottom
             val spaceAbove = iconTop - gap - safeTop
-            // Folio's own rows: Edit Home Screen, Remove/Add, More, plus Clear Badge when the app has one.
-            val folioRows = 3 + iconActions.size + (if (openPanel != null) 1 else 0) + if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF && lockedBy == null) 1 else 0
-            val estimatedH = with(density) { (49.dp * (actions.size + folioRows) + 8.dp).toPx() }
+            // Folio's own rows, all shown directly now (no More): Edit Home Screen and Remove/Add, the
+            // icon actions, Clear Badge when the app has one, and the rows that used to sit behind More
+            // (folder/widgets/stack/rename/edit icon/hide/info on Home; the folder's own rows in a folder).
+            val extraRows = if (folderActions != null) 1
+            else (if (lockedBy == null) 1 else 0) + (if (onWidgets != null) 1 else 0) + (if (onStack != null) 1 else 0) +
+                (if (app.iconFrom == null) 1 else 0) + (if (app.iconFrom == null && onEditIcon != null) 1 else 0) + 1 + 1
+            val folioRows = 2 + iconActions.size + (if (openPanel != null) 1 else 0) +
+                (if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF && lockedBy == null) 1 else 0) + extraRows
+            val estimatedH = with(density) { (49.dp * (actions.size + folioRows)).toPx() }
             // Prefer below (like iOS) when it fits; otherwise whichever side has more room, scrolling if needed.
             val below = estimatedH <= spaceBelow || spaceBelow >= spaceAbove
             val maxMenuH = with(density) { (if (below) spaceBelow else spaceAbove).coerceAtLeast(120f).toDp() }
-            // Keep Folio's own rows (Edit, Remove, More) visible without scrolling: drop app quick actions that don't fit.
+            // Keep Folio's own rows visible without scrolling: drop app quick actions that don't fit.
             val rowPx = with(density) { 49.dp.toPx() }
-            // Opening More swaps the app's quick actions for Folio's extra rows, so the menu doesn't need to scroll.
-            val shownActions = if (more) emptyList() else actions.take((((if (below) spaceBelow else spaceAbove) - with(density) { 8.dp.toPx() }) / rowPx - folioRows).toInt().coerceAtLeast(0))
+            val shownActions = actions.take((((if (below) spaceBelow else spaceAbove) - with(density) { 8.dp.toPx() }) / rowPx - folioRows).toInt().coerceAtLeast(0))
             val menuLeft = popupLeft(iconLeft + iconSize / 2, menuW, screenW, gap)
             val origX = ((iconLeft + iconSize / 2 - menuLeft) / menuW).coerceIn(0f, 1f)
             // Positioned from the measured menu height: the dialog can be shorter than the screen (navigation bar),
@@ -192,14 +201,24 @@ internal fun AppContextMenu(
             var menuH by remember { mutableIntStateOf(0) }
             val lift = iconSize * .05f
             val menuShape = RoundedCornerShape(26.dp)
-            val menuBg = Color(0xFFF3F2F7).copy(alpha = if (solid) 1f else .84f)
+            // Duo's menu is frosted glass: translucent, the home behind it blurred through the card.
+            // The tint is drawn over the backdrop blur; without a backdrop it falls back to the old fill.
+            val menuBg = Color(0xFFF3F2F7).copy(alpha = if (solid) 1f else .55f)
+            val menuGround = if (!solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
+            val menuRecipe = rememberGlassRecipe()
+            val menuGlass = if (menuGround != null && isRenderEffectSupported()) {
+                Modifier.drawBackdrop(menuGround, shape = { menuShape },
+                    effects = { folioGlassEffects(menuRecipe.blurDp, menuRecipe.bandDp, menuRecipe.strengthDp) },
+                    highlight = null, shadow = null,
+                    onDrawSurface = { drawRect(Color.White.copy(alpha = .55f)) })
+            } else null
             CompositionLocalProvider(LocalLightIconMenu provides true) {
             Column(Modifier.offset {
                     IntOffset(menuLeft.roundToInt(),
                         if (below) (iconTop + iconSize + lift + gap).roundToInt() else (iconTop - lift - gap - menuH).roundToInt())
                 }
                 .onSizeChanged { menuW = it.width.toFloat(); menuH = it.height }
-                .widthIn(min = 180.dp, max = 260.dp).width(IntrinsicSize.Max)
+                .width(with(density) { menuWidthPx.toDp() })
                 .heightIn(max = maxMenuH)
                 .graphicsLayer {
                     if (!still) { val s = .7f + .3f * appear.value; scaleX = s; scaleY = s }
@@ -207,35 +226,28 @@ internal fun AppContextMenu(
                     // With the pass the menu fades as it grows and shrinks, so closing reads as going back into the icon.
                     if (pass) alpha = (appear.value * 1.4f).coerceIn(0f, 1f)
                 }
-                .clip(menuShape).background(menuBg)
+                .clip(menuShape).then(menuGlass ?: Modifier.background(menuBg))
                 .border(1.dp, Color.White.copy(alpha = .5f), menuShape)
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .fadingVerticalScroll()) {
-                shownActions.forEachIndexed { i, action ->
+                shownActions.forEach { action ->
                     MenuRow(action.label, bitmap = action.icon) {
                         onDismiss()
                         startQuickAction(context, app, action)
                     }
-                    if (i == shownActions.lastIndex) Box(Modifier.fillMaxWidth().height(8.dp).background(Color.Black.copy(alpha = .08f)))
-                    else MenuDivider()
                 }
                 openPanel?.let { open ->
                     MenuRow(stringResource(R.string.app_panel), Icons.Rounded.ViewAgenda, tag = "menu-app-panel") { onDismiss(); open(app) }
-                    MenuDivider()
                 }
                 // The icon's own gestures, so each one can be run without the gesture itself.
-                if (!more) iconActions.forEachIndexed { i, (label, run) ->
+                iconActions.forEach { (label, run) ->
                     MenuRow(label, Icons.Rounded.TouchApp) { onDismiss(); run() }
-                    if (i == iconActions.lastIndex) Box(Modifier.fillMaxWidth().height(8.dp).background(Color.Black.copy(alpha = .08f)))
-                    else MenuDivider()
                 }
                 if (lockedBy != null) {
                     Text(lockedBy, color = Color.Black.copy(alpha = .65f), fontSize = FolioType.FOOTNOTE.sp,
                         modifier = Modifier.padding(horizontal = FolioSpace.LARGE.dp, vertical = FolioSpace.MEDIUM.dp))
-                    MenuDivider()
                 } else {
                 MenuRow(stringResource(R.string.edit_home_screen), Icons.Rounded.AppRegistration) { onMove() }
-                MenuDivider()
                 if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF) {
                     val activity = androidx.activity.compose.LocalActivity.current as? MainActivity
                     MenuRow(stringResource(R.string.clear_badge), Icons.Rounded.NotificationsOff) {
@@ -246,7 +258,6 @@ internal fun AppContextMenu(
                         if (BadgeKey.of(app) == app.packageName) SamsungBadges.noteCleared(app.packageName)
                         onDismiss()
                     }
-                    MenuDivider()
                 }
                 // A shortcut exists only as this icon, so removing it deletes it (like iOS's "Delete Bookmark").
                 val removeApp = onRemoveApp.takeIf { onHome && !app.isShortcut }
@@ -255,28 +266,23 @@ internal fun AppContextMenu(
                     onHome -> stringResource(R.string.remove_from_home); else -> stringResource(R.string.add_to_home) },
                     if (onHome || app.isShortcut) Icons.Rounded.RemoveCircleOutline else Icons.Rounded.AddCircleOutline,
                     destructive = onHome || app.isShortcut, tag = "menu-remove-or-add") { removeApp?.invoke() ?: onAddOrRemove() }
-                MenuDivider()
                 onDeleteApp?.takeIf { !onHome && !app.isShortcut }?.let {
                     MenuRow(stringResource(R.string.delete_app), Icons.Rounded.DeleteOutline, destructive = true, tag = "menu-delete-app") { it() }
-                    MenuDivider()
                 }
                 }
-                // iOS keeps context menus short: the less common actions sit behind "More".
-                if (!more) MenuRow(stringResource(R.string.more), Icons.Rounded.MoreHoriz, tag = "menu-more") { more = true }
-                else if (folderActions != null) folderActions()
+                // Duo shows every action directly; there is no More row. The rows that used to sit
+                // behind it are listed here, and the folder's own rows in a folder.
+                if (folderActions != null) folderActions()
                 else {
                     if (lockedBy == null) MenuRow(if (hasFolders) stringResource(R.string.add_to_folder) else stringResource(R.string.create_folder), Icons.Rounded.CreateNewFolder) { onCreateFolder() }
-                    onWidgets?.let { MenuDivider(); MenuRow(stringResource(R.string.widgets), Icons.Rounded.Widgets) { it() } }
-                    onStack?.let { MenuDivider(); MenuRow(stringResource(R.string.stack_apps), Icons.Rounded.Layers) { it() } }
+                    onWidgets?.let { MenuRow(stringResource(R.string.widgets), Icons.Rounded.Widgets) { it() } }
+                    onStack?.let { MenuRow(stringResource(R.string.stack_apps), Icons.Rounded.Layers) { it() } }
                     // Screenshot Mode: Rename and Edit Icon would change the real app under the stand-in's name.
                     if (app.iconFrom == null) {
-                        MenuDivider()
                         MenuRow(stringResource(R.string.rename), Icons.Rounded.DriveFileRenameOutline) { onRename() }
-                        onEditIcon?.let { MenuDivider(); MenuRow(stringResource(R.string.edit_icon), Icons.Rounded.Palette) { it() } }
+                        onEditIcon?.let { MenuRow(stringResource(R.string.edit_icon), Icons.Rounded.Palette) { it() } }
                     }
-                    MenuDivider()
                     MenuRow(if (hidden) stringResource(R.string.show_in_app_library) else stringResource(R.string.hide_from_app_library), if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff) { onToggleHidden() }
-                    MenuDivider()
                     MenuRow(if (app.isShortcut) stringResource(R.string.info_for_app) else stringResource(R.string.app_info), Icons.Rounded.Info) { onInfo() }
                 }
             }
@@ -323,7 +329,7 @@ internal fun MenuRow(label: String, icon: ImageVector? = null, bitmap: Bitmap? =
             Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) { glyph() }
             Spacer(Modifier.width(10.dp))
         }
-        Text(label, color = tint, fontSize = FolioType.CALLOUT.sp, fontWeight = FontWeight.Normal,
+        Text(label, color = tint, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.Normal,
             fontFamily = if (light) FolioFonts.Text else null, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
         if (!light) {
