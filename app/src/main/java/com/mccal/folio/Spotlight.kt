@@ -54,7 +54,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -403,6 +402,12 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
             }
             val still = LocalReduceMotion.current
+            // The rim is one static image inside the capsule (27.b.8.12.7, heat on
+            // cover): derivedStateOf flips only once, when the overlay passes .75,
+            // so the rim is recorded once with the capsule and removed once — no
+            // per-frame opacity work, and the landed capsule has no rim. The rim
+            // no longer fades smoothly; it is at a fixed .65 until .75, then gone.
+            val showRim by remember { derivedStateOf { !still && progress() < .75f } }
             Box(Modifier.fillMaxWidth().height(88.dp)
                 .graphicsLayer {
                     if (still) return@graphicsLayer
@@ -450,19 +455,16 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     }
                 }
             }
-            // Retain the single stroke separately so its fade doesn't re-record the capsule.
-            if (!still) {
+            // One static stroke inside the capsule image: fixed .65, no per-frame
+            // opacity, removed once at .75 by showRim above.
+            if (showRim) {
                 Spacer(Modifier.matchParentSize()
-                    .graphicsLayer {
-                        compositingStrategy = CompositingStrategy.ModulateAlpha
-                        alpha = .65f * ((.75f - progress()) / .25f).coerceIn(0f, 1f)
-                    }
                     .drawBehind {
                         if (size.minDimension <= 0f) return@drawBehind
                         val stroke = minOf(8.dp.toPx(), size.minDimension / 2f)
                         val inset = stroke / 2f
                         drawRoundRect(
-                            color = Color.White,
+                            color = Color.White.copy(alpha = .65f),
                             topLeft = Offset(inset, inset),
                             size = Size(size.width - stroke, size.height - stroke),
                             cornerRadius = CornerRadius(size.minDimension / 2f - inset),
