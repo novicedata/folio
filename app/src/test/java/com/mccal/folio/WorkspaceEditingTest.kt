@@ -37,7 +37,7 @@ class WorkspaceEditingTest {
         assertEquals(widgets, inDock.widgetPlacements)
         val backHome = dropApp(inDock, "moving", DropTarget.Home(1))
         assertEquals(widgets, backHome.widgetPlacements)
-        assertNull(backHome.dock[1])
+        assertEquals("home", backHome.dock[1])
         assertEquals("moving", backHome.slots[1])
         assertEquals((before.slots + before.dock).filterNotNull().toSet(),
             (backHome.slots + backHome.dock).filterNotNull().toSet())

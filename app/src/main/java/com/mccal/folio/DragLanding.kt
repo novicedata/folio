@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlin.math.sqrt
@@ -36,6 +37,7 @@ internal class DragLanding {
     var size by mutableStateOf(0f)
         private set
     private var reduced = false
+    private var fly = true
     private var grab = Offset.Zero
     private var flight: Job? = null
     /** Where the launcher root sits in the window; icon bounds are recorded in window pixels. */
@@ -46,7 +48,10 @@ internal class DragLanding {
     val fade = Animatable(1f)
 
     /** The copy's top-left while the finger holds it: the finger minus the spot it grabbed. */
-    fun heldAt(pointer: Offset) = pointer - grab
+    fun heldAt(pointer: Offset): Offset {
+        val center = Offset(size / 2f, size / 2f)
+        return pointer - grab - (grab - center) * (scale.value - 1f)
+    }
 
     /** How much of the lift is showing, 0 to 1, for the shadow. */
     fun liftProgress() = ((scale.value - 1f) / (PressFeedback.LIFT - 1f)).coerceIn(0f, 1f)
@@ -56,13 +61,23 @@ internal class DragLanding {
      * anything else (a folder, a widget, an app pulled out of the Library or a folder) keeps the drag as it was.
      */
     fun begin(scope: CoroutineScope, appId: String?, pointer: Offset, pass: Boolean, reduceMotion: Boolean) {
+        val icon = appId?.let(IconBounds::of)
+        if (icon == null) {
+            drop()
+            return
+        }
+        begin(scope, Rect(icon.left.toFloat(), icon.top.toFloat(), icon.right.toFloat(), icon.bottom.toFloat())
+            .translate(-rootInWindow), pointer, reduceMotion)
+        fly = pass
+    }
+
+    fun begin(scope: CoroutineScope, icon: Rect, pointer: Offset, reduceMotion: Boolean) {
         flight?.cancel(); flyingId = null
-        val icon = if (pass && appId != null) iconTopLeft(appId) else null
-        lifted = icon != null
-        if (icon == null) return
+        lifted = true
+        fly = true
         reduced = reduceMotion
-        size = IconBounds.of(appId!!)!!.width().toFloat()
-        grab = pointer - icon
+        size = icon.width
+        grab = pointer - icon.topLeft
         scope.launch {
             fade.snapTo(1f); scale.snapTo(1f)
             if (!reduceMotion) scale.animateTo(PressFeedback.LIFT, FolioMotion.spring(FolioMotion.Quick))
@@ -83,7 +98,7 @@ internal class DragLanding {
         val start = heldAt(pointer)
         flight = scope.launch {
             position.snapTo(start)
-            if (reduced) {
+            if (reduced || !fly) {
                 fade.animateTo(0f, tween(REDUCED_FADE_MS))
                 finish(); return@launch
             }

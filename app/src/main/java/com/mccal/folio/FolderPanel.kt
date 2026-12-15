@@ -4,7 +4,20 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.SortByAlpha
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowOutward
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
@@ -13,7 +26,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -31,7 +43,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,14 +70,8 @@ internal fun FolderPanel(
     onReorder: (String, Int) -> Unit = { _, _ -> }, onSortAlphabetically: (() -> Unit)? = null,
     /** Resize, reorder by drag, drag out past the edge and Sort A to Z: [FeatureGate.FOLDER_EDITING]. */
     editing: Boolean = true,
-    /**
-     * Carrying an app out of the folder, like iPhone: once it crosses the card's edge the folder steps aside and Home's own
-     * drag takes over, so the icon can be put on any cell, page or dock slot, with the others making room. [homeRootOnScreen]
-     * is where Home's coordinates start on the screen, since this panel is its own window. Null turns the hand-over off and
-     * the app lands on the first free cell instead.
-     */
-    onCarryStart: ((AppEntry) -> Unit)? = null, onCarryFinish: (cancelled: Boolean) -> Unit = {},
-    homeRootOnScreen: () -> androidx.compose.ui.geometry.Offset = { androidx.compose.ui.geometry.Offset.Zero },
+    /** Home receives the drop once the finger leaves this panel. */
+    onCarryStart: (() -> Unit)? = null, onCarryFinish: (cancelled: Boolean) -> Unit = {},
     /** The shared overlay blur radius in pixels, the one the folder's field is struck from: the panel's own glass
      *  read the field's share of it, as the split layer in Home's window read it until 27.b.8.10.0, and takes its
      *  own struck blur since 27.b.8.10.3 — the radius stands here as the host's offer, unread by the panel now. */
@@ -99,9 +104,6 @@ internal fun FolderPanel(
     // True from the moment an app is carried past the card's edge: the panel is drawn at zero opacity but stays, because
     // it is the window that has the finger and has to keep receiving it until the app is let go.
     var carrying by remember(folder.id) { mutableStateOf(false) }
-    // Home has been told the carried app was let go. A drag that ends can still be followed by its own cancel callback when the
-    // panel is torn down, and Home must hear about the end once, not twice.
-    val carryHandled = remember(folder.id) { booleanArrayOf(false) }
     val carryFade by androidx.compose.animation.core.animateFloatAsState(if (carrying) 0f else 1f,
         FolioMotion.spring(FolioMotion.Quick), label = "folder carry fade")
     // The 0.6.9 motion pass (MO5, the Lab's "Grow from the icon"): the apps arrive together with the
@@ -186,7 +188,6 @@ internal fun FolderPanel(
     PredictiveBack(enabled = !closing, onProgress = { p -> scope.launch { appear.snapTo(1f - .35f * p) } },
         onCancel = { scope.launch { runAppear(1f, FolioMotion.spring(1f to 700f)) } },
         onBack = { close() })
-    val view = LocalView.current
     // No dim is drawn here any more (27.b.8.7.73): the dim stands in Home's window, which reaches the strips this
     // window is kept out of; this box keeps the taps that close the folder and the ground the panel centres on.
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) * carryFade }
@@ -331,64 +332,87 @@ internal fun FolderPanel(
         // original's title ink measures 30.2 pt tall against Folio's 24.4 dp at
         // 28 sp — the same font's ink runs .87 of its size — so the field takes
         // 35 sp to stand the Duo's height.
-        Row(verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.width(folderW.dp).padding(bottom = FolioSpace.XL.dp)
-                .onGloballyPositioned { headerHeightPx = it.size.height.toFloat() }
-                .graphicsLayer { if (pass) alpha = FolderOpening.contentAlpha(appear.value) }) {
+        var editingFolder by rememberSaveable(folder.id) { mutableStateOf(false) }
+        var menuApp by remember(folder.id) { mutableStateOf<String?>(null) }
+        var menuAnchor by remember(folder.id) { mutableStateOf<android.graphics.Rect?>(null) }
+        val folderEdit = editingFolder
+        val haptic = LocalHapticFeedback.current
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        val titleShape = CircleShape
+        val titleGround = if (folderEdit && !solidGlass) PanelGlass.backdrop(glassOwner, PanelGlass.Kind.HOME) else null
+        val titleRecipe = rememberGlassRecipe()
+        val titleGlass = if (titleGround != null && isRenderEffectSupported()) {
+            Modifier.drawBackdrop(titleGround, shape = { titleShape },
+                effects = { folioGlassEffects(titleRecipe.blurDp, titleRecipe.bandDp, titleRecipe.strengthDp) },
+                highlight = null, shadow = null, onDrawSurface = { drawRect(Color.White.copy(alpha = .22f)) })
+        } else Modifier.background(Color.White.copy(alpha = if (solidGlass) .36f else .22f), titleShape)
+        Box(Modifier.width(folderW.dp).padding(bottom = FolioSpace.XL.dp)
+            .onGloballyPositioned { headerHeightPx = it.size.height.toFloat() }
+            .graphicsLayer { if (pass) alpha = FolderOpening.contentAlpha(appear.value) }) {
+            if (folderEdit) Spacer(Modifier.matchParentSize().then(titleGlass))
             androidx.compose.foundation.text.BasicTextField(title, { title = it },
-                Modifier.padding(start = 26.dp).weight(1f, fill = false).widthIn(max = 320.dp).testTag("folder-name"), singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Display, color = Color.White, fontSize = 35.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                Modifier.align(Alignment.CenterStart).padding(start = 26.dp, end = if (folderEdit) 52.dp else 0.dp)
+                    .widthIn(max = 320.dp).testTag("folder-name"), singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Display, color = Color.White, fontSize = 35.sp,
+                    fontWeight = if (folderEdit) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Start),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (title.isNotBlank()) onRename(title) }))
+            if (folderEdit) Box(Modifier.align(Alignment.CenterEnd).matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+                Box(Modifier.padding(end = 8.dp).size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = .24f))
+                    .clickable(onClickLabel = stringResource(R.string.done)) {
+                        if (title.isNotBlank()) onRename(title)
+                        focus.clearFocus()
+                        editingFolder = false
+                    }.testTag("folder-edit-done"), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Close, stringResource(R.string.done), tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+            }
         }
+        menuApp?.let { id -> apps[id]?.let { app ->
+            val dismiss = { menuApp = null }
+            AppContextMenu(app, onHome = true, hidden = false,
+                onDismiss = dismiss, onMove = { dismiss(); editingFolder = true; haptic.perform(FolioHaptic.PickedUp) },
+                onAddOrRemove = { dismiss(); onMoveOut(id, DropTarget.Remove) },
+                onCreateFolder = {}, onWidgets = null, onToggleHidden = {}, onInfo = {}, onRename = {},
+                anchor = menuAnchor, folderActions = {
+                    if (editing) {
+                        homeDestinations.forEach { index ->
+                            val destinationPage = homeCellPage(index)
+                            MenuDivider()
+                            MenuRow(if (destinationPage == -1) stringResource(R.string.move_to_the_unfolded_only_page)
+                                else stringResource(R.string.move_to_page_1_d, destinationPage + 1), Icons.Rounded.ArrowOutward,
+                                tag = "folder-move-$id-page-$destinationPage") {
+                                dismiss(); onMoveOut(id, DropTarget.Home(index))
+                            }
+                        }
+                        dockVacancies.firstOrNull()?.let { index ->
+                            MenuDivider()
+                            MenuRow(stringResource(R.string.move_to_dock), Icons.Rounded.ArrowOutward) {
+                                dismiss(); onMoveOut(id, DropTarget.Dock(index))
+                            }
+                        }
+                        onSortAlphabetically?.let { sort ->
+                            MenuDivider(); MenuRow(stringResource(R.string.sort_a_to_z), Icons.Rounded.SortByAlpha) { dismiss(); sort() }
+                        }
+                        onAddApps?.let { add ->
+                            MenuDivider(); MenuRow(stringResource(R.string.add_apps), Icons.Rounded.Add) { dismiss(); add() }
+                        }
+                    }
+                })
+        } }
         Box {
-        // A small, self-contained drag system, separate from Home's own: a drag that starts here stays
-        // in this composition, so it doesn't need HomeDragState's cross-page machinery - just a live
-        // local order, each child's and the card's own last-measured window bounds, and one commit
-        // when the finger lifts. Dragging past the card's own edge (not off into Home's drag - that
-        // hand-over is the carry below, see onReorder's call site comment) pops the app out to the
-        // nearest free Home slot, the one-gesture equivalent of the "..." menu's Move to page
-        // entries, the way carrying an icon out of an open iOS folder does.
-        val order = remember(folder.id) { mutableStateListOf<String>().apply { addAll(folder.appIds) } }
+        val slots = remember(folder) { folder.slots() }
         var draggingAppId by remember(folder.id) { mutableStateOf<String?>(null) }
-        var dragOffset by remember(folder.id) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-        // Where the dragged app's cell was centered when it was picked up. The finger is that plus how far it has moved; the
-        // icon is drawn at the finger whatever cell it now belongs to, so a swap that moves its cell does not move the icon.
-        var dragStart by remember(folder.id) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-        var pulledOut by remember(folder.id) { mutableStateOf(false) }
-        var cardBounds by remember(folder.id) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-        // The card's own bounds in this window, read by the drag below for its edge. Until
-        // 27.b.8.10.0 they also fed the split glass's gate and posting (27.b.8.8.5): the panel
-        // stood in its own window then, and Home's window laid the true glass at the settled
-        // card's posted place while the panel's own fill lifted off it. The panel stands in
-        // Home's window now and lays the glass itself (the fill below), so the gate, the
-        // posting and the lift are gone, and the bounds keep only their drag reading.
-        val childBounds = remember(folder.id) { mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
-        LaunchedEffect(folder.appIds) { if (draggingAppId == null) { order.clear(); order.addAll(folder.appIds) } }
-        val haptic = LocalHapticFeedback.current
-        // The drag gesture below is started once per app, so what it reads at the end of a drag has to be what is true
-        // then, not what was true when it began: after one reorder commits, the same app dragged again must compare
-        // against the new order, and a pull-out must pick a Home cell that is still free.
-        val latestFolder by rememberUpdatedState(folder)
-        val latestDestinations by rememberUpdatedState(homeDestinations)
+        var dragOffset by remember(folder.id) { mutableStateOf(Offset.Zero) }
+        var grabPoint by remember(folder.id) { mutableStateOf(Offset.Zero) }
+        var cardBounds by remember(folder.id) { mutableStateOf(Rect.Zero) }
+        val cells = remember(folder.id) { mutableMapOf<Int, Rect>() }
         val latestOnReorder by rememberUpdatedState(onReorder)
-        val latestOnMoveOut by rememberUpdatedState(onMoveOut)
         val latestCarryStart by rememberUpdatedState(onCarryStart)
         val latestCarryFinish by rememberUpdatedState(onCarryFinish)
-        val latestHomeOrigin by rememberUpdatedState(homeRootOnScreen)
-        // A point in this window, in Home's coordinates. The panel and Home share the one window
-        // since 27.b.8.10.0, and the view read here is the very view Home stands in, so the
-        // conversion below — struck when the panel's own window could sit at another origin on
-        // the screen than Home's — collapses to the view's own place in its window (nothing, as
-        // the view fills it). It stands as struck, so the carry's frames read exactly as they did.
-        fun toHome(windowPoint: androidx.compose.ui.geometry.Offset): androidx.compose.ui.geometry.Offset {
-            val onScreen = IntArray(2); val inWindow = IntArray(2)
-            view.getLocationOnScreen(onScreen); view.getLocationInWindow(inWindow)
-            return androidx.compose.ui.geometry.Offset((onScreen[0] - inWindow[0]).toFloat(), (onScreen[1] - inWindow[1]).toFloat()) +
-                windowPoint - latestHomeOrigin()
-        }
+        fun toHome(point: Offset) = point - drag.landing.rootInWindow + drag.rootOrigin
         // The shared edge light in place of the hairline (27.b.8.7.70): the trim the boxes and
         // the rail wear — the dark line on the boundary and the bright bands easing in off the
         // top and bottom edges. The lens and the blur stay out of the trim itself: the light is
@@ -645,95 +669,101 @@ internal fun FolderPanel(
             // column's transform as they already were. The title above the card keeps its
             // own fade, as it stood.
             @Composable
-            fun FolderCell(appId: String) {
-                        apps[appId]?.let { app ->
-                          Box(Modifier.then(if (duoCells) Modifier.height(folderRowHeight) else Modifier).fillMaxWidth()) {
-                            val isDragging = appId == draggingAppId
-                            FolderChild(app, folder.id, drag, page,
-                                onLaunch = onLaunch,
-                                iconSize = folderIconDp,
-                                // The cell's place carried into Home's window frame, the
-                                // conversion the category folder's launch makes: toHome puts
-                                // it in Home's root coordinates, and the root's place in its
-                                // window is the last shift into the frame launchApp reads.
-                                launchBounds = { childBounds[appId]?.let { cell ->
-                                    androidx.compose.ui.geometry.Rect(toHome(cell.topLeft) + drag.landing.rootInWindow, cell.size).toAndroidBounds() } },
-                                reorderModifier = Modifier
-                                    .onGloballyPositioned { childBounds[appId] = it.boundsInWindow() }
-                                    // The gesture is measured in the cell's own, untransformed space: if it came after the graphicsLayer below, the icon
-                                    // moving to follow the finger would move the gesture's coordinates with it and swallow part of every move.
-                                    .pointerInput(appId, editing) {
-                                        if (!editing) return@pointerInput
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = { draggingAppId = appId; dragOffset = androidx.compose.ui.geometry.Offset.Zero
-                                                dragStart = childBounds[appId]?.center ?: androidx.compose.ui.geometry.Offset.Zero
-                                                pulledOut = false; haptic.perform(FolioHaptic.PickedUp) },
-                                            onDragEnd = {
-                                                val wasCarrying = carrying
-                                                if (wasCarrying) { carryHandled[0] = true; latestCarryFinish(false) }
-                                                val wasOut = pulledOut
-                                                val finalIndex = order.indexOf(appId)
-                                                draggingAppId = null; dragOffset = androidx.compose.ui.geometry.Offset.Zero; pulledOut = false
-                                                if (wasCarrying) { /* Home already took the drop */ } else if (wasOut) {
-                                                    val destination = latestDestinations.firstOrNull()
-                                                    if (destination != null) {
-                                                        latestOnMoveOut(appId, DropTarget.Home(destination)); haptic.perform(FolioHaptic.Commit)
-                                                    } else haptic.perform(FolioHaptic.Refuse)
-                                                } else if (finalIndex >= 0 && finalIndex != latestFolder.appIds.indexOf(appId)) {
-                                                    latestOnReorder(appId, finalIndex); haptic.perform(FolioHaptic.Commit)
-                                                }
-                                            },
-                                            // A successful onDragEnd that removes this app from the folder (or any
-                                            // other state change) can tear down this item's composable before its
-                                            // own coroutine scope unwinds, which fires onDragCancel right after -
-                                            // only clear state here if nothing newer has already claimed it.
-                                            onDragCancel = { if (carrying) { if (!carryHandled[0]) { carryHandled[0] = true; latestCarryFinish(true) } } else if (draggingAppId == appId) {
-                                                // A cancelled drag saves nothing, so the grid goes back to the saved order.
-                                                order.clear(); order.addAll(latestFolder.appIds)
-                                                draggingAppId = null; dragOffset = androidx.compose.ui.geometry.Offset.Zero; pulledOut = false } },
-                                        ) { change, amount ->
-                                            change.consume()
-                                            dragOffset += amount
-                                            val anchor = childBounds[appId] ?: return@detectDragGesturesAfterLongPress
-                                            val point = dragStart + dragOffset
-                                            val nowOut = cardBounds != androidx.compose.ui.geometry.Rect.Zero && !cardBounds.contains(point)
-                                            if (carrying) { drag.pointer = toHome(point); return@detectDragGesturesAfterLongPress }
-                                            if (nowOut != pulledOut) { pulledOut = nowOut; haptic.perform(FolioHaptic.Step) }
+            fun FolderCell(index: Int, appId: String?) {
+                DisposableEffect(index) { onDispose { cells.remove(index) } }
+                Box(Modifier.fillMaxWidth().then(if (duoCells || appId == null) Modifier.height(folderRowHeight) else Modifier)
+                    .onGloballyPositioned { cells[index] = it.boundsInWindow() }) {
+                    val app = apps[appId] ?: return@Box
+                    var iconBounds by remember(app.id) { mutableStateOf(Rect.Zero) }
+                    val isDragging = app.id == draggingAppId
+                    val reduceMotion = LocalReduceMotion.current
+                    var cellCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                    val gesture = if (!folderEdit || !editing) Modifier else Modifier
+                        .onGloballyPositioned { cellCoordinates = it }
+                        .pointerInput(app.id, folder.id) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                if (draggingAppId != null || drag.active) return@awaitEachGesture
+                                val coordinates = cellCoordinates?.takeIf { it.isAttached } ?: return@awaitEachGesture
+                                val icon = iconBounds.takeUnless { it.isEmpty } ?: return@awaitEachGesture
+                                val held = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
+                                val initial = coordinates.localToWindow(down.position)
+                                draggingAppId = app.id
+                                grabPoint = down.position
+                                haptic.perform(FolioHaptic.PickedUp)
+                                var cancelled = true
+                                try {
+                                    var change = held
+                                    while (true) {
+                                        val windowPoint = coordinates.localToWindow(change.position)
+                                        if (!carrying) {
                                             val carry = latestCarryStart
-                                            if (nowOut && carry != null) {
-                                                // Over the edge: hand the drag to Home, which draws the icon under the finger.
-                                                val root = toHome(point)
-                                                val chip = toHome(anchor.topLeft)
-                                                drag.source = DragRegion(DropTarget.Library(appId), androidx.compose.ui.geometry.Rect(chip, anchor.size),
-                                                    appId, page, folderId = latestFolder.id, scope = latestFolder.id)
-                                                drag.origin = root; drag.pointer = root; drag.originPage = page; drag.moved = true
+                                            if (carry != null && !cardBounds.isEmpty && !cardBounds.contains(windowPoint)) {
+                                                val iconAtPickup = Rect(toHome(icon.topLeft), icon.size)
+                                                drag.source = DragRegion(DropTarget.Library(app.id), iconAtPickup, app.id, page, folderId = folder.id)
+                                                drag.origin = toHome(initial)
+                                                drag.originPage = page
+                                                drag.moved = true
+                                                drag.landing.begin(scope, iconAtPickup.translate(-drag.rootOrigin),
+                                                    drag.origin - drag.rootOrigin, reduceMotion)
                                                 carrying = true
-                                                apps[appId]?.let(carry)
-                                                return@detectDragGesturesAfterLongPress
-                                            }
-                                            if (!nowOut) {
-                                                val target = childBounds.entries.firstOrNull { (id, bounds) -> id != appId && bounds.contains(point) }?.key
-                                                if (target != null) {
-                                                    val from = order.indexOf(appId); val to = order.indexOf(target)
-                                                    if (from >= 0 && to >= 0 && from != to) {
-                                                        order.removeAt(from); order.add(to, appId); haptic.perform(FolioHaptic.Step)
-                                                    }
-                                                }
-                                            }
+                                                carry()
+                                            } else dragOffset = change.position - down.position
                                         }
-                                    }                                    .graphicsLayer {
-                                        if (isDragging) {
-                                            val cell = childBounds[appId]?.center ?: dragStart
-                                            translationX = dragStart.x + dragOffset.x - cell.x; translationY = dragStart.y + dragOffset.y - cell.y
-                                            val s = if (pulledOut) .78f else 1.06f
-                                            scaleX = s; scaleY = s; alpha = if (pulledOut) .7f else 1f
-                                            shadowElevation = 12f
+                                        if (carrying) {
+                                            drag.pointer = toHome(windowPoint)
+                                            drag.track(change.uptimeMillis, drag.pointer)
                                         }
+                                        change.consume()
+                                        if (!change.pressed) {
+                                            cancelled = false
+                                            if (!carrying) cells.entries.firstOrNull { (target, bounds) ->
+                                                target != index && bounds.contains(windowPoint)
+                                            }?.let { (target, _) ->
+                                                latestOnReorder(app.id, target)
+                                                haptic.perform(FolioHaptic.Commit)
+                                            }
+                                            break
+                                        }
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val next = event.changes.firstOrNull { it.id == down.id }
+                                        if (dragEnding(next, event.changes.any { it.id != down.id && it.pressed }) == true) break
+                                        change = next ?: break
                                     }
-                                    .zIndex(if (isDragging) 1f else 0f)
-)
-                          }
+                                } finally {
+                                    draggingAppId = null
+                                    dragOffset = Offset.Zero
+                                    if (carrying) {
+                                        carrying = false
+                                        latestCarryFinish(cancelled)
+                                    }
+                                }
+                            }
                         }
+                    FolderChild(app, onLaunch, folderIconDp,
+                        launchBounds = { iconBounds.takeUnless { it.isEmpty }?.toAndroidBounds() },
+                        onIconBounds = { if (draggingAppId != app.id) iconBounds = it },
+                        onMenu = if (isDragging) null else {
+                            {
+                                val windowOffset = cellCoordinates?.takeIf { it.isAttached }?.let { it.positionOnScreen() - it.localToWindow(Offset.Zero) }
+                                    ?: Offset.Zero
+                                menuAnchor = iconBounds.translate(windowOffset).toAndroidBounds()
+                                menuApp = app.id
+                            }
+                        },
+                        editing = folderEdit, onRemove = { onMoveOut(app.id, DropTarget.Remove) },
+                        reorderModifier = gesture.onGloballyPositioned { if (!folderEdit || !editing) cellCoordinates = it }
+                            .graphicsLayer {
+                                if (isDragging) {
+                                    translationX = dragOffset.x; translationY = dragOffset.y
+                                    val scale = if (reduceMotion) 1f else PressFeedback.LIFT
+                                    scaleX = scale; scaleY = scale
+                                    transformOrigin = TransformOrigin(grabPoint.x / this.size.width.coerceAtLeast(1f),
+                                        grabPoint.y / this.size.height.coerceAtLeast(1f))
+                                    alpha = if (carrying) 0f else 1f
+                                }
+                            }.zIndex(if (isDragging) 1f else 0f))
+                }
             }
             if (duoCells) {
                 // Pages, the iPhone's way (27.b.8.7.80, the owner's word): past nine the folder
@@ -743,7 +773,7 @@ internal fun FolderPanel(
                 // it, tell the page when there is more than one. A picked-up app stills the
                 // turning, so a reorder or a carry is never raced by a page sliding away
                 // under the finger.
-                val pages = order.chunked(9)
+                val pages = remember(slots) { slots.chunked(9) }
                 val pagerState = rememberPagerState(pageCount = { pages.size })
                 Box(Modifier.fillMaxSize()) {
                     HorizontalPager(pagerState, Modifier.fillMaxSize(),
@@ -754,14 +784,15 @@ internal fun FolderPanel(
                                 Row(Modifier.fillMaxWidth().height(folderRowHeight)) {
                                     for (col in 0 until 3) {
                                         Box(Modifier.weight(1f).fillMaxHeight()) {
-                                            pages.getOrNull(pageIndex)?.getOrNull(row * 3 + col)?.let { FolderCell(it) }
+                                            val local = row * 3 + col
+                                            FolderCell(pageIndex * 9 + local, pages[pageIndex].getOrNull(local))
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                    if (pages.size > 1) {
+                    if (pages.size > 1 || folderEdit) {
                         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 11.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             repeat(pages.size) { index ->
@@ -780,9 +811,11 @@ internal fun FolderPanel(
                     LazyVerticalGrid(if (folderLook.columns > 0) FolderColumns(folderLook.columns) else GridCells.Adaptive(84.dp), Modifier.fillMaxWidth().weight(1f).edgeFade(gridState), state = gridState,
                         contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp),
                         verticalArrangement = Arrangement.spacedBy(FolioSpace.COMPACT.dp)) {
-                        items(order, key = { it }) { appId -> FolderCell(appId) }
+                        items(slots.size) { index -> FolderCell(index, slots[index]) }
                     }
                 }
+                if (folderEdit) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 11.dp).size(6.dp)
+                    .background(Color.White.copy(alpha = .9f), CircleShape))
             }
         }
         // No resize handle any more (27.b.8.7.78): the corner arrow and its drag are gone at the
@@ -806,7 +839,7 @@ private data class FolderColumns(val columns: Int) : GridCells {
 
 @Composable
 private fun FolderChild(
-    app: AppEntry, folderId: String, drag: HomeDragState, page: Int,
+    app: AppEntry,
     onLaunch: (AppEntry, android.graphics.Rect?) -> Unit,
     /** The folder's icons are Home's icons (27.b.8.7.46): the screen's Duo measure, passed in
      *  from the panel — the folder keeps no icon size of its own. */
@@ -815,6 +848,10 @@ private fun FolderChild(
      *  panel keeps the bounds record, so the child asks for its own at the tap. Until this
      *  build the tap launched with null, and nothing could open out of the tile. */
     launchBounds: () -> android.graphics.Rect?,
+    onIconBounds: (Rect) -> Unit,
+    onMenu: (() -> Unit)?,
+    editing: Boolean,
+    onRemove: () -> Unit,
     reorderModifier: Modifier = Modifier,
 ) {
     // No "..." button on the child any more (27.b.8.7.78): the button and its menu — move to a
@@ -826,18 +863,17 @@ private fun FolderChild(
     // (the owner's captures, 27.b.8.7.78). The surface carried nothing but the white content
     // colour, which the provider below keeps.
     CompositionLocalProvider(LocalContentColor provides Color.White) {
-    Box(reorderModifier.fillMaxWidth().testTag("folder-child-${app.id}")) {
+    Box(reorderModifier.fillMaxWidth()) {
         androidx.compose.foundation.layout.BoxWithConstraints {
             val badgePlacement = FolderBadge.placement(maxWidth.value, iconSize)
-            Column(Modifier.fillMaxWidth().dropRegion(drag, DropTarget.Library(app.id), app.id, page,
-                folderId = folderId, scope = folderId).clickable { onLaunch(app, launchBounds()) }
-                // No vertical padding of the child's own (27.b.8.7.76): in the panel's derived
-                // grid the cell's height is the row's own struck height, and the icon stands at its top.
+            Column(Modifier.fillMaxWidth().testTag("folder-child-${app.id}").combinedClickable(
+                onClick = { if (!editing) onLaunch(app, launchBounds()) }, onLongClick = onMenu)
                 .padding(horizontal = FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                // The badge goes where FolderBadge.CORNER says (#362): the top end now
-                // (27.b.8.7.80), the corner Home's own tiles stand theirs at.
-                AppIcon(app, null, Modifier.size(iconSize.dp), shape = TileIconShape,
-                    badgePlacement = badgePlacement, dotBadges = false)
+                Box(Modifier.size(iconSize.dp)) {
+                    AppIcon(app, null, Modifier.fillMaxSize().onGloballyPositioned { onIconBounds(it.boundsInWindow()) },
+                        shape = TileIconShape, badgePlacement = badgePlacement, dotBadges = false)
+                    if (editing) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = onRemove)
+                }
                 // The label takes Home's own label measure (27.b.8.7.79): the same LabelSize size
                 // and line as a Home tile's name, struck the way HomeTiles strikes it — and the
                 // panel's row derivation counts this very line, so the last row's foot lands

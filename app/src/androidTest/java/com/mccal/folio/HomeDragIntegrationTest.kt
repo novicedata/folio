@@ -47,7 +47,7 @@ class HomeDragIntegrationTest {
         compose.runOnIdle { model().restoreLayout(before) }
     }
 
-    @Test fun homeDragInsertsAtOccupiedCellAndUndoRestoresBothSurfaces() {
+    @Test fun homeDragSwapsAtOccupiedCellAndUndoRestoresBothSurfaces() {
         ready()
         val before = model().state.value.layout
         try {
@@ -55,7 +55,7 @@ class HomeDragIntegrationTest {
             assertTrue("Fixture needs three Home apps", occupied.size >= 3)
             val from = occupied[0]; val to = occupied[2]
             val expected = dropApp(before, before.slots[from]!!, DropTarget.Home(to))
-            assertNotEquals("Fixture must exercise an occupied-cell insertion", before, expected)
+            assertNotEquals("Fixture must exercise an occupied-cell swap", before, expected)
             drag("home-cell-$from", "home-cell-$to")
             assertEquals(expected, model().state.value.layout)
             assertEquals(before.dock, model().state.value.dock)
@@ -82,7 +82,9 @@ class HomeDragIntegrationTest {
             drag("dock-slot-0", "dock-slot-1")
             assertEquals(expectedDockMove, model().state.value.layout)
             val movedOut = expectedDockMove.dock[0]!!
-            val homeTarget = expectedDockMove.slots.indices.first { it !in expectedDockMove.widgetPlacements.flatMap { w -> w.coveredIndices() } }
+            val covered = expectedDockMove.widgetPlacements.flatMap { it.coveredIndices() }.toSet()
+            val homeTarget = (0 until HOME_CELLS).first { it !in covered && expectedDockMove.slotAt(it) == null &&
+                homeCellShown(it, model().state.value.homeAppRows) }
             val expectedVacancy = dropApp(expectedDockMove, movedOut, DropTarget.Home(homeTarget))
             drag("dock-slot-0", "home-cell-$homeTarget")
             assertEquals(expectedVacancy, model().state.value.layout)
@@ -99,7 +101,7 @@ class HomeDragIntegrationTest {
         } finally { restore(before) }
     }
 
-    @Test fun occupiedHomeHoverPreviewsInsertionAcrossARowWithoutSavingAndCancelRestoresIt() {
+    @Test fun occupiedHomeHoverPreviewsSwapWithoutSavingAndCancelRestoresIt() {
         ready()
         val before = model().state.value.layout
         try {
@@ -118,9 +120,9 @@ class HomeDragIntegrationTest {
             compose.waitForIdle()
 
             assertEquals("Hover must not persist", arranged, model().state.value.layout)
-            compose.onNodeWithTag("drag-gap-home-$target", useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithTag("drag-gap-home-$target", useUnmergedTree = true).assertDoesNotExist()
             val preview = center("home-app-$nudged")
-            val expected = center("home-cell-${occupied[2]}")
+            val expected = center("home-cell-$source")
             assertEquals(expected.x, preview.x, 2f)
             assertEquals(expected.y, preview.y, 2f)
 

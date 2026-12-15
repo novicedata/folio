@@ -21,7 +21,7 @@ class FolderIntegrationTest {
         .get(compose.activity) as WidgetController
     private fun ready() = compose.waitUntil(15_000) { !model().state.value.loading }
 
-    @Test fun createRenameExtractRefuseFullDockUndoAndRecreate() {
+    @Test fun createRenameExtractSwapWithFullDockUndoAndRecreate() {
         ready()
         val before = model().state.value.layout
         val idsBefore = controller().host.appWidgetIds.toSet()
@@ -80,7 +80,8 @@ class FolderIntegrationTest {
                 instrumentation.removeMonitor(launchedActivity)
             }
             compose.onNodeWithTag("home-folder-${folder.id}").performClick()
-            compose.onNodeWithTag("folder-options-${first.id}").performClick()
+            compose.onNodeWithTag("folder-child-${first.id}").performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+            compose.onNodeWithTag("menu-more").performClick()
             compose.onNodeWithTag("folder-move-${first.id}-page-0").performClick()
             compose.waitUntil(5_000) { model().folder(folder.id) == null }
             compose.runOnIdle { model().undoEdit() }
@@ -90,9 +91,10 @@ class FolderIntegrationTest {
                 apps.drop(2).take(4).forEachIndexed { index, app -> model().setDock(index, app.id) }
             }
             compose.waitUntil(5_000) { model().state.value.dock.none { it == null } }
-            val fullDockLayout = model().state.value.layout
-            compose.runOnIdle { assertFalse(model().removeAppFromFolder(folder.id, first.id, DropTarget.Dock(0))) }
-            assertEquals(fullDockLayout, model().state.value.layout)
+            val occupant = model().state.value.dock[0]
+            compose.runOnIdle { assertTrue(model().removeAppFromFolder(folder.id, first.id, DropTarget.Dock(0))) }
+            assertEquals(first.id, model().state.value.dock[0])
+            assertTrue(occupant in model().folder(folder.id)!!.appIds)
         } finally {
             compose.runOnIdle { model().restoreLayout(before) }
             compose.waitUntil(5_000) { model().state.value.layout == before }

@@ -1,6 +1,6 @@
 ---
 id: folio-icon-edit-duo
-status: todo
+status: done
 created: 2026-12-15
 branch: liquid-floating-rail
 ---

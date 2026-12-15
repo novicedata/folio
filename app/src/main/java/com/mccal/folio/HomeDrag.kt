@@ -69,8 +69,10 @@ internal class HomeDragState {
         return Triple(all.count { it.bounds.contains(point) }, all.count { it.scope == activeSourceScope },
             all.count { it.page == null || it.page in pages })
     }
+    val mayRemove get() = source?.let { it.target !is DropTarget.Library || it.folderId != null } == true
+
     fun destination(point: Offset, pages: Set<Int>): DragRegion? {
-        regions[DropTarget.Remove]?.takeIf { source?.target !is DropTarget.Library && it.bounds.contains(point) }?.let { return it }
+        regions[DropTarget.Remove]?.takeIf { mayRemove && it.bounds.contains(point) }?.let { return it }
         return regions.values.filter {
             (it.page == null || it.page in pages) && it.bounds.contains(point) && when (it.target) {
                 // A moving widget is rendered at its preview footprint and registers the
@@ -81,8 +83,11 @@ internal class HomeDragState {
                 is DropTarget.Dock -> source?.appId != null
                 // A dragged folder is drawn under the finger with its own drop target, and folders don't nest,
                 // so a folder only ever lands on Home cells (and apps never on the folder they're leaving).
-                is DropTarget.Folder -> source?.appId?.let { !isFolderId(it) } == true && source?.target !is DropTarget.Folder
-                DropTarget.Remove -> source?.target !is DropTarget.Library
+                is DropTarget.Folder -> source?.let { region ->
+                    region.target is DropTarget.Library && region.folderId != it.target.id &&
+                        region.appId?.let { id -> !isFolderId(id) } == true
+                } == true
+                DropTarget.Remove -> mayRemove
                 is DropTarget.Library -> false
             }
         }.maxByOrNull(::dragRegionPriority)
