@@ -44,6 +44,7 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.isRenderEffectSupported
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -187,7 +188,7 @@ internal fun AppContextMenu(
             else (if (onWidgets != null) 1 else 0) + 1
             val folioRows = 2 + iconActions.size + (if (openPanel != null) 1 else 0) +
                 (if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF && lockedBy == null) 1 else 0) + extraRows
-            val estimatedH = with(density) { (49.dp * folioRows + 12.dp).toPx() }
+            val estimatedH = with(density) { (43.dp * folioRows + 22.5.dp).toPx() }
             // Prefer below (like iOS) when it fits; otherwise whichever side has more room, scrolling if needed.
             val below = estimatedH <= spaceBelow || spaceBelow >= spaceAbove
             val maxMenuH = with(density) { (if (below) spaceBelow else spaceAbove).coerceAtLeast(120f).toDp() }
@@ -200,17 +201,24 @@ internal fun AppContextMenu(
             val menuShape = RoundedCornerShape(26.dp)
             // Duo's menu is frosted glass: translucent, the home behind it blurred through the card.
             // The tint is drawn over the backdrop blur; without a backdrop it falls back to the old fill.
-            val menuBg = Color(0xFFF3F2F7).copy(alpha = if (solid) 1f else .8f)
+            // The tint is .6, not .8, so the blurred backdrop's own colours show through and the tint
+            // follows the environment (warm where the home is warm) instead of reading as milky grey.
+            val menuBg = Color(0xFFF3F2F7).copy(alpha = if (solid) 1f else .6f)
             val menuGround = if (!solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
-            val menuRecipe = rememberGlassRecipe()
+            // The menu's own blur: Duo's backdrop is far softer than the shared 1.2dp frost, so the
+            // menu carries a stronger blur of its own (like the folder panel's 17dp, per-surface).
+            val menuBlurDp = 10f
+            val rimHighlight = rememberFolioRimHighlight()
             val menuGlass = if (menuGround != null && isRenderEffectSupported()) {
                 Modifier.drawBackdrop(menuGround, shape = { menuShape },
                     // Duo's menu has almost no refraction: blur only, no fused lens. The lens's
                     // bright rim is what made Folio's menu read as white glass; without it the
                     // edge light is the blurred backdrop itself, following the environment.
-                    effects = { folioGlassBlurOnly(menuRecipe.blurDp) },
-                    highlight = null, shadow = null,
-                    onDrawSurface = { drawRect(Color(0xFFF3F2F7).copy(alpha = .8f)) })
+                    effects = { folioGlassBlurOnly(menuBlurDp) },
+                    // The rim light follows the backdrop's own luma (brighter where the home is
+                    // bright), like Duo's edge; the old uniform .25 white border is gone.
+                    highlight = { rimHighlight }, shadow = null,
+                    onDrawSurface = { drawRect(Color(0xFFF3F2F7).copy(alpha = .6f)) })
             } else null
             CompositionLocalProvider(LocalLightIconMenu provides true) {
             Column(Modifier.offset {
@@ -226,26 +234,27 @@ internal fun AppContextMenu(
                     // With the pass the menu fades as it grows and shrinks, so closing reads as going back into the icon.
                     if (pass) alpha = (appear.value * 1.4f).coerceIn(0f, 1f)
                 }
-                .clip(menuShape).then(menuGlass ?: Modifier.background(menuBg))
-                .border(1.dp, Color.White.copy(alpha = .25f), menuShape)
+                .clip(menuShape).then(menuGlass ?: Modifier.background(menuBg).border(1.dp, Color.White.copy(alpha = .15f), menuShape))
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .fadingVerticalScroll()
-                .padding(vertical = 6.dp)) {
+                // Duo's insets: the top matches Folio's (keep 18dp = 9dp here + 9dp row padding), the
+                // bottom is ~25% deeper (22.5dp = 13.5dp here + 9dp row padding).
+                .padding(top = 9.dp, bottom = 13.5.dp)) {
                 openPanel?.let { open ->
-                    MenuRow(stringResource(R.string.app_panel), Icons.Rounded.ViewAgenda, tag = "menu-app-panel") { onDismiss(); open(app) }
+                    MenuRow(stringResource(R.string.app_panel), Icons.Rounded.ViewAgenda, tag = "menu-app-panel", minHeight = 42.dp, verticalPadding = 9.dp) { onDismiss(); open(app) }
                 }
                 // The icon's own gestures, so each one can be run without the gesture itself.
                 iconActions.forEach { (label, run) ->
-                    MenuRow(label, Icons.Rounded.TouchApp) { onDismiss(); run() }
+                    MenuRow(label, Icons.Rounded.TouchApp, minHeight = 42.dp, verticalPadding = 9.dp) { onDismiss(); run() }
                 }
                 if (lockedBy != null) {
                     Text(lockedBy, color = Color.Black.copy(alpha = .65f), fontSize = FolioType.FOOTNOTE.sp,
                         modifier = Modifier.padding(horizontal = FolioSpace.LARGE.dp, vertical = FolioSpace.MEDIUM.dp))
                 } else {
-                MenuRow(stringResource(R.string.edit_home_screen), Icons.Rounded.AppRegistration) { onMove() }
+                MenuRow(stringResource(R.string.edit_home_screen), Icons.Rounded.AppRegistration, minHeight = 42.dp, verticalPadding = 9.dp) { onMove() }
                 if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF) {
                     val activity = androidx.activity.compose.LocalActivity.current as? MainActivity
-                    MenuRow(stringResource(R.string.clear_badge), Icons.Rounded.NotificationsOff) {
+                    MenuRow(stringResource(R.string.clear_badge), Icons.Rounded.NotificationsOff, minHeight = 42.dp, verticalPadding = 9.dp) {
                         activity?.let { BadgeClears.clear(app.packageName, it.latestNotifications, app.user) }
                         // A badge the warehouse holds is cleared the same way: remember what it showed,
                         // so it stays away until the app's own total rises past it. A profile copy keeps
@@ -260,16 +269,16 @@ internal fun AppContextMenu(
                     app.isShortcut -> stringResource(R.string.delete_shortcut); removeApp != null -> stringResource(R.string.remove_app)
                     onHome -> stringResource(R.string.remove_from_home); else -> stringResource(R.string.add_to_home) },
                     if (onHome || app.isShortcut) Icons.Rounded.RemoveCircleOutline else Icons.Rounded.AddCircleOutline,
-                    destructive = onHome || app.isShortcut, tag = "menu-remove-or-add") { removeApp?.invoke() ?: onAddOrRemove() }
+                    destructive = onHome || app.isShortcut, tag = "menu-remove-or-add", minHeight = 42.dp, verticalPadding = 9.dp) { removeApp?.invoke() ?: onAddOrRemove() }
                 onDeleteApp?.takeIf { !onHome && !app.isShortcut }?.let {
-                    MenuRow(stringResource(R.string.delete_app), Icons.Rounded.DeleteOutline, destructive = true, tag = "menu-delete-app") { it() }
+                    MenuRow(stringResource(R.string.delete_app), Icons.Rounded.DeleteOutline, destructive = true, tag = "menu-delete-app", minHeight = 42.dp, verticalPadding = 9.dp) { it() }
                 }
                 }
                 // Duo keeps the menu short: four rows. Hide and Widgets, and the folder's own rows in a folder.
                 if (folderActions != null) folderActions()
                 else {
-                    MenuRow(if (hidden) stringResource(R.string.show_in_app_library) else stringResource(R.string.hide_from_app_library), if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff) { onToggleHidden() }
-                    onWidgets?.let { MenuRow(stringResource(R.string.widgets), Icons.Rounded.Widgets) { it() } }
+                    MenuRow(if (hidden) stringResource(R.string.show_in_app_library) else stringResource(R.string.hide_from_app_library), if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, minHeight = 42.dp, verticalPadding = 9.dp) { onToggleHidden() }
+                    onWidgets?.let { MenuRow(stringResource(R.string.widgets), Icons.Rounded.Widgets, minHeight = 42.dp, verticalPadding = 9.dp) { it() } }
                 }
             }
             }
@@ -288,16 +297,19 @@ internal fun MenuRow(label: String, icon: ImageVector? = null, bitmap: Bitmap? =
     checked: Boolean? = null,
     /** A menu that must survive the largest text lets a label wrap (A11Y-12); the app icon's menu keeps one line. */
     maxLines: Int = 1,
+    /** The row's minimum height and vertical padding; the long-press app menu passes Duo's tighter pitch (42dp / 9dp). */
+    minHeight: Dp = 48.dp,
+    verticalPadding: Dp = FolioSpace.MEDIUM.dp,
     onClick: () -> Unit) {
     val light = LocalLightIconMenu.current
     val ink = if (light) {
         if (destructive) Color(0xFFB5262D) else Color.Black
     } else if (destructive) FolioColors.RedOnDark else Color.White
     val tint = if (enabled) ink else ink.copy(alpha = .35f)
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, onClick = onClick)
+    Row(Modifier.fillMaxWidth().heightIn(min = minHeight).clickable(enabled = enabled, onClick = onClick)
         .then(if (tag != null) Modifier.testTag(tag) else Modifier)
         .then(if (checked != null) Modifier.semantics { selected = checked } else Modifier)
-        .padding(horizontal = 30.dp, vertical = FolioSpace.MEDIUM.dp),
+        .padding(horizontal = 30.dp, vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically) {
         if (checked != null) {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.CenterStart) {
