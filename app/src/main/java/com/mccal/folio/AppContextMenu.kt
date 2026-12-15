@@ -134,14 +134,16 @@ internal fun AppContextMenu(
         }
     }
     val solid = LocalSolidGlass.current
-    if (folderActions == null) RegisterOpenWindow(LauncherSheets)
+    // No RegisterOpenWindow(LauncherSheets): that raises MainActivity's shared blur while a sheet is
+    // registered, so Home would blur behind this menu. This menu stands on the sharp Home like Duo;
+    // the widget menu skips it for the same reason. In a folder the panel itself is already frosted,
+    // so the menu adds no blur there either.
 
     val actions by produceState(emptyList<QuickAction>(), app.id, app.iconFrom) { if (!app.isShortcut) value = withContext(Dispatchers.IO) { loadQuickActions(context, app) } }
 
     val hostView = LocalView.current
-    val folderBlur = if (folderActions != null && !solid) rememberGlassRecipe().blurDp.roundToInt() else 0
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        FolioDialogWindow(dim = 0f, blurRadiusDp = folderBlur)
+        FolioDialogWindow(dim = 0f)
         var origin by remember { mutableStateOf(Offset.Zero) }
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() }
             .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }
