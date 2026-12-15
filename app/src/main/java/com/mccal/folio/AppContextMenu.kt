@@ -194,9 +194,10 @@ internal fun AppContextMenu(
                     // The bounds are in the ACTIVITY window's coordinates, so the offset to
                     // screen coordinates must come from the ACTIVITY window (its decor view),
                     // not the dialog's hostView: the dialog window can sit below the status
-                    // bar while the activity is fullscreen, and the dialog's offset put the
-                    // lifted icon one status-bar height below the grid icon (and left the
-                    // dimmed original visible beside it, reading as a duplicate copy).
+                    // bar while the activity is fullscreen, and the dialog's offset would put
+                    // the menu one status-bar height off the icon it belongs to. (The Dialog
+                    // used to draw a lifted copy of the icon here too, until .12.26 removed it;
+                    // the grid icon itself lifts now, and this anchor only places the menu.)
                     val loc = IntArray(2)
                     context.asActivity()?.window?.decorView?.getLocationOnScreen(loc)
                     Rect(bounds).apply { offset(loc[0], loc[1]) }

@@ -867,8 +867,13 @@ private fun FolderChild(
             Column(Modifier.fillMaxWidth().testTag("folder-child-${app.id}").combinedClickable(
                 onClick = { if (!editing) onLaunch(app, launchBounds()) }, onLongClick = onMenu)
                 .padding(horizontal = FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The child lifts like a Home tile while its menu is open (same 1.06x +
+                // shadow): without this the menu opened next to a flat icon once the
+                // Dialog's lifted copy was removed.
+                val lifted = LocalOpenMenuId.current == app.id
                 Box(Modifier.size(iconSize.dp)) {
-                    AppIcon(app, null, Modifier.fillMaxSize().onGloballyPositioned { onIconBounds(it.boundsInWindow()) },
+                    AppIcon(app, null, Modifier.fillMaxSize().onGloballyPositioned { onIconBounds(it.boundsInWindow()) }
+                        .pressFeedback(false, lifted, TileIconShape, kind = PressFeedback.Kind.APP),
                         shape = TileIconShape, badgePlacement = badgePlacement, dotBadges = false)
                     if (editing) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = onRemove)
                 }
