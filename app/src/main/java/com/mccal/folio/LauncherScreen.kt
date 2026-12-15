@@ -642,7 +642,7 @@ internal fun LauncherScreen(
         } ?: rawTarget
     } else rawTarget
     val blockedDock = drag.moved && target is DropTarget.Dock &&
-        if (drag.source?.folderId != null) state.dock.none { it == null }
+        if (drag.source?.folderId != null) state.dock.getOrNull(target.index)?.let(::isFolderId) == true
         else drag.source?.appId?.let { !canPlaceInDock(state.layout, it, model.dockCapacity) } == true
     val insertionTarget = target.takeIf { drag.moved && !blockedDock }
     LaunchedEffect(drag.active, drag.moved) {
@@ -682,11 +682,12 @@ internal fun LauncherScreen(
         draftAt(session.targetIndex ?: cell.index, session.span, session.slot)
     } ?: session.targetIndex?.let { draftAt(it, session.span, session.slot) } }
     val dropHomePage = pager.currentPage.coerceIn(0, homePages)
-    // Dropping one app onto another creates a folder with both (like iOS/Android), not a reorder - a drag out of
-    // a folder is unaffected, that already goes through removeAppFromFolder in finishDrag regardless of target.
+    // Unplaced Library apps can still make a folder. A placed icon swaps with the destination.
     fun folderMergeTarget(sourceAppId: String?, index: Int): String? {
         // A folder being carried never becomes part of another one (folders do not nest), so it falls through to a move.
-        if (!folderEditing || sourceAppId == null || isFolderId(sourceAppId) || drag.source?.folderId != null) return null
+        if (!folderEditing || sourceAppId == null || isFolderId(sourceAppId) ||
+            drag.source?.target !is DropTarget.Library || drag.source?.folderId != null ||
+            state.layout.indexOfShortcut(sourceAppId) != null || sourceAppId in state.dock) return null
         val occupant = state.layout.slotAt(index) ?: return null
         return occupant.takeIf { it != sourceAppId && state.layout.folder(it) == null }
     }
@@ -694,7 +695,7 @@ internal fun LauncherScreen(
     // preview below would otherwise slide the folder out from under the finger, the folder's own drop target would move
     // with it, and the release would land on the empty cell as a swap instead of a drop into the folder.
     fun folderDropTarget(sourceAppId: String?, index: Int): String? {
-        if (sourceAppId == null || isFolderId(sourceAppId)) return null
+        if (sourceAppId == null || isFolderId(sourceAppId) || drag.source?.target !is DropTarget.Library) return null
         val occupant = state.layout.slotAt(index) ?: return null
         return occupant.takeIf { state.layout.folder(it) != null && drag.source?.folderId != it }
     }
@@ -731,22 +732,25 @@ internal fun LauncherScreen(
     val previewLayout = remember(state.layout, drag.source, insertionTarget, drag.moved, homeAppRows, folderOrRoom, armedMerge, roomTarget,
         resizeSlot, resize.width, resize.height) {
         val id = drag.source?.appId
+        val fromFolder = drag.source?.folderId
         when {
+            fromFolder != null && id != null && (insertionTarget is DropTarget.Home || insertionTarget is DropTarget.Dock) ->
+                removeAppFromFolder(state.layout, fromFolder, id, insertionTarget, homeAppRows, model.dockCapacity)
             folderOrRoom && id != null && drag.moved -> when {
                 armedMerge != null -> state.layout
                 insertionTarget is DropTarget.Home && folderDropTarget(id, insertionTarget.index) != null -> state.layout
                 // A carried folder never merges or enters another folder, so the dock makes room
                 // for it at once, without the wait an app making a folder gets.
-                insertionTarget is DropTarget.Dock && isFolderId(id) -> dropApp(state.layout, id, insertionTarget, homeAppRows, model.dockCapacity)
-                roomTarget is DropTarget.Home || roomTarget is DropTarget.Dock -> dropApp(state.layout, id, roomTarget!!, homeAppRows, model.dockCapacity)
+                insertionTarget is DropTarget.Dock && isFolderId(id) -> dropApp(state.layout, id, insertionTarget, homeAppRows, model.dockCapacity, drag.source?.target)
+                roomTarget is DropTarget.Home || roomTarget is DropTarget.Dock -> dropApp(state.layout, id, roomTarget!!, homeAppRows, model.dockCapacity, drag.source?.target)
                 else -> state.layout
             }
             // The live preview should not ghost-shift neighbors out of the way for a move that will not happen -
             // the target cell's own hover highlight is the only feedback until release, same as a real platform.
             id != null && insertionTarget is DropTarget.Home &&
                 (folderMergeTarget(id, insertionTarget.index) != null || folderDropTarget(id, insertionTarget.index) != null) -> state.layout
-            id != null && insertionTarget is DropTarget.Home -> dropApp(state.layout, id, insertionTarget, homeAppRows, model.dockCapacity)
-            id != null && insertionTarget is DropTarget.Dock -> dropApp(state.layout, id, insertionTarget, homeAppRows, model.dockCapacity)
+            id != null && insertionTarget is DropTarget.Home -> dropApp(state.layout, id, insertionTarget, homeAppRows, model.dockCapacity, drag.source?.target)
+            id != null && insertionTarget is DropTarget.Dock -> dropApp(state.layout, id, insertionTarget, homeAppRows, model.dockCapacity, drag.source?.target)
             drag.source?.target is DropTarget.Widget && insertionTarget is DropTarget.Home ->
                 moveWidgetMakingRoom(state.layout, (drag.source!!.target as DropTarget.Widget).index, insertionTarget.index, homeAppRows)
             // Resizing a widget: the apps in the way slide along as the handle moves, like they do while one is dragged.
@@ -782,7 +786,7 @@ internal fun LauncherScreen(
         } else rawDestination
         // With the motion pass, an app that moved flies to its place (or back to it, for a drop that did nothing), unless it
         // went into a folder, made one, or was removed: those keep the copy's old exit.
-        val lands = drag.landing.lifted && moved && source.appId != null && destination != DropTarget.Remove && destination !is DropTarget.Folder &&
+        val lands = drag.landing.lifted && moved && source.appId != null && source.folderId == null && destination != DropTarget.Remove && destination !is DropTarget.Folder &&
             !(destination is DropTarget.Home && (folderDropTarget(source.appId, destination.index) != null || mergesAt(source.appId, destination.index) != null))
         val releasedAt = drag.pointer - drag.rootOrigin
         val releaseSpeed = drag.releaseVelocity()
@@ -795,11 +799,10 @@ internal fun LauncherScreen(
             destination is DropTarget.Home && source.target is DropTarget.Widget -> model.moveWidgetTo(source.target.index, destination.index)
             destination is DropTarget.Home && folderDropTarget(source.appId, destination.index) != null ->
                 model.addAppToFolder(folderDropTarget(source.appId, destination.index)!!, source.appId!!)
-            // Drop an app on another app, like iOS and Android: the two become a new folder instead of swapping
-            // places. Dropping on an existing folder already goes through DropTarget.Folder above.
+            // An unplaced Library drop can still create a folder.
             destination is DropTarget.Home && mergesAt(source.appId, destination.index) != null ->
                 model.createFolder(source.appId!!, mergesAt(source.appId, destination.index)!!, destination.index, newFolderTitle) != null
-            destination != null && source.appId != null -> model.applyDrop(source.appId, destination)
+            destination != null && source.appId != null -> model.applyDrop(source.appId, destination, source.target)
             else -> false
         }
         if (moved && !cancelled && changed) haptic.perform(FolioHaptic.GestureDone)

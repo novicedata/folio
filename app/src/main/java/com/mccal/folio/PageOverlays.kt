@@ -289,13 +289,17 @@ internal fun HomeFolderOverlay(
                 size = if (folderEditing) state.folderSizes[id] else null, onSize = { model.setFolderSize(id, it) }, editing = folderEditing,
                 onReorder = { appId, index -> model.moveFolderApp(id, appId, index) },
                 onSortAlphabetically = { model.sortFolderAlphabetically(id) },
-                onCarryStart = if (folderEditing) {{ app ->
+                onCarryStart = if (folderEditing && focusLock == null) {{
                     // The same pick-up as holding an app on Home: Home's own drag now has the icon, and Home goes into jiggle mode.
                     focus.clearFocus(); keyboard?.hide(); haptic.perform(FolioHaptic.PickedUp)
                     homeEdit.start()
                 }} else null,
-                onCarryFinish = { cancelled -> FolderOpening.carryFinish?.invoke(cancelled); overlays.folder = null },
-                homeRootOnScreen = { val at = IntArray(2); homeView.getLocationOnScreen(at); androidx.compose.ui.geometry.Offset(at[0].toFloat(), at[1].toFloat()) },
+                onCarryFinish = { cancelled ->
+                    val before = model.state.value.layout
+                    val finish = FolderOpening.carryFinish
+                    if (finish != null) finish(cancelled) else { drag.clear(); drag.landing.drop() }
+                    if (!cancelled && model.state.value.layout != before) overlays.folder = null
+                },
                 // A Focus that hides Home pages locks editing, so there is nothing for Add Apps to do then.
                 onLaunch = onLaunchFrom, onAddApps = if (focusLock == null) {{ overlays.addToFolder = id }} else null,
                 onMoveOut = { appId, destination ->

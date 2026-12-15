@@ -188,17 +188,9 @@ internal fun DockAppColumn(
             val savedApp = appsById[savedDock[index]]
             val savedFolder = savedDock[index]?.let { folders[it] }
             val previewId = previewDock.getOrNull(index)
-            val highlighted = drag.active && target == cell
-            val gap = hiddenIndex == index
-            Box(Modifier.slot(index)
-                .background(if (highlighted) Color.White.copy(alpha = .3f) else Color.Transparent, RoundedCornerShape(FolioRadius.GROUP.dp)),
-                contentAlignment = Alignment.Center) {
-                when {
-                    gap -> Box(Modifier.size(iconSize.dp).testTag("drag-gap-dock-$index")
-                        .background(Glass.copy(alpha = .16f), RoundedCornerShape(FolioRadius.CARD.dp))
-                        .border(2.dp, Color.White.copy(alpha = .55f), RoundedCornerShape(FolioRadius.CARD.dp)))
-                    previewId == null -> Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(24.dp))
-                }
+            Box(Modifier.slot(index), contentAlignment = Alignment.Center) {
+                if (previewId == null && hiddenIndex != index)
+                    Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(24.dp))
             }
             val dockClick = { if (savedApp != null) { if (!edit.active) { if (FolioMotion.v2) launchingSlot = index; onLaunch(savedApp, launchBounds[index]) } } else if (savedFolder != null) { if (!edit.active) onFolder(savedFolder.id) } else onChoose(index) }
             val indication = LocalIndication.current

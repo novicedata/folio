@@ -94,6 +94,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.isRenderEffectSupported
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -636,9 +638,18 @@ internal fun HomePagePane(
 }
 
 @Composable
-internal fun CircleControl(icon: ImageVector, label: String, tag: String, visualSize: Dp, action: () -> Unit) {
+internal fun CircleControl(icon: ImageVector, label: String, tag: String, visualSize: Dp, frosted: Boolean = false, action: () -> Unit) {
+    val solid = LocalSolidGlass.current
+    val ground = if (frosted && !solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
+    val tint = Glass.copy(alpha = if (frosted && solid) .68f else .22f)
+    val surface = if (ground != null && isRenderEffectSupported()) {
+        val recipe = rememberGlassRecipe()
+        Modifier.drawBackdrop(ground, shape = { CircleShape },
+            effects = { folioGlassEffects(recipe.blurDp, recipe.bandDp, recipe.strengthDp) },
+            highlight = null, shadow = null, onDrawSurface = { drawRect(tint) })
+    } else Modifier.background(tint, CircleShape)
     IconButton(onClick = action, modifier = Modifier.size(visualSize.coerceAtLeast(48.dp)).testTag(tag)) {
-        Box(Modifier.size(visualSize).testTag("$tag-visual").background(Glass.copy(alpha = .22f), CircleShape)
+        Box(Modifier.size(visualSize).testTag("$tag-visual").then(surface)
             .border(1.dp, Color.White.copy(alpha = .25f), CircleShape), contentAlignment = Alignment.Center) {
             // Home's ink, not fixed white: on a light surface a white icon on light glass vanished (27 Oct sweep, F03 follow-up).
             Icon(icon, label, tint = LocalHomeInk.current.primary, modifier = Modifier.size(22.dp))
@@ -699,8 +710,6 @@ internal fun SharedHomeGrid(
     val pending = widgets.pendingPlacement?.takeIf { it.page == page }
     val pendingIsReplacement = pending != null && widgetPlacements.any { it.slot == pending.slot }
     val pageWidgets = widgetPlacements.filter { it.page == page } + listOfNotNull(pending?.takeUnless { pendingIsReplacement })
-    // Cells under a widget take no app, so they get no empty-cell hint during a drag (it showed through the widget).
-    val widgetCells = remember(pageWidgets) { pageWidgets.flatMapTo(mutableSetOf()) { it.coveredIndices() } }
     // More rows: the rows Home shows, or more where apps or widgets already sit lower; cells past them aren't drawn.
     val shownRows = shownHomeRows(geometry.appRows, pageRange.map { previewAt(it) ?: savedAt(it) }, pageWidgets)
     // The retained overflow widget (stored under the grid) draws right after the shown rows.
@@ -752,10 +761,6 @@ internal fun SharedHomeGrid(
             val savedId = savedAt(globalIndex)
             val savedApp = appsById[savedId]
             val savedFolder = folders.firstOrNull { it.id == savedId }
-            val previewId = previewAt(globalIndex)
-            // With a folder plate showing (FolderOrRoom), the plate is the feedback; the cell outline would double it.
-            val highlighted = drag.active && target == cell && (drag.mergePreview == null || savedId != drag.mergePreview)
-            val gap = hiddenIndex == globalIndex
             val row = localIndex / GRID_COLUMNS
             val cellHeight = cells.spanHeight(row, 1)
             Box(Modifier.offset(x = cellX(localIndex % GRID_COLUMNS, row), y = rowTop(row).dp)
@@ -767,16 +772,7 @@ internal fun SharedHomeGrid(
                     onLongClick = { if (savedId == null && !drag.active) onEmptyWidget(globalIndex) },
                     // Only on an empty cell outside jiggle mode, so a tap on an app or folder isn't held back waiting
                     // for a second one.
-                    onDoubleClick = onEmptyDoubleTap?.takeIf { savedId == null && !edit.active && !drag.active })
-                .background(if (highlighted) Glass.copy(alpha = .25f) else Color.Transparent, RoundedCornerShape(FolioRadius.GROUP.dp))
-                .border(if (highlighted) 2.dp else 0.dp,
-                    if (highlighted) Color.White.copy(alpha = .8f) else Color.Transparent, RoundedCornerShape(FolioRadius.GROUP.dp)),
-                contentAlignment = Alignment.TopCenter) {
-                if (showsDropHint(drag.active, drag.source?.appId != null, gap, previewId, globalIndex in widgetCells)) Box(
-                    Modifier.size(iconSize.dp).testTag(if (gap) "drag-gap-home-$globalIndex" else "empty-home-slot-$globalIndex")
-                        .background(Glass.copy(alpha = if (gap) .16f else .08f), RoundedCornerShape(18.dp))
-                        .border(if (gap) 2.dp else 1.dp, Color.White.copy(alpha = if (gap) .55f else .3f), RoundedCornerShape(18.dp)))
-            }
+                    onDoubleClick = onEmptyDoubleTap?.takeIf { savedId == null && !edit.active && !drag.active }))
         }
 
         val ids = (if (page == -1) savedLeadingSlots + previewLeadingSlots
@@ -913,10 +909,3 @@ private fun Modifier.moveActions(id: String, page: Int, onMove: (String, Int) ->
         perform(action); true
     }
 }
-
-/**
- * Whether a Home cell shows its hint while an app is carried: the outlined gap where the app will go, or a faint outline on
- * an empty cell it could go to. Never on a cell under a widget, which takes no app.
- */
-internal fun showsDropHint(dragging: Boolean, carryingApp: Boolean, gap: Boolean, previewId: String?, underWidget: Boolean) =
-    dragging && carryingApp && !underWidget && (gap || previewId == null)

@@ -70,7 +70,7 @@ internal object LayoutHistory {
                 .put("spanX", w.spanX).put("spanY", w.spanY)
                 .apply { if (w.offsetX != 0f) put("offsetX", w.offsetX.toDouble()); if (w.offsetY != 0f) put("offsetY", w.offsetY.toDouble()) }) } })
         .put("folders", JSONArray().also { a -> l.folders.forEach { f ->
-            a.put(JSONObject().put("id", f.id).put("title", f.title).put("apps", JSONArray(f.appIds))) } })
+            a.put(f.toFolderJson()) } })
         .put("restores", JSONArray().also { a -> l.widgetRestores.forEach { r ->
             a.put(JSONObject().put("slot", r.slot).put("provider", r.providerComponent).put("userSerial", r.userSerial).put("title", r.title)
                 .put("profileLabel", r.profileLabel).put("work", r.isWork).put("scope", r.sourceScope ?: JSONObject.NULL)) } })
@@ -86,8 +86,7 @@ internal object LayoutHistory {
                 w.getInt("row"), w.getInt("spanX"), w.getInt("spanY"),
                 w.optDouble("offsetX", 0.0).toFloat().takeIf { it.isFinite() }?.coerceIn(-MAX_WIDGET_OFFSET, MAX_WIDGET_OFFSET) ?: 0f,
                 w.optDouble("offsetY", 0.0).toFloat().takeIf { it.isFinite() }?.coerceIn(-MAX_WIDGET_OFFSET, MAX_WIDGET_OFFSET) ?: 0f).let { if (legacy) migrateLegacyWidgetPlacement(it) else it } },
-            folders = objects("folders") { f -> FolderEntry(f.getString("id"), f.optString("title"),
-                f.optJSONArray("apps")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()) },
+            folders = objects("folders", ::readFolderJson),
             widgetRestores = objects("restores") { r -> WidgetRestore(r.getInt("slot"), r.getString("provider"), r.getLong("userSerial"),
                 r.optString("title"), r.optString("profileLabel"), r.optBoolean("work"), r.optString("scope").takeIf { !r.isNull("scope") && it.isNotBlank() }) },
             leadingSlots = idList(o.optJSONArray("leadingSlots")).let { s -> List(HOME_CELLS) { s.getOrNull(it) } },

@@ -7,12 +7,10 @@ import android.graphics.Rect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,11 +107,13 @@ internal fun AppContextMenu(
     onDeleteApp: (() -> Unit)? = null,
     /** This icon's Icon Actions as menu rows ("Swipe up: Flashlight"), the path for a keyboard or Switch Access (INT-16). */
     iconActions: List<Pair<String, () -> Unit>> = emptyList(),
+    anchor: Rect? = null,
+    folderActions: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     // The app panel without the flick (A11Y-2); null where the panel is off.
-    val openPanel = LocalAppPanel.current
+    val openPanel = LocalAppPanel.current.takeIf { folderActions == null }
     val appear = remember { Animatable(0f) }
     var more by remember { mutableStateOf(false) }
     // The 0.6.9 motion pass (MO5, the Lab's "Grow from the icon"): the menu opens on the Menu token instead of its own numbers,
@@ -133,28 +133,29 @@ internal fun AppContextMenu(
             }
         }
     }
-    RegisterOpenWindow(LauncherSheets)
+    val solid = LocalSolidGlass.current
+    if (folderActions == null) RegisterOpenWindow(LauncherSheets)
 
     val actions by produceState(emptyList<QuickAction>(), app.id, app.iconFrom) { if (!app.isShortcut) value = withContext(Dispatchers.IO) { loadQuickActions(context, app) } }
 
+    val hostView = LocalView.current
+    val folderBlur = if (folderActions != null && !solid) rememberGlassRecipe().blurDp.roundToInt() else 0
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val view = LocalView.current
-        LaunchedEffect(view) {
-            (view.parent as? DialogWindowProvider)?.window?.let { w ->
-                w.setDimAmount(0f)
-                androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply {
-                    systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
-                }
-            }
-        }
+        FolioDialogWindow(dim = 0f, blurRadiusDp = folderBlur)
         var origin by remember { mutableStateOf(Offset.Zero) }
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() }
-            .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = .28f))
+            .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = .14f))
             .clickable(remember { MutableInteractionSource() }, null, onClick = dismiss)) {
             val screenW = with(density) { maxWidth.toPx() }
             val screenH = with(density) { maxHeight.toPx() }
-            val icon = IconBounds.of(app.id) ?: Rect((screenW / 2 - 80).toInt(), (screenH / 3).toInt(), (screenW / 2 + 80).toInt(), (screenH / 3 + 160).toInt())
+            val homeAnchor = remember(hostView, app.id) {
+                IconBounds.of(app.id)?.let { bounds ->
+                    val screen = IntArray(2); val window = IntArray(2)
+                    hostView.getLocationOnScreen(screen); hostView.getLocationInWindow(window)
+                    Rect(bounds).apply { offset(screen[0] - window[0], screen[1] - window[1]) }
+                }
+            }
+            val icon = anchor ?: homeAnchor ?: Rect((screenW / 2 - 80).toInt(), (screenH / 3).toInt(), (screenW / 2 + 80).toInt(), (screenH / 3 + 160).toInt())
             val iconLeft = icon.left - origin.x
             val iconTop = icon.top - origin.y
             val iconSize = icon.width().toFloat()
@@ -166,7 +167,7 @@ internal fun AppContextMenu(
                 , shape = TileIconShape)
 
             // Menu below the icon, or above when there's no room; aligned to the icon, kept on screen.
-            val menuW = with(density) { 260.dp.toPx() }
+            var menuW by remember { mutableFloatStateOf(with(density) { 220.dp.toPx() }) }
             val gap = with(density) { 14.dp.toPx() }
             val safeTop = with(density) { 56.dp.toPx() }      // clear of the camera and island
             val safeBottom = with(density) { 32.dp.toPx() }
@@ -188,17 +189,15 @@ internal fun AppContextMenu(
             // so aligning to its bottom edge made the menu overlap the lifted icon.
             var menuH by remember { mutableIntStateOf(0) }
             val lift = iconSize * .05f
-            val appAccent = rememberAccent(app.icon)
-            val tintMenu = LocalTintOptions.current.appMenu && appAccent != null
-            val menuBg = if (tintMenu) mixColor(FolioColors.PopoverSurface, appAccent, 0.45f).copy(alpha = .88f) else FolioColors.PopoverSurface.copy(alpha = .96f)
-            val menuBorder: BorderStroke = if (tintMenu) BorderStroke(1.2.dp, appAccent.copy(alpha = 0.45f)) else FolioGlass.edge
-
+            val menuShape = RoundedCornerShape(26.dp)
+            val menuBg = Color(0xFFF3F2F7).copy(alpha = if (solid) 1f else .84f)
+            CompositionLocalProvider(LocalLightIconMenu provides true) {
             Column(Modifier.offset {
                     IntOffset(menuLeft.roundToInt(),
                         if (below) (iconTop + iconSize + lift + gap).roundToInt() else (iconTop - lift - gap - menuH).roundToInt())
                 }
-                .onSizeChanged { menuH = it.height }
-                .width(260.dp)
+                .onSizeChanged { menuW = it.width.toFloat(); menuH = it.height }
+                .widthIn(min = 180.dp, max = 260.dp).width(IntrinsicSize.Max)
                 .heightIn(max = maxMenuH)
                 .graphicsLayer {
                     if (!still) { val s = .7f + .3f * appear.value; scaleX = s; scaleY = s }
@@ -206,8 +205,8 @@ internal fun AppContextMenu(
                     // With the pass the menu fades as it grows and shrinks, so closing reads as going back into the icon.
                     if (pass) alpha = (appear.value * 1.4f).coerceIn(0f, 1f)
                 }
-                .clip(RoundedCornerShape(FolioRadius.FLOATING.dp)).background(menuBg)
-                .border(menuBorder, RoundedCornerShape(18.dp))
+                .clip(menuShape).background(menuBg)
+                .border(1.dp, Color.White.copy(alpha = .5f), menuShape)
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .fadingVerticalScroll()) {
                 shownActions.forEachIndexed { i, action ->
@@ -215,7 +214,7 @@ internal fun AppContextMenu(
                         onDismiss()
                         startQuickAction(context, app, action)
                     }
-                    if (i == shownActions.lastIndex) Box(Modifier.fillMaxWidth().height(8.dp).background(Color.Black.copy(alpha = if (tintMenu) .35f else .25f)))
+                    if (i == shownActions.lastIndex) Box(Modifier.fillMaxWidth().height(8.dp).background(Color.Black.copy(alpha = .08f)))
                     else MenuDivider()
                 }
                 openPanel?.let { open ->
@@ -225,11 +224,11 @@ internal fun AppContextMenu(
                 // The icon's own gestures, so each one can be run without the gesture itself.
                 if (!more) iconActions.forEachIndexed { i, (label, run) ->
                     MenuRow(label, Icons.Rounded.TouchApp) { onDismiss(); run() }
-                    if (i == iconActions.lastIndex) Box(Modifier.fillMaxWidth().height(8.dp).background(Color.Black.copy(alpha = .25f)))
+                    if (i == iconActions.lastIndex) Box(Modifier.fillMaxWidth().height(8.dp).background(Color.Black.copy(alpha = .08f)))
                     else MenuDivider()
                 }
                 if (lockedBy != null) {
-                    Text(lockedBy, color = Color.White.copy(alpha = .55f), fontSize = FolioType.FOOTNOTE.sp,
+                    Text(lockedBy, color = Color.Black.copy(alpha = .65f), fontSize = FolioType.FOOTNOTE.sp,
                         modifier = Modifier.padding(horizontal = FolioSpace.LARGE.dp, vertical = FolioSpace.MEDIUM.dp))
                     MenuDivider()
                 } else {
@@ -249,7 +248,8 @@ internal fun AppContextMenu(
                 }
                 // A shortcut exists only as this icon, so removing it deletes it (like iOS's "Delete Bookmark").
                 val removeApp = onRemoveApp.takeIf { onHome && !app.isShortcut }
-                MenuRow(when { app.isShortcut -> stringResource(R.string.delete_shortcut); removeApp != null -> stringResource(R.string.remove_app)
+                MenuRow(when { folderActions != null -> stringResource(R.string.remove)
+                    app.isShortcut -> stringResource(R.string.delete_shortcut); removeApp != null -> stringResource(R.string.remove_app)
                     onHome -> stringResource(R.string.remove_from_home); else -> stringResource(R.string.add_to_home) },
                     if (onHome || app.isShortcut) Icons.Rounded.RemoveCircleOutline else Icons.Rounded.AddCircleOutline,
                     destructive = onHome || app.isShortcut, tag = "menu-remove-or-add") { removeApp?.invoke() ?: onAddOrRemove() }
@@ -260,7 +260,8 @@ internal fun AppContextMenu(
                 }
                 }
                 // iOS keeps context menus short: the less common actions sit behind "More".
-                if (!more) MenuRow(stringResource(R.string.more), Icons.Rounded.MoreHoriz) { more = true }
+                if (!more) MenuRow(stringResource(R.string.more), Icons.Rounded.MoreHoriz, tag = "menu-more") { more = true }
+                else if (folderActions != null) folderActions()
                 else {
                     if (lockedBy == null) MenuRow(if (hasFolders) stringResource(R.string.add_to_folder) else stringResource(R.string.create_folder), Icons.Rounded.CreateNewFolder) { onCreateFolder() }
                     onWidgets?.let { MenuDivider(); MenuRow(stringResource(R.string.widgets), Icons.Rounded.Widgets) { it() } }
@@ -277,9 +278,12 @@ internal fun AppContextMenu(
                     MenuRow(if (app.isShortcut) stringResource(R.string.info_for_app) else stringResource(R.string.app_info), Icons.Rounded.Info) { onInfo() }
                 }
             }
+            }
         }
     }
 }
+
+private val LocalLightIconMenu = compositionLocalOf { false }
 
 @Composable
 internal fun MenuRow(label: String, icon: ImageVector? = null, bitmap: Bitmap? = null, destructive: Boolean = false,
@@ -291,7 +295,11 @@ internal fun MenuRow(label: String, icon: ImageVector? = null, bitmap: Bitmap? =
     /** A menu that must survive the largest text lets a label wrap (A11Y-12); the app icon's menu keeps one line. */
     maxLines: Int = 1,
     onClick: () -> Unit) {
-    val tint = (if (destructive) FolioColors.RedOnDark else Color.White).let { if (enabled) it else it.copy(alpha = .35f) }
+    val light = LocalLightIconMenu.current
+    val ink = if (light) {
+        if (destructive) Color(0xFFB5262D) else Color(0xFF202027)
+    } else if (destructive) FolioColors.RedOnDark else Color.White
+    val tint = if (enabled) ink else ink.copy(alpha = .35f)
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, onClick = onClick)
         .then(if (tag != null) Modifier.testTag(tag) else Modifier)
         .then(if (checked != null) Modifier.semantics { selected = checked } else Modifier)
@@ -302,18 +310,29 @@ internal fun MenuRow(label: String, icon: ImageVector? = null, bitmap: Bitmap? =
                 if (checked) Icon(Icons.Rounded.Check, null, tint = tint, modifier = Modifier.size(18.dp))
             }
         }
-        Text(label, color = tint, fontSize = FolioType.CALLOUT.sp, fontWeight = FontWeight.Normal, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        val glyph: @Composable () -> Unit = {
+            when {
+                bitmap != null -> Image(bitmap.asImageBitmap(), null, Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)))
+                icon != null -> Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+                light -> Icon(Icons.Rounded.Bolt, null, tint = tint, modifier = Modifier.size(20.dp))
+            }
+        }
+        if (light) {
+            Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) { glyph() }
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(label, color = tint, fontSize = FolioType.CALLOUT.sp, fontWeight = FontWeight.Normal,
+            fontFamily = if (light) FolioFonts.Text else null, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(10.dp))
-        when {
-            bitmap != null -> Image(bitmap.asImageBitmap(), null, Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)))
-            icon != null -> Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        if (!light) {
+            Spacer(Modifier.width(10.dp))
+            glyph()
         }
     }
 }
 
 @Composable
-internal fun MenuDivider() = HorizontalDivider(color = Color.White.copy(alpha = .1f), thickness = .5.dp)
+internal fun MenuDivider() = HorizontalDivider(color = (if (LocalLightIconMenu.current) Color.Black else Color.White).copy(alpha = .1f), thickness = .5.dp)
 
 /** Rename an app: the typed name replaces the label everywhere, and an empty field puts Android's name back. */
 @Composable

@@ -154,12 +154,6 @@ internal fun BoxScope.RailControls(
                 picker.profileSerial = null
                 onSheetChange("widgets")
             }
-            // Undo and Redo live in the top bar. A third rail button used to appear after the first change and push Add
-            // up over the dock (seen on the Fold's cover screen).
-            CircleControl(Icons.Rounded.Check, stringResource(R.string.done), "rail-done", controlSize) {
-                haptic.perform(FolioHaptic.Commit)
-                homeEdit.stop()
-            }
         } else if (!(homeEdit.active && geometry.expanded)) {
             if (pager.currentPage == -1) CircleControl(Icons.Rounded.ArrowForward, stringResource(R.string.back_to_home), "discover-home", controlSize) { scope.launch { pager.animateScrollToPage(0) } }
         }

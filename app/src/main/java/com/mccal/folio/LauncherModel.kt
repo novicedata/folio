@@ -994,14 +994,14 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     /** How many dock places the window now shown has (see [com.mccal.folio.dockCapacity]); set by the Home screen, not saved. */
     @Volatile var dockCapacity: Int = STANDARD_DOCK_SLOTS
 
-    fun applyDrop(id: String, target: DropTarget): Boolean {
+    fun applyDrop(id: String, target: DropTarget, source: DropTarget? = null): Boolean {
         val old = mutable.value
         val folder = old.layout.folder(id)
         if (old.apps.none { it.id == id } && folder == null) return false
         if (target is DropTarget.Folder) return folder == null && addAppToFolder(target.id, id)
         // A folder moves between Home and the dock only; it never lands anywhere else.
         if (folder != null && target !is DropTarget.Home && target !is DropTarget.Dock) return false
-        return commitLayout(dropApp(old.layout, id, target, old.homeAppRows, dockCapacity))
+        return commitLayout(dropApp(old.layout, id, target, old.homeAppRows, dockCapacity, source))
     }
 
     fun createFolder(firstAppId: String, secondAppId: String, targetIndex: Int, title: String = "Folder"): String? {
@@ -1022,7 +1022,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         return commitLayout(com.mccal.folio.addAppsToFolder(mutable.value.layout, folderId, appIds.filter { it in installed }))
     }
     fun removeAppFromFolder(folderId: String, appId: String, target: DropTarget) =
-        commitLayout(com.mccal.folio.removeAppFromFolder(mutable.value.layout, folderId, appId, target, mutable.value.homeAppRows))
+        commitLayout(com.mccal.folio.removeAppFromFolder(mutable.value.layout, folderId, appId, target, mutable.value.homeAppRows, dockCapacity))
     fun moveFolderApp(folderId: String, appId: String, index: Int) =
         commitLayout(com.mccal.folio.moveFolderApp(mutable.value.layout, folderId, appId, index))
     fun sortFolderAlphabetically(folderId: String): Boolean {
@@ -1731,8 +1731,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             .put("slot", w.slot).put("id", w.id).put("page", w.page).put("column", w.column).put("row", w.row)
             .put("spanX", w.spanX).put("spanY", w.spanY)
             .apply { if (w.offsetX != 0f) put("offsetX", w.offsetX.toDouble()); if (w.offsetY != 0f) put("offsetY", w.offsetY.toDouble()) }) } }
-        val folders = JSONArray().also { array -> s.folders.forEach { folder -> array.put(JSONObject()
-            .put("id", folder.id).put("title", folder.title).put("apps", JSONArray(folder.appIds))) } }
+        val folders = JSONArray().also { array -> s.folders.forEach { folder -> array.put(folder.toFolderJson()) } }
         val restores = JSONArray().also { array -> s.widgetRestores.forEach { restore -> array.put(JSONObject()
             .put("slot", restore.slot).put("provider", restore.providerComponent).put("userSerial", restore.userSerial)
             .put("title", restore.title).put("profileLabel", restore.profileLabel).put("work", restore.isWork)
@@ -2111,9 +2110,7 @@ internal fun decodeLauncherState(raw: String, legacyRaw: String?, dockMirror: St
     val folders = if (schema >= 7) {
         val array = j.optJSONArray("folders") ?: error("Schema 7 requires a folder array")
         List(array.length()) { index ->
-            val item = array.getJSONObject(index)
-            val apps = item.getJSONArray("apps")
-            FolderEntry(item.getString("id"), item.getString("title"), List(apps.length()) { apps.getString(it) })
+            readFolderJson(array.getJSONObject(index))
         }.also { loaded ->
             require(loaded.map(FolderEntry::id).distinct().size == loaded.size)
             require(loaded.flatMap(FolderEntry::appIds).distinct().size == loaded.sumOf { it.appIds.size })

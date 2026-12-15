@@ -72,8 +72,7 @@ fun encodeLayoutBackup(
         .put("userSerial", app.userSerial).put("profileLabel", backupProfileLabel(app.profileLabel, app.isWork)).put("work", app.isWork)
         // A clone also says so (since 0.6.9); `work` still means "not personal", so older Folio reads it as before.
         .putOpt("kind", storedProfileKind(app.kind))) } }
-    val folders = JSONArray().also { array -> state.folders.forEach { folder -> array.put(JSONObject()
-        .put("id", folder.id).put("title", folder.title).put("apps", JSONArray(folder.appIds))) } }
+    val folders = JSONArray().also { array -> state.folders.forEach { folder -> array.put(folder.toFolderJson()) } }
     val widgets = JSONArray().also { array -> state.widgetPlacements.forEach { placement ->
         val saved = state.widgetRestores.firstOrNull { it.slot == placement.slot }
         val descriptor = descriptorBySlot[placement.slot]
@@ -191,9 +190,7 @@ fun decodeLayoutBackup(raw: String, currentApps: List<AppEntry>, currentProfiles
     }
     val folderArray = root.getJSONArray("folders")
     val importedFolders = List(folderArray.length()) { index ->
-        val item = folderArray.getJSONObject(index)
-        val children = item.getJSONArray("apps")
-        FolderEntry(item.getString("id"), item.getString("title"), List(children.length()) { children.getString(it) })
+        readFolderJson(folderArray.getJSONObject(index))
     }
     require(importedFolders.map(FolderEntry::id).distinct().size == importedFolders.size)
     require(importedFolders.flatMap(FolderEntry::appIds).distinct().size == importedFolders.sumOf { it.appIds.size })
@@ -215,7 +212,7 @@ fun decodeLayoutBackup(raw: String, currentApps: List<AppEntry>, currentProfiles
     require(dockApps.none { it in folderApps }) { "An app shortcut appears more than once" }
     val leadingApps = rawLeadingSlots.filterNotNull().filterNot(::isReservedFolderId).toSet()
     require(dockApps.none { it in leadingApps }) { "An app shortcut appears more than once" }
-    val folderResults = importedFolders.associate { folder -> folder.id to folder.copy(appIds = folder.appIds.mapNotNull(::importedApp)) }
+    val folderResults = importedFolders.associate { folder -> folder.id to folder.withSlots(folder.slots().map { it?.let(::importedApp) }) }
     val folders = folderResults.values.filter { it.appIds.size >= 2 }
     val slots = rawSlots.map { value -> when {
         value == null -> null

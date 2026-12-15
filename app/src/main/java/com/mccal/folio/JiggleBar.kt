@@ -31,11 +31,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -149,11 +150,10 @@ internal fun BoxScope.JiggleBar(
     // The lift is as much as the strip above the bar allows, up to JIGGLE_BAR_LIFT: the pills' drawn top sits ~10 dp inside the bar's
     // box, and keeps 4 dp from the window's top edge. A short, wide window has no strip, so its bar stays on screen and Home gives
     // way for what the lift falls short by (HomePagePane reads it from here).
-    // Folded, the Side Bar carries Add and Done in edit mode, but only where its column has the room under the dock for two round
-    // controls: a short window (a phone held sideways) has none, and the controls then sat on the dock's last apps, so the bar
-    // at the top carries them there as it does unfolded. Judged from where the dock ends, not from a size class.
+    // Add can stay on the Side Bar where it fits below the dock. Done and Customize
+    // stay at the top right in every posture.
     val editControlsOnRail = !geometry.expanded &&
-        windowHeightDp - (geometry.dockTop + geometry.dockHeight) >= 2 * (dockIconSize(geometry.iconSize).coerceAtLeast(FolioTouch.MIN.toFloat()) + FolioSpace.SMALL) + 24f
+        windowHeightDp - (geometry.dockTop + geometry.dockHeight) >= dockIconSize(geometry.iconSize).coerceAtLeast(FolioTouch.MIN.toFloat()) + FolioSpace.SMALL + 24f
     val barStripDp = if (barBoxTopPx < 0f) JIGGLE_BAR_LIFT else with(density) { barBoxTopPx.toDp() } + 6.dp
     SideEffect { homeEdit.barLift = barStripDp.coerceIn(0.dp, JIGGLE_BAR_LIFT) }
     androidx.compose.animation.AnimatedVisibility(homeEdit.active && sheet.isEmpty(),
@@ -174,9 +174,7 @@ internal fun BoxScope.JiggleBar(
             .testTag("jiggle-bar")
         run {
             val editPage = pager.currentPage.coerceIn(0, homePages - 1)
-            // Folded, the Side Bar carries Add and Done in edit mode (the status rail stands in every state), so the bar keeps only Edit
-            // rather than showing each of them twice. Unfolded the rail is tall with the dock and its drag handle, so Add and Done
-            // join Edit in the bar at the top and the rail keeps nothing at its foot to overlap.
+            // Show a single Add control, either here or below the dock.
             val railHasControls = editControlsOnRail
             val addPill: @Composable () -> Unit = {
                 if (!railHasControls) JigglePill("", Icons.Rounded.Add, description = stringResource(R.string.add_widget)) {
@@ -186,9 +184,11 @@ internal fun BoxScope.JiggleBar(
             // Back and forward beside Edit, as on Apple's: take the last change back, or put it back again. Dimmed when there is nothing to do.
             // In the narrow strip beside the page there is no width for them in the row, so they stand under Edit instead.
             val stepsBesideEdit = !jiggleBarBesideGrid(geometry.horizontalDock, geometry.dockBesideRail, geometry.homeWidth, geometry.gridWidth, LocalDensity.current.fontScale)
-            val editPill: @Composable () -> Unit = {
-                JigglePill(stringResource(R.string.edit), modifier = Modifier.onGloballyPositioned { onEditPillBoundsChange(it.boundsInWindow().roundToIntRect()) }) {
-                    overlays.emptyCell = homeEdit.lastEmptyIndex?.takeIf { homeCellPage(it) == editPage } ?: homeCellIndex(editPage, 0)
+            val customize: @Composable () -> Unit = {
+                Box(Modifier.onGloballyPositioned { onEditPillBoundsChange(it.boundsInWindow().roundToIntRect()) }) {
+                    CircleControl(Icons.Rounded.Palette, stringResource(R.string.customize), "jiggle-customize", 36.dp, frosted = true) {
+                        overlays.emptyCell = homeEdit.lastEmptyIndex?.takeIf { homeCellPage(it) == editPage } ?: homeCellIndex(editPage, 0)
+                    }
                 }
             }
             val stepPills: @Composable () -> Unit = {
@@ -199,18 +199,16 @@ internal fun BoxScope.JiggleBar(
                     haptic.perform(FolioHaptic.Commit); model.redoEdit()
                 }
             }
-            val donePill: @Composable () -> Unit = {
-                if (!railHasControls) JigglePill(stringResource(R.string.done), emphasized = true) { haptic.perform(FolioHaptic.Commit); homeEdit.stop() }
-            }
-            FlowRow(barModifier,
-                horizontalArrangement = if (geometry.expanded) Arrangement.spacedBy(FolioSpace.SMALL.dp, Alignment.End) else Arrangement.Start,
+            FlowRow(barModifier, horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp, Alignment.End),
                 itemVerticalAlignment = Alignment.CenterVertically) {
                 addPill()
-                if (stepsBesideEdit) { editPill(); stepPills() }
-                else Column { editPill(); Row { stepPills() } }
-                // Unfolded, keep all three together at the top right instead of spread across two pages.
-                if (!geometry.expanded) Spacer(Modifier.weight(1f))
-                donePill()
+                if (stepsBesideEdit) stepPills() else Row { stepPills() }
+                Row {
+                    customize()
+                    CircleControl(Icons.Rounded.Check, stringResource(R.string.done), "jiggle-done", 36.dp, frosted = true) {
+                        haptic.perform(FolioHaptic.Commit); homeEdit.stop()
+                    }
+                }
             }
         }
     }

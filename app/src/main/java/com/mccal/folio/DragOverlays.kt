@@ -199,8 +199,7 @@ internal fun BoxScope.DragGhostOverlay(
             Text(stringResource(R.string.dock_full_move_an_app_out_first),
                 Modifier.padding(horizontal = FolioSpace.LARGE.dp, vertical = FolioSpace.MEDIUM.dp), color = Ink, fontSize = FolioType.FOOTNOTE.sp)
         }
-        if (drag.moved && drag.source?.target !is DropTarget.Library &&
-            drag.source?.appId?.let(::isFolderId) != true) Surface(
+        if (drag.moved && drag.mayRemove && drag.source?.appId?.let(::isFolderId) != true) Surface(
             // Keep removal in the right-side control area that is vacated during a drag.
             // A centered target overlaps the expanded workspace's right-hand first cell.
             Modifier.align(railBottom(state.leftHanded)).navigationBarsPadding().railEdge(state.leftHanded, 12.dp + caseFitInset).padding(bottom = FolioSpace.MEDIUM.dp)

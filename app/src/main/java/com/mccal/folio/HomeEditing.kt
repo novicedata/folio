@@ -174,8 +174,50 @@ fun widgetCandidate(layout: HomeLayout, slot: Int, targetIndex: Int, spanX: Int,
  * Moves use insertion order and transfer shortcuts between Home and the dock. Apps pushed along skip cells in rows a page
  * doesn't show with [appRows] app rows (the dragged app's own cell and the target are always usable: they're on screen).
  */
-fun dropApp(layout: HomeLayout, id: String, target: DropTarget, appRows: Int = MAX_APP_ROWS, dockCapacity: Int = STANDARD_DOCK_SLOTS): HomeLayout {
+fun dropApp(layout: HomeLayout, id: String, target: DropTarget, appRows: Int = MAX_APP_ROWS, dockCapacity: Int = STANDARD_DOCK_SLOTS, source: DropTarget? = null): HomeLayout {
     if (id.isBlank() || layout.folders.any { id in it.appIds }) return layout
+    // A placed icon has a cell to give back to the destination's occupant.
+    val existingHome = layout.indexOfShortcut(id)
+    val homeSource = existingHome.takeUnless { source is DropTarget.Dock || (source == null && target is DropTarget.Dock && id in layout.dock) }
+    val dockSource = if (homeSource == null) layout.dock.indexOf(id) else -1
+    if (homeSource != null || dockSource >= 0) {
+        val occupant = when (target) {
+            is DropTarget.Home -> {
+                if (homeCellPage(target.index) !in -1..layout.pageCount || target.index in widgetCells(layout)) return layout
+                layout.slotAt(target.index)
+            }
+            is DropTarget.Dock -> {
+                val last = if (layout.dock.size < dockCapacity) layout.dock.size else layout.dock.lastIndex
+                if (target.index !in 0..last || !canPlaceInDock(layout, id, dockCapacity)) return layout
+                layout.dock.getOrNull(target.index)
+            }
+            else -> return layout
+        }
+        if (occupant == id) return layout
+        val dock = layout.dock.toMutableList()
+        var swapped = layout
+        if (homeSource != null) {
+            val duplicate = dock.indexOf(id)
+            if (duplicate >= 0) dock[duplicate] = null
+            if (target is DropTarget.Dock && occupant != null) {
+                swapped.indexOfShortcut(occupant)?.let { swapped = swapped.withSlot(it, null) }
+            }
+            swapped = swapped.withSlot(homeSource, occupant)
+        }
+        if (dockSource >= 0) {
+            existingHome?.let { swapped = swapped.withSlot(it, null) }
+            if (target is DropTarget.Home && occupant != null) {
+                val duplicate = dock.indexOf(occupant)
+                if (duplicate >= 0) dock[duplicate] = null
+            }
+            dock[dockSource] = occupant
+        }
+        when (target) {
+            is DropTarget.Home -> swapped = swapped.withSlot(target.index, id)
+            is DropTarget.Dock -> if (target.index == dock.size) dock.add(id) else dock[target.index] = id
+        }
+        return swapped.copy(dock = trimmedDock(dock))
+    }
     return when (target) {
         is DropTarget.Home -> {
             val blocked = widgetCells(layout)
@@ -184,27 +226,9 @@ fun dropApp(layout: HomeLayout, id: String, target: DropTarget, appRows: Int = M
             if (targetPage == -1) {
                 val cells = normalizedLeadingSlots(layout.leadingSlots).toMutableList()
                 val targetLocal = homeCellLocal(target.index)
-                val sourceLocal = cells.indexOf(id)
-                cells.indices.filter { it != sourceLocal && cells[it] == id }.forEach { cells[it] = null }
                 val blockedLocal = blocked.filter { homeCellPage(it) == -1 }.mapTo(mutableSetOf(), ::homeCellLocal)
-                if (targetLocal in blockedLocal) return layout
-                if (sourceLocal == targetLocal) return layout
-                blockedLocal += (0 until HOME_CELLS).filter { it != sourceLocal && it != targetLocal && !homeCellShown(it, appRows) }
-                if (sourceLocal >= 0) {
-                    if (cells[targetLocal] == null) {
-                        cells[sourceLocal] = null
-                        cells[targetLocal] = id
-                        return layout.copy(leadingSlots = cells,
-                            slots = layout.slots.map { it?.takeUnless(id::equals) }.dropLastWhile { it == null },
-                            dock = layout.dock.map { it?.takeUnless(id::equals) })
-                    }
-                    val usable = (minOf(sourceLocal, targetLocal)..maxOf(sourceLocal, targetLocal)).filterNot { it in blockedLocal }
-                    val from = usable.indexOf(sourceLocal); val to = usable.indexOf(targetLocal)
-                    if (from < 0 || to < 0) return layout
-                    if (from < to) for (position in from until to) cells[usable[position]] = cells[usable[position + 1]]
-                    else for (position in from downTo to + 1) cells[usable[position]] = cells[usable[position - 1]]
-                    cells[targetLocal] = id
-                } else if (cells[targetLocal] == null) cells[targetLocal] = id else {
+                blockedLocal += (0 until HOME_CELLS).filter { it != targetLocal && !homeCellShown(it, appRows) }
+                if (cells[targetLocal] == null) cells[targetLocal] = id else {
                     val later = (targetLocal + 1 until HOME_CELLS).firstOrNull { it !in blockedLocal && cells[it] == null }
                     val earlier = (targetLocal - 1 downTo 0).firstOrNull { it !in blockedLocal && cells[it] == null }
                     val vacancy = later ?: earlier ?: return layout
@@ -218,35 +242,17 @@ fun dropApp(layout: HomeLayout, id: String, target: DropTarget, appRows: Int = M
                     dock = layout.dock.map { it?.takeUnless(id::equals) })
             }
             val slots = layout.slots.toMutableList()
-            val source = slots.indexOf(id)
-            fun unusable(index: Int) = index in blocked || (index != source && index != target.index && !homeCellShown(index, appRows))
-            slots.indices.filter { it != source && slots[it] == id }.forEach { slots[it] = null }
+            fun unusable(index: Int) = index in blocked || (index != target.index && !homeCellShown(index, appRows))
             while (slots.size <= target.index) slots.add(null)
-            val occupied = slots[target.index] != null
-            when {
-                source == target.index -> Unit
-                source >= 0 && !occupied -> { slots[source] = null; slots[target.index] = id }
-                source >= 0 -> {
-                    val usable = (minOf(source, target.index)..maxOf(source, target.index)).filterNot(::unusable)
-                    val from = usable.indexOf(source)
-                    val to = usable.indexOf(target.index)
-                    if (from < 0 || to < 0) return layout
-                    if (from < to) for (position in from until to) slots[usable[position]] = slots[usable[position + 1]]
-                    else for (position in from downTo to + 1) slots[usable[position]] = slots[usable[position - 1]]
-                    slots[target.index] = id
-                }
-                else -> {
-                    if (!occupied) slots[target.index] = id else {
-                        var vacancy = target.index + 1
-                        val limit = HOME_CELLS * (layout.pageCount + 1)
-                        while (vacancy < limit && (unusable(vacancy) || slots.getOrNull(vacancy) != null)) vacancy++
-                        if (vacancy >= limit) return layout
-                        while (slots.size <= vacancy) slots.add(null)
-                        val usable = (target.index..vacancy).filterNot(::unusable)
-                        for (position in usable.lastIndex downTo 1) slots[usable[position]] = slots[usable[position - 1]]
-                        slots[target.index] = id
-                    }
-                }
+            if (slots[target.index] == null) slots[target.index] = id else {
+                var vacancy = target.index + 1
+                val limit = HOME_CELLS * (layout.pageCount + 1)
+                while (vacancy < limit && (unusable(vacancy) || slots.getOrNull(vacancy) != null)) vacancy++
+                if (vacancy >= limit) return layout
+                while (slots.size <= vacancy) slots.add(null)
+                val usable = (target.index..vacancy).filterNot(::unusable)
+                for (position in usable.lastIndex downTo 1) slots[usable[position]] = slots[usable[position - 1]]
+                slots[target.index] = id
             }
             layout.copy(slots = slots.dropLastWhile { it == null }, dock = layout.dock.map { it?.takeUnless { dockId -> dockId == id } },
                 leadingSlots = normalizedLeadingSlots(layout.leadingSlots).map { it?.takeUnless(id::equals) })
@@ -257,24 +263,15 @@ fun dropApp(layout: HomeLayout, id: String, target: DropTarget, appRows: Int = M
             val grows = layout.dock.size < dockCapacity
             if (target.index !in 0..(if (grows) layout.dock.size else layout.dock.lastIndex) || !canPlaceInDock(layout, id, dockCapacity)) return layout
             val dock = layout.dock.toMutableList()
-            val source = dock.indexOf(id)
-            dock.indices.filter { it != source && dock[it] == id }.forEach { dock[it] = null }
             if (target.index == dock.size) dock.add(null)
-            val occupied = dock[target.index] != null
-            when {
-                source == target.index -> Unit
-                source >= 0 && !occupied -> { dock[source] = null; dock[target.index] = id }
-                source >= 0 -> { dock.removeAt(source); dock.add(target.index, id) }
-                !occupied -> dock[target.index] = id
-                else -> {
-                    val later = (target.index + 1 until dock.size).firstOrNull { dock[it] == null }
-                    val earlier = (target.index - 1 downTo 0).firstOrNull { dock[it] == null }
-                    when {
-                        later != null -> { for (i in later downTo target.index + 1) dock[i] = dock[i - 1]; dock[target.index] = id }
-                        earlier != null -> { for (i in earlier until target.index) dock[i] = dock[i + 1]; dock[target.index] = id }
-                        grows -> { dock.add(null); for (i in dock.lastIndex downTo target.index + 1) dock[i] = dock[i - 1]; dock[target.index] = id }
-                        else -> return layout
-                    }
+            if (dock[target.index] == null) dock[target.index] = id else {
+                val later = (target.index + 1 until dock.size).firstOrNull { dock[it] == null }
+                val earlier = (target.index - 1 downTo 0).firstOrNull { dock[it] == null }
+                when {
+                    later != null -> { for (i in later downTo target.index + 1) dock[i] = dock[i - 1]; dock[target.index] = id }
+                    earlier != null -> { for (i in earlier until target.index) dock[i] = dock[i + 1]; dock[target.index] = id }
+                    grows -> { dock.add(null); for (i in dock.lastIndex downTo target.index + 1) dock[i] = dock[i - 1]; dock[target.index] = id }
+                    else -> return layout
                 }
             }
             layout.copy(slots = layout.slots.map { it?.takeUnless { app -> app == id } }.dropLastWhile { it == null }, dock = trimmedDock(dock),
