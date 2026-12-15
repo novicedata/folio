@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Changed
+- **Search open haptic removed to test the cover heat:** (27.b.8.12.9) The strong short buzz on open is out — the owner had it removed to test whether the vibration was behind the cover heat. Nothing else moves: the plain fade-in, the slower spring, the panel and the keyboard stand as .12.8 struck them. <!-- beta 9 -->
 - **Search opens as a plain fade-in again, only slower:** (27.b.8.12.8) The droplet drop and its rim are gone — the capsule just fades in with the search window, like it did before the droplet, on a slower spring (StiffnessLow instead of StiffnessMediumLow), so the fade and the rise take a beat longer. The haptic on open stays. The close fades out on the same spring, so it is slower too. <!-- beta 8 -->
 - **Search opening does less rendering work still:** (27.b.8.12.7) The droplet's rim is now one static image inside the capsule — a fixed .65 stroke, recorded once with the capsule and removed once when the overlay passes .75 — instead of a separate layer whose opacity updated every frame. The rim no longer fades smoothly; it is at a fixed .65 until .75, then gone, so the landed capsule has no rim as before. <!-- beta 7 -->
 - **Search opening does less rendering work:** (27.b.8.12.6) The droplet’s rim fades in its own layer so its opacity updates can reuse the recorded capsule. <!-- beta 6 -->

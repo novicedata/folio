@@ -389,14 +389,10 @@ private fun SpotlightContent(state: LauncherState, active: Boolean,
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
             // No droplet drop any more (27.b.8.12.8, the owner's word): the capsule
             // just fades in with the search window, like it did before the droplet —
-            // only slower (see the spotlight spring in MainActivity). The haptic stays.
-            // The haptic (27.b.8.12.2, the owner's word): a strong short buzz the
-            // moment the search opens.
-            val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-            LaunchedEffect(active) {
-                if (active) haptics.performHapticFeedback(
-                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-            }
+            // only slower (see the spotlight spring in MainActivity).
+            // The haptic is out (27.b.8.12.9): the owner had it removed to test
+            // whether the buzz was behind the cover heat. It was a strong short
+            // LongPress the moment the search opened (27.b.8.12.2).
             Box(Modifier.fillMaxWidth().height(88.dp)) {
             Row(Modifier.fillMaxSize().then(pillSurface).clip(pillShape)
                 // The whole capsule is the tap target, not just the text line.
