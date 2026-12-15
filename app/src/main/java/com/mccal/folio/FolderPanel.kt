@@ -750,6 +750,7 @@ internal fun FolderPanel(
                             }
                         },
                         editing = folderEdit, onRemove = { onMoveOut(app.id, DropTarget.Remove) },
+                        lifted = menuApp == app.id,
                         reorderModifier = gesture.onGloballyPositioned { if (!folderEdit || !editing) cellCoordinates = it }
                             .graphicsLayer {
                                 if (isDragging) {
@@ -850,6 +851,11 @@ private fun FolderChild(
     onMenu: (() -> Unit)?,
     editing: Boolean,
     onRemove: () -> Unit,
+    /** True while this child's own menu is open (the panel's local menuApp state):
+     * the child lifts like a Home tile. It must come from menuApp, not from
+     * LocalOpenMenuId — that one carries the HOME menu's app (overlays.menu),
+     * which the folder menu never sets, so reading it here never lifts. */
+    lifted: Boolean = false,
     reorderModifier: Modifier = Modifier,
 ) {
     // No "..." button on the child any more (27.b.8.7.78): the button and its menu — move to a
@@ -870,7 +876,6 @@ private fun FolderChild(
                 // The child lifts like a Home tile while its menu is open (same 1.06x +
                 // shadow): without this the menu opened next to a flat icon once the
                 // Dialog's lifted copy was removed.
-                val lifted = LocalOpenMenuId.current == app.id
                 Box(Modifier.size(iconSize.dp)) {
                     AppIcon(app, null, Modifier.fillMaxSize().onGloballyPositioned { onIconBounds(it.boundsInWindow()) }
                         .pressFeedback(false, lifted, TileIconShape, kind = PressFeedback.Kind.APP),
