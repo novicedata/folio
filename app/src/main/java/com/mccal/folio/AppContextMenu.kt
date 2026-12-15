@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -29,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -63,6 +65,41 @@ internal object IconBounds {
     fun update(id: String, rect: Rect) { if (!rect.isEmpty) bounds[id] = Rect(rect) }
     fun of(id: String): Rect? = bounds[id]
 }
+
+/**
+ * A rectangle whose corners are superellipse (n = 4) arcs — the iOS-style continuous corner Duo's
+ * menu uses — instead of the circular arcs RoundedCornerShape draws. [cornerPx] is the corner size
+ * in px; the shape keeps the menu's 26.dp corner size, only the curve changes, so the menu's size
+ * and layout are untouched. Each corner is a quarter-superellipse sampled in 8 steps, the same
+ * formula as the icon SquircleShape in LiveIcons.kt, applied to the corners of a rectangle.
+ */
+private fun squircleRectShape(cornerPx: Float): androidx.compose.ui.graphics.Shape =
+    GenericShape { size, _ ->
+        val w = size.width; val h = size.height
+        val r = cornerPx.coerceAtMost(w / 2f).coerceAtMost(h / 2f)
+        val exp = 0.5f // 2 / n, n = 4 for a squircle
+        val steps = 8
+        val pi = kotlin.math.PI.toFloat()
+        fun arc(cx: Float, cy: Float, theta0: Float, theta1: Float) {
+            for (i in 0..steps) {
+                val t = theta0 + (theta1 - theta0) * i / steps
+                val c = kotlin.math.cos(t); val s = kotlin.math.sin(t)
+                val x = cx + r * kotlin.math.sign(c) * kotlin.math.pow(kotlin.math.abs(c), exp)
+                val y = cy + r * kotlin.math.sign(s) * kotlin.math.pow(kotlin.math.abs(s), exp)
+                lineTo(x, y)
+            }
+        }
+        moveTo(r, 0f)
+        lineTo(w - r, 0f)
+        arc(w - r, r, 3 * pi / 2, 2 * pi) // top-right
+        lineTo(w, h - r)
+        arc(w - r, h - r, 0f, pi / 2) // bottom-right
+        lineTo(r, h)
+        arc(r, h - r, pi / 2, pi) // bottom-left
+        lineTo(0f, r)
+        arc(r, r, pi, 3 * pi / 2) // top-left
+        close()
+    }
 
 internal data class QuickAction(val label: String, val icon: Bitmap?, val info: ShortcutInfo)
 
@@ -198,7 +235,10 @@ internal fun AppContextMenu(
             // so aligning to its bottom edge made the menu overlap the lifted icon.
             var menuH by remember { mutableIntStateOf(0) }
             val lift = iconSize * .05f
-            val menuShape = RoundedCornerShape(26.dp)
+            // Duo's menu corners are a squircle (continuous curve), not a circular arc: the
+            // superellipse corner stays full to the edge and rounds off smoothly, where
+            // RoundedCornerShape's arc cuts the corner short. Same 26.dp corner size.
+            val menuShape = squircleRectShape(with(density) { 26.dp.toPx() })
             // Duo's menu is frosted glass: translucent, the home behind it blurred through the card.
             // The tint is drawn over the backdrop blur; without a backdrop it falls back to the old fill.
             // The tint is .6, not .8, so the blurred backdrop's own colours show through and the tint
@@ -218,6 +258,18 @@ internal fun AppContextMenu(
                     // The rim light follows the backdrop's own luma (brighter where the home is
                     // bright), like Duo's edge; the old uniform .25 white border is gone.
                     highlight = { rimHighlight }, shadow = null,
+                    // The menu lives in a Dialog window, but the backdrop was recorded in the
+                    // activity window. LayerBackdrop falls back to positionInWindow() across
+                    // windows (its localPositionOf throws; the TODO in its drawBackdrop says
+                    // so), which mixes the two windows' coordinate spaces and misses the
+                    // dialog window's screen offset — so the backdrop draws shifted down by
+                    // that offset and the menu shows home content from above its own position
+                    // (the Drive/Phone icons from the row above appear inside the menu).
+                    // Shifting the backdrop draw back up by the dialog's screen origin puts
+                    // the sampled region back where the menu actually is.
+                    onDrawBackdrop = {
+                        withTransform({ translate(-origin.x, -origin.y) }) { it() }
+                    },
                     onDrawSurface = { drawRect(Color(0xFFF3F2F7).copy(alpha = .6f)) })
             } else null
             CompositionLocalProvider(LocalLightIconMenu provides true) {
