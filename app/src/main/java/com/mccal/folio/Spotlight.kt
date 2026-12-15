@@ -45,6 +45,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -52,6 +56,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -387,40 +392,8 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
-            // The capsule's drop (27.b.8.12.2): a very small black droplet at the top
-            // of the screen detaches with a "ttuk" and falls, stretching horizontally
-            // into the full capsule as it lands — the owner's words (21:27). The glass
-            // takes a single snapshot as it does now; the drop animates that one image
-            // (the parent Box's layer holds the capsule's full rendering — glass snapshot
-            // + tint + words + mic — and the drop scales and lowers that one image).
-            // The .12.1 video showed the drop as a small rectangle growing into a big
-            // rectangle, not a dot: its start (scaleX .08, scaleY .3) was a 38x26dp
-            // wide slab. The drop now starts as a tiny circular dot (scaleX .025,
-            // scaleY .14 — about a 12dp dot) and stretches horizontally into the full
-            // capsule. The drop is driven by the parent overlay's progress, so the
-            // capsule lands exactly when the search window is fully open — the owner's
-            // word (00:20): in the Duo the pill and the search window finish together,
-            // while .12.1's separate 250ms drop finished after the overlay. The drop
-            // splits into two motions, as the Duo's droplet does: it FALLS slowly and
-            // STRETCHES horizontally as it lands. The fall (translationY) runs over
-            // the overlay's second half (progress .5 → 1.0), so the droplet descends
-            // for ~220ms — the Duo's fall takes ~233ms, and .12.3's single
-            // progress .75 → 1.0 drop took only ~100ms, which the owner (00:52) called
-            // too fast and snappy against the Duo's smooth, chewy feel. The growth
-            // (scaleX/scaleY) runs over the last quarter (.75 → 1.0), so the droplet
-            // stays a tiny 12dp dot while it falls and only stretches into the full
-            // capsule as it lands — the dot is first seen while still a dot, not
-            // already wide. Starting the fall at .5f also moves the pill together
-            // with the panel and the keyboard, instead of after them: .12.3 gated
-            // everything on .75f, so the panel was already fully visible while the
-            // pill was still a dot falling — the owner's (00:52) "the search window
-            // still settles before the pill". The dot's start height is pillTop
-            // itself: the 12dp-tall dot's top sits on the top edge at fallFrac 0, so
-            // at the .75f gate — where the parent's lift is 6dp — its bottom 6dp
-            // clears the top edge and the tiny circular dot is seen from the first
-            // frame. By 1.0f it has landed as the full capsule. The panel below,
-            // the words inside, the keyboard and Home stay exactly as they stood.
-            // Reduce Motion leaves the capsule on the shared fade alone.
+            // Animate the whole capsule in one layer. The shared spring keeps its fall
+            // and landing synchronized with the search window.
             // The haptic (27.b.8.12.2, the owner's word): a strong short buzz the
             // moment the search opens.
             val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -429,16 +402,37 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
             }
             val still = LocalReduceMotion.current
-            val dropPx = with(androidx.compose.ui.platform.LocalDensity.current) { pillTop.toPx() }
             Box(Modifier.fillMaxWidth().height(88.dp)
                 .graphicsLayer {
                     if (still) return@graphicsLayer
                     val fallFrac = ((progress() - .5f) / .5f).coerceIn(0f, 1f)
-                    val growFrac = ((progress() - .75f) / .25f).coerceIn(0f, 1f)
-                    translationY = -dropPx * (1f - fallFrac)
-                    scaleX = .025f + .975f * growFrac
-                    scaleY = .14f + .86f * growFrac
+                    // Start stretching during the fall, with slower growth near detachment.
+                    val growFrac = fallFrac * (.5f + .5f * fallFrac)
+                    val dotPx = 24.dp.toPx()
+                    val dotScaleX = (dotPx / size.width).coerceAtMost(1f)
+                    val dotScaleY = (dotPx / size.height).coerceAtMost(1f)
+                    translationY = -pillTop.toPx() * (1f - fallFrac)
+                    scaleX = dotScaleX + (1f - dotScaleX) * growFrac
+                    scaleY = dotScaleY + (1f - dotScaleY) * growFrac
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
+                }
+                .drawWithContent {
+                    drawContent()
+                    if (still) return@drawWithContent
+                    // Give the black dot contrast during the overlay fade, then let the
+                    // capsule's usual edge take over as the dot widens.
+                    val rimAlpha = .65f * ((.75f - progress()) / .25f).coerceIn(0f, 1f)
+                    if (rimAlpha > 0f && size.minDimension > 0f) {
+                        val stroke = minOf(8.dp.toPx(), size.minDimension / 2f)
+                        val inset = stroke / 2f
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = rimAlpha),
+                            topLeft = Offset(inset, inset),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            cornerRadius = CornerRadius(size.minDimension / 2f - inset),
+                            style = Stroke(stroke),
+                        )
+                    }
                 }) {
             Row(Modifier.fillMaxSize().then(pillSurface).clip(pillShape)
                 // The whole capsule is the tap target, not just the text line.
