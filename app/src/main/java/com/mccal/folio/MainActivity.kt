@@ -260,12 +260,8 @@ class MainActivity : ComponentActivity() {
             val blurOpen = topPanel.value != null || LauncherSheets.isOpen(this@MainActivity)
             val overlayProgress by rememberSettlingProgress(if (blurOpen) 1f else 0f,
                 MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
-            // The search opens as a plain fade-in again (27.b.8.12.8, the owner's word),
-            // only slower than the droplet-era spring: StiffnessLow instead of
-            // StiffnessMediumLow, so the fade and the rise take a beat longer. The
-            // close fades out on the same spring, so it is slower too.
             val spotlightProgress by rememberSettlingProgress(if (spotlightVisible.value) 1f else 0f,
-                MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessLow))
+                MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
             // A back swipe that closed Spotlight or a panel keeps its preview until the close ends; the next one starts clean (MO7).
             val overlayShowing = topPanel.value != null || spotlightVisible.value
             androidx.compose.runtime.LaunchedEffect(overlayShowing) { if (overlayShowing) OverlayBack.swipe.snapTo(0f) }

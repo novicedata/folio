@@ -45,6 +45,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -52,6 +56,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -184,11 +189,11 @@ internal fun SpotlightOverlay(visible: Boolean, progress: () -> Float, state: La
         if (still) return@graphicsLayer
         translationY = -lift * (1f - p); scaleX = .96f + .04f * p; scaleY = scaleX
         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
-    }) { SpotlightContent(state, active = visible, onClose, onLaunch, onAddToHome, onOpenFolioSetting) }
+    }) { SpotlightContent(state, active = visible, progress, onClose, onLaunch, onAddToHome, onOpenFolioSetting) }
 }
 
 @Composable
-private fun SpotlightContent(state: LauncherState, active: Boolean,
+private fun SpotlightContent(state: LauncherState, active: Boolean, progress: () -> Float,
     onClose: () -> Unit, onLaunch: (AppEntry) -> Unit, onAddToHome: (AppEntry) -> Unit,
     onOpenFolioSetting: (CustomizationPage, String?) -> Unit) {
     val context = LocalContext.current
@@ -387,13 +392,32 @@ private fun SpotlightContent(state: LauncherState, active: Boolean,
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
-            // No droplet drop any more (27.b.8.12.8, the owner's word): the capsule
-            // just fades in with the search window, like it did before the droplet —
-            // only slower (see the spotlight spring in MainActivity).
-            // The haptic is out (27.b.8.12.9): the owner had it removed to test
-            // whether the buzz was behind the cover heat. It was a strong short
-            // LongPress the moment the search opened (27.b.8.12.2).
-            Box(Modifier.fillMaxWidth().height(88.dp)) {
+            // Move the capsule and rim together. The shared spring keeps their fall
+            // and landing synchronized with the search window.
+            // The haptic stays out (27.b.8.12.9, the owner's word): the owner had it
+            // removed to test whether the buzz was behind the cover heat, and this
+            // restore of the droplet and the static rim leaves it out.
+            val still = LocalReduceMotion.current
+            // The rim is one static image inside the capsule (27.b.8.12.7, heat on
+            // cover): derivedStateOf flips only once, when the overlay passes .75,
+            // so the rim is recorded once with the capsule and removed once — no
+            // per-frame opacity work, and the landed capsule has no rim. The rim
+            // no longer fades smoothly; it is at a fixed .65 until .75, then gone.
+            val showRim by remember { derivedStateOf { !still && progress() < .75f } }
+            Box(Modifier.fillMaxWidth().height(88.dp)
+                .graphicsLayer {
+                    if (still) return@graphicsLayer
+                    val fallFrac = ((progress() - .5f) / .5f).coerceIn(0f, 1f)
+                    // Start stretching during the fall, with slower growth near detachment.
+                    val growFrac = fallFrac * (.5f + .5f * fallFrac)
+                    val dotPx = 24.dp.toPx()
+                    val dotScaleX = (dotPx / size.width).coerceAtMost(1f)
+                    val dotScaleY = (dotPx / size.height).coerceAtMost(1f)
+                    translationY = -pillTop.toPx() * (1f - fallFrac)
+                    scaleX = dotScaleX + (1f - dotScaleX) * growFrac
+                    scaleY = dotScaleY + (1f - dotScaleY) * growFrac
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
+                }) {
             Row(Modifier.fillMaxSize().then(pillSurface).clip(pillShape)
                 // The whole capsule is the tap target, not just the text line.
                 .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
@@ -426,6 +450,23 @@ private fun SpotlightContent(state: LauncherState, active: Boolean,
                         Icon(Icons.Rounded.Mic, null, tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(24.dp))
                     }
                 }
+            }
+            // One static stroke inside the capsule image: fixed .65, no per-frame
+            // opacity, removed once at .75 by showRim above.
+            if (showRim) {
+                Spacer(Modifier.matchParentSize()
+                    .drawBehind {
+                        if (size.minDimension <= 0f) return@drawBehind
+                        val stroke = minOf(8.dp.toPx(), size.minDimension / 2f)
+                        val inset = stroke / 2f
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = .65f),
+                            topLeft = Offset(inset, inset),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            cornerRadius = CornerRadius(size.minDimension / 2f - inset),
+                            style = Stroke(stroke),
+                        )
+                    })
             }
             }
 
