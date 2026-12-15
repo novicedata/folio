@@ -68,7 +68,7 @@ internal object IconBounds {
 /**
  * A rectangle whose corners are superellipse (n = 4) arcs — the iOS-style continuous corner Duo's
  * menu uses — instead of the circular arcs RoundedCornerShape draws. [cornerPx] is the corner size
- * in px; the shape keeps the menu's 26.dp corner size, only the curve changes, so the menu's size
+ * in px; the shape keeps the menu's 44.dp corner size, only the curve changes, so the menu's size
  * and layout are untouched. Each corner is a quarter-superellipse sampled in 8 steps, the same
  * formula as the icon SquircleShape in LiveIcons.kt, applied to the corners of a rectangle.
  */
