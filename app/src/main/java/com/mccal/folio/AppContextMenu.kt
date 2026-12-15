@@ -172,7 +172,8 @@ internal fun AppContextMenu(
 
             // Menu below the icon, or above when there's no room; aligned to the icon, kept on screen.
             // Duo's menu is about 55% of the screen width; Folio's was content-sized (180-260dp), much narrower.
-            val menuWidthPx = screenW * 0.55f
+            // Capped so the unfolded screen doesn't get a menu far wider than Duo's.
+            val menuWidthPx = minOf(screenW * 0.55f, with(density) { 340.dp.toPx() })
             var menuW by remember { mutableFloatStateOf(menuWidthPx) }
             val gap = with(density) { 14.dp.toPx() }
             val safeTop = with(density) { 56.dp.toPx() }      // clear of the camera and island

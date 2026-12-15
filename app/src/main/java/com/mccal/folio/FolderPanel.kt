@@ -380,7 +380,6 @@ internal fun FolderPanel(
                     if (editing) {
                         homeDestinations.forEach { index ->
                             val destinationPage = homeCellPage(index)
-                            MenuDivider()
                             MenuRow(if (destinationPage == -1) stringResource(R.string.move_to_the_unfolded_only_page)
                                 else stringResource(R.string.move_to_page_1_d, destinationPage + 1), Icons.Rounded.ArrowOutward,
                                 tag = "folder-move-$id-page-$destinationPage") {
@@ -388,16 +387,15 @@ internal fun FolderPanel(
                             }
                         }
                         dockVacancies.firstOrNull()?.let { index ->
-                            MenuDivider()
                             MenuRow(stringResource(R.string.move_to_dock), Icons.Rounded.ArrowOutward) {
                                 dismiss(); onMoveOut(id, DropTarget.Dock(index))
                             }
                         }
                         onSortAlphabetically?.let { sort ->
-                            MenuDivider(); MenuRow(stringResource(R.string.sort_a_to_z), Icons.Rounded.SortByAlpha) { dismiss(); sort() }
+                            MenuRow(stringResource(R.string.sort_a_to_z), Icons.Rounded.SortByAlpha) { dismiss(); sort() }
                         }
                         onAddApps?.let { add ->
-                            MenuDivider(); MenuRow(stringResource(R.string.add_apps), Icons.Rounded.Add) { dismiss(); add() }
+                            MenuRow(stringResource(R.string.add_apps), Icons.Rounded.Add) { dismiss(); add() }
                         }
                     }
                 })
