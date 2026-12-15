@@ -144,7 +144,7 @@ internal fun AppContextMenu(
         FolioDialogWindow(dim = 0f, blurRadiusDp = folderBlur)
         var origin by remember { mutableStateOf(Offset.Zero) }
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() }
-            .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = .14f))
+            .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }
             .clickable(remember { MutableInteractionSource() }, null, onClick = dismiss)) {
             val screenW = with(density) { maxWidth.toPx() }
             val screenH = with(density) { maxHeight.toPx() }
