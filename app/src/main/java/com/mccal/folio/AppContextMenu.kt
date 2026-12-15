@@ -38,7 +38,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -182,7 +181,6 @@ internal fun AppContextMenu(
 
     val actions by produceState(emptyList<QuickAction>(), app.id, app.iconFrom) { if (!app.isShortcut) value = withContext(Dispatchers.IO) { loadQuickActions(context, app) } }
 
-    val hostView = LocalView.current
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         FolioDialogWindow(dim = 0f)
         var origin by remember { mutableStateOf(Offset.Zero) }
@@ -191,11 +189,17 @@ internal fun AppContextMenu(
             .clickable(remember { MutableInteractionSource() }, null, onClick = dismiss)) {
             val screenW = with(density) { maxWidth.toPx() }
             val screenH = with(density) { maxHeight.toPx() }
-            val homeAnchor = remember(hostView, app.id) {
+            val homeAnchor = remember(app.id) {
                 IconBounds.of(app.id)?.let { bounds ->
-                    val screen = IntArray(2); val window = IntArray(2)
-                    hostView.getLocationOnScreen(screen); hostView.getLocationInWindow(window)
-                    Rect(bounds).apply { offset(screen[0] - window[0], screen[1] - window[1]) }
+                    // The bounds are in the ACTIVITY window's coordinates, so the offset to
+                    // screen coordinates must come from the ACTIVITY window (its decor view),
+                    // not the dialog's hostView: the dialog window can sit below the status
+                    // bar while the activity is fullscreen, and the dialog's offset put the
+                    // lifted icon one status-bar height below the grid icon (and left the
+                    // dimmed original visible beside it, reading as a duplicate copy).
+                    val loc = IntArray(2)
+                    context.asActivity()?.window?.decorView?.getLocationOnScreen(loc)
+                    Rect(bounds).apply { offset(loc[0], loc[1]) }
                 }
             }
             val icon = anchor ?: homeAnchor ?: Rect((screenW / 2 - 80).toInt(), (screenH / 3).toInt(), (screenW / 2 + 80).toInt(), (screenH / 3 + 160).toInt())
@@ -239,8 +243,9 @@ internal fun AppContextMenu(
             val lift = iconSize * .05f
             // Duo's menu corners are a squircle (continuous curve), not a circular arc: the
             // superellipse corner stays full to the edge and rounds off smoothly, where
-            // RoundedCornerShape's arc cuts the corner short. Same 26.dp corner size.
-            val menuShape = squircleRectShape(with(density) { 26.dp.toPx() })
+            // RoundedCornerShape's arc cuts the corner short. The 26.dp size read as almost
+            // straight on device (Duo's corner is about twice as round), so this is 44.dp.
+            val menuShape = squircleRectShape(with(density) { 44.dp.toPx() })
             // Duo's menu is frosted glass: translucent, the home behind it blurred through the card.
             // The tint is drawn over the backdrop blur; without a backdrop it falls back to the old fill.
             // The tint is .6, not .8, so the blurred backdrop's own colours show through and the tint

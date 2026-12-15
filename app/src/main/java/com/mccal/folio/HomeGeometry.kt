@@ -168,9 +168,12 @@ val density = LocalDensity.current
 // While an app is dragged toward a full dock that can still grow, it shows one open place at the end: drop there
 // and the dock becomes a place bigger. Gone again as soon as the drag ends.
 // A tall window has room for more dock places than a short one (see dockCapacity).
+// The place only opens once the drag has actually moved: a mere long-press hold also makes the drag
+// active (it opens the app's menu), and the extra slot resized the dock with a spring, so the dock
+// icons briefly gathered upward and rearranged on every long-press.
 val dockPlaces = dockCapacity(maxHeight.value, preset.iconSize, preset.dockSize)
 SideEffect { model.dockCapacity = dockPlaces }
-val dockOpenPlace = drag.active && drag.source?.appId != null && drag.source?.target !is DropTarget.Dock &&
+val dockOpenPlace = drag.active && drag.moved && drag.source?.appId != null && drag.source?.target !is DropTarget.Dock &&
     state.dock.size < dockPlaces && state.dock.none { it == null }
 val shownDock = if (dockOpenPlace) state.dock + null else state.dock
 val fillRows = rememberGateOpen(FeatureGate.WIDGETS_FILL_ROWS)
