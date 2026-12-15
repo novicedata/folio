@@ -45,7 +45,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -54,6 +54,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -392,7 +393,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
-            // Animate the whole capsule in one layer. The shared spring keeps its fall
+            // Move the capsule and rim together. The shared spring keeps their fall
             // and landing synchronized with the search window.
             // The haptic (27.b.8.12.2, the owner's word): a strong short buzz the
             // moment the search opens.
@@ -415,24 +416,6 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     scaleX = dotScaleX + (1f - dotScaleX) * growFrac
                     scaleY = dotScaleY + (1f - dotScaleY) * growFrac
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
-                }
-                .drawWithContent {
-                    drawContent()
-                    if (still) return@drawWithContent
-                    // Give the black dot contrast during the overlay fade, then let the
-                    // capsule's usual edge take over as the dot widens.
-                    val rimAlpha = .65f * ((.75f - progress()) / .25f).coerceIn(0f, 1f)
-                    if (rimAlpha > 0f && size.minDimension > 0f) {
-                        val stroke = minOf(8.dp.toPx(), size.minDimension / 2f)
-                        val inset = stroke / 2f
-                        drawRoundRect(
-                            color = Color.White.copy(alpha = rimAlpha),
-                            topLeft = Offset(inset, inset),
-                            size = Size(size.width - stroke, size.height - stroke),
-                            cornerRadius = CornerRadius(size.minDimension / 2f - inset),
-                            style = Stroke(stroke),
-                        )
-                    }
                 }) {
             Row(Modifier.fillMaxSize().then(pillSurface).clip(pillShape)
                 // The whole capsule is the tap target, not just the text line.
@@ -466,6 +449,26 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                         Icon(Icons.Rounded.Mic, null, tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(24.dp))
                     }
                 }
+            }
+            // Retain the single stroke separately so its fade doesn't re-record the capsule.
+            if (!still) {
+                Spacer(Modifier.matchParentSize()
+                    .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                        alpha = .65f * ((.75f - progress()) / .25f).coerceIn(0f, 1f)
+                    }
+                    .drawBehind {
+                        if (size.minDimension <= 0f) return@drawBehind
+                        val stroke = minOf(8.dp.toPx(), size.minDimension / 2f)
+                        val inset = stroke / 2f
+                        drawRoundRect(
+                            color = Color.White,
+                            topLeft = Offset(inset, inset),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            cornerRadius = CornerRadius(size.minDimension / 2f - inset),
+                            style = Stroke(stroke),
+                        )
+                    })
             }
             }
 
