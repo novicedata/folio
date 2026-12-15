@@ -41,14 +41,14 @@ class GridEditingTest {
         assertEquals("app", next.slots[2 * HOME_CELLS])
     }
 
-    @Test fun `existing app insertion rotates only usable cells around widget footprint`() {
+    @Test fun `existing apps swap without disturbing intervening cells or widgets`() {
         val widget = WidgetPlacement(0, 101, 0, 1, 1, 2, 2) // cells 5, 6, 9, 10
         val slots = MutableList<String?>(12) { null }.apply {
             listOf(0, 1, 2, 3, 4, 7, 8, 11).forEach { this[it] = "app$it" }
         }
         val before = HomeLayout(slots, emptyList(), listOf(widget))
         val next = dropApp(before, "app0", DropTarget.Home(11))
-        assertEquals(listOf("app1", "app2", "app3", "app4", "app7", "app8", "app11", "app0"),
+        assertEquals(listOf("app11", "app1", "app2", "app3", "app4", "app7", "app8", "app0"),
             listOf(0, 1, 2, 3, 4, 7, 8, 11).map { next.slots[it] })
         assertEquals(before.widgetPlacements, next.widgetPlacements)
     }
