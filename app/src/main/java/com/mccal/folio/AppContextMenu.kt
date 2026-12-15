@@ -186,7 +186,7 @@ internal fun AppContextMenu(
             else (if (onWidgets != null) 1 else 0) + 1
             val folioRows = 2 + iconActions.size + (if (openPanel != null) 1 else 0) +
                 (if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF && lockedBy == null) 1 else 0) + extraRows
-            val estimatedH = with(density) { (49.dp * (actions.size + folioRows)).toPx() }
+            val estimatedH = with(density) { (49.dp * (actions.size + folioRows) + 12.dp).toPx() }
             // Prefer below (like iOS) when it fits; otherwise whichever side has more room, scrolling if needed.
             val below = estimatedH <= spaceBelow || spaceBelow >= spaceAbove
             val maxMenuH = with(density) { (if (below) spaceBelow else spaceAbove).coerceAtLeast(120f).toDp() }
@@ -209,7 +209,7 @@ internal fun AppContextMenu(
                 Modifier.drawBackdrop(menuGround, shape = { menuShape },
                     effects = { folioGlassEffects(menuRecipe.blurDp, menuRecipe.bandDp, menuRecipe.strengthDp) },
                     highlight = null, shadow = null,
-                    onDrawSurface = { drawRect(Color.White.copy(alpha = .8f)) })
+                    onDrawSurface = { drawRect(Color(0xFFF3F2F7).copy(alpha = .8f)) })
             } else null
             CompositionLocalProvider(LocalLightIconMenu provides true) {
             Column(Modifier.offset {
@@ -228,7 +228,8 @@ internal fun AppContextMenu(
                 .clip(menuShape).then(menuGlass ?: Modifier.background(menuBg))
                 .border(1.dp, Color.White.copy(alpha = .5f), menuShape)
                 .clickable(remember { MutableInteractionSource() }, null) {}
-                .fadingVerticalScroll()) {
+                .fadingVerticalScroll()
+                .padding(vertical = 6.dp)) {
                 shownActions.forEach { action ->
                     MenuRow(action.label, bitmap = action.icon) {
                         onDismiss()
@@ -301,7 +302,7 @@ internal fun MenuRow(label: String, icon: ImageVector? = null, bitmap: Bitmap? =
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, onClick = onClick)
         .then(if (tag != null) Modifier.testTag(tag) else Modifier)
         .then(if (checked != null) Modifier.semantics { selected = checked } else Modifier)
-        .padding(horizontal = 20.dp, vertical = FolioSpace.MEDIUM.dp),
+        .padding(horizontal = 30.dp, vertical = FolioSpace.MEDIUM.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (checked != null) {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.CenterStart) {
