@@ -90,7 +90,7 @@ internal fun startQuickAction(context: android.content.Context, app: AppEntry, a
 
 /**
  * iPhone-style long-press menu: the icon lifts where it is, Home stays sharp behind (no blur, no dim),
- * and a compact menu appears next to it with the app's own quick actions first, then Folio's actions.
+ * and a compact menu appears next to it with Folio's four rows (the app's own quick actions are not shown).
  */
 @Composable
 internal fun AppContextMenu(
@@ -179,20 +179,18 @@ internal fun AppContextMenu(
             val safeBottom = with(density) { 32.dp.toPx() }
             val spaceBelow = screenH - (iconTop + iconSize * 1.1f + gap) - safeBottom
             val spaceAbove = iconTop - gap - safeTop
-            // Folio's own rows, all shown directly now (no More): Edit Home Screen and Remove/Add, the
-            // icon actions, Clear Badge when the app has one, and the short list Duo keeps — Hide and
+            // Folio's own rows only, plus the app panel and the icon's custom actions when they exist —
+            // the app's own quick actions (Upload, My Drive, …) are not shown: Duo's menu is just the
+            // four rows. Clear Badge when the app has one, and the short list Duo keeps — Hide and
             // Widgets on Home; the folder's own rows in a folder.
             val extraRows = if (folderActions != null) 1
             else (if (onWidgets != null) 1 else 0) + 1
             val folioRows = 2 + iconActions.size + (if (openPanel != null) 1 else 0) +
                 (if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF && lockedBy == null) 1 else 0) + extraRows
-            val estimatedH = with(density) { (49.dp * (actions.size + folioRows) + 12.dp).toPx() }
+            val estimatedH = with(density) { (49.dp * folioRows + 12.dp).toPx() }
             // Prefer below (like iOS) when it fits; otherwise whichever side has more room, scrolling if needed.
             val below = estimatedH <= spaceBelow || spaceBelow >= spaceAbove
             val maxMenuH = with(density) { (if (below) spaceBelow else spaceAbove).coerceAtLeast(120f).toDp() }
-            // Keep Folio's own rows visible without scrolling: drop app quick actions that don't fit.
-            val rowPx = with(density) { 49.dp.toPx() }
-            val shownActions = actions.take((((if (below) spaceBelow else spaceAbove) - with(density) { 8.dp.toPx() }) / rowPx - folioRows).toInt().coerceAtLeast(0))
             val menuLeft = popupLeft(iconLeft + iconSize / 2, menuW, screenW, gap)
             val origX = ((iconLeft + iconSize / 2 - menuLeft) / menuW).coerceIn(0f, 1f)
             // Positioned from the measured menu height: the dialog can be shorter than the screen (navigation bar),
@@ -230,12 +228,6 @@ internal fun AppContextMenu(
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .fadingVerticalScroll()
                 .padding(vertical = 6.dp)) {
-                shownActions.forEach { action ->
-                    MenuRow(action.label, bitmap = action.icon) {
-                        onDismiss()
-                        startQuickAction(context, app, action)
-                    }
-                }
                 openPanel?.let { open ->
                     MenuRow(stringResource(R.string.app_panel), Icons.Rounded.ViewAgenda, tag = "menu-app-panel") { onDismiss(); open(app) }
                 }
