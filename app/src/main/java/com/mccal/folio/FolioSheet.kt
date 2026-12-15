@@ -396,7 +396,8 @@ internal fun AlertDialog(onDismissRequest: () -> Unit, confirmButton: @Composabl
 
 /**
  * Folio's overlay windows (form sheets, alerts, folders): no system window animation, Android's status bar
- * stays hidden like on Home (so nothing shifts), and Home dims and blurs behind, like iOS materials.
+ * stays hidden like on Home (so nothing shifts). A blur radius blurs behind (folders, sheets); a zero radius
+ * leaves the background sharp, like the home menu — the blur flag is cleared, not merely left unset.
  */
 @Composable
 internal fun FolioDialogWindow(dim: Float, blurRadiusDp: Int = 0) {
@@ -409,6 +410,9 @@ internal fun FolioDialogWindow(dim: Float, blurRadiusDp: Int = 0) {
             if (blurRadiusDp > 0) {
                 w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 w.attributes = w.attributes.apply { blurBehindRadius = with(density) { blurRadiusDp.dp.roundToPx() } }
+            } else {
+                w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                w.attributes = w.attributes.apply { blurBehindRadius = 0 }
             }
             androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply {
                 systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

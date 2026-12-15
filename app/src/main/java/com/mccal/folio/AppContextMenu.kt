@@ -87,8 +87,8 @@ internal fun startQuickAction(context: android.content.Context, app: AppEntry, a
 }
 
 /**
- * iPhone-style long-press menu: the icon lifts where it is, Home blurs behind, and a compact menu
- * appears next to it with the app's own quick actions first, then Folio's actions.
+ * iPhone-style long-press menu: the icon lifts where it is, Home stays sharp behind (no blur, no dim),
+ * and a compact menu appears next to it with the app's own quick actions first, then Folio's actions.
  */
 @Composable
 internal fun AppContextMenu(
