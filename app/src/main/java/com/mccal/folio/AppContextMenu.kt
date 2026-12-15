@@ -77,15 +77,17 @@ private fun squircleRectShape(cornerPx: Float): androidx.compose.ui.graphics.Sha
     GenericShape { size, _ ->
         val w = size.width; val h = size.height
         val r = cornerPx.coerceAtMost(w / 2f).coerceAtMost(h / 2f)
-        val exp = 0.5f // 2 / n, n = 4 for a squircle
         val steps = 8
         val pi = kotlin.math.PI.toFloat()
         fun arc(cx: Float, cy: Float, theta0: Float, theta1: Float) {
             for (i in 0..steps) {
                 val t = theta0 + (theta1 - theta0) * i / steps
                 val c = kotlin.math.cos(t); val s = kotlin.math.sin(t)
-                val x = cx + r * kotlin.math.sign(c) * kotlin.math.pow(kotlin.math.abs(c), exp)
-                val y = cy + r * kotlin.math.sign(s) * kotlin.math.pow(kotlin.math.abs(s), exp)
+                // Superellipse exponent 2 / n with n = 4 is 0.5, so |c|^0.5 is sqrt(|c|).
+                // (kotlin.math.pow is an extension function, not a top-level one, so
+                // kotlin.math.pow(...) does not resolve — that broke CI in .12.23.)
+                val x = cx + r * kotlin.math.sign(c) * kotlin.math.sqrt(kotlin.math.abs(c))
+                val y = cy + r * kotlin.math.sign(s) * kotlin.math.sqrt(kotlin.math.abs(s))
                 lineTo(x, y)
             }
         }
