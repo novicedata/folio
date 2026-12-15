@@ -273,6 +273,23 @@ internal fun BackdropEffectScope.folioGlassEffects(blurDp: Float = GlassLab.BAKE
 }
 
 /**
+ * Blur only, no refraction lens — for a surface like the long-press menu, where Duo shows almost
+ * no refraction: the background behind it is just blurred, not bent at the edges. The same frost
+ * as [folioGlassEffects] without the fused lens strike, so the edge light is the blurred
+ * backdrop itself rather than the lens's bright rim.
+ */
+internal fun BackdropEffectScope.folioGlassBlurOnly(blurDp: Float = GlassLab.BAKED_BLUR_DP) {
+    if (isRuntimeShaderSupported()) {
+        val blurPx = blurDp.dp.toPx()
+        blur(blurPx)
+        if (blurPx > padding) padding = blurPx
+    } else {
+        vibrancy()
+        blur(blurDp.dp.toPx())
+    }
+}
+
+/**
  * The shared recipe over the frost plate, for a surface whose field already stands struck into
  * the recording it samples — the library boxes over the plate. The recipe's blur stands in the
  * recording (the plate's bake, [folioPlateBakeEffect]); its lift does not — since 27.b.8.7.33

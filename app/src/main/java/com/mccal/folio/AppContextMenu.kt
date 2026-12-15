@@ -205,7 +205,10 @@ internal fun AppContextMenu(
             val menuRecipe = rememberGlassRecipe()
             val menuGlass = if (menuGround != null && isRenderEffectSupported()) {
                 Modifier.drawBackdrop(menuGround, shape = { menuShape },
-                    effects = { folioGlassEffects(menuRecipe.blurDp, menuRecipe.bandDp, menuRecipe.strengthDp) },
+                    // Duo's menu has almost no refraction: blur only, no fused lens. The lens's
+                    // bright rim is what made Folio's menu read as white glass; without it the
+                    // edge light is the blurred backdrop itself, following the environment.
+                    effects = { folioGlassBlurOnly(menuRecipe.blurDp) },
                     highlight = null, shadow = null,
                     onDrawSurface = { drawRect(Color(0xFFF3F2F7).copy(alpha = .8f)) })
             } else null
@@ -224,7 +227,7 @@ internal fun AppContextMenu(
                     if (pass) alpha = (appear.value * 1.4f).coerceIn(0f, 1f)
                 }
                 .clip(menuShape).then(menuGlass ?: Modifier.background(menuBg))
-                .border(1.dp, Color.White.copy(alpha = .5f), menuShape)
+                .border(1.dp, Color.White.copy(alpha = .25f), menuShape)
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .fadingVerticalScroll()
                 .padding(vertical = 6.dp)) {
