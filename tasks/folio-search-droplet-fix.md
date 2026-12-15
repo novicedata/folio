@@ -10,8 +10,8 @@ branch: liquid-floating-rail
 ## Goal
 
 Make the search capsule's droplet VISIBLE on the owner's Fold. The drop already runs
-— the cause is established, do NOT re-investigate it. Apply the minimal fix below,
-verify it, and open a PR against `liquid-floating-rail`. Do NOT change anything else.
+— the cause is established, do NOT re-investigate it. Decide the best fix yourself
+from the code, implement it, verify it, and open a PR against `liquid-floating-rail`.
 
 ## Cause (already established — do NOT re-diagnose)
 
@@ -26,64 +26,56 @@ Codex's own diagnosis (2026-12-15 08:59 KST, from the owner's .12.4 video):
   movement/expansion frames exist). The .12.4 transform is confirmed present in the
   deployed APK (not a stale build).
 - Full diagnosis: `tasks/folio-search-droplet-diagnosis.md`.
+- Current code: `app/src/main/java/com/mccal/folio/Spotlight.kt`, the capsule drop
+  block (`fallFrac` / `growFrac`, around line 433). The fall spans progress .5 → 1.0;
+  the growth spans only .75 → 1.0; the dot starts at scaleX .025 / scaleY .14 (~12dp).
 
-## The fix (exact — apply this, do not redesign)
+## What to do
 
-File: `app/src/main/java/com/mccal/folio/Spotlight.kt`, the capsule drop block
-(currently `fallFrac` / `growFrac`, around line 433).
+Use your own judgment. Read the drop block and the surrounding overlay code, and
+choose the most efficient fix that makes the droplet visible as it falls — the way
+the Duo's droplet reads: a small black droplet that is SEEN descending and
+lengthening into the full capsule, landing together with the panel.
 
-Current code:
-```kotlin
-val fallFrac = ((progress() - .5f) / .5f).coerceIn(0f, 1f)
-val growFrac = ((progress() - .75f) / .25f).coerceIn(0f, 1f)
-translationY = -dropPx * (1f - fallFrac)
-scaleX = .025f + .975f * growFrac
-scaleY = .14f + .86f * growFrac
-```
+You may change the growth timing, the start size, the fall/growth split, or any
+other part of the drop block that serves the goal. Do NOT redesign anything outside
+the drop. Keep the fix minimal and focused on visibility.
 
-Change ONLY the `growFrac` line so the growth spans the same progress range as the
-fall (`.5 → 1.0`) instead of only the last quarter (`.75 → 1.0`):
-```kotlin
-val growFrac = ((progress() - .5f) / .5f).coerceIn(0f, 1f)
-```
+## Requirements the fix must meet
 
-Why this is the fix: the capsule now stretches gradually over the whole fall
-(~220ms) instead of staying a 12dp dot until .75f and then popping to full width in
-~100ms. The droplet is seen descending AND lengthening at the same time, as in the
-Duo. Do NOT change `fallFrac`, `dropPx`, the start scales (.025f / .14f), the
-`transformOrigin`, the haptic, or anything else in the drop block.
-
-Update the comment above the drop block to describe the new growth range (`.5 → 1.0`)
-and remove the stale .12.3 visibility wording ("bottom 6dp clears the edge" — in
-.12.4 the whole dot is on screen at .75f).
+- The droplet is visible from the first frames of the fall — not buried until it
+  pops. A 12dp black dot on a dark background is not visible; the fix must address
+  that, not just move the pop earlier.
+- The capsule still lands exactly when the search window is fully open (progress 1.0),
+  as the owner required.
+- The fall stays slow and chewy (the Duo's fall takes ~233ms; .12.3's 100ms was too
+  fast). Do not make it faster.
+- The haptic on open stays.
 
 ## Version and CHANGELOG
 
 - Bump `folioVersion` in `app/build.gradle.kts` to `27.b.8.12.5`.
-- Add a CHANGELOG entry in the `27.b.8.12` section describing the fix (dot now
-  stretches over the whole fall instead of popping in the last quarter).
+- Add a CHANGELOG entry in the `27.b.8.12` section describing the fix.
 
 ## Do NOT touch
 
 - `LauncherScreen.kt` (VerifyError risk).
 - The glass path, the panel, the words inside, the keyboard, Home.
-- Do NOT re-investigate the cause. Do NOT redesign the drop. Do NOT change the
-  fall range, the start scales, or the haptic.
+- Do NOT re-investigate the cause. Do NOT redesign the drop beyond what visibility
+  needs.
 
 ## Verification (before opening the PR)
 
 - Read the repo's release rules first (`tools/check-release-rules.sh`) and follow
   them. The version must be valid (each number 0..99) and monotonic vs 27.b.8.12.4.
-- Confirm by reading the code that ONLY the `growFrac` line and the comment changed
-  in `Spotlight.kt` (plus version + CHANGELOG). Confirm the braces balance and no
-  other file changed.
+- Confirm by reading the code that ONLY the drop block changed in `Spotlight.kt`
+  (plus version + CHANGELOG). Confirm the braces balance and no other file changed.
 - Open a pull request against `liquid-floating-rail`. Do NOT merge it.
 
 ## Acceptance criteria
 
-- A PR against `liquid-floating-rail` containing ONLY: the `growFrac` gate change
-  (`.75 → .5`), the comment update, the version bump to 27.b.8.12.5, and the
-  CHANGELOG entry.
-- The PR description states the cause in one line (dot held at 2.5% until .75f,
-  then popped) and the fix in one line (growth now spans .5 → 1.0 with the fall).
+- A PR against `liquid-floating-rail` containing ONLY the drop fix, the version bump
+  to 27.b.8.12.5, and the CHANGELOG entry.
+- The PR description states the cause in one line, the fix in a few lines (what you
+  changed and why it makes the droplet visible), and how you verified it.
 - No other files changed. No re-diagnosis in the PR.
