@@ -131,7 +131,7 @@ internal fun startQuickAction(context: android.content.Context, app: AppEntry, a
 }
 
 /**
- * iPhone-style long-press menu: the icon lifts where it is, Home stays sharp behind (no blur, no dim),
+ * iPhone-style long-press menu: the icon is back to its own size where it is, Home stays sharp behind (no blur, no dim),
  * and a compact menu appears next to it with Folio's four rows (the app's own quick actions are not shown).
  */
 @Composable
@@ -200,7 +200,7 @@ internal fun AppContextMenu(
                     // bar while the activity is fullscreen, and the dialog's offset would put
                     // the menu one status-bar height off the icon it belongs to. (The Dialog
                     // used to draw a lifted copy of the icon here too, until .12.26 removed it;
-                    // the grid icon itself lifts now, and this anchor only places the menu.)
+                    // the grid icon itself is back to its own size now, and this anchor only places the menu.)
                     val loc = IntArray(2)
                     context.asActivity()?.window?.decorView?.getLocationOnScreen(loc)
                     Rect(bounds).apply { offset(loc[0], loc[1]) }
@@ -211,8 +211,8 @@ internal fun AppContextMenu(
             val iconTop = icon.top - origin.y
             val iconSize = icon.width().toFloat()
 
-            // No lifted copy here: the grid icon itself is the lifted one (PressFeedback
-            // LIFT 1.06x + shadow while its menu is open), so drawing a second icon in
+            // No lifted copy here: the grid icon itself is back to its own size while its menu is open
+            // (PressFeedback returns it to 1.0x, no shadow), so drawing a second icon in
             // the Dialog only made a duplicate. The menu still positions from the same
             // icon bounds below.
 

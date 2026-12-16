@@ -154,11 +154,16 @@ internal fun DockAppColumn(
     LaunchedEffect(launchingSlot) { if (launchingSlot >= 0) { delay(PressFeedback.HOLD_MS); launchingSlot = -1 } }
     val slotScales = savedDock.indices.map { index ->
         val pressed by interactions[index].collectIsPressedAsState()
-        animateFloatAsState(PressFeedback.scale(pressed || launchingSlot == index, false, reduceMotion, PressFeedback.Kind.DOCK, FolioMotion.v2), FolioMotion.spring(PressFeedback.springFor(PressFeedback.Kind.DOCK, FolioMotion.v2)), label = "dock press $index")
+        val launching = launchingSlot == index
+        // The long-press grow is slow (Duo takes about 0.55 s to peak); every other move answers on Quick.
+        val growing = FolioMotion.v2 && !reduceMotion && pressed && !launching
+        animateFloatAsState(PressFeedback.scale(pressed, false, reduceMotion, PressFeedback.Kind.DOCK, FolioMotion.v2, launching), FolioMotion.spring(if (growing) PressFeedback.GROW_SPRING else PressFeedback.springFor(PressFeedback.Kind.DOCK, FolioMotion.v2)), label = "dock press $index")
     }
     val slotAlphas = savedDock.indices.map { index ->
         val pressed by interactions[index].collectIsPressedAsState()
-        animateFloatAsState(PressFeedback.alpha(pressed || launchingSlot == index, false, PressFeedback.Kind.DOCK, FolioMotion.v2), FolioMotion.spring(PressFeedback.springFor(PressFeedback.Kind.DOCK, FolioMotion.v2)), label = "dock press alpha")
+        val launching = launchingSlot == index
+        val growing = FolioMotion.v2 && !reduceMotion && pressed && !launching
+        animateFloatAsState(PressFeedback.alpha(pressed, false, PressFeedback.Kind.DOCK, FolioMotion.v2, launching), FolioMotion.spring(if (growing) PressFeedback.GROW_SPRING else PressFeedback.springFor(PressFeedback.Kind.DOCK, FolioMotion.v2)), label = "dock press alpha")
     }
     val density = LocalDensity.current
     val rowHeightPx = with(density) { rowHeight.dp.toPx() }
@@ -372,7 +377,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
         Box(Modifier.size(size.dp).graphicsLayer { scaleX = lift; scaleY = lift
                 if (FolioMotion.v2) alpha = FolderOpening.tileAlpha(folder.id, FolderOpening.id, FolderOpening.progress) }
             .onGloballyPositioned { bounds.set(it.boundsInWindow().toAndroidBounds()); IconBounds.update(folder.id, bounds) }
-            .jiggle(folder.id).foldMotionIcon().pressFeedback(pressed || opening, lifted, TileIconShape, kind = PressFeedback.Kind.FOLDER)) {
+            .jiggle(folder.id).foldMotionIcon().pressFeedback(pressed, lifted, launching = opening, cornerShape = TileIconShape, kind = PressFeedback.Kind.FOLDER)) {
             // Like iOS: a folder's badge is the total of its apps' badges (each app counted once).
             val look = LocalIconLook.current
             val counts = LocalBadgeCounts.current
@@ -480,7 +485,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
     val appOptionsLabel = stringResource(R.string.app_options)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    // After a tap the icon stays dipped for a moment while the app starts; the lift is while this icon's menu is open.
+    // After a tap the icon stays dipped for a moment while the app starts; while this icon's menu is open it is back to its own size.
     var launching by remember { mutableStateOf(false) }
     LaunchedEffect(launching) { if (launching) { delay(PressFeedback.HOLD_MS); launching = false } }
     val lifted = LocalOpenMenuId.current == app.id
@@ -534,7 +539,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
                     // An app that is turned off keeps its place, dimmed, until it comes back (see keptWhileDisabled).
                     if (!app.available) alpha = UNAVAILABLE_APP_ALPHA
                 }
-                .pressFeedback(pressed || launching, lifted, TileIconShape, kind = PressFeedback.Kind.APP), shape = TileIconShape)
+                .pressFeedback(pressed, lifted, launching = launching, cornerShape = TileIconShape, kind = PressFeedback.Kind.APP), shape = TileIconShape)
             if (removeIcon != null) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = removeIcon)
         }
         val ink = LocalHomeInk.current

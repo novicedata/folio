@@ -852,9 +852,9 @@ private fun FolderChild(
     editing: Boolean,
     onRemove: () -> Unit,
     /** True while this child's own menu is open (the panel's local menuApp state):
-     * the child lifts like a Home tile. It must come from menuApp, not from
+     * the child goes back to its own size, like a Home tile. It must come from menuApp, not from
      * LocalOpenMenuId — that one carries the HOME menu's app (overlays.menu),
-     * which the folder menu never sets, so reading it here never lifts. */
+     * which the folder menu never sets, so reading it here never returns it to normal. */
     lifted: Boolean = false,
     reorderModifier: Modifier = Modifier,
 ) {
@@ -873,9 +873,8 @@ private fun FolderChild(
             Column(Modifier.fillMaxWidth().testTag("folder-child-${app.id}").combinedClickable(
                 onClick = { if (!editing) onLaunch(app, launchBounds()) }, onLongClick = onMenu)
                 .padding(horizontal = FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                // The child lifts like a Home tile while its menu is open (same 1.06x +
-                // shadow): without this the menu opened next to a flat icon once the
-                // Dialog's lifted copy was removed.
+                // The child goes back to its own size while its menu is open, like a Home tile (no lift, no shadow):
+                // without this the menu opened next to a flat icon once the Dialog's lifted copy was removed.
                 Box(Modifier.size(iconSize.dp)) {
                     AppIcon(app, null, Modifier.fillMaxSize().onGloballyPositioned { onIconBounds(it.boundsInWindow()) }
                         .pressFeedback(false, lifted, TileIconShape, kind = PressFeedback.Kind.APP),
