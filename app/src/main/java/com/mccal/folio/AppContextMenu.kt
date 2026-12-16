@@ -67,9 +67,9 @@ internal object IconBounds {
 }
 
 /**
- * A rectangle whose corners are superellipse (n = 4) arcs — the iOS-style continuous corner Duo's
+ * A rectangle whose corners are superellipse arcs — the iOS-style continuous corner Duo's
  * menu uses — instead of the circular arcs RoundedCornerShape draws. [cornerPx] is the corner size
- * in px; the shape keeps the menu's 44.dp corner size, only the curve changes, so the menu's size
+ * in px; the shape keeps the menu's 50.dp corner size, only the curve changes, so the menu's size
  * and layout are untouched. Each corner is a quarter-superellipse sampled in 8 steps, the same
  * formula as the icon SquircleShape in LiveIcons.kt, applied to the corners of a rectangle.
  */
@@ -247,7 +247,8 @@ internal fun AppContextMenu(
             // Duo's menu corners are a squircle (continuous curve), not a circular arc: the
             // superellipse corner stays full to the edge and rounds off smoothly, where
             // RoundedCornerShape's arc cuts the corner short. The 26.dp size read as almost
-            // straight on device (Duo's corner is about twice as round), so this is 44.dp.
+            // straight on device (Duo's corner is about twice as round), so this is 50.dp,
+            // struck at the Duo's own exponent n ≈ 2.33 (see squircleRectShape).
             val menuShape = squircleRectShape(with(density) { 50.dp.toPx() })
             // Duo's menu is frosted glass: translucent, the home behind it blurred through the card.
             // The tint is drawn over the backdrop blur; without a backdrop it falls back to the old fill.
