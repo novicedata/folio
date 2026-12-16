@@ -34,7 +34,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -567,16 +566,10 @@ internal fun HomePagePane(
                     if (!drag.active) onEmptyWidget(backgroundTarget)
                 })
             })
-        // Jiggle mode: room under the + / Edit / Done bar so the top row's remove buttons never crowd it.
-        // Frozen while something is held: sliding the grid under a finger would change where it drops.
-        var roomWanted by remember { mutableStateOf(edit.active) }
-        if (!drag.active) roomWanted = edit.active
-        // Only as much room as the Edit bar actually needs above this page's first row; pushing the whole grid down by a
-        // fixed amount cut off the bottom row's labels on screens that already had space at the top.
-        // Unfolded, the bar is at the top too and the grid gives way by the little the pills need beyond the free strip.
-        // The upright unfolded window keeps its grid clear of the bar's corners, so there the bar needs no room at all.
-        val besideGrid = jiggleBarBesideGrid(geometry.horizontalDock, geometry.dockBesideRail, geometry.homeWidth, geometry.gridWidth, LocalDensity.current.fontScale)
-        val editRoom by animateDpAsState(if (roomWanted) jiggleBarRoom(((if (geometry.expanded) JIGGLE_BAR_BOTTOM_UNFOLDED + (JIGGLE_BAR_LIFT - edit.barLift) else JIGGLE_BAR_BOTTOM) + edit.barExtra).value, geometry.contentTop, besideGrid).dp else 0.dp, label = "jiggle room")
+        // Edit mode no longer pushes the grid down: the remove badges attach
+        // without moving the icons and widgets (the jiggle bar may overlap
+        // the top row's badges). The old editRoom reserved space under the
+        // + / Edit / Done bar and slid the whole grid down by it.
         // The page scrolls only when its visible rows really run past the pane. A page that merely ends in its own
         // trailing gap — a capped Duo page, whose last row's label space may sit over the controls' padding — would
         // otherwise drift a few dp under a swipe and fade at both edges for nothing.
@@ -586,7 +579,7 @@ internal fun HomePagePane(
         // no longer scrolls for it (27.b.8.11.33: the unfolded page, whose Duo-placed end runs some 5 dp past the
         // viewport's foot, stands inside it now).
         val trailingLabelSpace = (geometry.rowHeight - geometry.rowGap - geometry.iconSize).coerceAtLeast(0f)
-        val pageVisibleEnd = geometry.contentTop + editRoom.value +
+        val pageVisibleEnd = geometry.contentTop +
             (if (geometry.splitColumns) maxOf(geometry.widgetHeight + 18f + 2f * geometry.rowHeight, 3f * geometry.rowHeight)
             else geometry.widgetHeight + 18f + geometry.appRows * geometry.rowHeight) - geometry.rowGap - trailingLabelSpace
         val pageScrolls = pageVisibleEnd > (contentHeight - bottomSpace).value + 0.5f
@@ -608,20 +601,12 @@ internal fun HomePagePane(
                 delay(16)
             }
         }
-        // The page was pushed down by the edit room, so its last row would sit under the page controls at rest. The page gets that much
-        // more height (the controls below are small in edit mode), instead of a bottom row cut off until you scroll.
-        Column(Modifier.layout { measurable, constraints ->
-                val extra = if (constraints.hasBoundedHeight) editRoom.roundToPx() else 0
-                val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = if (constraints.hasBoundedHeight) constraints.maxHeight + extra else constraints.maxHeight))
-                // Report the size the parent allows: a taller one is clamped, and Compose then re-centers the content on the clamp, which
-                // lifted the whole grid by half the room (the edit bar kept overlapping the first row). The page still draws its extra height.
-                layout(placeable.width, placeable.height.coerceIn(constraints.minHeight, constraints.maxHeight)) { placeable.placeRelative(0, 0) }
-            }.offset(x = 16.dp).width(geometry.gridWidth.dp).fillMaxHeight()
+        Column(Modifier.offset(x = 16.dp).width(geometry.gridWidth.dp).fillMaxHeight()
             // A page taller than its window (a flip's cover) fades at the edge it scrolls toward, instead of ending in a hard cut.
             // The scroll modifier clips the page to its pane, so a page that does not scroll must not carry it: the last
             // row's label space — which the gate lets sit over the controls' padding — would be cut at the pane's foot
             // instead of drawing over that padding (27.b.8.11.35: 5.3 dp on the unfolded page).
-            .then(if (pageScrolls) Modifier.edgeFade(homeScroll).verticalScroll(homeScroll) else Modifier).padding(top = geometry.contentTop.dp + editRoom, bottom = FolioSpace.SMALL.dp)) {
+            .then(if (pageScrolls) Modifier.edgeFade(homeScroll).verticalScroll(homeScroll) else Modifier).padding(top = geometry.contentTop.dp, bottom = FolioSpace.SMALL.dp)) {
             val (pageIcon, pageLabels) = (state.pageStyles[page] ?: PageStyle()).apply(geometry, state.labels)
             SharedHomeGrid(page, state.homeSlots, state.leadingSlots, previewSlots, previewLeadingSlots, previewWidgetPlacements,
                 appsById, geometry.copy(iconSize = pageIcon), pageLabels, widgets, drag, target,

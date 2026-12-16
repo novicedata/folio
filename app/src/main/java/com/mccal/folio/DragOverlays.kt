@@ -140,13 +140,23 @@ internal fun BoxScope.DragGhostOverlay(
     caseFitInset: Dp
 ) {
     val landing = drag.landing
+    // The ghost is drawn inside the padded content box (LauncherScreen's inner
+    // BoxWithConstraints, windowInsetsPadding safeDrawing), but the finger is
+    // read in the outer launcher box's coordinates. The ghost's offset is
+    // therefore interpreted in the padded box's space, whose origin sits lower
+    // by the safe-area top inset — so the ghost landed that much below the
+    // finger on every frame. Shift it back up by the inset.
+    val density = LocalDensity.current
+    val contentTopPx = with(density) {
+        safeDrawingWithoutIme().union(rememberHiddenCameraInsets()).getTop(this).toFloat()
+    }
     (if (drag.active && landing.lifted) drag.source?.appId else landing.flyingId)?.let { appsById[it] }?.let { app ->
         val side = with(LocalDensity.current) { landing.size.toDp() }
         val shape = TileIconShape
         AppIcon(app, stringResource(R.string.moving_named, app.label), Modifier
             .offset {
                 val p = if (drag.active) landing.heldAt(drag.pointer - drag.rootOrigin) else landing.position.value
-                IntOffset(p.x.roundToInt(), p.y.roundToInt())
+                IntOffset(p.x.roundToInt(), (p.y - contentTopPx).roundToInt())
             }
             .size(side)
             .graphicsLayer {
@@ -166,12 +176,12 @@ internal fun BoxScope.DragGhostOverlay(
             val size = 66.dp
             val px = with(LocalDensity.current) { size.toPx() }
             AppIcon(app, stringResource(R.string.moving_named, app.label), Modifier
-                .offset { IntOffset((drag.pointer.x - drag.rootOrigin.x - px / 2).roundToInt(), (drag.pointer.y - drag.rootOrigin.y - px * .65f).roundToInt()) }
+                .offset { IntOffset((drag.pointer.x - drag.rootOrigin.x - px / 2).roundToInt(), (drag.pointer.y - drag.rootOrigin.y - px * .65f - contentTopPx).roundToInt()) }
                 .size(size).shadow(16.dp, TileIconShape).clip(TileIconShape).testTag("drag-ghost"))
         }
         drag.source?.appId?.let { state.layout.folder(it) }?.let { folder ->
             Surface(Modifier.offset { IntOffset((drag.pointer.x - drag.rootOrigin.x - 42.dp.toPx()).roundToInt(),
-                (drag.pointer.y - drag.rootOrigin.y - 52.dp.toPx()).roundToInt()) }.size(84.dp)
+                (drag.pointer.y - drag.rootOrigin.y - 52.dp.toPx() - contentTopPx).roundToInt()) }.size(84.dp)
                 .shadow(16.dp, RoundedCornerShape(FolioRadius.GROUPED_CARD.dp)).testTag("folder-drag-ghost"),
                 color = Glass.copy(alpha = .96f), shape = RoundedCornerShape(FolioRadius.GROUPED_CARD.dp)) {
                 Box(contentAlignment = Alignment.Center) { Text(folder.title, color = Ink, textAlign = TextAlign.Center) }
