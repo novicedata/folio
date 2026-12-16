@@ -877,7 +877,7 @@ private fun FolderChild(
                 // without this the menu opened next to a flat icon once the Dialog's lifted copy was removed.
                 Box(Modifier.size(iconSize.dp)) {
                     AppIcon(app, null, Modifier.fillMaxSize().onGloballyPositioned { onIconBounds(it.boundsInWindow()) }
-                        .pressFeedback(false, lifted, TileIconShape, kind = PressFeedback.Kind.APP),
+                        .pressFeedback(false, lifted, cornerShape = TileIconShape, kind = PressFeedback.Kind.APP),
                         shape = TileIconShape, badgePlacement = badgePlacement, dotBadges = false)
                     if (editing) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = onRemove)
                 }
