@@ -191,7 +191,7 @@ internal fun BoxScope.DragGhostOverlay(
             val width = 144.dp; val height = 108.dp
             val x = with(LocalDensity.current) { width.toPx() }
             val y = with(LocalDensity.current) { height.toPx() }
-            Surface(Modifier.offset { IntOffset((drag.pointer.x - x / 2).roundToInt(), (drag.pointer.y - y * .65f).roundToInt()) }
+            Surface(Modifier.offset { IntOffset((drag.pointer.x - drag.rootOrigin.x - x / 2).roundToInt(), (drag.pointer.y - drag.rootOrigin.y - y * .65f - contentTopPx).roundToInt()) }
                 .size(width, height).shadow(16.dp, RoundedCornerShape(FolioRadius.PANEL.dp)).testTag("drag-ghost"),
                 color = Glass.copy(alpha = .95f), shape = RoundedCornerShape(FolioRadius.PANEL.dp)) {
                 Column(Modifier.padding(FolioSpace.LARGE.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
