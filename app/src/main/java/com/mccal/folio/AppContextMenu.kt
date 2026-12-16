@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.isRenderEffectSupported
+import kotlin.math.pow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -78,15 +79,17 @@ private fun squircleRectShape(cornerPx: Float): androidx.compose.ui.graphics.Sha
         val r = cornerPx.coerceAtMost(w / 2f).coerceAtMost(h / 2f)
         val steps = 8
         val pi = kotlin.math.PI.toFloat()
+        // The Duo's own corner, not a generic squircle: the pack's tiles fit a superellipse
+        // exponent n ≈ 2.33 (TILE_ICON_EXPONENT, duo-liquid-rim-spec §8), and the menu is the
+        // same corner. n = 4 (sqrt) is squarer — it hugs the corner and turns late — which is
+        // why 44 dp still read as "not as smooth as the Duo" on device. 2 / n = 0.858.
+        val power = 2f / TILE_ICON_EXPONENT
         fun arc(cx: Float, cy: Float, theta0: Float, theta1: Float) {
             for (i in 0..steps) {
                 val t = theta0 + (theta1 - theta0) * i / steps
                 val c = kotlin.math.cos(t); val s = kotlin.math.sin(t)
-                // Superellipse exponent 2 / n with n = 4 is 0.5, so |c|^0.5 is sqrt(|c|).
-                // (kotlin.math.pow is an extension function, not a top-level one, so
-                // kotlin.math.pow(...) does not resolve — that broke CI in .12.23.)
-                val x = cx + r * kotlin.math.sign(c) * kotlin.math.sqrt(kotlin.math.abs(c))
-                val y = cy + r * kotlin.math.sign(s) * kotlin.math.sqrt(kotlin.math.abs(s))
+                val x = cx + r * kotlin.math.sign(c) * kotlin.math.abs(c).pow(power)
+                val y = cy + r * kotlin.math.sign(s) * kotlin.math.abs(s).pow(power)
                 lineTo(x, y)
             }
         }
@@ -245,7 +248,7 @@ internal fun AppContextMenu(
             // superellipse corner stays full to the edge and rounds off smoothly, where
             // RoundedCornerShape's arc cuts the corner short. The 26.dp size read as almost
             // straight on device (Duo's corner is about twice as round), so this is 44.dp.
-            val menuShape = squircleRectShape(with(density) { 44.dp.toPx() })
+            val menuShape = squircleRectShape(with(density) { 50.dp.toPx() })
             // Duo's menu is frosted glass: translucent, the home behind it blurred through the card.
             // The tint is drawn over the backdrop blur; without a backdrop it falls back to the old fill.
             // The tint is .6, not .8, so the blurred backdrop's own colours show through and the tint
