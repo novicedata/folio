@@ -441,13 +441,19 @@ internal fun Modifier.homeDragInput(
                 return@awaitEachGesture
             }
             var movedAlready = false
+            var startPoint = point
             // A library pick-up stops its column for the carry's length (see
             // HomeDragState.libraryScrollLock): struck in the library branch below, at
             // the pick-up, and cleared as the session ends, however it ends.
             var libraryScrollStopped = false
             if (currentImmediate) {
-                val result = awaitSlopOrLongPress(down) ?: return@awaitEachGesture
-                movedAlready = result
+                val (moved, pos) = awaitSlopOrLongPress(down) ?: return@awaitEachGesture
+                movedAlready = moved
+                // The slop-crossing finger is past the touch-down point by now; start the
+                // drag there, not at the down point, or the first lifted frame centres the
+                // ghost on the stale down position — below the finger by downY − currentY
+                // on an upward pickup — until the next pointer event corrects it.
+                startPoint = pos + drag.rootOrigin
             } else if (region.target is DropTarget.Library) {
                 // The library's hold rides its own wait now (27.b.8.7.35): a pure timer
                 // that measures the finger in window coordinates and nothing else. The
@@ -510,11 +516,11 @@ internal fun Modifier.homeDragInput(
             }
             try {
                 drag.source = region
-                drag.pointer = point
+                drag.pointer = startPoint
                 drag.origin = point
                 drag.originPage = currentPage
                 drag.moved = movedAlready
-                drag.track(down.uptimeMillis, point)
+                drag.track(down.uptimeMillis, startPoint)
                 start()
                 try {
                     while (true) {
@@ -548,9 +554,13 @@ internal fun Modifier.homeDragInput(
     }
 }
 
-/** true once the finger moves past slop, false after a long-press without moving, null on release or cancel. */
-private suspend fun AwaitPointerEventScope.awaitSlopOrLongPress(down: PointerInputChange): Boolean? {
+/** true once the finger moves past slop, false after a long-press without moving, null on release or cancel.
+ *  The position is the finger where the wait ended — the slop-crossing point when it moved, the
+ *  touch-down point when it did not — so the drag can start there instead of at the stale down
+ *  point (which left the first lifted frame below the finger on an upward pickup). */
+private suspend fun AwaitPointerEventScope.awaitSlopOrLongPress(down: PointerInputChange): Pair<Boolean, Offset>? {
     var result: Boolean? = false
+    var endPosition = down.position
     val finished = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -559,10 +569,12 @@ private suspend fun AwaitPointerEventScope.awaitSlopOrLongPress(down: PointerInp
                 result = null; break
             }
             if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                change.consume(); result = true; break
+                change.consume(); result = true; endPosition = change.position; break
             }
         }
         Unit
     }
-    return if (finished == null) false else result
+    if (finished == null) return false to down.position
+    val moved = result ?: return null
+    return moved to endPosition
 }
