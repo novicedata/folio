@@ -145,7 +145,10 @@ internal fun DockAppColumn(
         source != null && target !is DropTarget.Home -> draggedPreviewIndex.takeIf { it >= 0 }
         else -> null
     }
-    val dimDragged = drag.active && !drag.moved && source != null
+    // While a long-press holds a dock app whose menu is open, its cell stays at full opacity, like a
+    // Home cell (see HomeWorkspace dimDragged): the icon grows in its cell and comes back to its own
+    // size when the menu opens. It only dims once the finger moves and the icon is really carried away.
+    val dimDragged = drag.active && !drag.moved && source != null && LocalOpenMenuId.current != draggedId
     val launchBounds = remember(savedDock.size) { List(savedDock.size) { android.graphics.Rect() } }
     val interactions = remember(savedDock.size) { List(savedDock.size) { MutableInteractionSource() } }
     val reduceMotion = LocalReduceMotion.current

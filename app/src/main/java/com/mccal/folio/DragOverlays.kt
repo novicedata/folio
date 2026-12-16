@@ -140,6 +140,11 @@ internal fun BoxScope.DragGhostOverlay(
     caseFitInset: Dp
 ) {
     val landing = drag.landing
+    // While a long-press holds an app whose menu is open, the icon stays in its cell (Duo): it grows
+    // there and comes back to its own size when the menu opens. No copy floats at the finger and no
+    // dimmed original is left behind — the copy only appears once the finger actually moves (which
+    // closes the menu and starts edit mode), or in edit mode, where a hold picks the icon up at once.
+    val menuHolding = LocalOpenMenuId.current != null && LocalOpenMenuId.current == drag.source?.appId && !drag.moved
     // The ghost is drawn inside the padded content box (LauncherScreen's inner
     // BoxWithConstraints, windowInsetsPadding safeDrawing), but the finger is
     // read in the outer launcher box's coordinates. The ghost's offset is
@@ -150,7 +155,7 @@ internal fun BoxScope.DragGhostOverlay(
     val contentTopPx = with(density) {
         safeDrawingWithoutIme().union(rememberHiddenCameraInsets()).getTop(this).toFloat()
     }
-    (if (drag.active && landing.lifted) drag.source?.appId else landing.flyingId)?.let { appsById[it] }?.let { app ->
+    (if (drag.active && landing.lifted && !menuHolding) drag.source?.appId else landing.flyingId)?.let { appsById[it] }?.let { app ->
         val side = with(LocalDensity.current) { landing.size.toDp() }
         val shape = TileIconShape
         AppIcon(app, stringResource(R.string.moving_named, app.label), Modifier
@@ -172,7 +177,7 @@ internal fun BoxScope.DragGhostOverlay(
             if (pager.currentPage < homePages) Box(Modifier.align(Alignment.CenterEnd).width(6.dp).height(112.dp)
                 .background(Color.White.copy(alpha = if (edge > 0) .9f else .3f), RoundedCornerShape(6.dp)).testTag("drag-edge-right"))
         }
-        appsById[drag.source?.appId]?.takeUnless { drag.landing.lifted }?.let { app ->
+        appsById[drag.source?.appId]?.takeUnless { drag.landing.lifted || menuHolding }?.let { app ->
             val size = 66.dp
             val px = with(LocalDensity.current) { size.toPx() }
             AppIcon(app, stringResource(R.string.moving_named, app.label), Modifier

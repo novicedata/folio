@@ -691,7 +691,10 @@ internal fun SharedHomeGrid(
         source != null && target !is DropTarget.Dock -> draggedPreviewIndex
         else -> null
     }
-    val dimDragged = drag.active && !drag.moved && source != null
+    // While a long-press holds an app whose menu is open, its cell stays at full opacity: the icon
+    // grows in its cell and comes back to its own size when the menu opens (Duo). It only dims once
+    // the finger moves and the icon is really carried away.
+    val dimDragged = drag.active && !drag.moved && source != null && LocalOpenMenuId.current != draggedId
     val pending = widgets.pendingPlacement?.takeIf { it.page == page }
     val pendingIsReplacement = pending != null && widgetPlacements.any { it.slot == pending.slot }
     val pageWidgets = widgetPlacements.filter { it.page == page } + listOfNotNull(pending?.takeUnless { pendingIsReplacement })
