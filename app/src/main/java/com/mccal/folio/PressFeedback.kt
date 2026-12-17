@@ -23,8 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 internal object PressFeedback {
     /** How far a held icon grows while the long press is recognised (Duo peaks near 1.16x). */
     const val GROW = 1.16f
-    /** How grey a held icon goes while it grows (Duo washes it out). */
-    const val GROW_ALPHA = .85f
+    /** How grey a held icon goes while it grows (Duo washes it out). .85 was too shallow — almost white on device (.12.34); .70 reads clearly grey. */
+    const val GROW_ALPHA = .70f
     /** Shadow while a held icon grows (it lifts off the screen). */
     const val GROW_SHADOW_DP = 12f
     /** The slow spring for the long-press grow (Duo takes about 0.55 s to peak). */

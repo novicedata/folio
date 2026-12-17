@@ -15,7 +15,7 @@ class PressFeedbackTest {
         assertEquals(PressFeedback.GROW, PressFeedback.scale(true, false, false), 0f)
         assertEquals(PressFeedback.GROW_ALPHA, PressFeedback.alpha(true, false), 0f)
         assertEquals(PressFeedback.GROW_SHADOW_DP, PressFeedback.shadowDp(pressed = true, lifted = false, reduceMotion = false), 0f)
-        assertTrue(PressFeedback.GROW in 1.1f..1.2f && PressFeedback.GROW_ALPHA in .8f..0.9f)
+        assertTrue(PressFeedback.GROW in 1.1f..1.2f && PressFeedback.GROW_ALPHA in .65f..0.75f)
     }
 
     @Test fun `a tap still dips it briefly while the app starts`() {
