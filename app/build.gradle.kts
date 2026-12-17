@@ -36,7 +36,7 @@ val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { c
     }
 }
 
-val folioVersion = "27.b.8.12.36"
+val folioVersion = "27.b.8.12.37"
 
 // Bundle the changelog so Folio can show What's New after an update.
 val bundleChangelog = tasks.register<Copy>("bundleChangelog") {
@@ -72,6 +72,24 @@ val indexFolioSource = tasks.register("indexFolioSource") {
     }
 }
 tasks.named("preBuild") { dependsOn(indexFolioSource) }
+
+// Decode the launcher icon foreground (a raster render) from its base64 text source.
+// The GitHub connector only pushes text, so the PNG lives as .b64 in src/main/icon-src and is decoded
+// into a generated res dir at build time. The vector that used to be ic_launcher_foreground.xml is gone;
+// the generated drawable-xxxhdpi PNG takes its name, so ic_launcher.xml and AppIcons.kt need no change.
+val decodeLauncherIcon = tasks.register("decodeLauncherIcon") {
+    val b64File = rootProject.file("app/src/main/icon-src/ic_launcher_foreground.png.b64")
+    val outDir = layout.buildDirectory.dir("generated/icon-res/drawable-xxxhdpi")
+    val outFile = outDir.map { it.file("ic_launcher_foreground.png") }
+    inputs.file(b64File)
+    outputs.file(outFile)
+    doLast {
+        val bytes = java.util.Base64.getDecoder().decode(b64File.readText().trim())
+        outDir.get().asFile.mkdirs()
+        outFile.get().asFile.writeBytes(bytes)
+    }
+}
+tasks.named("preBuild") { dependsOn(decodeLauncherIcon) }
 
 /**
  * Folio Dev's "welcome back" page (docs/release-0.6.9-plan.md, G4). Writes dev-build.json for the debug and fast builds only:
@@ -221,6 +239,7 @@ android {
         getByName("main") {
             assets.srcDir(layout.buildDirectory.dir("generated/changelog").get().asFile)
             assets.srcDir(layout.buildDirectory.dir("generated/market").get().asFile)
+            res.srcDir(layout.buildDirectory.dir("generated/icon-res").get().asFile)
         }
     }
     buildFeatures { compose = true }
