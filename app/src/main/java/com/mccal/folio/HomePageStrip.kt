@@ -249,19 +249,14 @@ internal fun BoxScope.HomePageStrip(
                 // iOS's page control: the dots stay small and the strip around them takes the tap, so a
                 // finger has 48 dp of height without the dots spacing apart (A11Y-1).
                 else Box(Modifier.height(FolioTouch.MIN.dp).then(if (visibleHomePages <= 6) Modifier.width((28 + 17 * (visibleHomePages - 1)).dp) else Modifier), contentAlignment = Alignment.Center) {
-                    // With the new motion on, the active dot is a worm drawn over the resting dots: it stretches toward the next
-                    // page as the finger moves, read when drawing so a swipe recomposes nothing. Off, or with Reduce Motion, it is the dot it was.
-                    val dotWorm = FolioMotion.v2 && !LocalReduceMotion.current && visibleHomePages <= 6
-                    val dotDensity = LocalDensity.current
+                    // Duo style: no worm, no stretch — a dot is simply on (the current page) or off.
+                    // The active dot changes when the page settles, with no animation in between.
                     val dotInk = LocalHomeInk.current
                     Row(Modifier.heightIn(min = 30.dp).background(if (scrubbing) Color.White.copy(alpha = .18f) else Color.Transparent, CircleShape)
-                        .then(if (dotWorm) Modifier.dotWorm({ pager.position }, homePages, dotInk.primary, with(dotDensity) { 17.dp.toPx() },
-                            with(dotDensity) { (if (scrubbing) FolioSpace.SNUG.dp else 0.dp).toPx() }, with(dotDensity) { 4.dp.toPx() }) else Modifier)
                         .padding(horizontal = if (scrubbing) FolioSpace.SNUG.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (visibleHomePages <= 6) repeat(visibleHomePages) { index ->
                         Box(Modifier.size(17.dp), contentAlignment = Alignment.Center) {
                             if (index == homePages) Icon(Icons.Rounded.Add, null, tint = dotInk.primary, modifier = Modifier.size(14.dp))
-                            else if (dotWorm) Box(Modifier.size(8.dp).background(dotInk.faint, CircleShape))
                             else Box(Modifier.size(8.dp).background(if (index == pager.currentPage) LocalHomeInk.current.primary else LocalHomeInk.current.faint, CircleShape))
                         }
                     } else {
