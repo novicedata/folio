@@ -1,5 +1,6 @@
 import java.io.ByteArrayOutputStream
 import java.time.OffsetDateTime
+import java.util.Base64
 import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
@@ -36,7 +37,7 @@ val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { c
     }
 }
 
-val folioVersion = "27.b.8.12.37"
+val folioVersion = "27.b.8.12.38"
 
 // Bundle the changelog so Folio can show What's New after an update.
 val bundleChangelog = tasks.register<Copy>("bundleChangelog") {
@@ -84,7 +85,7 @@ val decodeLauncherIcon = tasks.register("decodeLauncherIcon") {
     inputs.file(b64File)
     outputs.file(outFile)
     doLast {
-        val bytes = java.util.Base64.getDecoder().decode(b64File.readText().trim())
+        val bytes = Base64.getDecoder().decode(b64File.readText().trim())
         outDir.get().asFile.mkdirs()
         outFile.get().asFile.writeBytes(bytes)
     }
