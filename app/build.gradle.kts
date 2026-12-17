@@ -37,7 +37,7 @@ val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { c
     }
 }
 
-val folioVersion = "27.b.8.12.43"
+val folioVersion = "27.b.8.12.44"
 
 // Bundle the changelog so Folio can show What's New after an update.
 val bundleChangelog = tasks.register<Copy>("bundleChangelog") {
@@ -225,11 +225,10 @@ android {
             manifestPlaceholders["appLabel"] = "Twin Dev"
         }
         // Same app id as "fast", so one build installs over the other and Twin Dev keeps its layout and settings.
-        // Only the name differs, because that is the one place you can tell them apart on the phone, and it matters:
-        // a debug build is far slower, so frame numbers taken on one mean nothing next to numbers from the other.
+        // The debug build is the one installed from CI, so its label is just "Twin" like the release.
         getByName("debug") {
             applicationIdSuffix = ".dev"
-            manifestPlaceholders["appLabel"] = "Twin Debug"
+            manifestPlaceholders["appLabel"] = "Twin"
         }
     }
     // "fast" uses release's no-op tracing/diagnostic sources.

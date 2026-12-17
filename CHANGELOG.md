@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Changed
+- **Debug build label is just "Twin":** (27.b.8.12.44) The debug build (the one installed from CI) showed "Twin Debug" under its icon. Its label is now "Twin", like the release — 연우 installs the debug build, so it should read as the app's name. <!-- beta 44 -->
 - **App renamed Folio → Twin:** (27.b.8.12.43) The launcher label is now "Twin" (release), "Twin Dev" (fast) and "Twin Debug" (debug). Fold and Duo are both "two halves", so Twin. Package, repo and branch names are untouched — only the display name changes. <!-- beta 43 -->
 - **Page dots are Duo style — on/off, no worm:** (27.b.8.12.42) The active dot no longer stretches toward the next page while swiping. Like Duo, a dot is simply on (the current page) or off, changing when the page settles, with no animation in between. `PageDotsWorm.kt` and its test are deleted. <!-- beta 42 -->
 - **Launcher icon uses the render as-is, just resized:** (27.b.8.12.41) The .12.40 version put the render on a new flat-grey plate — 연우 said don't make new grey margins, just take the image as-is and adjust only the size. The foreground PNG is now the chosen render itself, padded with its own edge pixels (its own gradient background extended) and resized, so the glass sits centred at ~70% of the displayed tile with the render's own background — no flat-grey plate invented. <!-- beta 41 -->
