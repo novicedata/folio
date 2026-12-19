@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Widget preview shadows:** (27.b.8.12.66) Shadows follow the visible widget or app icon in the gallery and on variant pages. Transparent space around smaller previews stays clear. <!-- beta 66 -->
 - **Widget gallery preview residue:** (27.b.8.12.65) The .12.64 gallery still showed a grey-white rounded silhouette behind previews that do not fill their frame: a 14dp shadow under transparent content plus a white wash behind every preview. Both are gone; the example stands on the sheet as-is, clipped to the card corners. <!-- beta 65 -->
 - **Widget gallery shows real examples at real sizes:** (27.b.8.12.64) Gallery cards forced every preview into a square frame over a grey plate, widgets with no shipped example showed name-and-size text on that plate, and the variant pages invented spans inside each widget's resize limits, repeating the same widget at sizes it does not offer. Cards now take the widget's own ratio with no plate behind the example, a widget with no example shows its app icon alone, and variant pages are one per provider at its own footprint. <!-- beta 64 -->
 - **Add Widget sheet:** (27.b.8.12.63) Browse suggested widgets in a grid, search from the floating pill, then swipe through full previews and tap Add Widget. <!-- beta 63 -->

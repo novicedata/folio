@@ -22,13 +22,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -39,6 +47,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -260,10 +269,28 @@ private fun WidgetCatalog(groups: List<List<WidgetCatalogEntry>>, loaded: Boolea
 
 @Composable
 private fun Preview(card: Variant, modifier: Modifier) {
-    // No plate and no shadow behind the preview: the card is the widget's own example at its
-    // own ratio, and a shadow under transparent content draws a grey rounded silhouette of
-    // the frame the example does not fill.
-    WidgetProviderPreview(card.entry, card.span, modifier.clip(cardShape), edgeToEdge = true)
+    // Record the clipped example once. Its alpha includes the provider's own
+    // transparent pixels, any letterboxing and the icon-only fallback.
+    val example = rememberGraphicsLayer()
+    val shadow = rememberGraphicsLayer()
+    val radius = with(LocalDensity.current) { 6.dp.toPx() }
+    val blur = remember(radius) { BlurEffect(radius, radius, TileMode.Decal) }
+    val ink = remember { ColorFilter.tint(Color.Black.copy(alpha = .20f)) }
+    val frame = modifier.drawWithContent {
+        example.record { this@drawWithContent.drawContent() }
+        // Leave three blur radii of transparent space outside the card without
+        // changing its measured footprint or clipping a full-width shadow.
+        val pad = 18.dp.roundToPx()
+        val padded = IntSize(size.width.toInt() + 2 * pad, size.height.toInt() + 2 * pad)
+        shadow.colorFilter = ink
+        shadow.renderEffect = blur
+        shadow.record(this, layoutDirection, padded) {
+            translate(pad.toFloat(), pad.toFloat()) { drawLayer(example) }
+        }
+        translate(-pad.toFloat(), 3.dp.toPx() - pad) { drawLayer(shadow) }
+        drawLayer(example)
+    }
+    WidgetProviderPreview(card.entry, card.span, frame.clip(cardShape), edgeToEdge = true)
 }
 
 @Composable
