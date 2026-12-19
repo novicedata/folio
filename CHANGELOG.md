@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Changed
+- **CI repair:** (27.b.8.12.48) The folder reorder test imported `assertDoesNotExist`, which is a member of the test node type and not an importable function, so the unit-test compile failed. The stray import is removed; no app code changes. <!-- beta 48 -->
 - **Folder icons grow when held, like Home icons:** (27.b.8.12.47) Holding an app inside a folder only washed a grey ripple box over its cell — the child never received the press, so the Duo grow-and-grey never ran. It now answers a finger the way a Home tile does: grows and greys while the long press is recognised, returns to its own size when its menu opens, and dips briefly on a tap while the app starts. <!-- beta 47 -->
 - **No pill or Done button on the folder title in edit mode:** (27.b.8.12.47) Entering a folder's edit mode laid a translucent glass pill across the whole card width behind the title, with the home icons showing through it and a close button at its far end. The title is edited by tapping the label itself, in or out of edit mode, so the pill and button are gone; closing the folder leaves edit mode. <!-- beta 47 -->
 - **Hold a Home or dock icon over another app to create a folder:** (27.b.8.12.46) In edit mode, holding over the middle shows the folder preview and releasing groups the two apps. <!-- beta 46 -->
