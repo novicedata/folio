@@ -695,7 +695,8 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
     val cardWidth = (slotWidth - 10.dp).coerceAtLeast(0.dp)
     val startDrag by rememberUpdatedState(onDragStart)
     val finishDrag by rememberUpdatedState(onDragEnd)
-    Column(modifier.jiggle(widget.id).width(slotWidth).height(cardHeight + labelGap + labelLine), horizontalAlignment = Alignment.CenterHorizontally) {
+    // Widgets wiggle at half an icon's amount: the same angle moves a wide card's corners far further.
+    Column(modifier.jiggle(widget.id, .45f).width(slotWidth).height(cardHeight + labelGap + labelLine), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.width(cardWidth).height(cardHeight)
             .onGloballyPositioned { val at = it.positionOnScreen(); onBounds(Rect(at, Size(it.size.width.toFloat(), it.size.height.toFloat()))) }
             // A hold anywhere on the card opens the widget's menu: a hosted view's hold lands

@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Widget edit wiggle is gentler and out of sync:** (27.b.8.12.62) Widgets wiggled at a full icon's angle, which moves a wide card's corners far, and every widget started in the same direction because widget ids are small sequential numbers whose low bits barely differ. Widgets now wiggle at under half an icon's amount, and the phase seed is mixed so neighbours start at different points of the cycle, like Duo's. <!-- beta 62 -->
 - **Add widgets:** (27.b.8.12.61) Search or browse suggestions and apps on the widget page. Swipe through previews and choose the widget and size to add. <!-- beta 61 -->
 - **Widget menus and resizing:** (27.b.8.12.60) Hold a widget for size choices or hold empty space for page actions. While editing, drag a widget to move it or pull its corner to resize. <!-- beta 60 -->
 - **Widget editing:** (27.b.8.12.59) Widgets now jiggle during editing. Tap empty space or Done at the top right to finish. Removing a widget asks for confirmation first. <!-- beta 59 -->

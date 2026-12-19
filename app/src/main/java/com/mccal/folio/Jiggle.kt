@@ -111,9 +111,14 @@ private fun jiggleClock(active: Boolean): State<Float>? =
 @Composable
 internal fun Modifier.jiggle(key: Any, amount: Float = 1f): Modifier {
     val clock = LocalJiggle.current ?: return this
-    val hash = key.hashCode()
-    val seed = (hash and 0xFF) / 255f
-    val direction = if (hash and 0x100 == 0) 1f else -1f
+    // Mix the hash before taking seed and direction: widget ids are small sequential ints, whose low
+    // bits barely differ, so every widget started its wiggle in the same direction at the same phase.
+    var mixed = key.hashCode()
+    mixed = (mixed xor (mixed ushr 16)) * 0x45d9f3b
+    mixed = (mixed xor (mixed ushr 16)) * 0x45d9f3b
+    mixed = mixed xor (mixed ushr 16)
+    val seed = (mixed and 0xFF) / 255f
+    val direction = if (mixed and 0x100 == 0) 1f else -1f
     return graphicsLayer {
         val angle = 2f * PI.toFloat() * (clock.value + seed)
         rotationZ = sin(angle) * 1.5f * amount * direction
