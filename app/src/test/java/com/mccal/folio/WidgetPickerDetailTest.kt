@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.performClick
@@ -138,6 +139,27 @@ class WidgetPickerDetailTest {
         compose.onNodeWithTag("widget-detail-add").performClick()
         assertEquals(listOf("com.clock.Time"), taps)
         assertEquals(fixed.preferred, size)
+    }
+
+    @Test fun todaySearchClearsWithoutClosingAndCancelRestoresSuggestions() {
+        compose.setContent {
+            VisualWidgetPicker(listOf(alarm), listOf(personal), personal, {}, {}, hiddenForDrag = false,
+                footprint = { limits.preferred }, onBack = { taps += "exit" }, onTap = { taps += "add" },
+                onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {},
+                constraintsOf = { limits }, today = true)
+        }
+        val field = compose.onNodeWithTag("widget-catalog-search")
+        val suggestion = compose.onNodeWithTag("today-suggestion-com.clock|0")
+        suggestion.assertIsDisplayed()
+        field.performClick().performTextInput("missing")
+        compose.onNodeWithTag("today-no-results").assertIsDisplayed()
+        compose.onNodeWithTag("today-clear").performClick()
+        compose.onNodeWithTag("today-app-com.clock|0").assertIsDisplayed()
+        compose.onNodeWithTag("today-cancel-search").performClick()
+        suggestion.assertIsDisplayed().performClick()
+        compose.onNodeWithTag("widget-detail-back").performClick()
+        suggestion.assertIsDisplayed()
+        assertTrue(taps.isEmpty())
     }
 
     private fun openAlarm() {

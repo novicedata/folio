@@ -2883,4 +2883,6 @@
     <string name="today_customize">自定义</string>
     <string name="today_wallpaper">编辑壁纸</string>
     <string name="today_pages">编辑页面</string>
+    <string name="widget_search_empty">没有“%1$s”的相关结果</string>
+    <string name="widget_search_retry">请检查拼写或尝试新的搜索。</string>
 </resources>

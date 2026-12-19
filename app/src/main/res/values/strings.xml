@@ -2959,4 +2959,6 @@
     <string name="today_customize">Customize</string>
     <string name="today_wallpaper">Edit Wallpaper</string>
     <string name="today_pages">Edit Pages</string>
+    <string name="widget_search_empty">No Results for “%1$s”</string>
+    <string name="widget_search_retry">Check the spelling or try a new search.</string>
 </resources>
