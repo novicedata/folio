@@ -9,6 +9,8 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Tap after scrolling:** (27.b.8.12.55) Tap an app while Home is settling or the App Library is scrolling to stop the motion and open the app in one go. <!-- beta 55 -->
+- **Tap feedback:** (27.b.8.12.55) The icon and its badge dim together as soon as you touch an app on Home, in the dock, inside a folder or in the App Library. They stay dim while the app opens. <!-- beta 55 -->
 - **Diagonal swipe no longer opens search over a scrolling page:** (27.b.8.12.54) The axis decision took the first sample past the touch slop, where a 45-degree swipe leans vertical half the time; search opened while the pager, which had already followed the sideways half, kept scrolling under it. A downward action now needs a decisive lean (vertical travel at least 1.3x the sideways), an indecisive diagonal is tracked through until it decides, and when search does open the pager is put back on its page and the rest of the touch is held so it cannot scroll on underneath. <!-- beta 54 -->
 - **Tapped icons dim like Duo's, and the dock cell no longer greys whole:** (27.b.8.12.54) Duo dims a tapped icon and its badge to about .72 of their brightness the moment the finger lands; Folio's tap alpha was .9 on the slow grow spring, so a short tap showed almost nothing. The dim now answers on the quick spring and holds at .75 while the app starts. The dock also kept the default ripple, which greyed the whole cell; it passes none now, like Home, folder and library icons, so only the icon and badge dim. <!-- beta 54 -->
 

@@ -1,6 +1,6 @@
 ---
 id: folio-scroll-tap-select
-status: open
+status: done
 created: 2026-12-19
 branch: liquid-floating-rail
 ---

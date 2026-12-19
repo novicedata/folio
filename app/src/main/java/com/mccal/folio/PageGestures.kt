@@ -207,8 +207,7 @@ internal fun Modifier.onePageGestures(
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val gestureEnabled = currentEnabled && currentCanStartGesture(down.position)
                 val downPosition = pager.currentPage + pager.currentPageOffsetFraction
-                // Like iOS, a touch on a page that is still moving stops it there, on touch-down rather than after
-                // touch slop, and that touch does not open the app under it.
+                // Stop on down, but let the tile handle the tap until a drag actually wins.
                 val caught = currentCatch && PagerFeel.catches(motionJob?.isActive == true,
                     downPosition, pager.targetPage, limits.stretch, 2f * density)
                 // A caught gesture is measured from where the pages were already going, not from the page
@@ -233,7 +232,6 @@ internal fun Modifier.onePageGestures(
                     limits.holdStretch = true
                     motionJob?.cancel()
                     stretchReturnJob?.cancel()
-                    down.consume()
                 }
                 limits.anchor = anchor
                 limits.pointerDown = true
@@ -456,7 +454,7 @@ internal fun Modifier.onePageGestures(
                         } else if (dragPositions != null) {
                             dragPositions?.trySend(change.position.x - down.position.x - dragSlopOffset)
                         }
-                        if (dragPositions != null || caught) change.consume()
+                        if (dragPositions != null) change.consume()
                         if (!change.pressed) {
                             if (trace != null) trace.terminal(event.type.toString(),
                                 change.position.x - down.position.x, change.position.y - down.position.y,

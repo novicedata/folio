@@ -25,6 +25,9 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -50,6 +53,7 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
 import java.text.Collator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -266,11 +270,26 @@ private fun LibraryAppIcon(
     offsetY: Float,
     onLaunch: ((AppEntry) -> Unit)?,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val clickable = if (onLaunch != null) Modifier.clickable(interactionSource, null) { onLaunch(app) } else Modifier
-    Box(Modifier.offset(x = offsetX.dp, y = offsetY.dp).size(size.dp).clip(TileIconShape).then(clickable)) {
-        AppIcon(app, null, Modifier.fillMaxSize())
+    val frame = Modifier.offset(x = offsetX.dp, y = offsetY.dp).size(size.dp)
+    if (onLaunch == null) {
+        AppIcon(app, null, frame.clip(TileIconShape))
+        return
     }
+    val interaction = remember { MutableInteractionSource() }
+    val touch = remember(app.id) { IconTouch() }
+    var launching by remember(app.id) { mutableStateOf(false) }
+    if (launching) LaunchedEffect(app.id) {
+        delay(PressFeedback.HOLD_MS)
+        launching = false
+    }
+    val tap = {
+        launching = true
+        onLaunch(app)
+    }
+    AppIcon(app, null, frame.iconTouch(touch, onScrollTap = tap)
+        .clickable(interaction, indication = null, onClick = tap)
+        .pressFeedback(pressed = false, launching = launching, dimOnly = true, touch = touch),
+        shape = TileIconShape)
 }
 
 /** The 2×2 inside a box: slots (1,1), (1,2), (2,1) are single apps; slot (2,2) is the
