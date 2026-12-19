@@ -223,9 +223,7 @@ internal fun AppMenuOverlays(
             overlays.removeApp = null
             when (choice) {
                 RemoveChoice.DELETE -> deleteApp(app)
-                RemoveChoice.HIDE -> model.setHidden(app.id, true)
                 RemoveChoice.REMOVE_FROM_HOME -> model.setPinned(app.id, false)
-                RemoveChoice.APP_INFO -> onAppInfo(app)
             }
         })
     }

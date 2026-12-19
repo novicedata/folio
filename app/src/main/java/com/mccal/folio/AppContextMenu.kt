@@ -73,7 +73,7 @@ internal object IconBounds {
  * and layout are untouched. Each corner is a quarter-superellipse sampled in 8 steps, the same
  * formula as the icon SquircleShape in LiveIcons.kt, applied to the corners of a rectangle.
  */
-private fun squircleRectShape(cornerPx: Float): androidx.compose.ui.graphics.Shape =
+internal fun squircleRectShape(cornerPx: Float): androidx.compose.ui.graphics.Shape =
     GenericShape { size, _ ->
         val w = size.width; val h = size.height
         val r = cornerPx.coerceAtMost(w / 2f).coerceAtMost(h / 2f)
