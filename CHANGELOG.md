@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Home edit menu matches iOS:** (27.b.8.12.75) The edit menu was dark glass with the label first and the icon trailing, rows 42dp apart. It is now light translucent glass over the same blur, icon leading and label after it in black, 300dp wide with 62dp rows, in iOS order: Add Widget, Customize, Edit Wallpaper, Edit Pages. <!-- beta 75 -->
 - **Home editing details:** (27.b.8.12.74) Keep folders free of minus badges, preserve removal as an accessibility action and cover Home behind the placement map. <!-- beta 74 -->
 - **Home wallpaper editor:** (27.b.8.12.73) Preview a color, gradient, photo or blur before saving to this screen, or return to the Android wallpaper. <!-- beta 73 -->
 - **Edit Pages:** (27.b.8.12.72) Center page previews over the wallpaper, show app icons and toggle page visibility with larger checks. <!-- beta 72 -->
