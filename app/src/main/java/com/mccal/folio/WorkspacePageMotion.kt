@@ -58,3 +58,11 @@ internal data class WorkspacePageMotion(
     fun stride(fromPosition: Int, towardPosition: Int): Float =
         abs(offset(towardPosition.toFloat()) - offset(fromPosition.toFloat()))
 }
+
+// Compose both endpoint windows throughout a turn, including a cancelled turn back
+// to its origin. An exact seat can arrive before the pager reports idle.
+internal fun workspacePaneRange(position: Float, held: IntRange): IntRange {
+    val low = kotlin.math.floor(position).toInt()
+    val high = kotlin.math.ceil(position).toInt()
+    return if (low == high && low in held) held else low..high
+}

@@ -1,6 +1,6 @@
 ---
 id: folio-touch-grey-area-and-landscape-settle
-status: open
+status: done
 created: 2026-12-19
 branch: liquid-floating-rail
 ---

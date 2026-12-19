@@ -9,6 +9,8 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Empty Home cells:** (27.b.8.12.58) Touching empty space on Home no longer shows a grey rectangle. Tapping an app still dims its icon and badge. <!-- beta 58 -->
+- **Landscape page swipes:** (27.b.8.12.58) On the unfolded screen, Home keeps both pages ready through the last frames of a swipe and releases offscreen content after landing. <!-- beta 58 -->
 - **Returning Home:** (27.b.8.12.57) Home gives taps and swipes priority when you leave an app. Widget updates wait for the first frames, and refreshing the app list reuses the icons already on screen. <!-- beta 57 -->
 - **First tap on returning Home:** (27.b.8.12.56) If you tap an app while Home is coming back into focus, Folio keeps the selection and opens the app once Home is ready. <!-- beta 56 -->
 - **Spotlight tap feedback:** (27.b.8.12.56) Tapping anywhere on an app result dims its icon and badge as the app opens. Top hits and suggestions give the same feedback. <!-- beta 56 -->

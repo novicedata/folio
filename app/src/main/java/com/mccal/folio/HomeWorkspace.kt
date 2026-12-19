@@ -96,6 +96,7 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.isRenderEffectSupported
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -280,21 +281,58 @@ internal fun ExpandedWorkspace(
     // reading the seat alone, exactly as they did.
     fun spreadScroll(physicalPosition: Float): Float =
         seatScroll(physicalPosition) + if (leftPageIsToday) gestures.stretch else 0f
-    val visibleHomes by remember(nativePager, motion, firstHome, visibleHomePages, initialHomeOrigin, homePaneWidth, leftPageIsToday) {
+    // Keep membership stable through landing. Only placement follows fractional
+    // scroll. A new turn cancels pending cleanup, and long jumps stay bounded.
+    var held by remember(nativePager) { mutableStateOf(IntRange.EMPTY) }
+    val paneRange = remember(nativePager) {
         derivedStateOf(structuralEqualityPolicy()) {
-            val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
-            val scroll = seatScroll(physicalPosition)
-            val intersectingHomes = (0 until visibleHomePages).filter { page ->
-                val start = initialHomeOrigin + page * stride
-                start + homePaneWidth > scroll && start < scroll + viewportWidth
+            workspacePaneRange(nativePager.currentPage + nativePager.currentPageOffsetFraction, held)
+        }
+    }
+    LaunchedEffect(nativePager) {
+        // Sample only the tail of a turn and the frames around offscreen disposal.
+        val intervals = LongArray(8)
+        var count = 0
+        var last = 0L
+        snapshotFlow { nativePager.isScrollInProgress }.collectLatest { moving ->
+            if (moving) {
+                count = 0
+                last = 0L
+                while (nativePager.isScrollInProgress) {
+                    withFrameNanos { now ->
+                        if (last != 0L) intervals[count++ % intervals.size] = now - last
+                        last = now
+                        val range = paneRange.value
+                        if (range.first != range.last) held = range
+                    }
+                }
+            } else if (last != 0L) {
+                val landing = withFrameNanos { it }
+                val release = withFrameNanos { it }
+                val dropped = held
+                held = IntRange.EMPTY
+                val after = withFrameNanos { it }
+                val tail = (maxOf(0, count - intervals.size) until count).joinToString {
+                    (intervals[it % intervals.size] / 1000).toString()
+                }
+                android.util.Log.i("FolioLandscapeSettle", "pages=$dropped seat=${nativePager.currentPage} " +
+                    "tailUs=[$tail] idleUs=${(landing - last) / 1000} " +
+                    "beforeReleaseUs=${(release - landing) / 1000} afterReleaseUs=${(after - release) / 1000}")
             }
-            val nearestLogicalPage = nativePager.currentPage - firstHome
-            // While Discover is current, keep the initial Home pair cached. Otherwise Home 2
-            // is recreated midway through the first native exit and provider inflation can
-            // block the gesture frame even though that pane began offscreen.
-            val retentionAnchor = nearestLogicalPage.coerceAtLeast(0)
-            (intersectingHomes + (retentionAnchor - 1..retentionAnchor + 1))
-                .filter { it in 0 until visibleHomePages }.distinct().sorted()
+        }
+    }
+    val visibleHomes by remember(paneRange, motion, firstHome, visibleHomePages, initialHomeOrigin, homePaneWidth, leftPageIsToday) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val range = paneRange.value
+            val left = seatScroll(range.first.toFloat())
+            val right = seatScroll(range.last.toFloat()) + viewportWidth
+            // Retain each seat's neighbours, including the initial pair at Discover.
+            val first = (range.first - firstHome).coerceAtLeast(0) - 1
+            val last = (range.last - firstHome).coerceAtLeast(0) + 1
+            (0 until visibleHomePages).filter { page ->
+                val start = initialHomeOrigin + page * stride
+                page in first..last || (start + homePaneWidth > left && start < right)
+            }
         }
     }
     val place: Modifier.(Int, Float) -> Modifier = { page, x ->
@@ -352,13 +390,13 @@ internal fun ExpandedWorkspace(
     }
     val showDiscover by remember(nativePager, firstHome) {
         derivedStateOf(structuralEqualityPolicy()) {
-            firstHome > 0 && nativePager.currentPage + nativePager.currentPageOffsetFraction <= firstHome + .25f
+            firstHome > 0 && paneRange.value.first <= firstHome
         }
     }
     val leadingX = initialHomeOrigin - stride
     val showLeading by remember(nativePager, motion, firstHome, panelWidth, leadingX, homePaneWidth, leftPageIsToday) {
         derivedStateOf(structuralEqualityPolicy()) {
-            val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
+            val physicalPosition = paneRange.value.first.toFloat()
             val scroll = seatScroll(physicalPosition)
             panelWidth.value > 0f && physicalPosition - firstHome < 2.25f &&
                 leadingX - scroll + homePaneWidth > -24f
@@ -370,9 +408,9 @@ internal fun ExpandedWorkspace(
     // window's right edge (plus the same 24 px grace). No left-page gate: the right page is
     // always the widget page, whatever the left page is.
     val trailingX = initialHomeOrigin + visibleHomePages * stride
-    val showTrailing by remember(nativePager, motion, firstHome, panelWidth, trailingX, homePaneWidth) {
+    val showTrailing by remember(nativePager, motion, firstHome, panelWidth, trailingX, homePaneWidth, leftPageIsToday) {
         derivedStateOf(structuralEqualityPolicy()) {
-            val physicalPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
+            val physicalPosition = paneRange.value.last.toFloat()
             val scroll = seatScroll(physicalPosition)
             panelWidth.value > 0f && physicalPosition - firstHome > visibleHomePages - 1 - 2.25f &&
                 trailingX - scroll < viewportWidth + 24f

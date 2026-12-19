@@ -5,6 +5,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkspacePageMotionTest {
+    @Test fun `pane membership holds through rounding landing and cancellation until released`() {
+        val turn = workspacePaneRange(1.01f, IntRange.EMPTY)
+        assertEquals(1..2, turn)
+        for (position in listOf(1.49f, 1.5f, 1.99f, 2f, 1.01f, 1f)) {
+            assertEquals(turn, workspacePaneRange(position, turn))
+        }
+        assertEquals(2..2, workspacePaneRange(2f, IntRange.EMPTY))
+    }
+
+    @Test fun `reverse swipes and jumps retain only the current segment`() {
+        assertEquals(0..1, workspacePaneRange(.99f, 1..2))
+        assertEquals(4..4, workspacePaneRange(4f, 0..1))
+        assertEquals(3..4, workspacePaneRange(3.99f, 0..1))
+    }
+
     private val motion = WorkspacePageMotion(
         firstHome = 1,
         homePages = 3,
