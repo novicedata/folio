@@ -4,6 +4,7 @@ import androidx.compose.ui.res.stringResource
 import android.appwidget.AppWidgetProviderInfo
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Widgets
@@ -238,6 +239,7 @@ internal fun VisualWidgetPicker(
      *  for the spot on Home itself, and an add with no page map (the Today View above all) reads it for the span the
      *  widget stands at there (27.b.8.11.7). */
     onPlaceSize: (WidgetSpan) -> Unit = {},
+    today: Boolean = false,
 ) {
     val wide = LocalConfiguration.current.screenWidthDp >= WIDE_PICKER_MIN_DP
     var query by rememberSaveable { mutableStateOf("") }
@@ -268,11 +270,19 @@ internal fun VisualWidgetPicker(
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val chosenEntry = chosen?.takeIf { it.startsWith("p:") }?.let { key -> entries.orEmpty().firstOrNull { providerKey(it) == key } }
     androidx.activity.compose.BackHandler(enabled = !hiddenForDrag && chosenEntry != null) { chosen = null }
-    Surface(Modifier.fillMaxSize().alpha(if (hiddenForDrag) 0f else 1f)
+    val panel = if (today) Modifier.windowInsetsPadding(WindowInsets.folioSafeTop)
+        .padding(top = FolioSpace.MEDIUM.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) else Modifier
+    Surface(panel.fillMaxSize().alpha(if (hiddenForDrag) 0f else 1f)
         .then(if (hiddenForDrag) Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false } else Modifier)
         .testTag("visual-widget-picker"),
         color = Color(0xFF111114), contentColor = ink) {
-        if (chosenEntry != null) WidgetDetail(chosenEntry.providerLabel, if (chosenEntry.isWork) "${chosenEntry.appLabel} · ${chosenEntry.profileLabel}" else chosenEntry.appLabel,
+        if (today && chosenEntry != null) {
+            TodayVariants(chosenEntry, entries.orEmpty(), constraintsOf, footprint, onBack = { chosen = null }) { entry, span ->
+                chosen = null
+                onPlaceSize(span)
+                onTap(entry.provider)
+            }
+        } else if (chosenEntry != null) WidgetDetail(chosenEntry.providerLabel, if (chosenEntry.isWork) "${chosenEntry.appLabel} · ${chosenEntry.profileLabel}" else chosenEntry.appLabel,
             chosenEntry.description, constraintsOf(chosenEntry.provider), footprint(chosenEntry.provider) ?: WidgetSpan(2, 2), placement,
             onBack = { chosen = null },
             onAdd = { index, span ->
@@ -284,7 +294,7 @@ internal fun VisualWidgetPicker(
                 if (placement != null && index != null) onAddAt(chosenEntry.provider, index, span)
                 else { onPlaceSize(span); onTap(chosenEntry.provider) }
             }, onPlace = { span -> chosen = null; onPlaceSize(span); onTap(chosenEntry.provider) }) { size -> WidgetProviderPreview(chosenEntry, size, Modifier.fillMaxSize()) }
-        else Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.folioSafeTop).navigationBarsPadding().padding(horizontal = 18.dp)) {
+        else Column(Modifier.fillMaxSize().then(if (today) Modifier else Modifier.windowInsetsPadding(WindowInsets.folioSafeTop)).navigationBarsPadding().padding(horizontal = 18.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = FolioSpace.SNUG.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.widgets), color = ink, fontSize = 32.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Box(Modifier.size(FolioTouch.MIN.dp).clickable(onClickLabel = stringResource(R.string.close), onClick = onBack),
@@ -294,14 +304,14 @@ internal fun VisualWidgetPicker(
                     }
                 }
             }
-            destination?.let {
+            destination?.takeUnless { today }?.let {
                 // The picker knows where it was opened from; saying so beats adding a widget to a place you did not expect.
                 Text(it, color = LocalAccent.current.ink, fontSize = FolioType.COMPACT.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = FolioSpace.SMALL.dp).clip(CircleShape).background(LocalAccent.current.fill.copy(alpha = .18f))
                         .padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.SMALL.dp).testTag("widget-picker-destination"))
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = FolioSpace.MEDIUM.dp).clip(RoundedCornerShape(FolioRadius.ROW.dp)).background(Color.White.copy(alpha = .12f))
+            Row(Modifier.fillMaxWidth().padding(vertical = FolioSpace.MEDIUM.dp).clip(if (today) CircleShape else RoundedCornerShape(FolioRadius.ROW.dp)).background(Color.White.copy(alpha = .12f))
                 .padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.COMPACT.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Search, null, tint = secondary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
@@ -312,7 +322,7 @@ internal fun VisualWidgetPicker(
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(ink))
                 }
             }
-            if (apps.size > 1 && !wide) WidgetAppRow(apps.map { (key, icon) -> key to icon }, selectedApp, labelOf = { it }) { app ->
+            if (!today && apps.size > 1 && !wide) WidgetAppRow(apps.map { (key, icon) -> key to icon }, selectedApp, labelOf = { it }) { app ->
                 selectedApp = if (selectedApp == app) null else app
                 focusManager.clearFocus(); keyboard?.hide()
             }
@@ -332,6 +342,16 @@ internal fun VisualWidgetPicker(
                     if (selectedProfile.isWork) FolioButton(stringResource(R.string.turn_on), { onTurnOnWork(selectedProfile.userSerial) },
                         Modifier.padding(top = FolioSpace.MEDIUM.dp))
                 }
+            }
+            if (today) {
+                key(selectedProfile.userSerial, words) {
+                    TodayCatalog(filtered, entries != null, words.isEmpty(), footprint) {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                        chosen = providerKey(it)
+                    }
+                }
+                return@Column
             }
             val catalogState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
             val appCounts = remember(entries) { entries.orEmpty().groupingBy { it.appLabel }.eachCount() }
@@ -404,6 +424,99 @@ internal fun VisualWidgetPicker(
             }
             }
         }
+    }
+}
+
+private fun WidgetCatalogEntry.appKey() = "${provider.provider.packageName}|$userSerial"
+
+@Composable
+private fun TodayCatalog(entries: List<WidgetCatalogEntry>, loaded: Boolean, suggest: Boolean,
+    footprint: (AppWidgetProviderInfo) -> WidgetSpan?, open: (WidgetCatalogEntry) -> Unit) {
+    val groups = remember(entries) { entries.groupBy { it.appKey() }.values.toList() }
+    val suggestions = if (suggest) groups.asSequence().mapNotNull { group ->
+        group.firstOrNull { footprint(it.provider) != null }
+    }.take(6).toList() else emptyList()
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().testTag("widget-catalog-list")) {
+        if (suggestions.isNotEmpty()) item {
+            Text(stringResource(R.string.suggestions), fontWeight = FontWeight.SemiBold, color = Color.White)
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
+                items(suggestions, key = { providerKey(it) }) { entry ->
+                    val span = footprint(entry.provider) ?: return@items
+                    GalleryCard(entry.providerLabel, entry.appLabel,
+                        stringResource(R.string.widget_size_dimensions, span.width, span.height),
+                        Modifier.width(166.dp).clickable { open(entry) }) {
+                        WidgetProviderPreview(entry, span, Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(22.dp)))
+                    }
+                }
+            }
+        }
+        items(groups, key = { it.first().appKey() }) { group ->
+            val first = group.first()
+            val available = group.firstOrNull { footprint(it.provider) != null }
+            Row(Modifier.fillMaxWidth().testTag("today-app-${first.appKey()}")
+                .clickable(enabled = available != null) { available?.let(open) }
+                .alpha(if (available == null) .45f else 1f).padding(vertical = FolioSpace.COMPACT.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                val icon = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                first.appIcon?.let { Image(it.asImageBitmap(), null, icon) }
+                    ?: Icon(Icons.Rounded.Widgets, null, icon, tint = FolioColors.SecondaryLabel)
+                Text(first.appLabel, Modifier.weight(1f).padding(horizontal = FolioSpace.MEDIUM.dp),
+                    color = Color.White, fontSize = FolioType.BODY.sp)
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    null, tint = FolioColors.SecondaryLabel)
+            }
+        }
+        if (galleryIsEmpty(loaded, groups.size)) item {
+            Text(stringResource(R.string.no_widgets_found), color = FolioColors.SecondaryLabel)
+        }
+    }
+}
+
+@Composable
+private fun TodayVariants(chosen: WidgetCatalogEntry, entries: List<WidgetCatalogEntry>,
+    constraintsOf: (AppWidgetProviderInfo) -> WidgetSpanConstraints?, footprint: (AppWidgetProviderInfo) -> WidgetSpan?,
+    onBack: () -> Unit, add: (WidgetCatalogEntry, WidgetSpan) -> Unit) {
+    val variants = remember(entries, chosen, constraintsOf, footprint) {
+        entries.filter { it.appKey() == chosen.appKey() }.flatMap { entry ->
+            val preferred = footprint(entry.provider) ?: return@flatMap emptyList()
+            widgetSizeOptions(constraintsOf(entry.provider), preferred).map { entry to it }
+        }
+    }
+    if (variants.isEmpty()) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
+    val pager = androidx.compose.foundation.pager.rememberPagerState(
+        initialPage = variants.indexOfFirst { it.first == chosen && it.second == footprint(chosen.provider) }
+            .coerceAtLeast(0)) { variants.size }
+    val index = pager.currentPage.coerceIn(variants.indices)
+    val (active, size) = variants[index]
+    Column(Modifier.fillMaxSize().navigationBarsPadding().padding(FolioSpace.MEDIUM.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        TextButton(onClick = onBack, modifier = Modifier.align(Alignment.Start).testTag("widget-detail-back")) {
+            Text(stringResource(R.string.back_to_widgets), color = Color.White)
+        }
+        androidx.compose.foundation.pager.HorizontalPager(pager,
+            Modifier.weight(1f).fillMaxWidth().testTag("today-variants"), pageSpacing = 12.dp) { page ->
+            val (entry, span) = variants[page]
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                WidgetProviderPreview(entry, span, Modifier.widthIn(max = 400.dp)
+                    .aspectRatio(span.width.toFloat() / span.height).clip(RoundedCornerShape(24.dp)))
+            }
+        }
+        Text(active.appLabel, fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text("${active.providerLabel} · ${stringResource(R.string.widget_size_dimensions, size.width, size.height)}",
+            color = FolioColors.SecondaryLabel, maxLines = 1)
+        // Bound indicator work even for packs with hundreds of providers.
+        val count = minOf(7, variants.size)
+        val start = (index - count / 2).coerceIn(0, variants.size - count)
+        Row(Modifier.padding(vertical = FolioSpace.MEDIUM.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(count) { dot ->
+                Box(Modifier.size(7.dp).background(if (start + dot == index) Color.White else Color.White.copy(alpha = .35f), CircleShape))
+            }
+        }
+        FolioButton(stringResource(R.string.add_widget_2), { add(active, size) }, Modifier.fillMaxWidth(),
+            tag = "widget-detail-add", enabled = !pager.isScrollInProgress)
     }
 }
 
@@ -610,7 +723,7 @@ internal fun WidgetPicker(
     VisualWidgetPicker(catalog, catalogProfiles.ifEmpty { listOf(selectedProfile) }, selectedProfile,
         onSelectProfile = { picker.profileSerial = it.userSerial; widgetPlacementMessage = null },
         onTurnOnWork = { model.turnOnWork(it) }, hiddenForDrag = widgetSession != null,
-        footprint = footprint,
+        today = picker.toToday, footprint = footprint,
         constraintsOf = { provider -> widgets.sizing(provider, pickerSizing) },
         placement = pickerPlacement,
         onPlaceSize = { placeSpan = it },

@@ -13,6 +13,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performScrollToNode
@@ -115,6 +117,27 @@ class WidgetPickerDetailTest {
             onBack = {}, onTap = { taps += "tap" }, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {},
             constraintsOf = { limits }, placement = placement,
             onAddAt = { provider, index, span -> added += Triple(if (provider != null) 1 else 0, index, span) })
+    }
+
+    @Test fun todayAppSwipeAddsOnlyTheChosenVariant() {
+        val clock = entry("com.clock", "Clock", "Time")
+        val fixed = limits.copy(minimum = limits.preferred, maximum = limits.preferred,
+            canResizeHorizontally = false, canResizeVertically = false)
+        var size: WidgetSpan? = null
+        compose.setContent {
+            VisualWidgetPicker(listOf(alarm, clock), listOf(personal), personal, {}, {}, hiddenForDrag = false,
+                footprint = { fixed.preferred }, onBack = {}, onTap = { taps += it.provider.className },
+                onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {},
+                constraintsOf = { fixed }, today = true, onPlaceSize = { size = it })
+        }
+        compose.onNodeWithTag("widget-catalog-search").assertIsDisplayed()
+        compose.onNodeWithTag("today-app-com.clock|0").performClick()
+        compose.onNodeWithTag("today-variants").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertTrue(taps.isEmpty())
+        compose.onNodeWithTag("widget-detail-add").performClick()
+        assertEquals(listOf("com.clock.Time"), taps)
+        assertEquals(fixed.preferred, size)
     }
 
     private fun openAlarm() {
