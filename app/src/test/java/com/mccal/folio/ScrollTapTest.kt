@@ -4,8 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +77,42 @@ class ScrollTapTest {
         checkPixels(.75f)
         compose.runOnIdle { menu.value = true }
         checkPixels(1f)
+    }
+
+    @Test fun tapDuringHomeSettleSelectsThePageUnderTheFingerOnce() {
+        val previous = FolioMotion.v2
+        FolioMotion.use(true)
+        try {
+            lateinit var pager: PagerState
+            val selected = mutableListOf<Int>()
+            compose.setContent {
+                pager = rememberPagerState { 2 }
+                val limits = remember(pager) { PageGestureLimits(pager) }
+                Box(Modifier.fillMaxSize().onePageGestures(pager, limits).testTag("home")) {
+                    HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+                        val icon = remember { IconTouch() }
+                        Box(Modifier.fillMaxSize().iconTouch(icon) { selected.add(page) }
+                            .clickable { selected.add(page) })
+                    }
+                }
+            }
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            val home = compose.onNodeWithTag("home")
+            home.performTouchInput {
+                down(center)
+                repeat(10) { moveBy(Offset(-width * .03f, 0f), 12) }
+                up()
+            }
+            compose.mainClock.advanceTimeByFrame()
+            val position = pager.currentPage + pager.currentPageOffsetFraction
+            assertTrue("Expected an active settle at $position", position in 0.06f..0.99f)
+            home.performTouchInput { click(Offset(width * .95f, center.y)) }
+            compose.mainClock.autoAdvance = true
+            compose.runOnIdle { assertEquals(listOf(1), selected) }
+        } finally {
+            FolioMotion.use(previous)
+        }
     }
 
     private fun scrollingIcon() {

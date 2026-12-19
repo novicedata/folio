@@ -526,7 +526,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
         BadgeSpeech.NONE -> app.label
     }
     Column(modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = spokenLabel }
-        .iconTouch(touch)
+        .iconTouch(touch, onScrollTap = tap)
         .then(gestures.modifier)
         .semantics {
             onLongClick(appOptionsLabel) { onLongClick(); true }
