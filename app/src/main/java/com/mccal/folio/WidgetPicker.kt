@@ -645,7 +645,9 @@ internal fun WidgetPicker(
         value = withContext(Dispatchers.IO) { widgetCatalog(launcherActivity, providers, selectedProfile) }
     }
     val topPitch = (geometry.widgetHeight + 18f) / 2f
-    val pickerSizing = remember(geometry, visibleRows) { WidgetGridSizing(GRID_COLUMNS, visibleRows,
+    // Today scrolls vertically and uses the same row limit as its resize grip.
+    val pickerRows = if (picker.toToday) GRID_ROWS else visibleRows
+    val pickerSizing = remember(geometry, pickerRows) { WidgetGridSizing(GRID_COLUMNS, pickerRows,
         geometry.cellWidth, minOf(topPitch, geometry.rowHeight),
         maxOf(topPitch, geometry.rowHeight), 10f, 18f,
         topRowHeightDp = topPitch, appRowHeightDp = geometry.rowHeight) }

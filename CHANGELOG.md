@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Widget sizes:** (27.b.8.12.68) Tap Size in the widget gallery to choose a supported size before adding a resizable widget. Each widget keeps its own selection while you browse. <!-- beta 68 -->
 - **Widget preview alignment:** (27.b.8.12.67) Smaller previews are centered. If the widget layout fails or draws nothing, the picker tries the supplied image and then the app icon. <!-- beta 67 -->
 - **Widget preview shadows:** (27.b.8.12.66) Shadows follow the visible widget or app icon in the gallery and on variant pages. Transparent space around smaller previews stays clear. <!-- beta 66 -->
 - **Widget gallery preview residue:** (27.b.8.12.65) The .12.64 gallery still showed a grey-white rounded silhouette behind previews that do not fill their frame: a 14dp shadow under transparent content plus a white wash behind every preview. Both are gone; the example stands on the sheet as-is, clipped to the card corners. <!-- beta 65 -->

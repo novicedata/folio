@@ -106,17 +106,15 @@ internal fun TodayAddSheet(entries: List<WidgetCatalogEntry>?, profiles: List<Ap
         }
     }
     if (selected != null) {
-        val variants = remember(selected, catalog, limits, footprint) {
-            // Only sizes the app actually ships: one page per provider, at its own footprint.
-            // Inventing spans inside the resize limits repeated the same widget at sizes it
-            // does not offer.
+        val variants = remember(selected, catalog, footprint) {
+            // Keep one real example per provider. Placement sizes are selected separately.
             catalog.orEmpty().filter { it.appKey() == selected.appKey() }.mapNotNull { entry ->
                 footprint(entry.provider)?.let { Variant(entry, it) }
             }
         }
         if (variants.isNotEmpty()) WidgetSheet(80.dp, { chosen = null }) {
             VariantPages(variants, Variant(selected, footprint(selected.provider) ?: variants.first().span),
-                close = { chosen = null }, add = {
+                limits = limits, close = { chosen = null }, add = {
                     chosen = null
                     add(it.entry.provider, it.span)
                 })
@@ -294,10 +292,15 @@ private fun Preview(card: Variant, modifier: Modifier) {
 }
 
 @Composable
-private fun VariantPages(variants: List<Variant>, initial: Variant, close: () -> Unit, add: (Variant) -> Unit) {
+private fun VariantPages(variants: List<Variant>, initial: Variant,
+    limits: (AppWidgetProviderInfo) -> WidgetSpanConstraints?, close: () -> Unit, add: (Variant) -> Unit) {
     val pager = rememberPagerState(initialPage = variants.indexOf(initial).coerceAtLeast(0)) { variants.size }
     val index = pager.currentPage.coerceIn(variants.indices)
-    val active = variants[index]
+    val choices = remember { mutableStateMapOf<String, WidgetSpan>() }
+    val provider = variants[index]
+    val id = providerKey(provider.entry)
+    val sizes = remember(provider, limits) { todaySpans(provider.span, limits(provider.entry.provider)) }
+    val active = provider.copy(span = choices[id]?.takeIf { it in sizes } ?: provider.span)
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(68.dp)) {
             Grabber()
@@ -314,12 +317,43 @@ private fun VariantPages(variants: List<Variant>, initial: Variant, close: () ->
         Text(active.entry.providerLabel, Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp),
             fontSize = FolioType.TITLE.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(active.entry.description.ifBlank { stringResource(R.string.widget_size_dimensions,
-            active.span.width, active.span.height) }, Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
-            color = secondaryInk, fontSize = FolioType.CALLOUT.sp, lineHeight = 21.sp,
-            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val dimensions = stringResource(R.string.widget_size_dimensions, active.span.width, active.span.height)
+        if (active.entry.description.isNotBlank() || sizes.isEmpty()) {
+            Text(active.entry.description.ifBlank { dimensions }, Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
+                color = secondaryInk, fontSize = FolioType.CALLOUT.sp, lineHeight = 21.sp,
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (sizes.isNotEmpty()) key(id) {
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                Row(Modifier.heightIn(min = FolioTouch.MIN.dp).clip(CircleShape)
+                    .background(FolioColors.TertiaryFill.copy(alpha = .12f))
+                    .clickable(enabled = !pager.isScrollInProgress) { expanded = true }
+                    .testTag("today-size").padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.size), color = secondaryInk, fontSize = FolioType.SUBHEAD.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(dimensions, fontWeight = FontWeight.SemiBold, fontSize = FolioType.CALLOUT.sp)
+                    Icon(Icons.Rounded.KeyboardArrowDown, null)
+                }
+                DropdownMenu(expanded, { expanded = false }, containerColor = sheetColor,
+                    shape = RoundedCornerShape(FolioRadius.CARD.dp)) {
+                    CompositionLocalProvider(LocalLightIconMenu provides true) {
+                        sizes.forEach { span ->
+                            MenuRow(stringResource(R.string.widget_size_dimensions, span.width, span.height),
+                                checked = span == active.span, tag = "today-size-${span.width}x${span.height}") {
+                                choices[id] = span
+                                expanded = false
+                            }
+                        }
+                    }
+                }
+            }
+        }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("today-variants"),
             contentPadding = PaddingValues(horizontal = 54.dp)) { page ->
+            // A provider ships one example. Keep its original aspect ratio even
+            // when adding at another supported size.
             val card = variants[page]
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 val ratio = card.span.width.toFloat() / card.span.height

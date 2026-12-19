@@ -133,12 +133,37 @@ class WidgetPickerDetailTest {
         }
         compose.onNodeWithTag("widget-catalog-search").assertIsDisplayed()
         compose.onNodeWithTag("today-app-com.clock|0").performClick()
+        compose.onAllNodes(hasTestTag("today-size")).assertCountEquals(0)
         compose.onNodeWithTag("today-variants").performTouchInput { swipeLeft() }
         compose.waitForIdle()
         assertTrue(taps.isEmpty())
         compose.onNodeWithTag("widget-detail-add").performClick()
         assertEquals(listOf("com.clock.Time"), taps)
         assertEquals(fixed.preferred, size)
+    }
+
+    @Test fun todaySizeIsIndependentForEachProviderAndReachesAdd() {
+        val schedule = entry("com.clock", "Clock", "Schedule")
+        val resizable = WidgetSpanConstraints(WidgetSpan(3, 2), WidgetSpan(3, 2), WidgetSpan(4, 5), true, true)
+        var size: WidgetSpan? = null
+        compose.setContent {
+            VisualWidgetPicker(listOf(alarm, schedule), listOf(personal), personal, {}, {}, hiddenForDrag = false,
+                footprint = { resizable.preferred }, onBack = {}, onTap = { taps += it.provider.className },
+                onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {},
+                constraintsOf = { resizable }, today = true, onPlaceSize = { size = it })
+        }
+        compose.onNodeWithTag("today-app-com.clock|0").performClick()
+        compose.onNodeWithTag("today-size").performClick()
+        compose.onAllNodes(hasTestTag("today-size-2x2")).assertCountEquals(0)
+        compose.onNodeWithTag("today-size-4x3").performClick()
+        compose.onNodeWithTag("today-size").assertTextContains("4 × 3")
+        compose.onNodeWithTag("today-variants").performTouchInput { swipeLeft() }
+        compose.onNodeWithTag("today-size").assertTextContains("3 × 2")
+        compose.onNodeWithTag("today-size").performClick()
+        compose.onNodeWithTag("today-size-3x4").performClick()
+        compose.onNodeWithTag("widget-detail-add").performClick()
+        assertEquals(listOf("com.clock.Schedule"), taps)
+        assertEquals(WidgetSpan(3, 4), size)
     }
 
     @Test fun todaySearchClearsWithoutClosingAndCancelRestoresSuggestions() {
