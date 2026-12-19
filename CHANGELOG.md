@@ -8,6 +8,10 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ## [27.b.8.12] - Unreleased
 
+### Fixed
+- **Diagonal swipe no longer opens search over a scrolling page:** (27.b.8.12.54) The axis decision took the first sample past the touch slop, where a 45-degree swipe leans vertical half the time; search opened while the pager, which had already followed the sideways half, kept scrolling under it. A downward action now needs a decisive lean (vertical travel at least 1.3x the sideways), an indecisive diagonal is tracked through until it decides, and when search does open the pager is put back on its page and the rest of the touch is held so it cannot scroll on underneath.
+- **Tapped icons dim like Duo's, and the dock cell no longer greys whole:** (27.b.8.12.54) Duo dims a tapped icon and its badge to about .72 of their brightness the moment the finger lands; Folio's tap alpha was .9 on the slow grow spring, so a short tap showed almost nothing. The dim now answers on the quick spring and holds at .75 while the app starts. The dock also kept the default ripple, which greyed the whole cell; it passes none now, like Home, folder and library icons, so only the icon and badge dim. <!-- beta 54 -->
+
 ### Changed
 - **Remove alert glass eased back:** (27.b.8.12.53) Matching Duo's brightness outright read too bright on device and the pills showed almost no background through them. The card tint eases to 75% and the pill fill to 35% (48% held), keeping a clear card-to-pill step while the wallpaper shows through again. <!-- beta 53 -->
 - **Remove alert contrast matches Duo's:** (27.b.8.12.52) Measured side by side, Duo's card and pills sit about fifty luminance points apart; Folio's were within five to eighteen over a dark wallpaper, because the card tint lay at the menu's 60% and the pill fill at 16%. The alert now lays its tint at 85% and fills its pills at 45% (58% held), which lands card and pill brightness on Duo's measured values. The menu keeps its own thinner glass. <!-- beta 52 -->

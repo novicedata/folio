@@ -166,7 +166,7 @@ internal fun DockAppColumn(
         val pressed by interactions[index].collectIsPressedAsState()
         val launching = launchingSlot == index
         val growing = FolioMotion.v2 && !reduceMotion && pressed && !launching
-        animateFloatAsState(PressFeedback.alpha(pressed, false, PressFeedback.Kind.DOCK, FolioMotion.v2, launching), FolioMotion.spring(if (growing) PressFeedback.GROW_SPRING else PressFeedback.springFor(PressFeedback.Kind.DOCK, FolioMotion.v2)), label = "dock press alpha")
+        animateFloatAsState(PressFeedback.alpha(pressed, false, PressFeedback.Kind.DOCK, FolioMotion.v2, launching), FolioMotion.spring(PressFeedback.springFor(PressFeedback.Kind.DOCK, FolioMotion.v2)), label = "dock press alpha")
     }
     val density = LocalDensity.current
     val rowHeightPx = with(density) { rowHeight.dp.toPx() }
@@ -201,7 +201,9 @@ internal fun DockAppColumn(
                     Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(24.dp))
             }
             val dockClick = { if (savedApp != null) { if (!edit.active) { if (FolioMotion.v2) launchingSlot = index; onLaunch(savedApp, launchBounds[index]) } } else if (savedFolder != null) { if (!edit.active) onFolder(savedFolder.id) } else onChoose(index) }
-            val indication = LocalIndication.current
+            // No ripple: it greyed the whole dock cell, where Duo dims only the icon and its badge (the press
+            // alpha above). Home, folder and library icons already pass null.
+            val indication: androidx.compose.foundation.Indication? = null
             // A dock icon opens the app panel like a Home icon: a flick up, or the TalkBack action.
             val openPanel = LocalAppPanel.current
             val dockGestures = rememberIconGestures(savedApp, interactions[index], indication, openPanel, null, dockClick,

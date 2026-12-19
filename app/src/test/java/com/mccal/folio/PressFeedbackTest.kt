@@ -21,7 +21,7 @@ class PressFeedbackTest {
     @Test fun `a tap still dips it briefly while the app starts`() {
         assertEquals(PressFeedback.DIP, PressFeedback.scale(pressed = false, lifted = false, reduceMotion = false, launching = true), 0f)
         assertEquals(PressFeedback.DIP_ALPHA, PressFeedback.alpha(pressed = false, lifted = false, launching = true), 0f)
-        assertTrue(PressFeedback.DIP in .85f..0.95f && PressFeedback.DIP_ALPHA in .85f..1f)
+        assertTrue(PressFeedback.DIP in .85f..0.95f && PressFeedback.DIP_ALPHA in .7f..0.8f)
     }
 
     @Test fun `an open menu leaves the icon at its own size, with no shadow and no dim`() {

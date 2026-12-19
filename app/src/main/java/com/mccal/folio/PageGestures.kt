@@ -284,9 +284,19 @@ internal fun Modifier.onePageGestures(
                                     // anything for a pressed move that has not started a drag.
                                     // A terminal release stays decisive, so the rule below
                                     // still fires if the finger leaves while vertical leads.
-                                    val decisive = !currentPatientAxis || terminalRelease ||
+                                    val decisive = terminalRelease ||
                                         abs(distance.y) >= abs(distance.x) * 2f ||
-                                        maxOf(abs(distance.x), abs(distance.y)) > viewConfiguration.touchSlop * 2.5f
+                                        maxOf(abs(distance.x), abs(distance.y)) > viewConfiguration.touchSlop * 2.5f ||
+                                        // A downward action needs a decisive lean too, not a
+                                        // coin-flip diagonal (19 Dec 2026): at the first sample
+                                        // past the slop a 45-degree swipe leans vertical half
+                                        // the time, and opening search on that sample left the
+                                        // pager — which had already followed the sideways half
+                                        // — scrolling under the search, stuttering. An
+                                        // indecisive diagonal is tracked through like the
+                                        // library's claim above; a plain vertical swipe clears
+                                        // the ratio at once and opens as before.
+                                        (!currentPatientAxis && abs(distance.y) >= abs(distance.x) * 1.3f)
                                     if (!decisive) continue
                                     // A terminal release can preserve meaningful travel after a
                                     // blocked frame dropped every MOVE. It can page horizontally,
@@ -298,6 +308,18 @@ internal fun Modifier.onePageGestures(
                                         change.consume()
                                         currentDownwardSwipe?.invoke(shadePanelForStart(down.position.x, down.position.y, size.width.toFloat(),
                                             maxOf(size.height * .18f, 120.dp.toPx())))
+                                        // The pager may have followed the diagonal's sideways
+                                        // half before the lean decided; put it back on its page
+                                        // and keep the rest of the stream, so it does not go
+                                        // on scrolling under the search that just opened.
+                                        if (pager.currentPage != anchor || pager.currentPageOffsetFraction != 0f)
+                                            launch { pager.animateScrollToPage(anchor) }
+                                        while (true) {
+                                            val rest = awaitPointerEvent(PointerEventPass.Initial)
+                                            val held = rest.changes.firstOrNull { it.id == down.id } ?: break
+                                            held.consume()
+                                            if (!held.pressed) break
+                                        }
                                     }
                                     break
                                 }
