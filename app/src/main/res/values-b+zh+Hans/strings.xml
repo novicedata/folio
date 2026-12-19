@@ -2878,4 +2878,9 @@
     <string name="glass_lab_compare">与 Duo 对比</string>
     <string name="glass_lab_reset">恢复为当前配方</string>
     <string name="glass_lab_note">用于调整程序坞和状态玻璃的临时实验室。数值立即生效；配方确定后实验室将被移除并固定数值。</string>
+    <string name="today_remove_title">要移除“%1$s”小组件吗？</string>
+    <string name="today_remove_reason">移除此小组件不会删除该应用或其数据。</string>
+    <string name="today_customize">自定义</string>
+    <string name="today_wallpaper">编辑壁纸</string>
+    <string name="today_pages">编辑页面</string>
 </resources>
