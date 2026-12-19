@@ -2954,4 +2954,6 @@
     <string name="glass_lab_compare">Compare with the Duo</string>
     <string name="glass_lab_reset">Reset to the current recipe</string>
     <string name="glass_lab_note">Temporary tuning for the dock and status glass. Values apply at once; when the recipe is settled the lab goes away and the values are baked in.</string>
+    <string name="today_remove_title">Remove “%1$s” widget?</string>
+    <string name="today_remove_reason">Removing this widget will not delete the app or its data.</string>
 </resources>

@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -145,6 +146,50 @@ internal fun isInstalled(context: Context, packageName: String): Boolean =
  */
 @Composable
 internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (RemoveChoice) -> Unit, onDismiss: () -> Unit) {
+    RemovalCard("remove-app-alert", onDismiss) {
+        val ink = Color.Black
+        Text(stringResource(R.string.remove_app_title, app.label), color = ink,
+            fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 4.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(when (options.reason) {
+            RemoveReason.NONE -> stringResource(R.string.remove_app_message)
+            RemoveReason.CAME_WITH_PHONE -> stringResource(R.string.remove_app_came_with_phone, app.label)
+            RemoveReason.WORK_APP -> stringResource(R.string.remove_app_work, app.label)
+        }, color = ink.copy(alpha = .55f), fontSize = FolioType.SUBHEAD.sp,
+            modifier = Modifier.padding(horizontal = 4.dp))
+        Spacer(Modifier.height(20.dp))
+        options.choices.forEach { choice ->
+            RemovePill(stringResource(when (choice) {
+                RemoveChoice.REMOVE_FROM_HOME -> R.string.remove_from_home
+                RemoveChoice.DELETE -> R.string.delete_app
+            }), red = choice == RemoveChoice.DELETE,
+                tag = "remove-app-${choice.name.lowercase()}") { onChoice(choice) }
+            Spacer(Modifier.height(8.dp))
+        }
+        RemovePill(stringResource(R.string.cancel), red = false, tag = "remove-app-cancel", onClick = onDismiss)
+    }
+}
+
+@Composable
+internal fun RemoveTodayAlert(name: String, onDismiss: () -> Unit, onRemove: () -> Unit) {
+    RemovalCard("remove-today-alert", onDismiss) {
+        Text(stringResource(R.string.today_remove_title, name), color = Color.Black,
+            fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.today_remove_reason), color = Color.Black.copy(alpha = .55f),
+            fontSize = FolioType.SUBHEAD.sp)
+        Spacer(Modifier.height(20.dp))
+        Row {
+            RemovePill(stringResource(R.string.cancel), false, "today-cancel", Modifier.weight(1f), onDismiss)
+            Spacer(Modifier.width(8.dp))
+            RemovePill(stringResource(R.string.remove), true, "today-confirm", Modifier.weight(1f), onRemove)
+        }
+    }
+}
+
+@Composable
+private fun RemovalCard(tag: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val solid = LocalSolidGlass.current
     val density = LocalDensity.current
     val appear = remember { Animatable(0f) }
@@ -176,29 +221,9 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
                 }
                 .clip(cardShape).then(cardGlass ?: Modifier.background(cardBg).border(1.dp, Color.White.copy(alpha = .15f), cardShape))
                 .clickable(remember { MutableInteractionSource() }, null) {}
-                .testTag("remove-app-alert")
+                .testTag(tag)
                 .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
-                val ink = Color.Black
-                Text(stringResource(R.string.remove_app_title, app.label), color = ink,
-                    fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 4.dp))
-                Spacer(Modifier.height(8.dp))
-                Text(when (options.reason) {
-                    RemoveReason.NONE -> stringResource(R.string.remove_app_message)
-                    RemoveReason.CAME_WITH_PHONE -> stringResource(R.string.remove_app_came_with_phone, app.label)
-                    RemoveReason.WORK_APP -> stringResource(R.string.remove_app_work, app.label)
-                }, color = ink.copy(alpha = .55f), fontSize = FolioType.SUBHEAD.sp,
-                    modifier = Modifier.padding(horizontal = 4.dp))
-                Spacer(Modifier.height(20.dp))
-                options.choices.forEach { choice ->
-                    RemovePill(stringResource(when (choice) {
-                        RemoveChoice.REMOVE_FROM_HOME -> R.string.remove_from_home
-                        RemoveChoice.DELETE -> R.string.delete_app
-                    }), red = choice == RemoveChoice.DELETE,
-                        tag = "remove-app-${choice.name.lowercase()}") { onChoice(choice) }
-                    Spacer(Modifier.height(8.dp))
-                }
-                RemovePill(stringResource(R.string.cancel), red = false, tag = "remove-app-cancel", onClick = onDismiss)
+                content()
             }
         }
     }
@@ -206,10 +231,10 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
 
 /** One choice in the remove alert: Duo's full-width pill, grey fill that deepens while held. */
 @Composable
-private fun RemovePill(label: String, red: Boolean, tag: String, onClick: () -> Unit) {
+private fun RemovePill(label: String, red: Boolean, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(percent = 50))
+    Box(modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(percent = 50))
         .background(FolioColors.TertiaryFill.copy(alpha = if (pressed) .48f else .35f))
         .clickable(source, null, onClick = onClick)
         .testTag(tag), contentAlignment = Alignment.Center) {

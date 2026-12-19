@@ -211,8 +211,9 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
     /** Width of the floating Side Bar's lane to keep clear on the bar's side, as Home's grid
      * keeps it (0 = the column centres in the whole width, as before). */
     railLane: Dp = 0.dp) {
-    val edit = remember { HomeEditMode() }
-    androidx.activity.compose.BackHandler(edit.active) { edit.stop() }
+    var editing by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<Int?>(null) }
+    androidx.activity.compose.BackHandler(editing) { editing = false }
     var menuFor by remember { mutableStateOf<Int?>(null) }
     // A carry in editing (27.b.8.11.6): the widget being dragged, the masonry seat it was lifted
     // from (in the ground's own dp), and how far the finger has taken it since, in pixels. The
@@ -240,7 +241,7 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
     // laying past the box below.
     val pagerLift = LocalPagerWindowLift.current
 
-    ProvideJiggle(edit) {
+    ProvideFolderJiggle(editing) {
         BoxWithConstraints(modifier.testTag("today-view")) {
             // The window's own bars, read the way Home's geometry reads them (see
             // rememberHomeGeometry): the box this page stands in is padded by them, so they are
@@ -362,7 +363,7 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                     // A carry owns the finger while it stands (27.b.8.11.6): the scroll stands
                     // down, so the page cannot drift under a dragged widget.
                     .verticalScroll(todayScroll, enabled = dragId == null)
-                    .pointerInput(Unit) { detectTapGestures(onLongPress = { if (!edit.active) edit.start() }) }
+                    .pointerInput(Unit) { detectTapGestures(onTap = { editing = false }, onLongPress = { editing = true }) }
                     .padding(start = if (besideRail && !state.leftHanded) TODAY_PANE_MARGIN else 0.dp,
                         top = topPadding + topOverflow + (pagerLift?.top ?: 0.dp), bottom = TODAY_SCROLL_END_ROOM),
                     horizontalAlignment = if (!besideRail) Alignment.CenterHorizontally
@@ -436,9 +437,9 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                                                 FolioMotion.Settle.second * flowSpeedState.value, Offset(0.5f, 0.5f)))
                                     }
                                 }
-                                TodayWidgetTile(widget, widgets, seat.slotWidthDp.dp, seat.cardHeightDp.dp, geometry.labelGap.dp, edit,
+                                TodayWidgetTile(widget, widgets, seat.slotWidthDp.dp, seat.cardHeightDp.dp, geometry.labelGap.dp, editing,
                                     canMoveUp = state.todayWidgets.first() != widget, canMoveDown = state.todayWidgets.last() != widget,
-                                    onRemove = { onRemove(widget.id) }, onMove = { onMove(widget.id, it) },
+                                    onRemove = { removing = widget.id }, onMove = { onMove(widget.id, it) },
                                     onHoldMenu = openMenu,
                                     onBounds = { tileBounds[widget.id] = it },
                                     onDragStart = {
@@ -468,13 +469,19 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                             fontSize = FolioType.SUBHEAD.sp, modifier = Modifier.padding(FolioSpace.TINY.dp))
                     }
                 }
-                // Editing's bar, floating at the page's foot where the last widget stops: the only
-                // furniture the page keeps, and only while editing lasts.
-                if (edit.active) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding),
-                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                if (editing) Row(Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                    .padding(top = pagerLift?.top ?: 0.dp,
+                        start = FolioSpace.SMALL.dp + if (state.leftHanded) railLane else 0.dp,
+                        end = FolioSpace.SMALL.dp + if (!state.leftHanded) railLane else 0.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     JigglePill(stringResource(R.string.add_widget_2), Icons.Rounded.Add, description = stringResource(R.string.add_widget)) { onAddWidget() }
-                    Spacer(Modifier.width(12.dp))
-                    JigglePill(stringResource(R.string.done), emphasized = true) { edit.stop() }
+                    JigglePill(stringResource(R.string.done), emphasized = true) { editing = false }
+                }
+            }
+            removing?.let { id ->
+                RemoveTodayAlert(widgetLabel(LocalContext.current, id, widgets), onDismiss = { removing = null }) {
+                    removing = null
+                    onRemove(id)
                 }
             }
             val held = menuFor?.let { id -> state.todayWidgets.firstOrNull { it.id == id } }
@@ -488,9 +495,9 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                         w in (heldConstraints?.minimum?.width ?: 2)..minOf(GRID_COLUMNS, heldConstraints?.maximum?.width ?: GRID_COLUMNS) &&
                             h in (heldConstraints?.minimum?.height ?: 2)..minOf(TODAY_MENU_MAX_ROWS, heldConstraints?.maximum?.height ?: TODAY_MENU_MAX_ROWS)
                     },
-                    onEdit = { menuFor = null; edit.start() },
+                    onEdit = { menuFor = null; editing = true },
                     onResize = { menuFor = null; widgets.resizeTodayWidget(held.id, it) },
-                    onRemove = { menuFor = null; onRemove(held.id) },
+                    onRemove = { menuFor = null; removing = held.id },
                     onClose = { menuFor = null })
             }
         }
@@ -683,7 +690,7 @@ private fun TodayWidgetMenu(bounds: Rect?, span: WidgetSpan, constraintsKnown: B
 }
 
 @Composable
-private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slotWidth: Dp, cardHeight: Dp, labelGap: Dp, edit: HomeEditMode,
+private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slotWidth: Dp, cardHeight: Dp, labelGap: Dp, editing: Boolean,
     canMoveUp: Boolean, canMoveDown: Boolean, onRemove: () -> Unit, onMove: (Int) -> Unit,
     onHoldMenu: (Int) -> Unit, onBounds: (Rect) -> Unit,
     onDragStart: () -> Unit = {}, onDrag: (Offset) -> Unit = {}, onDragEnd: () -> Unit = {}, onDragCancel: () -> Unit = {},
@@ -704,23 +711,24 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
     // Home's widget measure: the card stands 5 dp in from its slot on every side, so two cards side
     // by side stand 10 dp apart, as two widgets on Home do.
     val cardWidth = (slotWidth - 10.dp).coerceAtLeast(0.dp)
-    Column(modifier.width(slotWidth).height(cardHeight + labelGap + labelLine), horizontalAlignment = Alignment.CenterHorizontally) {
+    val finishDrag by rememberUpdatedState(onDragEnd)
+    Column(modifier.jiggle(widget.id).width(slotWidth).height(cardHeight + labelGap + labelLine), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.width(cardWidth).height(cardHeight)
             .onGloballyPositioned { val at = it.positionOnScreen(); onBounds(Rect(at, Size(it.size.width.toFloat(), it.size.height.toFloat()))) }
             // A hold anywhere on the card opens the widget's menu: a hosted view's hold lands
             // here, the card's parent, as the finger's press is offered to the page first.
-            .then(if (!edit.active) Modifier.pointerInput(widget.id) {
+            .then(if (!editing) Modifier.pointerInput(widget.id) {
                 detectTapGestures(onLongPress = { onHoldMenu(widget.id) })
             } else Modifier)
             // In editing, a hold and a drag carries the widget (27.b.8.11.6): the drag waits for
             // the hold, so a plain swipe still scrolls the page, and once it begins it consumes
             // the finger whole — the page's scroll stands down for it (see TodayView) and the
             // pager's turn never takes it. A hosted view's press is offered to this parent first, as the hold's was.
-            .then(if (edit.active) Modifier.pointerInput(widget.id) {
+            .then(if (editing) Modifier.pointerInput(widget.id) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { onDragStart() },
                     onDrag = { change, amount -> change.consume(); onDrag(amount) },
-                    onDragEnd = { onDragEnd() },
+                    onDragEnd = { finishDrag() },
                     onDragCancel = { onDragCancel() })
             } else Modifier)) {
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(FolioRadius.PANEL.dp))) {
@@ -738,7 +746,9 @@ private fun TodayWidgetTile(widget: TodayWidget, widgets: WidgetController, slot
                     }
                 }
             }
-            if (edit.active) {
+            if (editing) {
+                // Keep the hosted app from consuming the edit gesture or launching on tap.
+                Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
                 JiggleRemoveButton(stringResource(R.string.remove_widget), inset = (-6).dp, onRemove = onRemove)
                 Row(Modifier.align(Alignment.BottomEnd).padding(FolioSpace.SMALL.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f))) {
                     if (canMoveUp) TodayArrow(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.move_up)) { onMove(-1) }

@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Widget editing:** (27.b.8.12.59) Widgets now jiggle during editing. Tap empty space or Done at the top right to finish. Removing a widget asks for confirmation first. <!-- beta 59 -->
 - **Empty Home cells:** (27.b.8.12.58) Touching empty space on Home no longer shows a grey rectangle. Tapping an app still dims its icon and badge. <!-- beta 58 -->
 - **Landscape page swipes:** (27.b.8.12.58) On the unfolded screen, Home keeps both pages ready through the last frames of a swipe and releases offscreen content after landing. <!-- beta 58 -->
 - **Returning Home:** (27.b.8.12.57) Home gives taps and swipes priority when you leave an app. Widget updates wait for the first frames, and refreshing the app list reuses the icons already on screen. <!-- beta 57 -->
