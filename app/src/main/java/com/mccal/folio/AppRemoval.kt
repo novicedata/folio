@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.isRenderEffectSupported
 
 /**
@@ -229,7 +231,8 @@ private fun RemovePill(label: String, red: Boolean, tag: String, modifier: Modif
 }
 
 @Composable
-internal fun Modifier.dialogGlass(origin: Offset, corner: Int, tint: Float, color: Color = FolioColors.LightGlassCard): Modifier {
+internal fun Modifier.dialogGlass(origin: Offset, corner: Int, tint: Float, color: Color = FolioColors.LightGlassCard,
+    vibrantBlurDp: Float? = null): Modifier {
     val solid = LocalSolidGlass.current
     val density = LocalDensity.current
     val cardShape = squircleRectShape(with(density) { corner.dp.toPx() })
@@ -238,7 +241,13 @@ internal fun Modifier.dialogGlass(origin: Offset, corner: Int, tint: Float, colo
     val rimHighlight = rememberFolioRimHighlight()
     val cardGlass = if (cardGround != null && isRenderEffectSupported()) {
         Modifier.drawBackdrop(cardGround, shape = { cardShape },
-            effects = { folioGlassBlurOnly(10f) },
+            effects = {
+                if (vibrantBlurDp == null) folioGlassBlurOnly(10f)
+                else {
+                    vibrancy()
+                    blur(vibrantBlurDp.dp.toPx())
+                }
+            },
             highlight = { rimHighlight }, shadow = null,
             // Same cross-window shift as the menu: the backdrop was recorded in the activity
             // window, so its draw is shifted back by this dialog's screen origin.

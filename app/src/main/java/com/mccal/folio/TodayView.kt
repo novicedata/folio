@@ -502,16 +502,14 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
                 }
             }
             groundAt?.let { point ->
-                TodayMenu(Rect(point, Size.Zero), onClose = { groundAt = null }) {
-                    MenuRow(stringResource(R.string.add_widget_2), Icons.Rounded.Add) { groundAt = null; onAddWidget() }
-                    TodayAction.entries.forEach { action ->
-                        MenuDivider()
-                        MenuRow(stringResource(action.label), maxLines = Int.MAX_VALUE) {
-                            groundAt = null
-                            homeEdit.todayEditing = false
-                            homeEdit.todayAction = action
-                        }
+                val close = { groundAt = null }
+                TodayMenu(Rect(point, Size.Zero), onClose = close, editMenu = true) {
+                    fun open(action: TodayAction) {
+                        homeEdit.todayEditing = false
+                        homeEdit.todayAction = action
                     }
+                    EditMenuRows(close, onAddWidget, onLook = { open(TodayAction.CUSTOMIZE) },
+                        onWallpaper = { open(TodayAction.WALLPAPER) }, onPageOverview = { open(TodayAction.PAGES) })
                 }
             }
             val held = menuFor?.let { id -> state.todayWidgets.firstOrNull { it.id == id } }
@@ -633,7 +631,7 @@ internal enum class TodayAction(val label: Int) {
 }
 
 @Composable
-private fun TodayMenu(bounds: Rect?, onClose: () -> Unit, content: @Composable () -> Unit) {
+private fun TodayMenu(bounds: Rect?, onClose: () -> Unit, editMenu: Boolean = false, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     Dialog(onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -644,7 +642,8 @@ private fun TodayMenu(bounds: Rect?, onClose: () -> Unit, content: @Composable (
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = stringResource(R.string.close_widget_options), onClick = onClose)) {
             val screenW = with(density) { maxWidth.toPx() }
             val screenH = with(density) { maxHeight.toPx() }
-            val menuW = with(density) { 260.dp.toPx() }
+            val width = if (editMenu) EditMenuWidth else 260.dp
+            val menuW = with(density) { width.toPx() }
             val gap = with(density) { 10.dp.toPx() }
             val wLeft = (bounds?.left ?: (screenW - menuW) / 2f) - origin.x
             val wTop = (bounds?.top ?: screenH / 3f) - origin.y
@@ -659,12 +658,12 @@ private fun TodayMenu(bounds: Rect?, onClose: () -> Unit, content: @Composable (
                         .coerceIn(safeTop, maxOf(safeTop, screenH - safeBottom - menuH)).roundToInt())
                 }
                 .onGloballyPositioned { menuH = it.size.height }
-                .width(260.dp)
+                .width(width)
                 .heightIn(max = (maxHeight - 88.dp).coerceAtLeast(0.dp))
-                .dialogGlass(origin, 50, .6f)
+                .then(if (editMenu) Modifier.editMenuGlass(origin) else Modifier.dialogGlass(origin, 50, .6f))
                 .clickable(remember { MutableInteractionSource() }, null) {}
-                .verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-                CompositionLocalProvider(LocalLightIconMenu provides true, content = content)
+                .verticalScroll(rememberScrollState()).padding(vertical = if (editMenu) 0.dp else 8.dp)) {
+                if (editMenu) content() else CompositionLocalProvider(LocalLightIconMenu provides true, content = content)
             }
         }
     }

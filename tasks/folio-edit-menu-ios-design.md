@@ -1,6 +1,6 @@
 ---
 id: folio-edit-menu-ios-design
-status: open
+status: done
 created: 2026-12-20
 branch: liquid-floating-rail
 ---
