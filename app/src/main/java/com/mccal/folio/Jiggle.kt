@@ -50,6 +50,9 @@ import kotlin.math.sin
 /** iPhone-style "jiggle mode" for editing Home: icons wiggle, show a remove button, and move with one drag. */
 @Stable
 internal class HomeEditMode {
+    var todayEditing by mutableStateOf(false)
+    var todayAction by mutableStateOf<TodayAction?>(null)
+
     var active by mutableStateOf(false)
         private set
     /** Removes an item from Home (it stays installed); set by LauncherScreen. */

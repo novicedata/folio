@@ -272,6 +272,16 @@ internal fun EmptyCellMenuOverlay(
     pager: LauncherPager,
     homePages: Int
 ) {
+    homeEdit.todayAction?.let { action ->
+        LaunchedEffect(action) {
+            homeEdit.todayAction = null
+            when (action) {
+                TodayAction.CUSTOMIZE -> onCustomizeHomeChange(true)
+                TodayAction.WALLPAPER -> onSheetChange("settings:wallpaper")
+                TodayAction.PAGES -> openPageOverview()
+            }
+        }
+    }
     overlays.emptyCell?.let { index ->
         HomeEditMenu(anchor = editPillBounds.takeIf { homeEdit.active }, onDismiss = { overlays.emptyCell = null },
             onWidgets = {

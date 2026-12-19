@@ -190,8 +190,7 @@ internal fun RemoveTodayAlert(name: String, onDismiss: () -> Unit, onRemove: () 
 
 @Composable
 private fun RemovalCard(tag: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    val solid = LocalSolidGlass.current
-    val density = LocalDensity.current
+
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, FolioMotion.spring(FolioMotion.pick(old = .72f to Spring.StiffnessMediumLow, new = FolioMotion.Menu))) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -199,19 +198,6 @@ private fun RemovalCard(tag: String, onDismiss: () -> Unit, content: @Composable
         var origin by remember { mutableStateOf(Offset.Zero) }
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() }
             .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)) {
-            val cardShape = squircleRectShape(with(density) { 40.dp.toPx() })
-            val cardBg = FolioColors.LightGlassCard.copy(alpha = if (solid) 1f else .75f)
-            val cardGround = if (!solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
-            val rimHighlight = rememberFolioRimHighlight()
-            val cardGlass = if (cardGround != null && isRenderEffectSupported()) {
-                Modifier.drawBackdrop(cardGround, shape = { cardShape },
-                    effects = { folioGlassBlurOnly(10f) },
-                    highlight = { rimHighlight }, shadow = null,
-                    // Same cross-window shift as the menu: the backdrop was recorded in the activity
-                    // window, so its draw is shifted back by this dialog's screen origin.
-                    onDrawBackdrop = { withTransform({ translate(-origin.x, -origin.y) }) { it() } },
-                    onDrawSurface = { drawRect(FolioColors.LightGlassCard.copy(alpha = .75f)) })
-            } else null
             Column(Modifier.align(Alignment.Center)
                 .width(minOf(maxWidth * .86f, 320.dp))
                 .graphicsLayer {
@@ -219,7 +205,7 @@ private fun RemovalCard(tag: String, onDismiss: () -> Unit, content: @Composable
                     scaleX = s; scaleY = s
                     alpha = appear.value.coerceIn(0f, 1f)
                 }
-                .clip(cardShape).then(cardGlass ?: Modifier.background(cardBg).border(1.dp, Color.White.copy(alpha = .15f), cardShape))
+                .dialogGlass(origin, 40, .75f)
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .testTag(tag)
                 .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
@@ -240,4 +226,24 @@ private fun RemovePill(label: String, red: Boolean, tag: String, modifier: Modif
         .testTag(tag), contentAlignment = Alignment.Center) {
         Text(label, color = if (red) FolioColors.RedLight else Color.Black, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.SemiBold)
     }
+}
+
+@Composable
+internal fun Modifier.dialogGlass(origin: Offset, corner: Int, tint: Float): Modifier {
+    val solid = LocalSolidGlass.current
+    val density = LocalDensity.current
+    val cardShape = squircleRectShape(with(density) { corner.dp.toPx() })
+    val cardBg = FolioColors.LightGlassCard.copy(alpha = if (solid) 1f else tint)
+    val cardGround = if (!solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
+    val rimHighlight = rememberFolioRimHighlight()
+    val cardGlass = if (cardGround != null && isRenderEffectSupported()) {
+        Modifier.drawBackdrop(cardGround, shape = { cardShape },
+            effects = { folioGlassBlurOnly(10f) },
+            highlight = { rimHighlight }, shadow = null,
+            // Same cross-window shift as the menu: the backdrop was recorded in the activity
+            // window, so its draw is shifted back by this dialog's screen origin.
+            onDrawBackdrop = { withTransform({ translate(-origin.x, -origin.y) }) { it() } },
+            onDrawSurface = { drawRect(FolioColors.LightGlassCard.copy(alpha = tint)) })
+    } else null
+    return clip(cardShape).then(cardGlass ?: Modifier.background(cardBg).border(1.dp, Color.White.copy(alpha = .15f), cardShape))
 }

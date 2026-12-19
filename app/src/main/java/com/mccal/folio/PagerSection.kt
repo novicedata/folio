@@ -347,7 +347,12 @@ internal fun PagerSection(
     val dockScroll = rememberScrollState()
     var gestureOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     var gestureOriginInWindow by remember { mutableStateOf(Offset.Zero) }
-    val pagerInputEnabled = pager.currentPage in -firstHome..visibleHomePages && !drag.active &&
+    // A widget drag owns both axes in edit mode, including grip drags that
+    // the pager would otherwise claim before children see the slop crossing.
+    val editingToday = homeEdit.todayEditing && (pager.currentPage == -1 ||
+        (geometry.expanded && pager.currentPage == 0))
+    if (homeEdit.todayEditing && !editingToday) LaunchedEffect(Unit) { homeEdit.todayEditing = false }
+    val pagerInputEnabled = !editingToday && pager.currentPage in -firstHome..visibleHomePages && !drag.active &&
         !widgetSessionActive && !resize.active && sheet.isEmpty() && overlays.menu == null &&
         overlays.folder == null && overlays.emptyCell == null && overlays.newFolder == null &&
         launcherActivity.backups.preview == null && !launcherActivity.backups.pickerPending &&
@@ -517,7 +522,7 @@ internal fun PagerSection(
                 // Discover is two physical positions before Home 2. Retain both Home
                 // neighbors to avoid reinflating Home 2's RemoteViews during native exit.
                 beyondViewportPageCount = if (firstHome > 0) 2 else 1,
-                userScrollEnabled = !drag.active && !resize.active, flingBehavior = pageFling,
+                userScrollEnabled = !editingToday && !drag.active && !resize.active, flingBehavior = pageFling,
                 key = { if (it < firstHome) "discover" else if (it - firstHome == rightWidgetPage) "widgets" else "home-${it - firstHome}" }) { physicalPage ->
                 val page = physicalPage - firstHome
                 if (page == -1) {

@@ -349,7 +349,7 @@ internal fun AppContextMenu(
     }
 }
 
-private val LocalLightIconMenu = compositionLocalOf { false }
+internal val LocalLightIconMenu = compositionLocalOf { false }
 
 @Composable
 internal fun MenuRow(label: String, icon: ImageVector? = null, bitmap: Bitmap? = null, destructive: Boolean = false,
