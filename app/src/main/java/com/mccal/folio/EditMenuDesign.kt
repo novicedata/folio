@@ -98,7 +98,8 @@ private fun EditGlyph(glyph: Glyph) {
                     }
                 }
                 Glyph.WALLPAPER -> repeat(4) {
-                    rotate(it * 45f) {
+                    // Use the 24-unit drawing space, since the default pivot is in physical pixels.
+                    rotate(it * 45f, pivot = Offset(12f, 12f)) {
                         drawRoundRect(ink, Offset(9f, 1.75f), Size(6f, 20.5f), CornerRadius(3f), style = Stroke(1.2f))
                     }
                 }

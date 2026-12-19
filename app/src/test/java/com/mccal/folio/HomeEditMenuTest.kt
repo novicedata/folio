@@ -1,6 +1,13 @@
 package com.mccal.folio
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -22,6 +29,28 @@ class HomeEditMenuTest {
     @Test
     @Config(qualifiers = "ko-rKR-w375dp-h667dp")
     fun koreanMenuMatchesReference() = checkMenu(listOf("위젯 추가", "사용자화", "배경화면 편집", "페이지 편집"))
+
+    @Test
+    @Config(qualifiers = "w375dp-h667dp-xhdpi")
+    fun wallpaperPetalsShareOneCenterAndLeaveTheLabelGapClear() {
+        compose.setContent {
+            Box(Modifier.width(EditMenuWidth).background(Color.Black)) {
+                EditMenuRows({}, {}, {}, {}, {})
+            }
+        }
+        val pixels = compose.onNodeWithTag("empty-space-wallpaper").captureToImage().toPixelMap()
+        val scale = pixels.width / 252f
+        fun ink(x: Int, y: Int) = pixels[(x * scale).toInt(), (y * scale).toInt()].red > .2f
+        // The 22 dp glyph starts at x=30, with the label at x=64.
+        for (x in listOf(32..36, 46..50)) {
+            for (y in listOf(12..16, 26..30)) {
+                assertTrue("Missing diagonal petal at $x, $y", x.any { i -> y.any { j -> ink(i, j) } })
+            }
+        }
+        for (x in 53..62) for (y in 0 until 42) {
+            assertTrue("Petal outside icon at $x, $y", !ink(x, y))
+        }
+    }
 
     private fun checkMenu(labels: List<String>? = null) {
         val events = mutableListOf<String>()
