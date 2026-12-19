@@ -178,6 +178,11 @@ internal object Diagnostics {
     }
 
     /** Screen and setup facts that explain most layout and drawing bugs (no personal data). */
+    fun screenSize(context: Context): String {
+        val config = context.resources.configuration
+        return "${if (config.fitsRegularHomeLayout()) "unfolded" else "folded"} ${config.screenWidthDp}×${config.screenHeightDp} dp"
+    }
+
     fun screenSummary(context: Context): String {
         val config = context.resources.configuration
         val metrics = context.resources.displayMetrics
@@ -186,7 +191,7 @@ internal object Diagnostics {
         }.getOrNull()
         val scale = runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f)
         return listOf(
-            "${if (config.fitsRegularHomeLayout()) "unfolded" else "folded"} ${config.screenWidthDp}×${config.screenHeightDp} dp",
+            screenSize(context),
             "smallest width ${config.smallestScreenWidthDp} dp",
             "density ${metrics.densityDpi} (default ${android.util.DisplayMetrics.DENSITY_DEVICE_STABLE})",
             "font ${config.fontScale}×",

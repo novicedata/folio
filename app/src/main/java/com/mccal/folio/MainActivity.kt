@@ -1,6 +1,10 @@
 package com.mccal.folio
 
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.android.awaitFrame
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -54,6 +58,16 @@ import androidx.core.content.ContextCompat
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
+
+/** Elapsed time includes binder waits. No timer, sampling loop or per-frame logging. */
+internal inline fun <T> homeReturnStep(step: String, work: () -> T): T {
+    val start = android.os.SystemClock.elapsedRealtime()
+    try {
+        return work()
+    } finally {
+        android.util.Log.i("FolioHomeReturn", "$step ${android.os.SystemClock.elapsedRealtime() - start}ms")
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private val model: LauncherModel by viewModels()
@@ -689,25 +703,47 @@ class MainActivity : ComponentActivity() {
         if (restoreShadeDialog || (savedInstanceState == null && intent.getStringExtra("duo_destination") == "shade_setup")) window.decorView.post { if (!isFinishing && !isDestroyed) showShadeSetup() }
     }
 
-    override fun onRestart() {
+    private var startWork: Job? = null
+    private var resumeWork: Job? = null
+    private var listeningForWidgets = false
+
+    override fun onRestart() = homeReturnStep("restart") {
         super.onRestart()
         homeReturn.begin()
+        // The monitor has already received ON_STOP. Reattach it after the first
+        // frames so network, telephony and battery IPC do not delay input.
+        lifecycle.removeObserver(status)
     }
 
-    override fun onStart() {
-        super.onStart(); widgets.host.startListening()
-        Diagnostics.event("Widgets listening") // english-only
-        // A new build can also arrive while this activity is alive in a restored task, so look again each time it starts.
-        if (!showDevBuild.value && DevBuild.shouldShow(this)) showDevBuild.value = true
-        if (!timeReceiverRegistered) {
+    override fun onStart() = homeReturnStep("start") {
+        super.onStart()
+        // startListening applies pending RemoteViews to live views on the calling thread.
+        // Keep it on main, after two frame opportunities, and pair it with this start only.
+        startWork = lifecycleScope.launch {
+            homeReturnStep("firstFrame") { awaitFrame() }
+            homeReturnStep("secondFrame") { awaitFrame() }
+            // addObserver is idempotent on cold start, where we want status immediately.
+            lifecycle.addObserver(status)
+            homeReturnStep("thirdFrame") { awaitFrame() }
+            homeReturnStep("widgetHost") { widgets.host.startListening() }
+            listeningForWidgets = true
+            Diagnostics.event("Widgets listening") // english-only
+            if (!showDevBuild.value) {
+                val show = withContext(Dispatchers.IO) {
+                    homeReturnStep("devBuild.io") { DevBuild.shouldShow(applicationContext) }
+                }
+                if (show) showDevBuild.value = true
+            }
+        }
+        if (!timeReceiverRegistered) homeReturnStep("timeReceiver") {
             ContextCompat.registerReceiver(this, timeReceiver, IntentFilter().apply {
                 addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED)
                 addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_DATE_CHANGED)
             }, ContextCompat.RECEIVER_NOT_EXPORTED)
             timeReceiverRegistered = true
         }
-        appearance.refresh(systemDark())
-        listenForRecording()
+        homeReturnStep("appearance.start") { appearance.refresh(systemDark()) }
+        homeReturnStep("recordingWatch") { listenForRecording() }
     }
 
     private val recordingWatch = RecordingWatch(PrivateViewState.ACTIVITY)
@@ -725,7 +761,14 @@ class MainActivity : ComponentActivity() {
         Diagnostics.panelClosed(topPanel.value, PanelClose.HOME_STOPPED)
         closeOverlays() // never come back to a blurred Home
         if (timeReceiverRegistered) { unregisterReceiver(timeReceiver); timeReceiverRegistered = false }
-        widgets.host.stopListening(); Diagnostics.event("Widgets stopped listening (Home stopped)"); model.flushPending(); super.onStop() // english-only
+        startWork?.cancel()
+        if (listeningForWidgets) {
+            widgets.host.stopListening()
+            listeningForWidgets = false
+            Diagnostics.event("Widgets stopped listening (Home stopped)") // english-only
+        }
+        model.flushPending()
+        super.onStop()
     }
     override fun onDestroy() {
         LauncherSheets.closeAllOf(this); LauncherPages.closeAllOf(this) // an entry left by a window that never closed cannot outlive its screen
@@ -736,6 +779,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
     override fun onPause() {
+        resumeWork?.cancel()
         homeReturn.cancel()
         super.onPause()
         FolioForeground.pausedAt = android.os.SystemClock.uptimeMillis()
@@ -743,22 +787,26 @@ class MainActivity : ComponentActivity() {
         Diagnostics.event(getString(R.string.home_hidden))
         Diagnostics.checkpoint(this, visible = false)
     }
-    override fun onPostResume() {
+    override fun onPostResume() = homeReturnStep("postResume") {
         super.onPostResume()
         homeReturn.resumed(hasWindowFocus())
     }
 
-    override fun onResume() {
+    override fun onResume() = homeReturnStep<Unit>("resume") {
         super.onResume()
         stoppedSinceHome = false
-        SoftwareUpdate.afterUpdate(this)
-        SoftwareUpdate.startCheckIfDue(this)
+        homeReturnStep("scheduleUpdates") { SoftwareUpdate.startCheckIfDue(this) }
         FolioForeground.visible.value = true
-        Diagnostics.event("Home shown (${Diagnostics.screenSummary(this).substringBefore(',')})")
+        Diagnostics.event("Home shown (${Diagnostics.screenSize(this)})")
         widgets.refreshReport()
-        Diagnostics.checkpoint(this, visible = true)
+        homeReturnStep("checkpoint") { Diagnostics.checkpoint(this, visible = true) }
         FolioActions.home = java.lang.ref.WeakReference(this)
-        model.syncFocus()
+        resumeWork = lifecycleScope.launch {
+            launch { model.syncFocus() }
+            defaultHome.value = withContext(Dispatchers.IO) {
+                homeReturnStep("homeRole.io") { holdsHomeRole() }
+            }
+        }
         if (SpotlightRequest.consume()) openSpotlight()
         FolioActions.pendingPanel?.let { FolioActions.pendingPanel = null; showPanel(it) }
         if (returningFromShadeSettings) {
@@ -769,10 +817,11 @@ class MainActivity : ComponentActivity() {
         if (discover != null) window.decorView.doOnPreDraw {
             it.postOnAnimation { if (DiscoverSession.host.get() === discover) DiscoverSession.dismiss() }
         }
-        model.refresh(); appearance.refresh(systemDark()); updateDefaultHome()
+        homeReturnStep("scheduleApps") { model.refresh() }
+        homeReturnStep("appearance.resume") { appearance.refresh(systemDark()) }
         window.decorView.post {
             if (!isFinishing && !isDestroyed && !LiveDiscover.viewport.isEmpty)
-                LiveDiscover.prepare(this, LiveDiscover.viewport, LiveDiscover.pageWidth)
+                homeReturnStep("discover") { LiveDiscover.prepare(this, LiveDiscover.viewport, LiveDiscover.pageWidth) }
         }
     }
 
@@ -869,7 +918,7 @@ class MainActivity : ComponentActivity() {
         shadeSetupOwnsExternalUi = false
         LiveDiscover.setExternalResultPending(this, "main", "shade-service-setup", false)
     }
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
+    override fun onWindowFocusChanged(hasFocus: Boolean) = homeReturnStep("windowFocus.$hasFocus") {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             setStatusMode(model.state.value.verticalStatus)
@@ -910,14 +959,15 @@ class MainActivity : ComponentActivity() {
         sharedTheme.value = raw.takeIf { it.length <= ThemeImportActivity.MAX_BYTES }?.let(FolioTheme::fromJson)
     }
 
-    override fun onNewIntent(intent: Intent) {
+    override fun onNewIntent(intent: Intent) = homeReturnStep("newIntent") {
         intent.dropUnreadableExtras()
         super.onNewIntent(intent)
 
         setIntent(intent)
         takeSharedTheme(intent)
         FoldRenderExperiment.onNewIntent(this, intent)
-        updateDefaultHome()
+        // Only the app alias needs the role synchronously to route this intent.
+        if (fromAppIcon(intent)) updateDefaultHome()
         if (intent.getStringExtra("duo_destination") == "search") searchRequests.intValue++
         // From the Notification shade shortcut when the gestures service is off: explain how to turn it on.
         if (intent.getStringExtra("duo_destination") == "shade_setup") showShadeSetup()
@@ -1030,8 +1080,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun holdsHomeRole() = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
+
     private fun updateDefaultHome() {
-        defaultHome.value = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
+        defaultHome.value = holdsHomeRole()
     }
 
     private fun systemDark() = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==

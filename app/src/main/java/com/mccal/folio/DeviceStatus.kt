@@ -144,7 +144,7 @@ class DeviceStatusMonitor(private val context: Context) : DefaultLifecycleObserv
         }
     }
 
-    override fun onStart(owner: LifecycleOwner) {
+    override fun onStart(owner: LifecycleOwner) = homeReturnStep("deviceStatus") {
         val sticky = context.registerReceiver(receiver, IntentFilter().apply {
             addAction(Intent.ACTION_BATTERY_CHANGED); addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
             addAction(WifiManager.RSSI_CHANGED_ACTION); addAction(android.media.AudioManager.RINGER_MODE_CHANGED_ACTION)

@@ -105,7 +105,7 @@ class TriggerSignals private constructor(private val context: Context) {
 
     /** Lifecycle-bound acquire/release for an activity. */
     class Observer(private val context: Context) : DefaultLifecycleObserver {
-        override fun onStart(owner: LifecycleOwner) = acquire(context)
+        override fun onStart(owner: LifecycleOwner) = homeReturnStep("triggerSignals") { acquire(context) }
         override fun onStop(owner: LifecycleOwner) = release()
     }
 }

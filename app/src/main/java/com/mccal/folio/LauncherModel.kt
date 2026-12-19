@@ -625,7 +625,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
                     }.isSuccess
                     // Only what this refresh loads is saved: an earlier one that failed may have drawn under another fingerprint.
                     unsavedIcons.clear()
-                    iconCache.keys.removeAll { key -> parseProfileAppId(key)?.let { identity ->
+                    if (invalidated.isNotEmpty()) iconCache.keys.removeAll { key -> parseProfileAppId(key)?.let { identity ->
                         val serial = identity.userSerial ?: userManager.getSerialNumberForUser(Process.myUserHandle())
                         serial to (ComponentName.unflattenFromString(identity.component)?.packageName ?: "") in invalidated
                     } == true }
@@ -638,7 +638,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
                     val collator = Collator.getInstance()
                     val application = getApplication<Application>()
                     val (personal, personalSerial, associatedSerials, handles, profiles) = appProfiles()
-                    val cachedBeforeProfiles = loadCachedApps().filterNot { entry -> entry.userSerial to entry.packageName in removed }
+                    val cachedBeforeProfiles = homeReturnStep("catalog.io") { loadCachedApps() }.filterNot { entry -> entry.userSerial to entry.packageName in removed }
                     val removedProfileSerials = removedProfileSerials(cachedBeforeProfiles, associatedSerials)
                     val cached = cachedBeforeProfiles.filterNot { it.isWork && it.userSerial in removedProfileSerials }
                     val authoritativeProfiles = mutableSetOf<Long>()
@@ -701,6 +701,7 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
                         quiet = true, unlocked = false, available = false, kind = it.kind) }).distinctBy(AppProfile::userSerial),
                         authoritativeProfiles.toSet(), removedProfileSerials, disabled)
                 }
+                val beforeReconcile = mutable.value
                 mutable.update { old ->
                     val entries = apps.entries.withAppNames(old.appNames)
                     val profiles = apps.profiles
@@ -743,7 +744,11 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
                 if (needsMigration && legacyRaw != null && !prefs.contains("state_v1_backup"))
                     prefs.edit().putString("state_v1_backup", legacyRaw).apply()
                 needsMigration = false
-                persist()
+                // StateFlow retains the same instance on an equal update. A warm, unchanged
+                // app list needs no full settings serialization on the UI thread.
+                if (completedRefreshes == 0 || persistPending || mutable.value !== beforeReconcile) {
+                    homeReturnStep("persist") { persist() }
+                }
                 completedRefreshes++
                 val unsaved = synchronized(unsavedIcons) { unsavedIcons.toList().also { unsavedIcons.clear() } }
                 val listed = apps.entries.mapTo(mutableSetOf(), AppEntry::id)
@@ -766,6 +771,9 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
     private fun loadCachedApps(): List<AppEntry> = runCatching {
         val application = getApplication<Application>()
         val personal = Process.myUserHandle()
+        // The live list supersedes these entries. Reuse the icon already on screen for
+        // fallback too, instead of baking a 288px placeholder for every app on each resume.
+        val shown = mutable.value.apps.associateBy { it.id }
         val array = JSONArray(appCatalogPrefs.getString("apps", "[]"))
         List(array.length()) { index ->
             val item = array.getJSONObject(index)
@@ -773,13 +781,16 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
             val identity = parseProfileAppId(id) ?: error("Invalid cached app identity")
             val component = ComponentName.unflattenFromString(identity.component) ?: error("Invalid cached component")
             val serial = item.getLong("serial").takeIf { it >= 0 } ?: error("Invalid cached profile")
-            val user = userManager.getUserForSerialNumber(serial) ?: personal
+            val existing = shown[id]?.takeIf { it.userSerial == serial }
+            val user = existing?.user ?: userManager.getUserForSerialNumber(serial) ?: personal
             val isWork = item.optBoolean("work", identity.userSerial != null)
-            val baseIcon = application.packageManager.defaultActivityIcon
-            val icon = runCatching { application.packageManager.getUserBadgedIcon(baseIcon, user) }.getOrDefault(baseIcon)
-            // A cached entry is a stand-in until the live list loads, but it still shows the zoom its editor set.
-            val zoom = (mutable.value.appIconStyles[id]?.zoom ?: DEFAULT_ICON_ZOOM).coerceIn(APP_ICON_ZOOM_RANGE)
-            AppEntry(id, item.getString("label"), launcherIcon(icon, zoom), component, user, serial,
+            val bitmap = existing?.icon ?: run {
+                val baseIcon = application.packageManager.defaultActivityIcon
+                val icon = runCatching { application.packageManager.getUserBadgedIcon(baseIcon, user) }.getOrDefault(baseIcon)
+                val zoom = (mutable.value.appIconStyles[id]?.zoom ?: DEFAULT_ICON_ZOOM).coerceIn(APP_ICON_ZOOM_RANGE)
+                launcherIcon(icon, zoom)
+            }
+            AppEntry(id, item.getString("label"), bitmap, component, user, serial,
                 item.optString("profile", if (isWork) "Work" else "Personal"), isWork, available = false,
                 kind = storedProfileKind(item.optString("kind").takeIf(String::isNotEmpty), isWork))
         }
@@ -1248,10 +1259,15 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
         if (mutable.value.activeFocus == mode.id) FocusController.apply(getApplication(), mutable.value.focusModes, mode)
     }
     /** Clears the Focus if its Do Not Disturb rule was turned off in Android (Quick Settings, a schedule…). */
-    fun syncFocus() {
+    suspend fun syncFocus() {
         val state = mutable.value
         val active = state.focusModes.firstOrNull { it.id == state.activeFocus } ?: return
-        if (FocusController.isOnInAndroid(getApplication(), active) == false) {
+        val enabled = withContext(Dispatchers.IO) {
+            homeReturnStep("focus.io") { FocusController.isOnInAndroid(getApplication(), active) }
+        }
+        val current = mutable.value
+        if (current.activeFocus != active.id || current.focusModes != state.focusModes) return
+        if (enabled == false) {
             // Turned off in Android: count it as turned off by hand, so its schedule doesn't switch it back on.
             FocusDismissals.record(getApplication(), state.focusModes, state.activeFocus, null)
             updateSettings(soon = false) { it.copy(activeFocus = null) }

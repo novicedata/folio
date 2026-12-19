@@ -136,9 +136,19 @@ internal object SoftwareUpdate {
 
     fun startCheck(context: Context) = launchExclusive { check(context.applicationContext) }
     fun startInstall(context: Context, release: Release) = launchExclusive { downloadAndInstall(context.applicationContext, release) }
+    // Finish any installation cleanup before starting a new check, even on rapid returns.
+    private val resumeDispatcher = Dispatchers.IO.limitedParallelism(1)
+
     fun startCheckIfDue(context: Context) {
-        // The supporter reminder is local and cheap, and Manual mode has no daily job, so it also runs when Folio opens.
         val app = context.applicationContext
+        scope.launch(resumeDispatcher) {
+            homeReturnStep("afterUpdate.io") { afterUpdate(app) }
+            checkOnResume(app)
+        }
+    }
+
+    private fun checkOnResume(app: Context) {
+        // The supporter reminder is local and cheap, and Manual mode has no daily job, so it also runs when Folio opens.
         // Renewal first, so a member whose next code is already waiting is never told their access is ending.
         scope.launch {
             runCatching { SupporterRenewal.check(app) }
@@ -247,7 +257,7 @@ internal object SoftwareUpdate {
     private const val NOTIFICATION_ID = 4101
 
     /** After an automatic update: one quiet "Folio was updated" notification, opening What's New. */
-    fun afterUpdate(context: Context) {
+    private fun afterUpdate(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, 0)
         val from = prefs.getString(AUTO_UPDATED_FROM, null) ?: return
         val now = installedVersion(context)

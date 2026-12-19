@@ -16,6 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -312,14 +314,26 @@ class WidgetController(
 
     @Volatile private var reportText = ""
 
-    init { Diagnostics.widgetStatus = { reportText } }
+    // One reader per activity. A burst of model updates needs only the latest report.
+    private val reportRequests = Channel<Unit>(Channel.CONFLATED)
+
+    init {
+        Diagnostics.widgetStatus = { reportText }
+        activity.lifecycleScope.launch(Dispatchers.IO) {
+            for (request in reportRequests) homeReturnStep("widgetReport.io") { readReport() }
+        }
+    }
+
+    fun refreshReport() {
+        reportRequests.trySend(Unit)
+    }
 
     /**
      * Reads each widget on Home for the report: where it sits and how big, the app that provides it, the size the provider was last told, and
      * whether Android still has it bound ("NOT BOUND" is what shows as "widget unavailable"). Kept as text and read from there, so making a report
-     * (or a crash report) never makes a call to the system. Called from the main thread when Home shows and when the widgets change.
+     * (or a crash report) never makes a call to the system. Read off the UI thread when Home shows or widgets change.
      */
-    fun refreshReport() {
+    private fun readReport() {
         reportText = runCatching {
             val bound = host.appWidgetIds.toSet()
             val state = model.state.value
