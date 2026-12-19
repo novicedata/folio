@@ -160,7 +160,12 @@ internal fun PageOverviewOverlay(
             val index = shown.indexOf(goTo).takeIf { it >= 0 } ?: shown.indices.minByOrNull { kotlin.math.abs(shown[it] - goTo) } ?: 0
             scope.launch { pager.scrollToPage(index.coerceIn(0, maxOf(0, shown.size - 1))) }
         }
-        PageOverview(layout = real.layout, hidden = real.hiddenPages, appRows = real.homeAppRows, currentPage = overviewReal,
+        val standIns = LocalSwappedApps.current
+        val icons = remember(real.apps, standIns, real.hiddenApps) {
+            real.apps.filter { it.id !in real.hiddenApps && it.available }
+                .associate { it.id to (standIns[it.packageName] ?: it).icon.asImageBitmap() }
+        }
+        PageOverview(icons = icons, layout = real.layout, hidden = real.hiddenPages, appRows = real.homeAppRows, currentPage = overviewReal,
             canUndo = real.canUndoEdit,
             onMove = { from, to ->
                 val before = FocusPages.shown(model.state.value)

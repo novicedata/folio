@@ -2,6 +2,10 @@ package com.mccal.folio
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -106,6 +110,7 @@ private class PageSketch(val page: Int, val cells: List<String?>, val widgets: L
  */
 @Composable
 internal fun PageOverview(
+    icons: Map<String, ImageBitmap>,
     layout: HomeLayout,
     hidden: Set<Int>,
     appRows: Int,
@@ -135,15 +140,19 @@ internal fun PageOverview(
                 val sketches = remember(layout, hidden, appRows) { sketchPages(layout, hidden) }
                 val rows = remember(sketches, appRows) { sketches.maxOf { shownHomeRows(appRows, it.cells, it.widgets) } }
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) * fade.value * OverlayExits.alpha(exit.progress.value, fades = true, reduce = exit.reduce) }
-                    .background(FolderBackdrop.scrim(solid))) {
+                    .pointerInput(Unit) { detectTapGestures { dismiss() } }) {
+                    DuneWallpaper(Modifier.fillMaxSize())
                     FoldAvoidingBox(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = FolioSpace.XL.dp)) {
-                        // Undo and Done sit at the window's own edges, so on a wide screen Done is still where a thumb expects it; only the
-                        // title and the pages are held to a readable width in the middle.
-                        Column(Modifier.fillMaxSize().testTag("page-overview"), horizontalAlignment = Alignment.CenterHorizontally) {
-                            OverviewBar(canUndo, { onUndo(); status = "" }, dismiss)
-                            Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
-                                OverviewTitle()
-                                OverviewGrid(sketches, rows, currentPage, status, { status = it }, onMove, onSetHidden, onAddPage, onRemoveLast,
+                        Box(Modifier.fillMaxSize().testTag("page-overview"), contentAlignment = Alignment.Center) {
+                            val undo = stringResource(R.string.undo)
+                            val done = stringResource(R.string.done)
+                            Box(Modifier.widthIn(max = 640.dp).fillMaxSize().semantics {
+                                customActions = buildList {
+                                    add(CustomAccessibilityAction(done) { dismiss(); true })
+                                    if (canUndo) add(CustomAccessibilityAction(undo) { onUndo(); status = ""; true })
+                                }
+                            }) {
+                                OverviewGrid(icons, sketches, rows, currentPage, status, { status = it }, onMove, onSetHidden, onAddPage, onRemoveLast,
                                     onOpen = { page -> exit.close { onOpen(page) } }, solid)
                             }
                         }
@@ -155,39 +164,7 @@ internal fun PageOverview(
 }
 
 @Composable
-private fun OverviewBar(canUndo: Boolean, onUndo: () -> Unit, onDone: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = FolioSpace.LARGE.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (canUndo) OverviewPill(stringResource(R.string.undo), Icons.AutoMirrored.Rounded.Undo, "page-overview-undo", onUndo)
-        Spacer(Modifier.weight(1f))
-        OverviewPill(stringResource(R.string.done), null, "page-overview-done", onDone, emphasized = true)
-    }
-}
-
-@Composable
-private fun OverviewTitle() {
-    Column(Modifier.fillMaxWidth().padding(top = FolioSpace.SMALL.dp, bottom = FolioSpace.SMALL.dp)) {
-        Text(stringResource(R.string.page_overview), color = Color.White, fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.page_overview_hint), color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp,
-            modifier = Modifier.padding(top = FolioSpace.TINY.dp))
-    }
-}
-
-/** A capsule button (iOS's Done and Undo pills). 48 dp tall so a finger has all of it (A11Y-1); the filled one is the single accent on the page. */
-@Composable
-private fun OverviewPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, tag: String, onClick: () -> Unit, emphasized: Boolean = false) {
-    val accent = LocalAccent.current
-    Row(Modifier.heightIn(min = FolioTouch.MIN.dp).clip(CircleShape)
-        .background(if (emphasized) accent.fill else FolioGlass.raised)
-        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = FolioSpace.XL.dp).testTag(tag),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        icon?.let { Icon(it, null, tint = Color.White, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(FolioSpace.SNUG.dp)) }
-        Text(label, color = Color.White, fontSize = FolioType.SUBHEAD.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun OverviewGrid(sketches: List<PageSketch>, rows: Int, currentPage: Int, status: String, setStatus: (String) -> Unit, onMove: (Int, Int) -> Unit,
+private fun OverviewGrid(icons: Map<String, ImageBitmap>, sketches: List<PageSketch>, rows: Int, currentPage: Int, status: String, setStatus: (String) -> Unit, onMove: (Int, Int) -> Unit,
     onSetHidden: (Int, Boolean) -> Boolean, onAddPage: () -> Int, onRemoveLast: () -> Boolean, onOpen: (Int) -> Unit, solid: Boolean) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -240,47 +217,26 @@ private fun OverviewGrid(sketches: List<PageSketch>, rows: Int, currentPage: Int
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInRoot() }) {
-        val columns = (maxWidth / 104.dp).toInt().coerceIn(2, 5)
-        val gap = FolioSpace.LARGE.dp
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = FolioSpace.HUGE.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
-            // A polite live region: what was just done is read aloud and shown (A11Y-7), never a toast.
-            // Its line is always there, so the grid never jumps down when the first message arrives.
-            Text(status, color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp,
-                modifier = Modifier.heightIn(min = 20.dp).semantics { liveRegion = LiveRegionMode.Polite })
-            // The last cell is "Add Page" (until Home has the most pages it can), so adding is where pages are managed.
-            val cells: List<PageSketch?> = if (count < MAX_PAGES) sketches + listOf(null) else sketches
+        val columns = ((maxWidth + 32.dp) / 162.dp).toInt().coerceIn(2, 4)
+        val gap = 32.dp
+        val gridWidth = (130.dp * columns + gap * (columns - 1)).coerceAtMost(maxWidth)
+        Column(Modifier.width(gridWidth).align(Alignment.Center).verticalScroll(scroll).padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(status, color = Color.White, fontSize = FolioType.FOOTNOTE.sp,
+                modifier = Modifier.heightIn(min = 32.dp).semantics { liveRegion = LiveRegionMode.Polite })
             val added = stringResource(R.string.page_added, count + 1)
             val removedText = stringResource(R.string.page_removed, count)
-            cells.chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            sketches.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
                     row.forEach { sketch ->
-                        if (sketch == null) {
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                val addLabel = stringResource(R.string.add_page)
-                                Box(Modifier.fillMaxWidth().aspectRatio(GRID_COLUMNS / (rows * 1.15f))
-                                    .clip(RoundedCornerShape(FolioRadius.CARD.dp))
-                                    .background(FolioGlass.card.copy(alpha = if (solid) 1f else FolioGlass.card.alpha * .5f))
-                                    .border(FolioGlass.edge, RoundedCornerShape(FolioRadius.CARD.dp))
-                                    .clickable(role = Role.Button, onClickLabel = addLabel) {
-                                        if (onAddPage() >= 0) { haptic.perform(FolioHaptic.Commit); setStatus(added) } else haptic.perform(FolioHaptic.Refuse)
-                                    }
-                                    .semantics { contentDescription = addLabel }.testTag("page-overview-add"), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(32.dp))
-                                }
-                                // Same height as a page's check row, so the add card lines up with the pages beside it.
-                                Text(addLabel, color = FolioGlass.secondary, fontSize = FolioType.CAPTION.sp, textAlign = TextAlign.Center,
-                                    modifier = Modifier.heightIn(min = FolioTouch.MIN.dp).padding(top = FolioSpace.SMALL.dp))
-                            }
-                            return@forEach
-                        }
                         val page = sketch.page
                         val label = stringResource(R.string.home_page, page + 1)
                         val shownText = stringResource(if (sketch.hidden) R.string.page_overview_hidden else R.string.page_overview_shown)
                         val earlier = stringResource(R.string.move_page_earlier)
                         val later = stringResource(R.string.move_page_later)
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.width((gridWidth - gap * (columns - 1)) / columns), horizontalAlignment = Alignment.CenterHorizontally) {
                             val isDragging = dragging == page
-                            val aspect = GRID_COLUMNS / (rows * 1.15f)
+                            val aspect = 130f / 194f
                             Box(Modifier.fillMaxWidth().aspectRatio(aspect)
                                 // Not boundsInRoot(): that is cut off by the scrolling area, so a page partly or wholly scrolled out of sight would
                                 // report a smaller (or empty) box and the drag would aim at the wrong page.
@@ -343,7 +299,7 @@ private fun OverviewGrid(sketches: List<PageSketch>, rows: Int, currentPage: Int
                                         }
                                     }
                                 }.testTag("page-thumb-$page")) {
-                                PageMiniature(sketch, rows, Modifier.fillMaxSize().padding(FolioSpace.SNUG.dp))
+                                PageMiniature(icons, sketch, rows, Modifier.fillMaxSize().padding(FolioSpace.SNUG.dp))
                                 // The last page, when it is empty, can be removed: a minus badge, as in iOS's editing mode.
                                 if (page == count - 1 && count > 1 && sketch.cells.all { it == null } && sketch.widgets.isEmpty()) {
                                     val removeLabel = stringResource(R.string.remove_this_empty_page)
@@ -361,7 +317,7 @@ private fun OverviewGrid(sketches: List<PageSketch>, rows: Int, currentPage: Int
                                         modifier = Modifier.align(Alignment.Center).padding(FolioSpace.SMALL.dp))
                                 }
                             }
-                            // The check circle: ticked shows the page, unticked hides it. A 24 dp circle inside a 48 dp touch box (A11Y-1).
+                            // The check circle: ticked shows the page, unticked hides it. A 36 dp circle inside a 48 dp touch box (A11Y-1).
                             val shownNow = !sketch.hidden
                             val shownStatus = stringResource(R.string.page_shown_on_home, page + 1)
                             val hiddenStatus = stringResource(R.string.page_hidden_from_home, page + 1)
@@ -373,8 +329,15 @@ private fun OverviewGrid(sketches: List<PageSketch>, rows: Int, currentPage: Int
                             }
                         }
                     }
-                    // A short last row keeps its cells the same width as the rows above it.
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            if (count < MAX_PAGES) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(FolioGlass.raised)
+                    .clickable(role = Role.Button) {
+                        if (onAddPage() >= 0) { haptic.perform(FolioHaptic.Commit); setStatus(added) }
+                        else haptic.perform(FolioHaptic.Refuse)
+                    }.testTag("page-overview-add"), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Add, stringResource(R.string.add_page), tint = Color.White)
                 }
             }
         }
@@ -383,17 +346,16 @@ private fun OverviewGrid(sketches: List<PageSketch>, rows: Int, currentPage: Int
 
 @Composable
 private fun CheckCircle(on: Boolean) {
-    val accent = LocalAccent.current
     // The shape differs, not only the color: a filled circle with a tick against an empty ring (A11Y-10).
-    Box(Modifier.size(24.dp).clip(CircleShape).background(if (on) accent.fill else Color.Transparent)
-        .border(BorderStroke(1.5.dp, if (on) accent.fill else Color.White.copy(alpha = .7f)), CircleShape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = .35f))
+        .border(BorderStroke(1.5.dp, Color.White.copy(alpha = .7f)), CircleShape), contentAlignment = Alignment.Center) {
         if (on) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
     }
 }
 
 /** A page drawn small: its widgets as rounded blocks and its apps as rounded tiles, on the same four-column grid Home uses. */
 @Composable
-private fun PageMiniature(sketch: PageSketch, rows: Int, modifier: Modifier) {
+private fun PageMiniature(icons: Map<String, ImageBitmap>, sketch: PageSketch, rows: Int, modifier: Modifier) {
     Canvas(modifier) {
         val colW = size.width / GRID_COLUMNS
         val rowH = size.height / rows
@@ -408,8 +370,10 @@ private fun PageMiniature(sketch: PageSketch, rows: Int, modifier: Modifier) {
             if (id == null || local / GRID_COLUMNS >= rows) return@forEachIndexed
             val cx = (local % GRID_COLUMNS + .5f) * colW
             val cy = (local / GRID_COLUMNS + .5f) * rowH
-            // An app tile's corner is about a quarter of its size (DES-8a).
-            drawRoundRect(Color.White.copy(alpha = .62f), Offset(cx - tile / 2, cy - tile / 2), Size(tile, tile), CornerRadius(tile * .26f))
+            val image = icons[id]
+            if (image != null) drawImage(image, dstOffset = IntOffset((cx - tile / 2).toInt(), (cy - tile / 2).toInt()),
+                dstSize = IntSize(tile.toInt().coerceAtLeast(1), tile.toInt().coerceAtLeast(1)))
+            else drawRoundRect(Color.White.copy(alpha = .62f), Offset(cx - tile / 2, cy - tile / 2), Size(tile, tile), CornerRadius(tile * .26f))
         }
     }
 }
