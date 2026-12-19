@@ -276,6 +276,8 @@ internal fun EmptyCellMenuOverlay(
     pager: LauncherPager,
     homePages: Int
 ) {
+    var wallpaper by remember { mutableStateOf(false) }
+    if (wallpaper) HomeWallpaperEditor(state, pager.currentPage.coerceIn(0, homePages - 1)) { wallpaper = false }
     homeEdit.todayAction?.let { action ->
         LaunchedEffect(action) {
             homeEdit.todayAction = null
@@ -291,7 +293,7 @@ internal fun EmptyCellMenuOverlay(
             onWidgets = {
                 picker.targetIndex = index; picker.exactTarget = true; picker.slot = model.nextWidgetSlot(); picker.packageName = null; picker.profileSerial = null
                 onSheetChange("widgets")
-            }, onWallpaper = { homeEdit.stop(); onSheetChange("settings:wallpaper") },
+            }, onWallpaper = { homeEdit.stop(); wallpaper = true },
             onLook = { homeEdit.stop(); onCustomizeHomeChange(true) },
             onPageOverview = openPageOverview)
     }

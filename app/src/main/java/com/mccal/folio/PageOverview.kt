@@ -3,6 +3,7 @@ package com.mccal.folio
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -383,4 +384,16 @@ private fun sketchPages(layout: HomeLayout, hidden: Set<Int>): List<PageSketch> 
     return (0 until layout.pageCount).map { page ->
         PageSketch(page, layout.slotsForPage(page), layout.widgetPlacements.filter { it.page == page }, page in hiddenNow)
     }
+}
+
+@Composable
+internal fun WallpaperHomeSample(state: LauncherState, page: Int) {
+    val sketch = remember(state.layout, page) {
+        PageSketch(page, state.layout.slotsForPage(page), state.layout.widgetPlacements.filter { it.page == page }, false)
+    }
+    val icons = remember(state.apps, state.hiddenApps) {
+        state.apps.filter { it.available && it.id !in state.hiddenApps }.associate { it.id to it.icon.asImageBitmap() }
+    }
+    PageMiniature(icons, sketch, shownHomeRows(state.homeAppRows, sketch.cells, sketch.widgets),
+        Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 32.dp))
 }

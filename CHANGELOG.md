@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Home wallpaper editor:** (27.b.8.12.73) Preview a color, gradient, photo or blur before saving to this screen, or return to the Android wallpaper. <!-- beta 73 -->
 - **Edit Pages:** (27.b.8.12.72) Center page previews over the wallpaper, show app icons and toggle page visibility with larger checks. <!-- beta 72 -->
 - **Home customization:** (27.b.8.12.71) Preview four icon looks on glass, tune hue and saturation, toggle labels and dimming, and switch appearance. <!-- beta 71 -->
 - **Home edit menu:** (27.b.8.12.70) Use one glass brush for widgets, customization, wallpaper and pages. Tap the editing dots for the overview. <!-- beta 70 -->
