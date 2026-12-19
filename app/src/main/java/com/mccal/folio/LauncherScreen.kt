@@ -685,9 +685,12 @@ internal fun LauncherScreen(
     // Unplaced Library apps can still make a folder. A placed icon swaps with the destination.
     fun folderMergeTarget(sourceAppId: String?, index: Int): String? {
         // A folder being carried never becomes part of another one (folders do not nest), so it falls through to a move.
-        if (!folderEditing || sourceAppId == null || isFolderId(sourceAppId) ||
-            drag.source?.target !is DropTarget.Library || drag.source?.folderId != null ||
-            state.layout.indexOfShortcut(sourceAppId) != null || sourceAppId in state.dock) return null
+        if (!folderEditing || sourceAppId == null || isFolderId(sourceAppId) || drag.source?.folderId != null ||
+            when (drag.source?.target) {
+                is DropTarget.Home, is DropTarget.Dock -> !homeEdit.active || !FolioMotion.v2
+                is DropTarget.Library -> state.layout.indexOfShortcut(sourceAppId) != null || sourceAppId in state.dock
+                else -> true
+            }) return null
         val occupant = state.layout.slotAt(index) ?: return null
         return occupant.takeIf { it != sourceAppId && state.layout.folder(it) == null }
     }

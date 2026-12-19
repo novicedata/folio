@@ -1,6 +1,6 @@
 ---
 id: folio-folder-create-and-reorder
-status: todo
+status: done
 created: 2026-12-19
 branch: liquid-floating-rail
 ---

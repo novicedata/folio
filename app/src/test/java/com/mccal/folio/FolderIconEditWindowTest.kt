@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,7 +27,11 @@ import org.robolectric.annotation.GraphicsMode
 class FolderIconEditWindowTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun folderMenuEntersEditAndFingerReleasePersistsASwap() {
+    @Test fun pagedFolderPreviewsAndCommitsAnInsertion() = checkReorder(columns = 0)
+
+    @Test fun scrollingFolderPreviewsAndCommitsAnInsertion() = checkReorder(columns = 3)
+
+    private fun checkReorder(columns: Int) {
         val folder = FolderEntry(newFolderId(), "Daily", listOf("a", "b", "c"))
         val layout = mutableStateOf(HomeLayout(listOf(folder.id), emptyList(), folders = listOf(folder)))
         val apps = folder.appIds.associateWith { id ->
@@ -34,7 +39,7 @@ class FolderIconEditWindowTest {
         }
         val drag = HomeDragState()
         compose.setContent {
-            CompositionLocalProvider(LocalSolidGlass provides true) {
+            CompositionLocalProvider(LocalSolidGlass provides true, LocalFolderLook provides FolderLook(columns = columns)) {
                 FolderPanel(layout.value.folders.single(), apps, drag, 0, emptyList(), emptyList(), {},
                     onRename = {}, onLaunch = { _, _ -> }, onMoveOut = { _, _ -> },
                     onReorder = { id, target -> layout.value = moveFolderApp(layout.value, folder.id, id, target) })
@@ -48,15 +53,21 @@ class FolderIconEditWindowTest {
         val origin = panel.fetchSemanticsNode().boundsInRoot.topLeft
         val from = compose.onNodeWithTag("folder-child-a").fetchSemanticsNode().boundsInRoot.center - origin - Offset(8f, 8f)
         val to = compose.onNodeWithTag("folder-child-c").fetchSemanticsNode().boundsInRoot.center - origin
-        panel.performTouchInput { down(from); moveTo(to, 250); up() }
-        compose.runOnIdle {
-            assertEquals(listOf("c", "b", "a"), layout.value.folders.single().appIds)
-        }
+        val b = compose.onNodeWithTag("folder-child-b")
+        val bBefore = b.fetchSemanticsNode().boundsInRoot.center.x
+        panel.performTouchInput { down(from); moveTo(to, 250) }
+        compose.waitForIdle()
+        val bPreview = b.fetchSemanticsNode().boundsInRoot.center.x
+        assertTrue("The intervening icon should shift while the finger remains down", bPreview < bBefore)
+        compose.runOnIdle { assertEquals(listOf("a", "b", "c"), layout.value.folders.single().appIds) }
+        panel.performTouchInput { up() }
+        compose.runOnIdle { assertEquals(listOf("b", "c", "a"), layout.value.folders.single().appIds) }
+        assertEquals(bPreview, b.fetchSemanticsNode().boundsInRoot.center.x, 2f)
 
         compose.onNodeWithTag("folder-edit-done").performClick()
         compose.onNodeWithTag("folder-edit-done").assertDoesNotExist()
         compose.runOnIdle {
-            assertEquals(listOf("c", "b", "a"), layout.value.folders.single().appIds)
+            assertEquals(listOf("b", "c", "a"), layout.value.folders.single().appIds)
         }
     }
 }
