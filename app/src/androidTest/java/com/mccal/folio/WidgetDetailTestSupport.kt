@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
  */
 fun ComposeTestRule.continueToPlacement() {
     waitForIdle()
+    onNodeWithTag("widget-detail-add", useUnmergedTree = true).performClick()
+    waitForIdle()
     val place = onAllNodesWithTag("widget-detail-place", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-    onNodeWithTag(if (place) "widget-detail-place" else "widget-detail-add", useUnmergedTree = true).performClick()
+    if (place) onNodeWithTag("widget-detail-place", useUnmergedTree = true).performClick()
 }

@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -95,7 +97,7 @@ internal fun TodayAddSheet(entries: List<WidgetCatalogEntry>?, profiles: List<Ap
                     profiles, profile, selectProfile, turnOn)
             }
             Column {
-                Grabber()
+                Grabber(dismiss)
                 SearchPill(query, searching, if (blur) glass else null, { query = it }, { searching = true }) {
                     searching = false
                     query = ""
@@ -134,8 +136,10 @@ private fun WidgetSheet(top: Dp, dismiss: () -> Unit, content: @Composable () ->
 }
 
 @Composable
-private fun Grabber() {
-    Box(Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.Center) {
+private fun Grabber(dismiss: (() -> Unit)? = null) {
+    val close = stringResource(R.string.close)
+    Box(Modifier.fillMaxWidth().height(32.dp).then(if (dismiss == null) Modifier else
+        Modifier.testTag("gallery-dismiss").semantics { onClick(close) { dismiss(); true } }), contentAlignment = Alignment.Center) {
         Box(Modifier.size(60.dp, 4.dp).background(Color.Black.copy(alpha = .26f), CircleShape))
     }
 }

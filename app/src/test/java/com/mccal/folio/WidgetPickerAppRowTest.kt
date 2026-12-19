@@ -2,14 +2,11 @@ package com.mccal.folio
 
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasTestTag
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,59 +39,17 @@ class WidgetPickerAppRowTest {
     // "Pack" has ten widgets, "Clock" two: at 400 dp wide the grid has two columns.
     private val entries = (1..10).map { entry("com.pack", "Pack", "W$it") } + listOf(entry("com.clock", "Clock", "Alarm"), entry("com.clock", "Clock", "World"))
 
-    private fun show(destination: String? = null) = compose.setContent {
-        VisualWidgetPicker(entries, listOf(personal), personal, {}, {}, hiddenForDrag = false, footprint = { WidgetSpan(2, 2) },
-            onBack = {}, onTap = {}, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {}, destination = destination)
-    }
-
-    /** An app's group can be below the fold; a lazy grid only builds what's shown. */
-    private fun scrollTo(tag: String) = compose.onNodeWithTag("widget-catalog-list", useUnmergedTree = true)
-        .performScrollToNode(hasTestTag(tag))
-
-    private fun packCards() = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("a Pack widget card") {
-        it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null }?.startsWith("widget-provider-com.pack/") == true
-    }, useUnmergedTree = true)
-
-    @Test fun `browsing shows one row of a big app, and a way to the rest`() {
-        show()
-        scrollTo("widget-show-all-Pack")
-        compose.onNodeWithTag("widget-show-all-Pack", useUnmergedTree = true).assertIsDisplayed()
-        packCards().assertCountEquals(2)
-    }
-
-    @Test fun `show all opens that app's whole list`() {
-        show()
-        scrollTo("widget-show-all-Pack")
-        compose.onNodeWithTag("widget-show-all-Pack", useUnmergedTree = true).performClick()
-        compose.onAllNodes(hasTestTag("widget-show-all-Pack"), useUnmergedTree = true).assertCountEquals(0)
-    }
-
-    @Test fun `choosing an app in the row shows only that app`() {
-        show()
-        compose.onNodeWithTag("widget-app-Clock", useUnmergedTree = true).performClick()
-        packCards().assertCountEquals(0)
-        compose.onNodeWithText("Alarm").assertIsDisplayed()
-        compose.onNodeWithText("World").assertIsDisplayed()
-    }
-
-    @Test fun `the picker says where a widget will go, and says nothing when it does not know`() {
-        show(destination = "Adding to Home, page 2")
-        compose.onNodeWithText("Adding to Home, page 2").assertIsDisplayed()
-    }
-
-    @Test fun `no destination line without a destination`() {
-        show()
-        compose.onAllNodes(hasTestTag("widget-picker-destination"), useUnmergedTree = true).assertCountEquals(0)
-    }
-
-    @Test fun `on a phone the apps are a row above the gallery, not a list beside it`() {
-        show()
-        compose.onNodeWithTag("widget-app-row", useUnmergedTree = true).assertIsDisplayed()
-        compose.onAllNodes(hasTestTag("widget-app-list"), useUnmergedTree = true).assertCountEquals(0)
+    @Test fun `one app row opens all the providers in a pack`() {
+        compose.setContent {
+            VisualWidgetPicker(entries, listOf(personal), personal, {}, {}, hiddenForDrag = false,
+                footprint = { WidgetSpan(2, 2) }, onBack = {}, onTap = {})
+        }
+        compose.onNodeWithTag("today-app-com.pack|0").performClick()
+        compose.onNodeWithTag("today-variants").assertIsDisplayed()
+        compose.onAllNodesWithText("W1")[0].assertIsDisplayed()
     }
 }
 
-/** Unfolded (and any window from 720 dp wide) the apps stand in a list beside the gallery, with a way back to all of them. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w840dp-h900dp")
 class WidgetPickerWideTest {
@@ -113,23 +68,13 @@ class WidgetPickerWideTest {
 
     private val entries = listOf(entry("com.clock", "Clock", "Alarm"), entry("com.clock", "Clock", "World"), entry("com.mail", "Mail", "Inbox"))
 
-    private fun show() = compose.setContent {
-        VisualWidgetPicker(entries, listOf(personal), personal, {}, {}, hiddenForDrag = false, footprint = { WidgetSpan(2, 2) },
-            onBack = {}, onTap = {}, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {})
-    }
-
-    @Test fun `a wide window lists the apps beside the gallery`() {
-        show()
-        compose.onNodeWithTag("widget-app-list", useUnmergedTree = true).assertIsDisplayed()
-        compose.onAllNodes(hasTestTag("widget-app-row"), useUnmergedTree = true).assertCountEquals(0)
-    }
-
-    @Test fun `choosing an app in the list narrows the gallery, and All widgets brings the rest back`() {
-        show()
-        compose.onNodeWithTag("widget-app-Mail", useUnmergedTree = true).performClick()
-        compose.onNodeWithText("Inbox").assertIsDisplayed()
-        compose.onAllNodes(hasTestTag("widget-provider-com.clock/com.clock.Alarm"), useUnmergedTree = true).assertCountEquals(0)
-        compose.onNodeWithTag("widget-app-all", useUnmergedTree = true).performClick()
-        compose.onNodeWithText("Alarm").assertIsDisplayed()
+    @Test fun `wide windows use the same gallery and variant pages`() {
+        compose.setContent {
+            VisualWidgetPicker(entries, listOf(personal), personal, {}, {}, hiddenForDrag = false,
+                footprint = { WidgetSpan(2, 2) }, onBack = {}, onTap = {})
+        }
+        compose.onNodeWithTag("widget-catalog-search").assertIsDisplayed()
+        compose.onNodeWithTag("today-app-com.mail|0").performClick()
+        compose.onAllNodesWithText("Inbox")[0].assertIsDisplayed()
     }
 }
