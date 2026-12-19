@@ -255,24 +255,10 @@ internal class MarketSession(
 
     fun remove(id: String): Boolean = installer.remove(id).also {
         Diagnostics.marketRemoved(id, it)
-        if (it) pruneArt()
     }
 
-    /**
-     * Clears wallpaper art whose package has gone.
-     *
-     * The host deliberately leaves a picture on disk when a package's changes are put back, because Undo, Safe Mode
-     * and Remove all go through that one path and only the last means gone. The installed list is what tells them
-     * apart, and it is known here rather than there.
-     */
-    private fun pruneArt() {
-        Diagnostics.artPruned(BackgroundLibrary.prune(appContext, store.installed().map { it.id }.toSet()))
-    }
-
-    // Undo removes through the installer directly, past remove() above, so it prunes for itself.
     fun undo(result: InstallResult.Installed): Boolean = installer.undo(result).also {
         Diagnostics.marketUndone(result.installed.id, it)
-        if (it) pruneArt()
     }
 
     /**
@@ -344,9 +330,7 @@ internal class MarketSession(
             putLayoutBack()
             return null
         }
-        // The restore removes this phone's packages through the installer itself, past remove() above, so it prunes
-        // for itself too: a wallpaper the backup doesn't carry would otherwise stay in the Installed grid.
-        return installer.restoreBackup(text, offReason, restoreChecks, putLayoutBack).also(Diagnostics::marketRestored).also { pruneArt() }
+        return installer.restoreBackup(text, offReason, restoreChecks, putLayoutBack).also(Diagnostics::marketRestored)
     }
 
     /** What a restore asks instead of taking the backup's word: Folio's own packages and the lists its sources signed. */
@@ -500,11 +484,4 @@ private object ReadOnlyMarketLauncher : MarketLauncher {
     override fun removeTweak(feature: TweakFeature) = Unit
     override fun setFeatureScope(id: String, screen: FolioScreen, value: ScopeValue) = Unit
     override fun applyTheme(theme: FolioTheme) = Unit
-
-    // Not silently ignored like the rest: applying is supposed to return what it replaced, and a snapshot invented
-    // by a launcher that changed nothing would tell Undo to put back something that was never taken away.
-    override fun applyArtBackground(art: Artwork, bytes: ByteArray, sha256: String): String =
-        error("this launcher only adds and forgets sources")
-
-    override fun restoreArtBackground(artId: String, snapshot: String) = Unit
 }

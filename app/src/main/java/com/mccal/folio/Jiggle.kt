@@ -50,9 +50,12 @@ import kotlin.math.sin
 /** iPhone-style "jiggle mode" for editing Home: icons wiggle, show a remove button, and move with one drag. */
 @Stable
 internal class HomeEditMode {
+    var todayEditing by mutableStateOf(false)
+    var todayAction by mutableStateOf<TodayAction?>(null)
+
     var active by mutableStateOf(false)
         private set
-    /** Removes an item from Home (it stays in the App Library); set by LauncherScreen. */
+    /** Removes an item from Home (it stays installed); set by LauncherScreen. */
     var onRemove: (DropTarget) -> Unit = {}
     /** Home cell that was long-pressed to start editing, for "Edit" and "+". */
     var lastEmptyIndex: Int? = null
@@ -87,20 +90,35 @@ internal val LocalJiggle = compositionLocalOf<State<Float>?> { null }
 
 @Composable
 internal fun ProvideJiggle(edit: HomeEditMode, content: @Composable () -> Unit) {
-    val clock = if (edit.active && !LocalReduceMotion.current) {
+    CompositionLocalProvider(LocalHomeEdit provides edit, LocalJiggle provides jiggleClock(edit.active), content = content)
+}
+
+/** An open folder's own edit mode wiggles its icons on Home's clock, keyed on the folder's editing state. */
+@Composable
+internal fun ProvideFolderJiggle(editing: Boolean, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalJiggle provides jiggleClock(editing), content = content)
+}
+
+/** The shared wiggle phase while [active], null otherwise or under Reduce Motion. */
+@Composable
+private fun jiggleClock(active: Boolean): State<Float>? =
+    if (active && !LocalReduceMotion.current) {
         val transition = rememberInfiniteTransition(label = "jiggle")
         transition.animateFloat(0f, 1f, infiniteRepeatable(tween(280, easing = LinearEasing)), label = "jiggle phase")
     } else null
-    CompositionLocalProvider(LocalHomeEdit provides edit, LocalJiggle provides clock, content = content)
-}
 
 /** Wiggle this element while jiggling; [key] staggers the phase so neighbors don't move in sync. */
 @Composable
 internal fun Modifier.jiggle(key: Any, amount: Float = 1f): Modifier {
     val clock = LocalJiggle.current ?: return this
-    val hash = key.hashCode()
-    val seed = (hash and 0xFF) / 255f
-    val direction = if (hash and 0x100 == 0) 1f else -1f
+    // Mix the hash before taking seed and direction: widget ids are small sequential ints, whose low
+    // bits barely differ, so every widget started its wiggle in the same direction at the same phase.
+    var mixed = key.hashCode()
+    mixed = (mixed xor (mixed ushr 16)) * 0x45d9f3b
+    mixed = (mixed xor (mixed ushr 16)) * 0x45d9f3b
+    mixed = mixed xor (mixed ushr 16)
+    val seed = (mixed and 0xFF) / 255f
+    val direction = if (mixed and 0x100 == 0) 1f else -1f
     return graphicsLayer {
         val angle = 2f * PI.toFloat() * (clock.value + seed)
         rotationZ = sin(angle) * 1.5f * amount * direction

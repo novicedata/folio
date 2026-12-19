@@ -32,9 +32,10 @@ class SpecialWidgetReplacementIntegrationTest {
         compose.onNodeWithTag("widget-slot-$slot", useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithText("Replace").performClick()
+        compose.onNodeWithTag("widget-catalog-search").performClick()
         compose.onNodeWithTag("widget-catalog-search").performTextInput(
             provider.loadLabel(compose.activity.packageManager).toString())
-        val tag = "widget-provider-${provider.provider.flattenToString()}"
+        val tag = widgetAppTag(provider)
         compose.onNodeWithTag(tag).performScrollTo().performClick()
         compose.continueToPlacement()
         if (locked) {
@@ -86,14 +87,19 @@ class SpecialWidgetReplacementIntegrationTest {
         val before = model().state.value.layout
         val idsBefore = controller().host.appWidgetIds.toSet()
         try {
-            val special = model().state.value.widgetPlacements.firstOrNull { it.page == -1 }
-                ?: WidgetPlacement(model().nextWidgetSlot(), INFO_WIDGET, -1, 0, 0, 4, 6).also {
-                    compose.runOnIdle { assertTrue(model().placeWidget(it)) }
-                }
             val provider = requireNotNull(controller().personalProviders().firstOrNull {
                 it.provider.packageName == FolioTestPackages.test &&
                     it.provider.className.endsWith("OptionalConfigWidgetProvider")
             })
+            val special = model().state.value.widgetPlacements.firstOrNull { it.page == -1 }
+                ?: run {
+                    val id = controller().host.allocateAppWidgetId()
+                    assertTrue("Fixture provider must bind through the real AppWidgetManager",
+                        controller().manager.bindAppWidgetIdIfAllowed(id, provider.profile, provider.provider, null))
+                    WidgetPlacement(model().nextWidgetSlot(), id, -1, 0, 0, 4, 6).also {
+                        compose.runOnIdle { assertTrue(model().placeWidget(it)) }
+                    }
+                }
 
             exerciseReplacement(special, provider, idsBefore)
         } finally {
@@ -118,7 +124,10 @@ class SpecialWidgetReplacementIntegrationTest {
                 while (size <= HOME_CELLS) add(null)
                 this[HOME_CELLS] = anchorApp.id
             }
-            val overflow = WidgetPlacement(5, CLOCK_WIDGET, 1, 0, GRID_ROWS, 4, 4)
+            val overflowId = controller().host.allocateAppWidgetId()
+            assertTrue("Fixture provider must bind through the real AppWidgetManager",
+                controller().manager.bindAppWidgetIdIfAllowed(overflowId, provider.profile, provider.provider, null))
+            val overflow = WidgetPlacement(5, overflowId, 1, 0, GRID_ROWS, 4, 4)
             val fixture = before.copy(slots = slots,
                 widgetPlacements = before.widgetPlacements.filterNot { it.slot == overflow.slot } + overflow)
             compose.runOnIdle { model().restoreLayout(fixture) }

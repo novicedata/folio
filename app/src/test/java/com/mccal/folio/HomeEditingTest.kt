@@ -5,17 +5,17 @@ import org.junit.Test
 
 class HomeEditingTest {
     private val layout = HomeLayout(listOf("a", "b", "c"), listOf("d", "e", null, "a"))
-    @Test fun `existing home app inserts forward and leaves the dock`() {
+    @Test fun `existing home app swaps forward and clears its duplicate shortcut`() {
         val next = dropApp(layout, "a", DropTarget.Home(2))
-        assertEquals(listOf("b", "c", "a"), next.slots)
+        assertEquals(listOf("c", "b", "a"), next.slots)
         assertEquals(listOf("d", "e", null, null), next.dock)
         assertEquals(next, dropApp(next, "a", DropTarget.Home(2)))
     }
 
-    @Test fun `existing home app inserts backward and rotates only intervening cells`() {
+    @Test fun `existing home app swaps backward without touching intervening cells`() {
         val before = HomeLayout(listOf("a", "b", "c", "d", "e"), emptyList())
         val next = dropApp(before, "e", DropTarget.Home(1))
-        assertEquals(listOf("a", "e", "b", "c", "d"), next.slots)
+        assertEquals(listOf("a", "e", "c", "d", "b"), next.slots)
     }
 
     @Test fun `existing home app moved to an empty target leaves its source hole`() {
@@ -24,10 +24,10 @@ class HomeEditingTest {
         assertEquals(listOf(null, "b", "a", "c", "d"), next.slots)
     }
 
-    @Test fun `existing move across rows preserves sparse cells within and outside its range`() {
+    @Test fun `swap across rows preserves every intervening gap`() {
         val before = HomeLayout(listOf("a", null, "b", "c", "d", null, "e", "f", "g", "h"), emptyList())
         val next = dropApp(before, "a", DropTarget.Home(8))
-        assertEquals(listOf(null, "b", "c", "d", null, "e", "f", "g", "a", "h"), next.slots)
+        assertEquals(listOf("g", null, "b", "c", "d", null, "e", "f", "a", "h"), next.slots)
         assertEquals(before.slots.filterNotNull().toSet(), next.slots.filterNotNull().toSet())
     }
     @Test fun `move to new page retains empty cells and exact destination`() {
@@ -41,7 +41,7 @@ class HomeEditingTest {
     }
     @Test fun `dock reorders existing shortcuts without ejecting one`() {
         val reordered = dropApp(HomeLayout(listOf("home", "d"), listOf("d", "e", "f", "a")), "d", DropTarget.Dock(2))
-        assertEquals(listOf("e", "f", "d", "a"), reordered.dock)
+        assertEquals(listOf("f", "e", "d", "a"), reordered.dock)
         assertEquals(listOf("home"), reordered.slots)
 
         val movedToGap = dropApp(layout, "d", DropTarget.Dock(2))
@@ -49,13 +49,13 @@ class HomeEditingTest {
         assertEquals(layout.slots, movedToGap.slots)
 
         val movedBackward = dropApp(HomeLayout(listOf("home"), listOf("d", "e", "f", "a")), "a", DropTarget.Dock(1))
-        assertEquals(listOf("d", "a", "e", "f"), movedBackward.dock)
+        assertEquals(listOf("d", "a", "f", "e"), movedBackward.dock)
         assertEquals(listOf("home"), movedBackward.slots)
     }
-    @Test fun `moving dock shortcut onto home inserts it and clears dock`() {
+    @Test fun `moving dock shortcut onto occupied Home swaps across surfaces`() {
         val next = dropApp(layout, "d", DropTarget.Home(1))
-        assertEquals(listOf("a", "d", "b", "c"), next.slots)
-        assertEquals(listOf(null, "e", null, "a"), next.dock)
+        assertEquals(listOf("a", "d", "c"), next.slots)
+        assertEquals(listOf("b", "e", null, "a"), next.dock)
     }
 
     @Test fun `new home app shifts only to the first vacancy`() {
@@ -89,11 +89,11 @@ class HomeEditingTest {
         assertEquals(shortcuts(before) + "new", shortcuts(next))
     }
 
-    @Test fun `new dock shortcut uses an earlier vacancy when no later one exists`() {
+    @Test fun `Home shortcut swaps with occupied dock even when an earlier vacancy exists`() {
         val before = HomeLayout(listOf("new"), listOf("a", null, "b", "c", "d"))
         val next = dropApp(before, "new", DropTarget.Dock(3))
-        assertEquals(listOf("a", "b", "c", "new", "d"), next.dock)
-        assertEquals(emptyList<String?>(), next.slots)
+        assertEquals(listOf("a", null, "b", "new", "d"), next.dock)
+        assertEquals(listOf("c"), next.slots)
         assertEquals(shortcuts(before), shortcuts(next))
     }
 

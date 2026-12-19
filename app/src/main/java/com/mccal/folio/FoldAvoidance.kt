@@ -1,6 +1,7 @@
 package com.mccal.folio
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -44,6 +46,37 @@ internal fun rememberHinge(activity: Activity): Hinge? {
     // Avoid a hinge while it's bent, or when it splits the screen in two even flat (Android's isSeparating).
     val active = folds.any { it.state == FoldingFeature.State.HALF_OPENED || it.isSeparating }
     return Hinge(active, vertical, spans.first().first, spans.first().last, spans)
+}
+
+/**
+ * Home stays portrait on a foldable's cover screen, the way iOS keeps its Home Screen portrait there: the cover
+ * is the one window of a folding phone with no fold in it, so a phone with a hinge whose window shows no
+ * [FoldingFeature] is showing its cover. Everywhere else — the inner screen flat or half-open, and any phone
+ * that doesn't fold — the request is left unspecified, exactly as before. Only this activity's own request
+ * changes; an app opened from Home asks for its own, so apps still turn sideways as they always have.
+ *
+ * StandBy turns sideways on the cover on purpose while it's up, saving what was there and putting it back when
+ * it goes. While it's showing ([standByUp]) the lock stands aside and never writes, so it can't stomp that
+ * turn; when StandBy goes, the lock applies again, which also repairs a restore that was saved before a fold
+ * changed which screen this is.
+ */
+@Composable
+internal fun CoverPortraitLock(standByUp: Boolean) {
+    val activity = androidx.activity.compose.LocalActivity.current ?: return
+    val foldable = remember(activity) { hasHinge(activity) }
+    val info by remember(activity) { WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    // No layout info yet (the first frames): not yet known whether this window has a fold, so the cover answer
+    // waits for it instead of guessing — a guess could ask for portrait on the inner screen for a moment.
+    val layout = info
+    val cover = foldable && layout != null && layout.displayFeatures.none { it is FoldingFeature }
+    DisposableEffect(cover, standByUp) {
+        if (!standByUp) {
+            activity.requestedOrientation =
+                if (cover) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        onDispose { }
+    }
 }
 
 /** Grids on a screen with a hinge prefer an even number of columns, so no column sits on the fold. */

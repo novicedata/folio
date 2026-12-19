@@ -20,7 +20,8 @@ import java.security.MessageDigest
  * leave it out. Each is written to a temporary file and renamed, so a reader finds a whole icon or none.
  */
 internal class SavedIcons(private val dir: File) {
-    class Saved(val id: String, val label: String, val icon: Bitmap, val component: ComponentName, val sourceDir: String)
+    class Saved(val id: String, val label: String, val icon: Bitmap, val component: ComponentName, val sourceDir: String,
+        val zoom: Float = DEFAULT_ICON_ZOOM)
 
     /** Starts over when what the saved icons were drawn under has changed. */
     fun check(fingerprint: String) {
@@ -31,14 +32,14 @@ internal class SavedIcons(private val dir: File) {
         writeAtomically(marker) { it.write(fingerprint.toByteArray()) }
     }
 
-    /** [id]'s saved name and icon, when they were saved for this [component] installed at [sourceDir]. */
-    fun read(id: String, component: ComponentName, sourceDir: String): Pair<String, Bitmap>? {
+    /** [id]'s saved name and icon, when they were saved for this [component] installed at [sourceDir] and drawn at [zoom]. */
+    fun read(id: String, component: ComponentName, sourceDir: String, zoom: Float = DEFAULT_ICON_ZOOM): Pair<String, Bitmap>? {
         val file = file(id)
         if (!file.isFile) return null
         return runCatching {
             DataInputStream(file.inputStream().buffered()).use { input ->
                 if (input.readInt() != FORMAT || input.readUTF() != id || input.readUTF() != component.flattenToString() ||
-                    input.readUTF() != sourceDir) return null
+                    input.readUTF() != sourceDir || input.readFloat() != zoom) return null
                 val label = input.readUTF()
                 val size = input.readInt()
                 if (size !in 1..MAX_ICON_BYTES) return null
@@ -56,7 +57,7 @@ internal class SavedIcons(private val dir: File) {
             writeAtomically(file(saved.id)) { out ->
                 DataOutputStream(out).run {
                     writeInt(FORMAT); writeUTF(saved.id); writeUTF(saved.component.flattenToString())
-                    writeUTF(saved.sourceDir); writeUTF(saved.label); writeInt(png.size); write(png); flush()
+                    writeUTF(saved.sourceDir); writeFloat(saved.zoom); writeUTF(saved.label); writeInt(png.size); write(png); flush()
                 }
             }
         }
@@ -87,10 +88,10 @@ internal class SavedIcons(private val dir: File) {
 
     companion object {
         /** Bump when [launcherIcon] draws icons differently, so the ones saved before are drawn again. */
-        const val FORMAT = 1
+        const val FORMAT = 14
         private const val FINGERPRINT = "fingerprint"
         private const val SUFFIX = ".icon"
-        /** A 144-pixel icon is a few kilobytes; anything near this is a damaged file, not an icon. */
+        /** A saved icon is a few kilobytes; anything near this is a damaged file, not an icon. */
         private const val MAX_ICON_BYTES = 1 shl 20
 
         fun fileName(id: String): String =

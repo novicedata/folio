@@ -179,7 +179,7 @@ class LiveDiscoverIntegrationTest {
             await { progress() == 0f && !LiveDiscover.pagerOwnsMotion }
             SystemClock.sleep(300)
             assertSame("No task/window reconstruction between visits", host, LiveDiscover.host.get())
-            // Hidden native callbacks must not drag All apps back to Home.
+            // Hidden native callbacks must not drag the widget page back to Home.
             repeat(3) {
                 // A relaxed quarter-page swipe, including a pause before lifting, must
                 // work with Google's real window still connected behind the workspace.
@@ -189,7 +189,7 @@ class LiveDiscoverIntegrationTest {
                 touch(MotionEvent.ACTION_MOVE, width * .42f, height * .68f)
                 SystemClock.sleep(80)
                 touch(MotionEvent.ACTION_UP, width * .42f, height * .68f)
-                await { node("All apps", state = true) != null }
+                await { node("Widgets", state = true) != null }
                 SystemClock.sleep(350)
                 assertEquals(0f, progress(), 0f)
                 touch(MotionEvent.ACTION_DOWN, width * .16f, height * .65f)
@@ -200,7 +200,7 @@ class LiveDiscoverIntegrationTest {
                 touch(MotionEvent.ACTION_UP, width * .42f, height * .68f)
                 await { node("Home page 1 of 1", state = true) != null }
                 SystemClock.sleep(250)
-                assertEquals("Library swipes must never open Discover", 0f, progress(), 0f)
+                assertEquals("Widget-page swipes must never open Discover", 0f, progress(), 0f)
             }
             click("Discover")
             await { progress() >= .99f && LiveDiscover.nativePosition >= .99f && !LiveDiscover.pagerOwnsMotion }
@@ -298,7 +298,7 @@ class DiscoverWidgetRetentionIntegrationTest {
             compose.waitForIdle()
             compose.onNodeWithTag("widget-slot-${widget.slot}", useUnmergedTree = true).assertExists()
 
-            compose.onNodeWithTag("discover-page-link").performClick()
+            compose.onNodeWithTag("app-pager").performTouchInput { swipeRight() }
             compose.waitUntil(5_000) {
                 compose.onNodeWithTag("app-pager").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription] == "Discover"
             }

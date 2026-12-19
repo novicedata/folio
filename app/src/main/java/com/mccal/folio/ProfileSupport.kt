@@ -10,7 +10,7 @@ data class ProfileAppIdentity(val component: String, val userSerial: Long?)
 /**
  * The profiles Folio lists apps from. Every kind but [PERSONAL] is "not personal", which is what `isWork` on an
  * [AppEntry] and `work` in the app cache and layout backups have always meant; [AppProfile.isWork] is the Work profile
- * alone, the one behind the App Library's Work switch.
+ * alone, the one behind the pin list's Work switch.
  */
 enum class ProfileKind {
     PERSONAL,
@@ -40,7 +40,7 @@ fun profileKind(userType: String?): ProfileKind = when {
 /**
  * Whether an app from a profile of [kind] is listed. A clone profile lists only what the person cloned: Android can put
  * preinstalled system apps in it too ([android.content.pm.ApplicationInfo.FLAG_SYSTEM], or
- * [android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP] once updated), and those would double the App Library.
+ * [android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP] once updated), and those would double the pin list.
  * Personal and Work list everything, as before.
  */
 fun listedInProfile(kind: ProfileKind, applicationFlags: Int): Boolean =

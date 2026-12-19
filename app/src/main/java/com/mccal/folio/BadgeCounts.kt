@@ -6,8 +6,9 @@ import android.os.Bundle
 import androidx.core.os.BundleCompat
 
 /**
- * What an app icon's badge shows (#561): the number of unread items when Android gives a reliable source, a dot when
- * Folio only knows a notification exists.
+ * What an app icon's badge shows (#561): the number of unread items when Android gives a reliable source, and
+ * nothing at all when it does not — badges are numbers only (27.b.8.11.80), never a dot for a notification Folio
+ * only knows exists.
  *
  * A notification's own count is, in order:
  *  1. [Notification.number], when the app sets it above 0 (the app's own unread count);
@@ -36,25 +37,23 @@ internal object UnreadCount {
     }
 }
 
-/** A badge's number, and whether it is the whole story: false means some notification of the app could not be counted. */
+/** A badge's number, and whether it is the whole story. [exact] is always true since 27.b.8.11.80 (badges are numbers only): a notification Folio cannot count contributes nothing, so the number is the reliable count and nothing else. */
 internal data class BadgeTally(val count: Int, val exact: Boolean) {
     companion object {
         /**
          * The tally for one app's (and profile's) notifications that are still counted.
          *
          * The number is the sum of the reliable per-notification counts. A group summary is never listed, so one with
-         * its own count stands for all of its children, once, instead of being added to them. The number is exact
-         * (shown as a number) only when every notification that is an unread item has a reliable count; an ongoing one
-         * (a download, a call, "running in the background") is not an unread item and never spoils it. With nothing
-         * reliable at all the count is how many notifications there are, shown as a dot.
+         * its own count stands for all of its children, once, instead of being added to them. Badges are numbers
+         * only (27.b.8.11.80): an ongoing one (a download, a call, "running in the background") is not an unread
+         * item, and a notification Folio cannot count contributes nothing — with nothing reliable at all the count
+         * is 0 and no badge is drawn, never a dot.
          */
         fun of(items: List<NotificationItem>): BadgeTally {
             val (grouped, single) = items.partition { it.group != null && it.groupUnread > 0 }
             val reliable = grouped.groupBy { it.group }.values.sumOf { it.first().groupUnread } +
                 single.sumOf { it.unread.coerceAtLeast(0) }
-            if (reliable <= 0) return BadgeTally(items.size, exact = false)
-            val unknown = single.count { it.unread <= 0 && !it.ongoing }
-            return BadgeTally(reliable, exact = unknown == 0)
+            return BadgeTally(reliable, exact = true)
         }
     }
 }

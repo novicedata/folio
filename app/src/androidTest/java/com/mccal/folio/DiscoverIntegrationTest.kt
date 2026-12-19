@@ -22,7 +22,7 @@ class DiscoverIntegrationTest {
         ready()
         val before = model().state.value
         val homeDock = compose.onNodeWithTag("dock").fetchSemanticsNode().boundsInWindow
-        compose.onNodeWithTag("discover-page-link").performClick()
+        compose.onNodeWithTag("app-pager").performTouchInput { swipeRight() }
         assertPage("Discover")
         assertEquals(homeDock, compose.onNodeWithTag("dock").fetchSemanticsNode().boundsInWindow)
         compose.onNodeWithTag("discover-home").performClick()
@@ -30,15 +30,6 @@ class DiscoverIntegrationTest {
         assertEquals(before.homeSlots, model().state.value.homeSlots)
         assertEquals(before.dock, model().state.value.dock)
         assertEquals(before.widgetPlacements, model().state.value.widgetPlacements)
-    }
-
-    @Test fun discoverSearchUsesLibraryAndKeepsDock() {
-        ready()
-        compose.onNodeWithTag("app-pager").performTouchInput { swipeRight() }
-        assertPage("Discover")
-        compose.onNodeWithTag("library-page-link").performClick()
-        compose.onNodeWithTag("library-search").assertIsDisplayed()
-        for (slot in 0..3) compose.onNodeWithTag("dock-slot-$slot").assertIsDisplayed()
     }
 
     @Test fun heldEntryShowsBothPagesAndReversalCancels() {

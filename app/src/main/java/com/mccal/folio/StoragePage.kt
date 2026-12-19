@@ -165,6 +165,6 @@ private fun StorageActionRow(action: StorageAction, @androidx.annotation.StringR
     val name = stringResource(title)
     val missing = stringResource(R.string.storage_action_unavailable, name)
     IosNavRow(name, null, {
-        if (StorageActions.launch(action, StorageActions.starter(context)) is StorageLaunch.Unavailable) IslandEvents.notice(context, missing)
+        if (StorageActions.launch(action, StorageActions.starter(context)) is StorageLaunch.Unavailable) FolioNotice.show(context, missing)
     }, tag)
 }

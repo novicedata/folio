@@ -35,7 +35,7 @@ default for that field.
 | `iconTintFromWallpaper` | `true`, `false` | `false` |
 | `iconShape` | `DEFAULT`, `SQUIRCLE`, `CIRCLE`, `ROUNDED` | `DEFAULT` |
 | `iconPack` | `null` for shared themes | `null` |
-| `badgeStyle` | `OFF`, `DOT`, `COUNT` | `DOT` |
+| `badgeStyle` | `OFF`, `DOT`, `COUNT` | `COUNT` |
 | `badgeColor` | `RED`, `APP`, `SOFT`, `BLUE`, `GREEN`, `ORANGE`, `PURPLE` | `RED` |
 | `badgeLook` | `IOS`, `CLASSIC`, `GLASS` | `IOS` |
 | `badgeSize` | `SMALL`, `STANDARD`, `LARGE` | `STANDARD` |

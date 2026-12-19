@@ -41,7 +41,7 @@ class FolderDragTest {
         assertEquals(DropTarget.Home(5), drag.destination(Offset(50f, 50f), setOf(0))?.target)
     }
 
-    @Test fun `an app from the dock, the App Library or another page drops into a folder that already exists`() {
+    @Test fun `an app dropped on a folder tile enters it from Home, the dock or the Library`() {
         for (source in listOf(
             DragRegion(DropTarget.Dock(1), Rect.Zero, "pkg/.Dock", null),
             DragRegion(DropTarget.Library("pkg/.Lib"), Rect.Zero, "pkg/.Lib", null),
@@ -66,16 +66,18 @@ class FolderDragTest {
         val drag = HomeDragState().apply {
             register("cell", DragRegion(DropTarget.Home(9), Rect(0f, 0f, 100f, 100f), null, 0))
             register("dock", DragRegion(DropTarget.Dock(2), Rect(200f, 0f, 300f, 100f), null, null))
+            register("remove", DragRegion(DropTarget.Remove, Rect(400f, 0f, 475f, 100f), null, null))
             // The same kind of source the open folder hands over: the app, with the folder it is leaving.
             source = DragRegion(DropTarget.Library("pkg/.InFolder"), Rect.Zero, "pkg/.InFolder", 0, folderId = folder, scope = folder)
         }
         assertEquals(DropTarget.Home(9), drag.destination(Offset(50f, 50f), setOf(0))?.target)
         assertEquals(DropTarget.Dock(2), drag.destination(Offset(250f, 50f), setOf(0))?.target)
+        assertEquals(DropTarget.Remove, drag.destination(Offset(450f, 50f), setOf(0))?.target)
         assertEquals(null, drag.destination(Offset(500f, 500f), setOf(0)))
     }
 
     @Test fun `an app still drops into a folder`() {
-        val drag = state().apply { source = DragRegion(DropTarget.Home(3), Rect.Zero, "pkg/.App", 0) }
+        val drag = state().apply { source = DragRegion(DropTarget.Library("pkg/.App"), Rect.Zero, "pkg/.App", 0) }
         assertEquals(DropTarget.Folder(folder), drag.destination(Offset(50f, 50f), setOf(0))?.target)
     }
 }

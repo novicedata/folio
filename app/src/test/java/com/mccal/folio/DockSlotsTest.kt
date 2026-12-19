@@ -79,9 +79,11 @@ class DockSlotsTest {
         assertNull(dockRefusal(six, "g", capacity = 7))
     }
 
-    @Test fun `dropping onto an app in a full dock makes room instead of turning it away`() {
+    @Test fun `a Home shortcut swaps with the target while a dock can grow`() {
         val full = layout(listOf("a", "b", "c", "d"), home = listOf("e"))
-        assertEquals(listOf("a", "e", "b", "c", "d"), dropApp(full, "e", DropTarget.Dock(1)).dock)
+        val after = dropApp(full, "e", DropTarget.Dock(1))
+        assertEquals(listOf("a", "e", "c", "d"), after.dock)
+        assertEquals(listOf("b"), after.slots)
     }
 
     @Test fun `with room in the dock nothing grows, and taking an app out closes the extra place`() {
@@ -95,7 +97,7 @@ class DockSlotsTest {
 
     @Test fun `reordering inside the dock never changes its size`() {
         val five = layout(listOf("a", "b", "c", "d", "e"))
-        assertEquals(listOf("a", "b", "e", "c", "d"), dropApp(five, "e", DropTarget.Dock(2)).dock)
+        assertEquals(listOf("a", "b", "e", "d", "c"), dropApp(five, "e", DropTarget.Dock(2)).dock)
     }
 
     @Test fun `a backup of a four place dock is exactly what it was, and a bigger one is read back`() {
@@ -137,7 +139,7 @@ class DockSlotsTest {
     }
 
     @Test fun `a bottom bar with more apps than fit is held to the room it has`() {
-        val phone = homeGeometry(360f, 780f, LayoutPreset(dockPlacement = DockPlacement.BOTTOM), true, statusHeight = 160f, dockSlots = 6)
+        val phone = homeGeometry(320f, 780f, LayoutPreset(dockPlacement = DockPlacement.BOTTOM), true, statusHeight = 160f, dockSlots = 6)
         assertTrue(phone.horizontalDock)
         assertTrue(phone.dockBarRoom in 1f..360f)
         assertTrue("six apps need more than the room here, so the bar scrolls", 6 * phone.dockPitch + 16f > phone.dockBarRoom)

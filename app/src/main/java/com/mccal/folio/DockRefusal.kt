@@ -5,7 +5,7 @@ package com.mccal.folio
  * [dockRefusal] means it will: the same answer as [canPlaceInDock], one reason per way that can say no.
  */
 sealed interface DockRefusal {
-    /** Not something the dock holds at all: a blank id or a folder. */
+    /** Not something the dock holds at all: a blank id, or a folder-shaped id with no folder behind it. */
     data object NotAnApp : DockRefusal
     /** The app already lives in a folder, and an app sits in one place on Home at a time. */
     data class InFolder(val folderId: String) : DockRefusal
@@ -14,7 +14,7 @@ sealed interface DockRefusal {
 }
 
 fun dockRefusal(layout: HomeLayout, id: String, capacity: Int = STANDARD_DOCK_SLOTS): DockRefusal? {
-    if (id.isBlank() || isReservedFolderId(id)) return DockRefusal.NotAnApp
+    if (id.isBlank() || (isReservedFolderId(id) && layout.folder(id) == null)) return DockRefusal.NotAnApp
     layout.folders.firstOrNull { id in it.appIds }?.let { return DockRefusal.InFolder(it.id) }
     val room = id in layout.dock || layout.dock.any { it == null } || layout.dock.size < capacity
     return if (room) null else DockRefusal.Full

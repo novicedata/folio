@@ -39,7 +39,6 @@ class LeadingLayoutBackupIntegrationTest {
         val placements = listOf(
             WidgetPlacement(20, NEEDS_BINDING_WIDGET, -1, 0, 0, 2, 2),
             WidgetPlacement(21, NEEDS_BINDING_WIDGET, -1, 2, 2, 2, 2),
-            WidgetPlacement(22, CLOCK_WIDGET, 0, 0, 0, 2, 2),
         )
         val restores = listOf(
             WidgetRestore(20, "com.example.app1/com.example.app1.Widget", 0, "Personal widget", "Personal",

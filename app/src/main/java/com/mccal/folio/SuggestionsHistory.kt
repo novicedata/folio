@@ -6,11 +6,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Settings › Search & App Library › Clear Suggestions History.
+ * Settings › Search › Clear Suggestions History.
  *
  * Folio only reads Android's usage stats (PACKAGE_USAGE_STATS) and cannot delete them, so "clear" works by a cutoff:
  * the time of the last clear, saved as a plain long in the `launcher` prefs beside the state (no schema change, an
- * older Folio ignores it). Suggestions, the App Library tile, the Suggestions widget and Smart Stack relevance ignore
+ * older Folio ignores it). Suggestions, the Suggestions widget and Smart Stack relevance ignore
  * any use at or before the cutoff. Folio's own launch log and recents list are emptied as well.
  */
 internal object SuggestionsHistory {

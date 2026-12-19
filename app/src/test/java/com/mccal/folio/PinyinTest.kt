@@ -25,6 +25,13 @@ class PinyinTest {
         assertEquals("#", Pinyin.heading("1Password"))
     }
 
+    @Test fun koreanHeadingsUseTheInitialSound() {
+        assertEquals("ㄱ", Pinyin.heading("갤러리"))
+        assertEquals("ㅋ", Pinyin.heading("카카오톡"))
+        assertEquals("ㅌ", Pinyin.heading("토스"))
+        assertEquals("ㄱ", Pinyin.heading("까치")) // the doubled initial folds into its base letter
+    }
+
     @Test fun lettersFindChineseNames() {
         assertTrue(Pinyin.matches("微信", "weixin"))
         assertTrue(Pinyin.matches("微信", "wei"))

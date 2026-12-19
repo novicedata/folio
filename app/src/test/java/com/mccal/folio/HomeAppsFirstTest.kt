@@ -1,17 +1,11 @@
 package com.mccal.folio
 
 import android.graphics.Bitmap
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,7 +18,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp")
 class HomeAppsFirstTest {
-    @get:Rule val compose = createComposeRule()
 
     private val icon = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     private fun app(id: String) = AppEntry("com.example.$id/.Main", id.replaceFirstChar(Char::uppercase), icon)
@@ -64,15 +57,5 @@ class HomeAppsFirstTest {
         assertSame(start, start.withHomeApps(emptyList()))
         assertTrue(LauncherState(homeAppsLoaded = true).homeReady)
         assertTrue(LauncherState(loading = false, error = "Apps could not be loaded").homeReady)
-    }
-
-    @Test fun `the App Library waits for every app rather than show Home's as all of them`() {
-        val partial = LauncherState(libraryCategories = false).withHomeApps(listOf(app("maps")))
-        var state by mutableStateOf(partial)
-        compose.setContent { AppLibrary(state, "", {}, {}, { _, _ -> }, {}) }
-        compose.onNodeWithText("Loading apps…").assertIsDisplayed()
-        compose.onNodeWithText("Maps").assertDoesNotExist()
-        state = partial.copy(loading = false)
-        compose.onNodeWithText("Maps").assertIsDisplayed()
     }
 }

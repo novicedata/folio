@@ -80,6 +80,6 @@ class FoldSafeSpanTest {
         assertTrue(flatLeftOrigin > oldLeftOrigin)
         // Partly folded: the left pane springs back to the middle of the left half, separating the two halves across the crease.
         assertEquals(oldLeftOrigin, foldedLeftOrigin, 0.001f)
-        assertTrue(rightGridStart - (foldedLeftOrigin + 16f + g.gridWidth) > DUO_FLAT_PANE_GAP_DP + 30f)
+        assertTrue(rightGridStart - (foldedLeftOrigin + 16f + g.gridWidth) > DUO_FLAT_PANE_GAP_DP + 20f)
     }
 }

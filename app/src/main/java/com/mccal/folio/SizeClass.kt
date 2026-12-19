@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
@@ -69,6 +70,25 @@ internal fun sizeClassHeightDp(heightDp: Float, keyboardDp: Float): Float = heig
 internal fun keyboardDpOverSheet(): Float = with(LocalDensity.current) {
     WindowInsets.ime.exclude(WindowInsets.navigationBars).getBottom(this).toDp().value
 }
+
+/**
+ * The safe drawing area with the keyboard measured out and the navigation bar kept, for the stands
+ * that pad or strike by it (the launcher's root, Home's geometry, the widget page's own reading).
+ *
+ * The safe drawing area carries the keyboard inside it, and the keyboard's height carries the
+ * navigation bar's inside it too, so subtracting the raw IME took the bar away with the keyboard:
+ * with the keyboard up the bottom inset read nothing, and every box padded by it stood the bar's
+ * height taller (14 dp on the Fold8) while the whole-window key the table is judged on never
+ * changed — the grid's strike read the same and the box under it grew, which is the travel the
+ * keyboard showed on the unfolded screen. Subtracting only the keyboard's height past the bar —
+ * the sheet's own reading, [keyboardDpOverSheet]'s — leaves the bar's share standing in every
+ * state, so the figures are the same with the keyboard up as down; and at rest, the keyboard at
+ * nothing, what is subtracted is nothing and the reading is the safe drawing area exactly as it
+ * stood.
+ */
+@Composable
+internal fun safeDrawingWithoutIme(): WindowInsets =
+    WindowInsets.safeDrawing.exclude(WindowInsets.ime.exclude(WindowInsets.navigationBars))
 
 /**
  * Whether Settings keeps its list beside the page rather than pushing pages over it, given the columns the host

@@ -124,7 +124,7 @@ private fun InlineField(label: String, value: String, onValue: (String) -> Unit,
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             if (value.isEmpty()) Text(hint, color = Color.White.copy(alpha = .3f), fontSize = FolioType.BODY.sp)
             BasicTextField(value, onValue, Modifier.fillMaxWidth().testTag(tag), singleLine = true,
-                textStyle = TextStyle(color = Color.White.copy(alpha = .6f), fontSize = FolioType.BODY.sp, textAlign = TextAlign.End),
+                textStyle = TextStyle(fontFamily = FolioFonts.Text, color = Color.White.copy(alpha = .6f), fontSize = FolioType.BODY.sp, textAlign = TextAlign.End),
                 cursorBrush = SolidColor(LocalAccent.current.ink),
                 keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Decimal) else KeyboardOptions.Default)
         }

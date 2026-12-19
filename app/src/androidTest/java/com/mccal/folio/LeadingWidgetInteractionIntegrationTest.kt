@@ -40,13 +40,15 @@ class LeadingWidgetInteractionIntegrationTest {
         it.provider.packageName == FolioTestPackages.test &&
             it.provider.className.endsWith("OptionalConfigWidgetProvider")
     }
-    private fun providerTag() = "widget-provider-${provider().provider.flattenToString()}"
+    private fun providerTag() = widgetAppTag(provider())
     private fun root() = compose.onNodeWithTag("launcher-root")
     private fun center(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center
 
     private fun openCatalogAt(index: Int) {
         compose.onNodeWithTag("home-cell-$index").performTouchInput { longClick() }
-        compose.onNodeWithText("Add widget").performClick()
+        compose.onNodeWithTag("jiggle-customize").performClick()
+        compose.onNodeWithTag("empty-space-widgets").performClick()
+        compose.onNodeWithTag("widget-catalog-search").performClick()
         compose.onNodeWithTag("visual-widget-picker").assertIsDisplayed()
     }
 

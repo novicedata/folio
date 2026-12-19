@@ -105,7 +105,7 @@ internal class DiscoverFrame(private val activity: Activity, private val vertica
                         painter.draw(Density(d), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas),
                             LiveDiscover.fullSize) {
                             if (!usesSystemWallpaper(activity)) {
-                                drawLauncherBackground(LauncherBackgroundCache.bitmap?.asImageBitmap(), DuoAppearanceRuntime.dark)
+                                drawLauncherBackground(SystemWallpaperCache.bitmapForAspect(size.width / size.height)?.asImageBitmap(), DuoAppearanceRuntime.dark)
                             }
                             translate(LiveDiscover.pagerOrigin.x, LiveDiscover.pagerOrigin.y) { drawLayer(layer) }
                         }
@@ -127,7 +127,7 @@ internal class DiscoverFrame(private val activity: Activity, private val vertica
                 painter.draw(Density(d), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas),
                     if (fullSize == Size.Zero) Size(width.toFloat(), height.toFloat()) else fullSize) {
                         if (!usesSystemWallpaper(activity)) {
-                            drawLauncherBackground(LauncherBackgroundCache.bitmap?.asImageBitmap(), DuoAppearanceRuntime.dark)
+                            drawLauncherBackground(SystemWallpaperCache.bitmapForAspect(size.width / size.height)?.asImageBitmap(), DuoAppearanceRuntime.dark)
                         }
                     }
                 if (DiscoverBounds.available) canvas.drawColor(
@@ -157,12 +157,12 @@ internal class DiscoverFrame(private val activity: Activity, private val vertica
             .getSystemService(WindowManager::class.java)
         // Frame failure should leave a usable rectangular feed, not crash the launcher.
         if (runCatching { wm.addView(frame, attrs) }.isSuccess) {
-            manager = wm; view = frame; LauncherBackgroundCache.listen(backgroundChanged)
+            manager = wm; view = frame; SystemWallpaperCache.listen(backgroundChanged)
         }
     }
     fun hide() {
         revealAnimator?.cancel(); revealAnimator = null; coverAlpha = 1f
-        LauncherBackgroundCache.forget(backgroundChanged)
+        SystemWallpaperCache.forget(backgroundChanged)
         view?.let { runCatching { manager?.removeViewImmediate(it) } }; view = null; manager = null
     }
 }

@@ -24,16 +24,15 @@ class WidgetContextMenuTest {
 
     @Test fun `custom size is always behind More and the rest appear only where they apply`() {
         assertEquals(listOf(WidgetMoreEntry.CUSTOM_SIZE),
-            widgetMoreEntries(homePages = 1, canPlace = false, canExpand = false, canRemovePhoto = false, stacked = false))
+            widgetMoreEntries(homePages = 1, stacked = false))
         assertEquals(
-            listOf(WidgetMoreEntry.CUSTOM_SIZE, WidgetMoreEntry.MOVE_TO_PAGE, WidgetMoreEntry.PLACE_FREELY, WidgetMoreEntry.EXPAND,
-                WidgetMoreEntry.REMOVE_PHOTO, WidgetMoreEntry.EDIT_STACK),
-            widgetMoreEntries(homePages = 3, canPlace = true, canExpand = true, canRemovePhoto = true, stacked = true))
+            listOf(WidgetMoreEntry.CUSTOM_SIZE, WidgetMoreEntry.MOVE_TO_PAGE, WidgetMoreEntry.EDIT_STACK),
+            widgetMoreEntries(homePages = 3, stacked = true))
     }
 
     @Test fun `pages appear only when Home has more than one`() {
-        assertFalse(WidgetMoreEntry.MOVE_TO_PAGE in widgetMoreEntries(1, true, true, true, true))
-        assertTrue(WidgetMoreEntry.MOVE_TO_PAGE in widgetMoreEntries(2, false, false, false, false))
+        assertFalse(WidgetMoreEntry.MOVE_TO_PAGE in widgetMoreEntries(1, true))
+        assertTrue(WidgetMoreEntry.MOVE_TO_PAGE in widgetMoreEntries(2, false))
     }
 
     private val everything: (Int, Int) -> Boolean = { _, _ -> true }

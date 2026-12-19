@@ -33,6 +33,6 @@ internal object FirstUseHints {
     fun show(context: Context, hint: FirstUseHint) {
         if (!pending(context, hint)) return
         val text = context.getString(when (hint) { FirstUseHint.HOLD -> R.string.hint_hold; FirstUseHint.UNFOLD -> R.string.hint_unfold })
-        if (IslandEvents.notice(context, text, toastFallback = false)) done(context, hint)
+        if (FolioNotice.show(context, text, toastFallback = false)) done(context, hint)
     }
 }

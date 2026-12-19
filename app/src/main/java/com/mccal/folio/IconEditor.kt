@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,7 +47,7 @@ internal fun AppIconEditor(app: AppEntry, current: AppIconOverride, onChange: (A
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The icon as it will look, whatever the launcher's look is.
             CompositionLocalProvider(LocalAppIconStyles provides mapOf(app.id to current)) {
-                AppIcon(app, null, Modifier.size(56.dp), shape = RoundedCornerShape(14.dp), badge = false)
+                AppIcon(app, null, Modifier.size(56.dp), shape = TileIconShape, badge = false)
             }
             Spacer(Modifier.width(12.dp))
             Text(stringResource(R.string.edit_icon_for_1, app.label), color = Color.White, fontSize = FolioType.TITLE.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -65,6 +67,14 @@ internal fun AppIconEditor(app: AppEntry, current: AppIconOverride, onChange: (A
             IconShape.entries.forEach { shape ->
                 IosChip(current.shape == shape, { onChange(current.copy(shape = shape)) }, { Text(stringResource(shape.label)) }, Modifier.testTag("icon-shape-${shape.name.lowercase()}"))
             }
+        }
+        val zoomLabel = stringResource(R.string.icon_zoom)
+        SheetGroupLabel(zoomLabel)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IosSlider(current.zoom, { onChange(current.copy(zoom = it)) }, APP_ICON_ZOOM_RANGE,
+                Modifier.weight(1f).testTag("icon-editor-zoom").semantics { contentDescription = zoomLabel })
+            Text(stringResource(R.string.icon_zoom_value, current.zoom), color = Color.White,
+                fontSize = FolioType.BODY.sp, modifier = Modifier.padding(start = FolioSpace.SMALL.dp))
         }
         // Your own picture: Android's photo picker (it hands over only the one picture), cropped to a square from its middle.
         SheetGroupLabel(stringResource(R.string.your_picture))

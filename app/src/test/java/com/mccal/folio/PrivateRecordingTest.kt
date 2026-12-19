@@ -119,83 +119,6 @@ class PrivateRecordingTest {
         assertEquals(BadgeStyle.COUNT, privateBadgeStyle(BadgeStyle.COUNT, false))
     }
 
-    // ---- notifications ----
-
-    private fun notification(pkg: String = "com.chat") = NotificationItem("k", pkg, "Chat", bitmap(), "Alex", "Running late", 1L, true, null,
-        canReply = true, canMarkRead = true)
-
-    @Test fun `a notification shows the app and the word, with no title, text or reply`() {
-        val out = redactNotification(notification(), null, "Notification")
-        assertNull(out.title)
-        assertEquals("Notification", out.text)
-        assertEquals("Chat", out.appLabel)
-        assertFalse(out.canReply)
-        assertFalse(out.canMarkRead)
-    }
-
-    @Test fun `a swapped app's notification shows the stand-in's name and icon`() {
-        val out = redactNotification(notification(), clock, "Notification")
-        assertEquals("Clock", out.appLabel)
-        assertSame(clock.icon, out.icon)
-        assertEquals("it still opens the real app", "com.chat", out.packageName)
-    }
-
-    // ---- island events ----
-
-    private fun message() = IslandEvent.Message("k", "com.chat", "Chat", "Alex", "Running late", bitmap(), bitmap(), canReply = true)
-
-    @Test fun `a message shows the app and the word instead of the sender and text`() {
-        val out = redactEvent(message(), emptyMap(), "Notification") as IslandEvent.Message
-        assertEquals("Chat", out.sender)
-        assertEquals("Notification", out.text)
-        assertNull(out.avatar)
-        assertFalse(out.canReply)
-    }
-
-    @Test fun `a swapped app's message never names the real app`() {
-        val out = redactEvent(message(), mapOf("com.chat" to clock), "Notification") as IslandEvent.Message
-        assertEquals("Clock", out.appLabel)
-        assertEquals("Clock", out.sender)
-        assertSame(clock.icon, out.appIcon)
-        assertEquals("it still opens the real app", "com.chat", out.packageName)
-    }
-
-    @Test fun `a Bluetooth device loses its name and other events pass through`() {
-        assertNull((redactEvent(IslandEvent.Bluetooth("Alex's Buds"), emptyMap(), "Notification") as IslandEvent.Bluetooth).name)
-        val charging = IslandEvent.Charging(50)
-        assertSame(charging, redactEvent(charging, emptyMap(), "Notification"))
-        val notice = IslandEvent.Notice("Recording: private view on")
-        assertSame("the notice itself is never redacted", notice, redactEvent(notice, mapOf("x" to clock), "Notification"))
-    }
-
-    // ---- island activities ----
-
-    @Test fun `calls, timers, directions and progress show as an icon only`() {
-        val call = IslandActivity.Call("com.phone", "Mom", bitmap(), 1L, "k", incoming = true, avatar = bitmap(), canAnswer = true)
-        val c = redactActivity(call, null) as IslandActivity.Call
-        assertEquals("", c.title)
-        assertNull(c.avatar)
-        assertTrue("the answer button stays", c.canAnswer)
-        assertEquals("", redactActivity(IslandActivity.Timer("com.clock", "Tea", bitmap(), 1L, true, "k"), null).title)
-        val nav = redactActivity(IslandActivity.Navigation("com.maps", "Home", "5 min", bitmap(), "k"), null) as IslandActivity.Navigation
-        assertEquals("", nav.title); assertNull(nav.subtitle)
-        val progress = redactActivity(IslandActivity.Progress("com.dl", "File.zip", "50%", bitmap(), .5f, "k"), null) as IslandActivity.Progress
-        assertEquals("", progress.title); assertNull(progress.subtitle)
-    }
-
-    @Test fun `a swapped app's activity shows the stand-in's icon`() {
-        val out = redactActivity(IslandActivity.Call("com.chat", "Mom", bitmap(), 1L, "k"), clock)
-        assertSame(clock.icon, out.icon)
-        assertEquals("com.chat", out.packageName)
-    }
-
-    @Test fun `the flows follow the switch and the swapped apps`() = runTest {
-        // Not a Compose test: the flow helper is what the island and Notification Center read.
-        val source = kotlinx.coroutines.flow.MutableStateFlow(listOf(notification()))
-        val shown = PrivateRecording.redact(source) { list, swapped -> list.map { redactNotification(it, swapped[it.packageName], "Notification") } }
-        assertEquals("Alex", shown.value.single().title)
-    }
-
     // ---- two sources: the activity and the overlay service ----
 
     @Test fun `any source seeing a recording keeps it on, and one stopping does not clear it`() = runTest {
@@ -276,27 +199,4 @@ class PrivateRecordingTest {
         assertFalse("no rules, nothing swapped", isSwappedPackage("com.reddit.frontpage", DisguiseRules(), unknown))
     }
 
-    @Test fun `private on with a swapped package and no stand-in, the real label and icon never show`() {
-        val n = NotificationItem("k", "com.reddit.frontpage", "Reddit", bitmap(), "u/someone", "hi", 1L, true, null)
-        val out = redactNotification(n, null, "Notification", neutral = true)
-        assertEquals("Notification", out.appLabel)
-        assertNull(out.icon)
-        val msg = IslandEvent.Message("k", "com.reddit.frontpage", "Reddit", "u/someone", "hi", bitmap(), bitmap(), canReply = true)
-        val e = redactEvent(msg, emptyMap(), "Notification", neutral = true) as IslandEvent.Message
-        assertEquals("Notification", e.appLabel)
-        assertEquals("Notification", e.sender)
-        assertNull(e.appIcon)
-        val call = IslandActivity.Call("com.reddit.frontpage", "Mom", bitmap(), 1L, "k")
-        assertNull(redactActivity(call, null, neutral = true).icon)
-    }
-
-    @Test fun `PrivateRecording says neutral for a swapped package without a stand-in and not once it has one`() {
-        val context = org.robolectric.RuntimeEnvironment.getApplication()
-        ScreenshotSwap.set(context, rules)
-        SystemPackageCache.clear()
-        assertTrue(PrivateRecording.neutral(reddit.packageName, emptyMap()))
-        assertFalse(PrivateRecording.neutral(reddit.packageName, mapOf(reddit.packageName to camera)))
-        assertFalse(PrivateRecording.neutral("com.other", emptyMap()))
-        ScreenshotSwap.set(context, DisguiseRules())
-    }
 }

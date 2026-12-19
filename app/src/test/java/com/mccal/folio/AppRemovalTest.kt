@@ -27,7 +27,7 @@ class AppRemovalTest {
     private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
 
     @Test fun `an ordinary app can be deleted, or only taken off Home`() {
-        assertEquals(RemoveOptions(RemoveReason.NONE, listOf(RemoveChoice.DELETE, RemoveChoice.REMOVE_FROM_HOME)),
+        assertEquals(RemoveOptions(RemoveReason.NONE, listOf(RemoveChoice.REMOVE_FROM_HOME, RemoveChoice.DELETE)),
             removeOptions(cameWithPhone = false, isWork = false, onHome = true))
         assertEquals(listOf(RemoveChoice.DELETE), removeOptions(cameWithPhone = false, isWork = false, onHome = false).choices)
     }
@@ -35,7 +35,7 @@ class AppRemovalTest {
     @Test fun `an app that came with the phone is never offered a Delete that fails`() {
         val options = removeOptions(cameWithPhone = true, isWork = false, onHome = true)
         assertEquals(RemoveReason.CAME_WITH_PHONE, options.reason)
-        assertEquals(listOf(RemoveChoice.HIDE, RemoveChoice.REMOVE_FROM_HOME, RemoveChoice.APP_INFO), options.choices)
+        assertEquals(listOf(RemoveChoice.REMOVE_FROM_HOME), options.choices)
         assertFalse(canDelete(cameWithPhone = true, isWork = false))
     }
 
@@ -110,15 +110,16 @@ class AppRemovalTest {
         assertTrue(dismissed)
     }
 
-    @Test fun `the alert for an app that came with the phone says why, and offers Hide and App Info`() {
+    @Test fun `the alert for an app that came with the phone says why, and offers only Remove from Home`() {
         compose.setContent {
-            RemoveAppAlert(spotify, removeOptions(cameWithPhone = true, isWork = false, onHome = false), {}, {})
+            RemoveAppAlert(spotify, removeOptions(cameWithPhone = true, isWork = false, onHome = true), {}, {})
         }
         compose.onNodeWithText(text(R.string.remove_app_came_with_phone, "Spotify")).assertExists()
-        compose.onNodeWithTag("remove-app-hide").assertExists()
-        compose.onNodeWithTag("remove-app-app_info").assertExists()
+        compose.onNodeWithTag("remove-app-remove_from_home").assertExists()
+        compose.onNodeWithTag("remove-app-cancel").assertExists()
         compose.onNodeWithTag("remove-app-delete").assertDoesNotExist()
-        compose.onNodeWithTag("remove-app-remove_from_home").assertDoesNotExist()
+        compose.onNodeWithTag("remove-app-hide").assertDoesNotExist()
+        compose.onNodeWithTag("remove-app-app_info").assertDoesNotExist()
     }
 
     private fun menu(onHome: Boolean, app: AppEntry = spotify, onRemoveApp: (() -> Unit)? = null, onDeleteApp: (() -> Unit)? = null,

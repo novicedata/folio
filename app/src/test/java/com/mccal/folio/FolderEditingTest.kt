@@ -62,12 +62,39 @@ class FolderEditingTest {
         assertTrue(next.folders.isEmpty())
     }
 
-    @Test fun rejectedExtractionFromFullDockPreservesEveryFolderChild() {
+    @Test fun extractingToAnOccupiedDockSwapsWithTheFolderSlot() {
         val folder = FolderEntry(folderId, "Pair", listOf("a", "b"))
         val before = HomeLayout(listOf(folderId), listOf("d0", "d1", "d2", "d3", "d4", "d5"), folders = listOf(folder))
-        assertSame(before, removeAppFromFolder(before, folderId, "b", DropTarget.Dock(0)))
-        assertEquals(setOf("a", "b", "d0", "d1", "d2", "d3", "d4", "d5"),
-            (before.folders.flatMap { it.appIds } + before.dock.filterNotNull()).toSet())
+        val after = removeAppFromFolder(before, folderId, "b", DropTarget.Dock(0))
+        assertEquals(listOf("b", "d1", "d2", "d3", "d4", "d5"), after.dock)
+        assertEquals(listOf("a", "d0"), after.folder(folderId)?.slots())
+        assertEquals(before.slots, after.slots)
+        assertSame(before, removeAppFromFolder(before, folderId, "b", DropTarget.Dock(6)))
+    }
+
+    @Test fun insertingAndMovingToEmptyFolderSlotsSurviveReload() {
+        val folder = FolderEntry(folderId, "Group", listOf("a", "b", "c"))
+        val layout = HomeLayout(listOf(folderId), emptyList(), folders = listOf(folder))
+        val inserted = moveFolderApp(layout, folderId, "a", 2)
+        assertEquals(listOf("b", "c", "a"), inserted.folder(folderId)?.slots())
+        assertEquals(layout, moveFolderApp(inserted, folderId, "a", 0))
+        val moved = moveFolderApp(inserted, folderId, "b", 5)
+        val loaded = LayoutHistory.decodeLayout(LayoutHistory.encodeLayout(moved))
+        assertEquals(listOf("c", "a", null, null, null, "b"), loaded.folder(folderId)?.slots())
+        assertEquals(listOf("c", "a", "b"), loaded.folder(folderId)?.appIds)
+        assertSame(moved, moveFolderApp(moved, folderId, "b", 9))
+    }
+
+    @Test fun carryingToAnOccupiedHomeCellOrRemovingCommitsOnlyThatDrop() {
+        val folder = FolderEntry(folderId, "Group", listOf("a", "b", "c"))
+        val layout = HomeLayout(listOf(folderId, null, "outside"), emptyList(), folders = listOf(folder))
+        val swapped = removeAppFromFolder(layout, folderId, "b", DropTarget.Home(2))
+        assertEquals(listOf(folderId, null, "b"), swapped.slots)
+        assertEquals(listOf("a", "outside", "c"), swapped.folder(folderId)?.appIds)
+        val removed = removeAppFromFolder(layout, folderId, "b", DropTarget.Remove)
+        assertEquals(layout.slots, removed.slots)
+        assertEquals(listOf("a", null, "c"), removed.folder(folderId)?.slots())
+        assertSame(layout, removeAppFromFolder(layout, folderId, "b", DropTarget.Home(0)))
     }
 
     @Test fun folderEditSnapshotsRoundTripWithoutChangingWidgetsOrGaps() {

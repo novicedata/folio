@@ -27,7 +27,7 @@ class GridEditingTest {
     }
 
     @Test fun `schema5 widgets preserve stable slots and special panels`() {
-        val migrated = migrateSchema5Widgets(listOf(101, DATE_WIDGET, 102, 201, EMPTY_WIDGET, 202))
+        val migrated = migrateSchema5Widgets(listOf(101, 103, 102, 201, EMPTY_WIDGET, 202))
         assertEquals(WidgetPlacement(0, 101, 0, 0, 0, 2, 2), migrated[0])
         assertEquals(WidgetPlacement(2, 102, -1, 0, 0, 4, 6), migrated[2])
         assertEquals(WidgetPlacement(5, 202, 1, 0, GRID_ROWS, 4, 4), migrated.last())
@@ -41,14 +41,14 @@ class GridEditingTest {
         assertEquals("app", next.slots[2 * HOME_CELLS])
     }
 
-    @Test fun `existing app insertion rotates only usable cells around widget footprint`() {
+    @Test fun `existing apps swap without disturbing intervening cells or widgets`() {
         val widget = WidgetPlacement(0, 101, 0, 1, 1, 2, 2) // cells 5, 6, 9, 10
         val slots = MutableList<String?>(12) { null }.apply {
             listOf(0, 1, 2, 3, 4, 7, 8, 11).forEach { this[it] = "app$it" }
         }
         val before = HomeLayout(slots, emptyList(), listOf(widget))
         val next = dropApp(before, "app0", DropTarget.Home(11))
-        assertEquals(listOf("app1", "app2", "app3", "app4", "app7", "app8", "app11", "app0"),
+        assertEquals(listOf("app11", "app1", "app2", "app3", "app4", "app7", "app8", "app0"),
             listOf(0, 1, 2, 3, 4, 7, 8, 11).map { next.slots[it] })
         assertEquals(before.widgetPlacements, next.widgetPlacements)
     }
@@ -72,7 +72,8 @@ class GridEditingTest {
     }
 
     @Test fun `widget movement and resize reject app and widget collisions`() {
-        val before = HomeLayout(List(9) { if (it == 8) "app" else null }, emptyList(), DEFAULT_WIDGET_PLACEMENTS)
+        val before = HomeLayout(List(9) { if (it == 8) "app" else null }, emptyList(),
+            listOf(WidgetPlacement(0, 101, 0, 0, 0, 2, 2), WidgetPlacement(1, 102, 0, 2, 0, 2, 2)))
         assertSame(before, moveWidget(before, 2, 0))
         assertSame(before, resizeWidget(before, 0, 4, 2))
         assertSame(before, moveWidget(before, 0, 8))
@@ -103,7 +104,7 @@ class GridEditingTest {
     }
 
     @Test fun `legacy overflow replacement is exact while bounded leading panels remain editable`() {
-        val leading = WidgetPlacement(2, INFO_WIDGET, -1, 0, 0, 4, 6)
+        val leading = WidgetPlacement(2, 104, -1, 0, 0, 4, 6)
         val overflow = WidgetPlacement(5, 101, 1, 0, GRID_ROWS, 4, 4)
         val before = HomeLayout(emptyList(), emptyList(), listOf(leading, overflow))
         assertEquals(202, placeWidget(before, overflow.copy(id = 202)).placement(5)?.id)

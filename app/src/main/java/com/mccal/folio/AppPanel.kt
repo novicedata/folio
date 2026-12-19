@@ -87,7 +87,7 @@ internal fun rememberPanelActions(app: AppEntry?, openPanel: ((AppEntry) -> Unit
     }
 }
 
-/** iOS-style app panel above the icon: shortcuts, the app's latest notifications and its music controls. */
+/** iOS-style app panel above the icon: the app's shortcuts. */
 @Composable
 internal fun AppPanel(app: AppEntry, onDismiss: () -> Unit, onOpen: () -> Unit) {
     val context = LocalContext.current
@@ -98,8 +98,6 @@ internal fun AppPanel(app: AppEntry, onDismiss: () -> Unit, onOpen: () -> Unit) 
     LaunchedEffect(Unit) { appear.animateTo(1f, if (still) tween(FolioMotion.FADE_MS) else FolioMotion.spring(FolioMotion.Appear)) }
     RegisterOpenWindow(LauncherSheets)
     val actions by produceState(emptyList<QuickAction>(), app.id, app.iconFrom) { value = withContext(Dispatchers.IO) { loadQuickActions(context, app, 4) } }
-    val notifications = IslandListenerService.notifications.collectAsStateWithLifecycle().value.filter { it.packageName == app.component.packageName }.take(3)
-    val media = (IslandListenerService.activity.collectAsStateWithLifecycle().value as? IslandActivity.Media)?.takeIf { it.packageName == app.component.packageName }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
@@ -146,7 +144,7 @@ internal fun AppPanel(app: AppEntry, onDismiss: () -> Unit, onOpen: () -> Unit) 
                 .clickable(remember { MutableInteractionSource() }, null) {}.padding(FolioSpace.COMFY.dp),
                 verticalArrangement = Arrangement.spacedBy(FolioSpace.COMPACT.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(app, null, Modifier.size(36.dp), shape = RoundedCornerShape(9.dp), badge = false)
+                    AppIcon(app, null, Modifier.size(36.dp), shape = TileIconShape, badge = false)
                     Spacer(Modifier.width(10.dp))
                     Text(app.label, color = Color.White, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -157,34 +155,6 @@ internal fun AppPanel(app: AppEntry, onDismiss: () -> Unit, onOpen: () -> Unit) 
                     }
                 }
                 Column(Modifier.weight(1f, fill = false).fadingVerticalScroll(), verticalArrangement = Arrangement.spacedBy(FolioSpace.COMPACT.dp)) {
-                    media?.let { m ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(FolioRadius.GROUP.dp)).background(Color.White.copy(alpha = .08f)).padding(FolioSpace.COMPACT.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            (m.art ?: m.icon)?.let { Image(it.asImageBitmap(), null, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))) }
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(m.title, color = Color.White, fontSize = FolioType.COMPACT.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                m.subtitle?.let { Text(it, color = Color.White.copy(alpha = .6f), fontSize = FolioType.GROUP_LABEL.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            }
-                            val t = runCatching { m.controller.transportControls }.getOrNull()
-                            TransportButton(Icons.Rounded.FastRewind, stringResource(R.string.media_previous), 30.dp) { t?.skipToPrevious() }
-                            TransportButton(if (m.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                stringResource(if (m.playing) R.string.pause else R.string.play), 34.dp) {
-                                if (m.playing) t?.pause() else t?.play()
-                            }
-                            TransportButton(Icons.Rounded.FastForward, stringResource(R.string.media_next), 30.dp) { t?.skipToNext() }
-                        }
-                    }
-                    if (notifications.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(FolioRadius.GROUP.dp)).background(Color.White.copy(alpha = .08f))) {
-                        notifications.forEachIndexed { index, item ->
-                            if (index > 0) MenuDivider()
-                            Column(Modifier.fillMaxWidth().heightIn(min = FolioTouch.MIN.dp).clickable { onDismiss(); IslandListenerService.openNotification(context, item) }
-                                .padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.COMPACT.dp), verticalArrangement = Arrangement.Center) {
-                                Text(item.title ?: item.appLabel, color = Color.White, fontSize = FolioType.COMPACT.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                item.text?.let { Text(it, color = Color.White.copy(alpha = .7f), fontSize = FolioType.FOOTNOTE.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                            }
-                        }
-                    }
                     if (actions.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(FolioRadius.GROUP.dp)).background(Color.White.copy(alpha = .08f))) {
                         actions.forEachIndexed { index, action ->
                             if (index > 0) MenuDivider()
@@ -194,8 +164,8 @@ internal fun AppPanel(app: AppEntry, onDismiss: () -> Unit, onOpen: () -> Unit) 
                             }
                         }
                     }
-                    if (media == null && notifications.isEmpty() && actions.isEmpty())
-                        Text(stringResource(R.string.no_shortcuts_or_notifications_for_1, app.label), color = Color.White.copy(alpha = .6f), fontSize = FolioType.FOOTNOTE.sp)
+                    if (actions.isEmpty())
+                        Text(stringResource(R.string.no_shortcuts_for_1, app.label), color = Color.White.copy(alpha = .6f), fontSize = FolioType.FOOTNOTE.sp)
                 }
             }
         }

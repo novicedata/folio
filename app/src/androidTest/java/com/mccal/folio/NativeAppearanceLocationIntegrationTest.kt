@@ -143,12 +143,8 @@ class NativeAppearanceLocationIntegrationTest {
             .lineSequence().firstOrNull().orEmpty()
         val launcherPrefs = context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
         val appearancePrefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
-        val backgroundPrefs = context.getSharedPreferences("launcher_background", Context.MODE_PRIVATE)
         val originalLauncher = launcherPrefs.all.toMap()
         val originalAppearance = appearancePrefs.all.toMap()
-        val originalBackground = backgroundPrefs.all.toMap()
-        val backgroundFile = launcherBackgroundFile(context)
-        val originalBackgroundBytes = backgroundFile.takeIf(File::isFile)?.readBytes()
         val originalAttachNativeFeed = LiveDiscover.attachNativeFeed
 
         LiveDiscover.attachNativeFeed = true
@@ -169,8 +165,6 @@ class NativeAppearanceLocationIntegrationTest {
             clickAfterScrolling("Sunrise / sunset")
             val launcherBefore = launcherPrefs.all.toMap()
             val appearanceBefore = appearancePrefs.all.toMap()
-            val backgroundBefore = backgroundPrefs.all.toMap()
-            val photoBefore = backgroundFile.takeIf(File::isFile)?.readBytes()
             clickAfterScrolling("Use device location")
             await { automation.rootInActiveWindow?.packageName?.toString().orEmpty()
                 .contains("permissioncontroller") && find("Don’t allow")?.isVisibleToUser == true }
@@ -184,8 +178,6 @@ class NativeAppearanceLocationIntegrationTest {
             await { find(denied)?.isVisibleToUser == true }
             assertEquals(launcherBefore, launcherPrefs.all.toMap())
             assertEquals(appearanceBefore, appearancePrefs.all.toMap())
-            assertEquals(backgroundBefore, backgroundPrefs.all.toMap())
-            assertArrayEquals(photoBefore, backgroundFile.takeIf(File::isFile)?.readBytes())
 
             click("Close customization")
             await { find("Discover")?.isVisibleToUser == true }
@@ -195,8 +187,6 @@ class NativeAppearanceLocationIntegrationTest {
             await { LiveDiscover.progress == 0f && find("Discover")?.isVisibleToUser == true }
             assertEquals(launcherBefore, launcherPrefs.all.toMap())
             assertEquals(appearanceBefore, appearancePrefs.all.toMap())
-            assertEquals(backgroundBefore, backgroundPrefs.all.toMap())
-            assertArrayEquals(photoBefore, backgroundFile.takeIf(File::isFile)?.readBytes())
         } finally {
             val cleanupHome = previousHome.takeIf { it.isNotBlank() && it != packageName }
                 ?: "com.google.android.apps.nexuslauncher"
@@ -212,8 +202,6 @@ class NativeAppearanceLocationIntegrationTest {
             }
             restore(launcherPrefs, originalLauncher)
             restore(appearancePrefs, originalAppearance)
-            restore(backgroundPrefs, originalBackground)
-            if (originalBackgroundBytes == null) backgroundFile.delete() else backgroundFile.writeBytes(originalBackgroundBytes)
             clearPermissionDecisionFlags()
             if (originallyUserSet) shell("pm set-permission-flags --user 0 $packageName $permission user-set")
             if (originallyUserFixed) shell("pm set-permission-flags --user 0 $packageName $permission user-fixed")

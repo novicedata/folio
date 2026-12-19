@@ -84,6 +84,20 @@ internal fun pullStripWanted(pullOn: Boolean, overApps: Boolean, panelsOn: Boole
     pullOn && overApps && panelsOn && !safeMode && !folioInFront && !fullScreen
 
 /**
+ * Whether the strip should stand over Home too (27.b.8.11.27): the status bar is hidden there
+ * by the status switch, so the system's first pull from the top edge is spent revealing the
+ * bar again and only the second opens the shade — the two pulls the owner reported. The
+ * strip catches that first pull and opens the phone's shade at once, left half notifications
+ * and right half quick settings, the same iOS-style split Home's own pulls draw. Safe Mode
+ * keeps it off, as it does the strip everywhere else. The switch here is the status switch,
+ * not the panels' — a Home that shows the bar needs no strip, since the system answers the
+ * pull itself — and not the pull switch either: the two-pull fault stands whatever that
+ * switch says, since the strip over other apps never reaches Home.
+ */
+internal fun homeStripWanted(verticalStatus: Boolean, safeMode: Boolean): Boolean =
+    verticalStatus && !safeMode
+
+/**
  * Whether letting go of Control Center's swipe-away pull closes it: the panel was pulled up (the offset is negative) past [thresholdPx], or the
  * finger left with an upward speed over [flickPxPerSec] ([velocityY] is negative going up). Both limits are in pixels of the density they are asked at.
  */

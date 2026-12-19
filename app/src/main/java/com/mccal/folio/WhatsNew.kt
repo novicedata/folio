@@ -104,6 +104,19 @@ internal object WhatsNew {
 
     /** The beta number in a version name ("0.7.0-beta.5" is 5); null for a release or a dev build. */
     fun betaNumber(versionName: String): Int? = Regex("""-beta\.(\d+)$""").find(versionName)?.groupValues?.get(1)?.toInt()
+        ?: Regex("""^\d+\.b\.\d+\.\d+\.(\d+)$""").find(versionName)?.groupValues?.get(1)?.toInt()
+
+    /** This fork's build numbers: IOS.b.MAJOR.MINOR.BUILD, the BUILD counting one work pass's builds. */
+    private val FORK_VERSION = Regex("""^\d+\.b\.\d+\.\d+\.\d+$""")
+    private val FORK_RELEASE = Regex("""^\d+\.b\.\d+\.\d+$""")
+
+    /** The release a build belongs to: a fork build drops its BUILD, an inherited build drops its -beta suffix. */
+    fun releaseKey(version: String): String =
+        if (FORK_VERSION.matches(version)) version.substringBeforeLast('.') else version.substringBefore('-')
+
+    /** A build's full name inside its release: 27.b.1.4 and build 3 make 27.b.1.4.3; 0.7.0 and build 3 make 0.7.0-beta.3. */
+    fun buildName(release: String, build: Int): String =
+        if (FORK_RELEASE.matches(release)) "$release.$build" else "$release-beta.$build"
 
     private const val PREFS = "whats_new"
     private const val SEEN = "seen_version"
@@ -117,7 +130,7 @@ internal object WhatsNew {
         fun flush() { version?.let { v -> releases += ReleaseNotes(v, date, sections.filter { it.second.isNotEmpty() }.map { it.first to it.second.toList() }, betaOf.toMap()) } }
         markdown.lineSequence().forEach { raw ->
             val line = raw.trimEnd()
-            val heading = Regex("""^## \[(\d+\.\d+\.\d+[^\]]*)](?:\s*-\s*(.+))?""").find(line)
+            val heading = Regex("""^## \[((?:\d+\.\d+\.\d+|\d+\.b\.\d+\.\d+)[^\]]*)](?:\s*-\s*(.+))?""").find(line)
             when {
                 heading != null -> { flush(); version = heading.groupValues[1]; date = heading.groupValues[2].ifBlank { null }; sections.clear(); betaOf.clear() }
                 line.startsWith("## ") -> { flush(); version = null; sections.clear(); betaOf.clear() }
@@ -150,7 +163,7 @@ internal object WhatsNew {
      * showed nobody what was new in it, which is most of what a beta is for. What is remembered as seen is still
      * the full name, so the release itself shows its notes again over the beta.
      */
-    fun releaseVersion(context: Context): String = currentVersion(context).substringBefore('-')
+    fun releaseVersion(context: Context): String = releaseKey(currentVersion(context))
 
     /**
      * Whether to show What's New now: only after an update to a version with notes, once. A first install records the
@@ -177,7 +190,7 @@ internal object WhatsNew {
      * nothing of its own show the whole release instead, so the sheet is never empty when the changelog has something.
      */
     fun sheetNotes(notes: List<ReleaseNotes>, current: String): SheetNotes {
-        val base = current.substringBefore('-')
+        val base = releaseKey(current)
         val whole = notes.firstOrNull { it.version == current }
             ?: notes.firstOrNull { it.version == base }
             ?: notes.firstOrNull { it.version.startsWith(base) }
@@ -185,8 +198,8 @@ internal object WhatsNew {
         val beta = betaNumber(current)
         val own = if (whole != null && beta != null && whole.betas.isNotEmpty()) whole.forBeta(beta).takeIf { it.sections.isNotEmpty() } else null
         if (whole == null || own == null || beta == null) return SheetNotes(whole, notes.filter { it != whole })
-        val earlier = whole.betas.filter { it < beta }.sortedDescending().map { n -> whole.forBeta(n).copy(version = "${whole.version}-beta.$n", date = null) }
-        return SheetNotes(own.copy(version = "${whole.version}-beta.$beta"), earlier + notes.filter { it != whole })
+        val earlier = whole.betas.filter { it < beta }.sortedDescending().map { n -> whole.forBeta(n).copy(version = buildName(whole.version, n), date = null) }
+        return SheetNotes(own.copy(version = buildName(whole.version, beta)), earlier + notes.filter { it != whole })
     }
 
     fun markSeen(context: Context) = context.getSharedPreferences(PREFS, 0).edit().putString(SEEN, currentVersion(context)).apply()

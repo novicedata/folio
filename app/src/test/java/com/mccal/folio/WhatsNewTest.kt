@@ -32,7 +32,7 @@ class WhatsNewTest {
         val newest = WhatsNew.parse(java.io.File(root, "CHANGELOG.md").readText()).first()
         val gradle = java.io.File(root, "app/build.gradle.kts").readText()
         // A beta carries its release's notes, so the section to match is the version without the suffix.
-        val version = Regex("""val folioVersion = "([^"]+)"""").find(gradle)!!.groupValues[1].substringBefore('-')
+        val version = WhatsNew.releaseKey(Regex("""val folioVersion = "([^"]+)"""").find(gradle)!!.groupValues[1])
         // Notes for the next version are written under "Unreleased" before its bump (REL-7, REL-13), so until then
         // the app is still the newest dated release.
         val notes = WhatsNew.parse(java.io.File(root, "CHANGELOG.md").readText())
@@ -117,6 +117,8 @@ class WhatsNewTest {
 
     @Test fun `beta numbers come from the version name`() {
         assertEquals(5, WhatsNew.betaNumber("0.7.0-beta.5"))
+        assertEquals(3, WhatsNew.betaNumber("27.b.1.4.3"))
+        assertEquals(null, WhatsNew.betaNumber("27.b.1.4"))
         assertEquals(12, WhatsNew.betaNumber("0.7.0-beta.12"))
         assertEquals(null, WhatsNew.betaNumber("0.7.0"))
         assertEquals(null, WhatsNew.betaNumber("0.7.0-dev"))

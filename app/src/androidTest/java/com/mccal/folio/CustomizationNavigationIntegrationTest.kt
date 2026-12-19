@@ -36,12 +36,12 @@ class CustomizationNavigationIntegrationTest {
         compose.onNodeWithTag("customization-wallpaper").assertIsDisplayed()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithTag("search").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            compose.onAllNodesWithTag("home-page-dot-0").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         compose.onNodeWithTag("customization-wallpaper").assertDoesNotExist()
     }
 
-    @Test fun emptySpaceWallpaperOpensPhotoControlsWithoutChangingLayoutOrBindings() {
+    @Test fun emptySpaceWallpaperOpensWallpaperPageWithoutChangingLayoutOrBindings() {
         ready()
         val before = model().state.value.layout
         val idsBefore = model().state.value.widgetPlacements.map { it.slot to it.id }
@@ -49,9 +49,10 @@ class CustomizationNavigationIntegrationTest {
         val empty = (0 until HOME_CELLS).first { before.slotAt(it) == null && it !in blocked }
 
         compose.onNodeWithTag("home-cell-$empty").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithTag("jiggle-customize").performClick()
         compose.onNodeWithTag("empty-space-wallpaper").performClick()
-        compose.onNodeWithTag("background-choose").assertIsDisplayed()
-        compose.onNodeWithTag("wallpaper-preview").assertExists()
+        compose.onNodeWithTag("home-wallpaper").assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.cancel)).performClick()
         assertEquals(before, model().state.value.layout)
         assertEquals(idsBefore, model().state.value.widgetPlacements.map { it.slot to it.id })
     }

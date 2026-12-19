@@ -282,7 +282,7 @@ private fun ActionRowView(row: ActionRow, selected: Boolean, onClick: () -> Unit
 private fun AppPickRow(app: AppEntry, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClick = onClick).testTag("icon-actions-app-${app.id}"),
         verticalAlignment = Alignment.CenterVertically) {
-        AppIcon(app, null, Modifier.size(32.dp), shape = RoundedCornerShape(FolioRadius.CONTROL.dp), badge = false)
+        AppIcon(app, null, Modifier.size(32.dp), shape = TileIconShape, badge = false)
         Text(app.label, color = Color.White, fontSize = FolioType.BODY.sp, modifier = Modifier.weight(1f).padding(start = FolioSpace.MEDIUM.dp))
     }
 }

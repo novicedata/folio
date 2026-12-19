@@ -69,7 +69,12 @@ class DuoSpacingTest {
                 val pageEnd = on.contentTop - on.rowGap + on.widgetHeight + 18f + 4f * on.rowHeight
                 val offEnd = off.contentTop - off.rowGap + off.widgetHeight + 18f + 4f * off.rowHeight
                 assertTrue("$tag page end $pageEnd (was $offEnd) inside $h", pageEnd <= maxOf(offEnd, h - 44f) + 0.5f)
-                assertTrue("$tag dock inside the window", on.dockTop + on.dockHeight <= maxOf(h, off.dockTop + off.dockHeight) + 0.01f)
+                // The dock's extent is the height of its own form: the rail's height on the side forms, the
+                // bottom bar's on the bottom-bar form — the side height field does not describe the bar, and
+                // 27.b.8.7.52 places the bar's top by its own struck centre, which the side reading would run
+                // past the window's foot on a window the bar stands at the foot of.
+                fun dockEnd(g: HomeGeometry) = g.dockTop + if (g.horizontalDock) g.dockBarHeight else g.dockHeight
+                assertTrue("$tag dock inside the window", dockEnd(on) <= maxOf(h, dockEnd(off)) + 0.01f)
                 assertTrue("$tag rows >= 48", on.rowHeight >= 48f && on.dockRowHeight >= 48f)
             }
         }
@@ -107,7 +112,11 @@ class DuoSpacingTest {
                     val on = homeGeometry(w, h, pr, labels, statusHeight = 160f, dockSlots = slots, duoSpacing = true)
                     val t = "$tag icon=$icon dockW=$dockWidth slots=$slots $placement"
                     assertTrue("$t never smaller", on.dockIcon >= dockIconSize(on.iconSize, h < TIER_A_MIN_HEIGHT) - 0.001f)
-                    assertTrue("$t at most 80%", on.dockIcon <= on.iconSize * DUO_DOCK_RATIO + 0.001f)
+                    // The upright inner screen's bottom bar holds its apps at the Home size (the Duo's upright bar
+                    // does); every other dock is held to at most the 80% share, the cover's own share since
+                    // 27.b.8.4.14 as well.
+                    val dockShare = if (h > w && fitsRegularHomeLayout(w, h)) 1f else DUO_DOCK_RATIO
+                    assertTrue("$t at most the Duo's dock share", on.dockIcon <= on.iconSize * dockShare + 0.001f)
                     if (!on.horizontalDock) {
                         assertTrue("$t fits its row", on.dockIcon <= maxOf(dockIconSize(on.iconSize, h < TIER_A_MIN_HEIGHT), on.dockRowHeight - 4f) + 0.001f)
                         assertTrue("$t fits its pill", on.dockIcon <= maxOf(dockIconSize(on.iconSize, h < TIER_A_MIN_HEIGHT), dockWidth - 12f) + 0.001f)
@@ -123,20 +132,21 @@ class DuoSpacingTest {
         }
     }
 
-    @Test fun `with the default pill the cover and inner dock icons land near the Duo's 80 percent`() {
+    @Test fun `with the default pill the cover and inner dock icons land on the Duo's measured shares`() {
         for ((w, h) in listOf(475.43f to 751.2f, 932f to 704f, 411f to 923f, 360f to 640f)) {
             val g = geo(w, h, true)
-            assertEquals("$w x $h", g.iconSize * DUO_DOCK_RATIO, g.dockIcon, 0.01f)
+            val share = if (fitsRegularHomeLayout(w, h)) DUO_DOCK_RATIO else DUO_PHONE_DOCK_RATIO
+            assertEquals("$w x $h", g.iconSize * share, g.dockIcon, 0.01f)
         }
         // 1 dp is 0.1558 mm on the Fold8 cover and 0.1651 mm on its inner screen.
         val cover = geo(475.43f, 751.2f, true); val inner = geo(932f, 704f, true)
         println("COVER icon=${cover.iconSize} dock=${cover.dockIcon} (${cover.dockIcon * .1558f} mm) row=${cover.rowHeight} (${cover.rowHeight * .1558f} mm)")
         println("INNER icon=${inner.iconSize} dock=${inner.dockIcon} (${inner.dockIcon * .1651f} mm) row=${inner.rowHeight} (${inner.rowHeight * .1651f} mm)")
-        // The default icon (66 dp) puts the dock at 80% of it. The Fold8 photos measured Home icons of about 60 dp on both screens
+        // The default icon (Duo-sized, 60 dp on the cover since 27.b.8.4.14) puts the dock at the cover's measured 80% of it, about 7.5 mm there. The Fold8 photos measured Home icons of about 60 dp on both screens
         // (the setting, or art drawn a little inside its cell), where the same ratio gives these millimeters.
         val cover60 = geo(475.43f, 751.2f, true, preset = LayoutPreset(iconSize = 60f)); val inner60 = geo(932f, 704f, true, preset = LayoutPreset(iconSize = 60f))
         println("ICON60 cover dock=${cover60.dockIcon} (${cover60.dockIcon * .1558f} mm) row=${cover60.rowHeight} (${cover60.rowHeight * .1558f} mm) off=${geo(475.43f, 751.2f, false, preset = LayoutPreset(iconSize = 60f)).rowHeight}; inner dock=${inner60.dockIcon} (${inner60.dockIcon * .1651f} mm) row=${inner60.rowHeight}")
-        assertTrue(cover.dockIcon * .1558f in 8.0f..8.4f)
+        assertTrue(cover.dockIcon * .1558f in 7.4f..7.8f)
         assertTrue(inner60.dockIcon * .1651f in 7.4f..8.2f)
         // The inner screen is spaced too, but never past the Duo's measured pitch (16.4 mm plus 5 percent at the nominal 0.15875 mm per dp).
         assertTrue(inner.rowHeight in geo(932f, 704f, false).rowHeight..DUO_ROW_PITCH_MAX_DP + 0.01f)

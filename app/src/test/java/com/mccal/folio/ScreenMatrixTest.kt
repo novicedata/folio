@@ -77,6 +77,13 @@ class ScreenMatrixTest {
     }
 
     /**
+     * How many tiles fit across: two at the narrowest, then one per 150dp. This was the wallpaper picker's grid
+     * rule; the picker is gone, but the test below still pins the tile widths that rule produced on every screen
+     * size, so the rule lives here with the test that checks it.
+     */
+    private fun gridColumns(width: androidx.compose.ui.unit.Dp): Int = maxOf(2, (width / 150.dp).toInt())
+
+    /**
      * The wallpaper picker's grid, on every window Folio supports.
      *
      * A picker of wallpapers is only useful if a tile is big enough to judge a picture by, and the grid decides how

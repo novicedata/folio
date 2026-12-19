@@ -43,6 +43,22 @@ class FolderRemovalTest {
         assertEquals(folderId, next.slotAt(1))
     }
 
+    @Test fun theMinusOnADockFolderRemovesTheFolderToo() {
+        val docked = HomeLayout(listOf("camera", "clock"), listOf("phone", folderId, null, null), folders = listOf(folder))
+        val next = removePlacement(docked, DropTarget.Dock(1))
+        assertTrue(next.folders.isEmpty())
+        assertEquals(listOf("phone", null, null, null), next.dock)
+        assertEquals(listOf("camera", "clock"), next.slots)
+    }
+
+    @Test fun aDockFolderDownToOneAppLeavesThatAppInTheDock() {
+        val pair = FolderEntry(folderId, "Pair", listOf("mail", "maps"))
+        val docked = HomeLayout(listOf("camera"), listOf("phone", folderId, null, null), folders = listOf(pair))
+        val next = removeAppFromFolder(docked, folderId, "mail", DropTarget.Remove)
+        assertTrue(next.folders.isEmpty())
+        assertEquals(listOf("phone", "maps", null, null), next.dock)
+    }
+
     @Test fun removingAFolderTwiceIsTheSameAsOnce() {
         val once = removeFolder(layout, folderId)
         assertEquals(once, removeFolder(once, folderId))

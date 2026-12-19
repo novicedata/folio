@@ -5,12 +5,17 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 
-/**
- * A tap on a widget card now opens the picker's second step instead of placing at once. From there these tests carry on into the older
- * placement mode: "Place on Home screen" when the picker has a Home page to draw, the step's own Add when it falls back to that mode.
- */
+internal fun widgetAppTag(info: android.appwidget.AppWidgetProviderInfo): String {
+    val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+    val serial = context.getSystemService(android.os.UserManager::class.java).getSerialNumberForUser(info.profile)
+    return "today-app-${info.provider.packageName}|$serial"
+}
+
+/** Open the Home placement map if available, then enter manual placement. */
 fun ComposeTestRule.continueToPlacement() {
     waitForIdle()
+    onNodeWithTag("widget-detail-add", useUnmergedTree = true).performClick()
+    waitForIdle()
     val place = onAllNodesWithTag("widget-detail-place", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-    onNodeWithTag(if (place) "widget-detail-place" else "widget-detail-add", useUnmergedTree = true).performClick()
+    if (place) onNodeWithTag("widget-detail-place", useUnmergedTree = true).performClick()
 }

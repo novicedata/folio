@@ -203,9 +203,16 @@ data class FolioVersion(val major: Int, val minor: Int, val patch: Int) : Compar
             return FolioVersion(a.toInt(), b.toInt(), c.toInt())
         }
 
-        /** Reads an app `versionName` such as `0.7.0`, `0.7.0-beta2` or `0.7.0.dev`, using its first three numbers. */
+        /**
+         * Reads an app `versionName` such as `0.7.0`, `0.7.0-beta2` or `0.7.0.dev`, using its first three numbers.
+         * This fork's `27.b.1.4.4` reads as 27.1.4: the iOS release, the work stream and the pass, without the
+         * build number, which is finer than a package's `minFolio` ever needs to be.
+         */
         fun fromAppVersion(versionName: String): FolioVersion? =
             Regex("^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}(?![0-9])").find(versionName)?.value?.let(::parse)
+                ?: Regex("^([0-9]{1,9})\\.b\\.([0-9]{1,9})\\.([0-9]{1,9})").find(versionName)?.let {
+                    FolioVersion(it.groupValues[1].toInt(), it.groupValues[2].toInt(), it.groupValues[3].toInt())
+                }
     }
 }
 

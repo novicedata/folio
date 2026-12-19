@@ -54,15 +54,6 @@ class ShadeLayoutTest {
         assertEquals(ShadeShape.SPLIT_CLOCK, shape(NcLayout.FULL_SCREEN)) // gate shut: unchanged
     }
 
-    @Test fun `the pane shows the picked notification while it is there and the first one otherwise`() {
-        fun item(key: String) = NotificationItem(key, "pkg", "App", null, key, null, 0L, true, null)
-        val shown = listOf(item("a"), item("b"), item("c"))
-        assertEquals("b", previewPick(shown, "b")?.key)
-        assertEquals("a", previewPick(shown, null)?.key)
-        assertEquals("a", previewPick(shown, "gone")?.key) // cleared or filtered out: the newest one left
-        assertEquals(null, previewPick(emptyList(), "b"))
-    }
-
     @Test fun `card is a card for either panel, on any wide screen`() {
         listOf(nc, cc).forEach { assertEquals(ShadeShape.CARD, shape(NcLayout.CARD, panel = it)) }
         assertEquals(ShadeShape.CARD, shape(NcLayout.CARD, landscape = false, width = 704))

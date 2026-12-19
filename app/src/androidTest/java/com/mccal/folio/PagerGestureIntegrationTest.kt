@@ -20,6 +20,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+// The far-right page is the widget page, a pager page like any other — swiping left onto it and
+// right back off it. These tests turn that page the way a finger does, from the widget page
+// itself; the synthetic PageGestures coverage in the second class below is unaffected.
 class PagerGestureIntegrationTest {
     val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule val rules = org.junit.rules.RuleChain.outerRule(WithoutNativeFeed()).around(compose)
@@ -27,8 +30,8 @@ class PagerGestureIntegrationTest {
     private fun ready() {
         check(android.os.Build.HARDWARE in listOf("ranchu", "goldfish"))
         compose.waitUntil(15000) { !ViewModelProvider(compose.activity)[LauncherModel::class.java].state.value.loading }
-        // Starting at the library also works when the saved workspace has several home pages.
-        compose.onNodeWithTag("library-page-link").performClick()
+        // Starting at the far-right widget page also works when the saved workspace has several home pages.
+        compose.openFarRightWidgetPage()
         compose.waitForIdle()
     }
     private fun page() = pager().fetchSemanticsNode().config[SemanticsProperties.StateDescription]
@@ -48,7 +51,7 @@ class PagerGestureIntegrationTest {
         compose.waitForIdle()
     }
 
-    @Test fun ordinaryShortSwipesOpenAndCloseAllAppsReliably() {
+    @Test fun ordinaryShortSwipesOpenAndCloseWidgetsReliably() {
         ready()
         pager().performTouchInput { swipeRight() }
         compose.waitForIdle()
@@ -56,7 +59,7 @@ class PagerGestureIntegrationTest {
         org.junit.Assert.assertTrue(home.startsWith("Home page"))
         for ((duration, pause) in listOf(240L to 0L, 360L to 0L, 360L to 80L)) {
             shortSwipe(right = false, duration, pause)
-            assertEquals("All apps", page())
+            assertEquals("Widgets", page())
             shortSwipe(right = true, duration, pause)
             assertEquals(home, page())
         }
@@ -67,13 +70,13 @@ class PagerGestureIntegrationTest {
         shortSwipe(right = true, duration = 360, pause = 80, travelDp = 88f)
         org.junit.Assert.assertTrue(page().startsWith("Home page"))
         shortSwipe(right = false, duration = 360, pause = 80, travelDp = 88f)
-        assertEquals("All apps", page())
+        assertEquals("Widgets", page())
     }
 
     @Test fun smallPeeksAndReversedDragsReturnToTheirStartingPage() {
         ready()
         shortSwipe(right = true, duration = 360, pause = 100, fraction = .07f)
-        assertEquals("All apps", page())
+        assertEquals("Widgets", page())
         pager().performTouchInput {
             val start = Offset(width * .25f, height * .70f)
             down(start)
@@ -82,7 +85,7 @@ class PagerGestureIntegrationTest {
             up()
         }
         compose.waitForIdle()
-        assertEquals("All apps", page())
+        assertEquals("Widgets", page())
     }
 
     @Test fun shortFlicksStillTurnPages() {
@@ -90,7 +93,7 @@ class PagerGestureIntegrationTest {
         shortSwipe(right = true, duration = 120, fraction = .14f)
         org.junit.Assert.assertTrue(page().startsWith("Home page"))
         shortSwipe(right = false, duration = 120, fraction = .14f)
-        assertEquals("All apps", page())
+        assertEquals("Widgets", page())
     }
 
 }

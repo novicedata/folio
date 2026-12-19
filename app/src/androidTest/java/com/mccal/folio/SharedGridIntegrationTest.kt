@@ -52,17 +52,14 @@ class SharedGridIntegrationTest {
             compose.runOnIdle { model().removePlacement(DropTarget.Widget(0)) }
             val catalogBaseline = model().state.value.layout
             compose.onNodeWithTag("home-cell-0").performTouchInput { longClick() }
-            compose.onNodeWithText("Add to Home").assertIsDisplayed()
+            compose.onNodeWithTag("jiggle-customize").performClick()
             compose.onNodeWithTag("empty-space-widgets").performClick()
             compose.onNodeWithTag("visual-widget-picker").assertIsDisplayed()
-            compose.onNodeWithText("Widgets").assertIsDisplayed()
-            compose.onNode(hasText("Search widgets") and hasSetTextAction()).assertIsDisplayed()
-            compose.onNodeWithTag("widget-builtin-$CLOCK_WIDGET").assertIsDisplayed()
-                .assertTextContains("Clock")
+            compose.onNodeWithTag("widget-catalog-search").assertIsDisplayed()
             val allProviders = manager.installedProviders.filter { it.profile == android.os.Process.myUserHandle() }
             assertTrue("Emulator fixture needs an Android widget provider", allProviders.isNotEmpty())
             val visibleProvider = allProviders.first { it.provider.className.endsWith("AnalogAppWidgetProvider") }
-            val visibleProviderTag = "widget-provider-${visibleProvider.provider.flattenToString()}"
+            val visibleProviderTag = widgetAppTag(visibleProvider)
             compose.onNodeWithTag("widget-catalog-list", useUnmergedTree = true)
                 .performScrollToNode(hasTestTag(visibleProviderTag))
             compose.onNodeWithTag(visibleProviderTag, useUnmergedTree = true).assertIsDisplayed()
@@ -91,7 +88,7 @@ class SharedGridIntegrationTest {
             compose.onNodeWithText("Widgets").performClick()
             compose.onNodeWithTag("visual-widget-picker").assertIsDisplayed()
             manager.installedProviders.filter { it.profile == android.os.Process.myUserHandle() }.forEach { candidate ->
-                val tag = "widget-provider-${candidate.provider.flattenToString()}"
+                val tag = widgetAppTag(candidate)
                 if (candidate.provider.packageName == packageProvider.provider.packageName) {
                     compose.onNodeWithTag("widget-catalog-list", useUnmergedTree = true)
                         .performScrollToNode(hasTestTag(tag))
@@ -191,10 +188,12 @@ class SharedGridIntegrationTest {
             compose.onNodeWithContentDescription("Home page 2").performClick()
             compose.waitForIdle()
             compose.onNodeWithTag("home-cell-24").performTouchInput { longClick() }
+            compose.onNodeWithTag("jiggle-customize").performClick()
             compose.onNodeWithTag("empty-space-widgets").performClick()
-            compose.onNode(hasText("Search widgets") and hasSetTextAction())
+            compose.onNodeWithTag("widget-catalog-search").performClick()
+            compose.onNodeWithTag("widget-catalog-search")
                 .performTextInput(provider.loadLabel(compose.activity.packageManager).toString())
-            compose.onNodeWithTag("widget-provider-${provider.provider.flattenToString()}").performScrollTo().performClick()
+            compose.onNodeWithTag(widgetAppTag(provider)).performScrollTo().performClick()
             compose.continueToPlacement()
             compose.onNodeWithTag("widget-placement-preview").assertIsDisplayed().assert(
                 SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Ready to place"))
@@ -297,7 +296,7 @@ class SharedGridIntegrationTest {
         val legacySlots = JSONArray().apply { apps.forEach { put(it.id) } }
         val legacy = JSONObject().put("schema", 5).put("pinned", JSONArray(apps.map { it.id }))
             .put("homeSlots", legacySlots).put("dock", JSONArray(before.dock))
-            .put("widgets", JSONArray(listOf(CLOCK_WIDGET, DATE_WIDGET, 9)))
+            .put("widgets", JSONArray(listOf(-2, -3, 9)))
             .put("labels", false).put("googleSearch", false).put("verticalStatus", false).toString()
         var firstStore: ViewModelStore? = null
         var secondStore: ViewModelStore? = null
@@ -314,8 +313,6 @@ class SharedGridIntegrationTest {
             val expectedSlots = normalizeHomeSlots(migrateSchema5Apps(apps.map { it.id }))
             assertEquals(expectedSlots, migrated.state.value.homeSlots)
             assertEquals(listOf(
-                WidgetPlacement(0, CLOCK_WIDGET, 0, 0, 0, 2, 2),
-                WidgetPlacement(1, DATE_WIDGET, 0, 2, 0, 2, 2),
                 WidgetPlacement(2, 9, -1, 0, 0, 4, 6),
             ), migrated.state.value.widgetPlacements)
             assertTrue(migrated.state.value.folders.isEmpty())
@@ -340,7 +337,7 @@ class SharedGridIntegrationTest {
         }
     }
 
-    @Test fun schema7MigrationCreatesEmptyLeadingGridRemovesOnlyExactDemoAndRetainsRealLeadingWidget() {
+    @Test fun schema7MigrationCreatesEmptyLeadingGridDropsBuiltInWidgetsAndRetainsRealLeadingWidget() {
         ready()
         val prefs = compose.activity.getSharedPreferences("launcher", 0)
         val original = prefs.all.toMap()
@@ -354,11 +351,11 @@ class SharedGridIntegrationTest {
         val retainedProvider = requireNotNull(controller.manager.getAppWidgetInfo(retainedId)).provider
         val app = main.state.value.apps.first { it.id !in before.dock }
         val widgets = JSONArray()
-            .put(JSONObject().put("slot", 2).put("id", INFO_WIDGET).put("page", -1).put("column", 0)
+            .put(JSONObject().put("slot", 2).put("id", -4).put("page", -1).put("column", 0)
                 .put("row", 0).put("spanX", 4).put("spanY", 6))
             .put(JSONObject().put("slot", 8).put("id", retainedId).put("page", -1).put("column", 1)
                 .put("row", 1).put("spanX", 2).put("spanY", 2))
-            .put(JSONObject().put("slot", 9).put("id", DATE_WIDGET).put("page", -1).put("column", 3)
+            .put(JSONObject().put("slot", 9).put("id", -3).put("page", -1).put("column", 3)
                 .put("row", 5).put("spanX", 1).put("spanY", 1))
         val legacy = JSONObject().put("schema", 7).put("pinned", JSONArray(listOf(app.id)))
             .put("homeSlots", JSONArray(listOf(app.id))).put("dock", JSONArray(before.dock))
@@ -382,7 +379,7 @@ class SharedGridIntegrationTest {
             assertEquals(List(HOME_CELLS) { null }, migrated.state.value.leadingSlots)
             assertNull(migrated.placement(2))
             assertEquals(retainedId, migrated.placement(8)?.id)
-            assertEquals(WidgetPlacement(9, DATE_WIDGET, -1, 3, 5, 1, 1), migrated.placement(9))
+            assertNull(migrated.placement(9))
             assertTrue(retainedId in migrated.retainedWidgetIds)
             assertEquals(listOf(app.id), migrated.state.value.homeSlots)
             assertEquals(before.dock, migrated.state.value.dock)
@@ -521,7 +518,7 @@ class SharedGridIntegrationTest {
         val factory = ViewModelProvider.AndroidViewModelFactory.getInstance(app)
         fun base(): JSONObject = JSONObject().put("schema", 6).put("pinned", JSONArray())
             .put("homeSlots", JSONArray()).put("dock", JSONArray(listOf(null, null, null, null)))
-        fun widget(slot: Int = 0, id: Int = CLOCK_WIDGET, page: Int = 0, column: Int = 0,
+        fun widget(slot: Int = 0, id: Int = 9, page: Int = 0, column: Int = 0,
             row: Int = 0, spanX: Int = 2, spanY: Int = 2) = JSONObject()
             .put("slot", slot).put("id", id).put("page", page).put("column", column).put("row", row)
             .put("spanX", spanX).put("spanY", spanY)

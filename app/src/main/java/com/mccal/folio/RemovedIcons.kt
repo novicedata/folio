@@ -5,13 +5,16 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,27 +61,24 @@ internal class RemovedIcons {
     val icons = mutableStateListOf<RemovedIcon>()
 
     /** Leaves a copy of [app] at [bounds] (window pixels) to play out. Nothing is left if the icon has no place yet. */
-    fun launch(app: AppEntry, bounds: android.graphics.Rect, size: Dp, radius: Dp, labelled: Boolean) {
+    fun launch(app: AppEntry, bounds: android.graphics.Rect, size: Dp, labelled: Boolean) {
         if (bounds.isEmpty) return
-        icons += RemovedIcon(next++, app, bounds.left.toFloat(), bounds.top.toFloat(), size, radius, labelled)
+        icons += RemovedIcon(next++, app, bounds.left.toFloat(), bounds.top.toFloat(), size, labelled)
     }
 
     /** Leaves a copy of a folder's tile at [bounds]: its plate and up to four of its apps, as the tile draws them. */
     fun launchFolder(folder: RemovedFolder, bounds: android.graphics.Rect, size: Dp, labelled: Boolean) {
         if (bounds.isEmpty) return
-        icons += RemovedIcon(next++, null, bounds.left.toFloat(), bounds.top.toFloat(), size, size * .24f, labelled, folder)
+        icons += RemovedIcon(next++, null, bounds.left.toFloat(), bounds.top.toFloat(), size, labelled, folder)
     }
 
     fun finished(icon: RemovedIcon) { icons.remove(icon) }
 }
 
-/** The corner of the small icons inside a folder tile, the same as FolderTile draws them. */
-private val FOLDER_MINI_ICON_RADIUS = 6.dp
-
 /** What a removed folder's copy draws: its name, its colour (null for the glass plate) and the apps its tile shows. */
 internal class RemovedFolder(val title: String, val tint: androidx.compose.ui.graphics.Color?, val apps: List<AppEntry>)
 
-internal class RemovedIcon(val id: Long, val app: AppEntry?, val left: Float, val top: Float, val size: Dp, val radius: Dp, val labelled: Boolean,
+internal class RemovedIcon(val id: Long, val app: AppEntry?, val left: Float, val top: Float, val size: Dp, val labelled: Boolean,
     val folder: RemovedFolder? = null) {
     val label: String get() = app?.label ?: folder?.title.orEmpty()
 }
@@ -119,21 +119,30 @@ private fun RemovedIconView(icon: RemovedIcon, origin: Offset, onDone: () -> Uni
         val folder = icon.folder
         if (folder != null) {
             // The same plate and corner placement as FolderTile, so the copy is the tile that was there.
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(icon.radius))
+            Box(Modifier.fillMaxSize().clip(TileIconShape)
                 .background(folder.tint?.copy(alpha = .78f) ?: Glass.copy(alpha = .72f))
-                .border(1.dp, Color.White.copy(alpha = .55f), RoundedCornerShape(icon.radius))) {
-                folder.apps.take(4).forEachIndexed { index, app ->
-                    AppIcon(app, null, Modifier.align(when (index) {
-                        0 -> Alignment.TopStart; 1 -> Alignment.TopEnd; 2 -> Alignment.BottomStart; else -> Alignment.BottomEnd
-                    }).padding(5.dp).size(icon.size * .38f).clip(RoundedCornerShape(FOLDER_MINI_ICON_RADIUS)))
+                .border(1.dp, Color.White.copy(alpha = .55f), TileIconShape)) {
+                // The tile's minis as they stand since 27.b.8.7.91: three by three at the same
+                // shares of the tile, so the copy is the tile that was there.
+                val mini = icon.size * .21f
+                val gap = icon.size * .04f
+                val inset = (icon.size - mini * 3f - gap * 2f) / 2f
+                Column(Modifier.fillMaxSize().padding(inset), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        for (column in 0 until 3) {
+                            val app = folder.apps.getOrNull(row * 3 + column)
+                            if (app != null) AppIcon(app, null, Modifier.size(mini).clip(TileIconShape))
+                            else Spacer(Modifier.size(mini))
+                        }
+                    }
                 }
             }
-        } else icon.app?.let { AppIcon(it, null, Modifier.fillMaxSize(), shape = RoundedCornerShape(icon.radius)) }
+        } else icon.app?.let { AppIcon(it, null, Modifier.fillMaxSize(), shape = TileIconShape) }
         if (icon.labelled) {
             val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
             Text(icon.label, color = ink.primary, fontSize = (LocalLabelSize.current.sp * labelFactor).sp,
                 lineHeight = (LocalLabelSize.current.lineSp * labelFactor).sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                style = TextStyle(shadow = ink.labelShadow),
+                style = TextStyle(fontFamily = FolioFonts.Text, shadow = ink.labelShadow),
                 modifier = Modifier.wrapContentSize(unbounded = true, align = Alignment.TopCenter).offset(y = icon.size + FolioSpace.TINY.dp))
         }
     }

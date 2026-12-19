@@ -22,6 +22,39 @@ data class WidgetGridSizing(
 
 data class WidgetContentSize(val widthDp: Float, val heightDp: Float)
 
+/**
+ * The size of the card a Today View widget of [span] actually stands in, in the geometry's own dp:
+ * across, the slot the page's four columns give the span — [WidgetSpan.width] of them — less the
+ * card's rest inside its slot (5 dp a side, Home's widget measure); down, the height Home itself
+ * gives a widget of the same span standing at the grid's head, by the very row reckoning
+ * [WidgetGridSizing.contentSize] keeps: the first two rows at the widget rows' pitch (struck from
+ * [widgetHeightDp], Home's two-row widget height, the very number a bind on Home is told for a
+ * 4 x 2), every row past them at the app rows' pitch ([rowHeightDp]), less the vertical gap the
+ * rows keep between them. So a 2 x 2 stands at [widgetHeightDp] and a 4 x 4 at Home's four-row
+ * height, as they did when the page folded spans into three grades; the span is the page's own
+ * now (27.b.8.11.6), and any span the grid holds is struck by this one measure. The tile draws by
+ * exactly this (see TodayWidgetTile), and the widget's name stands under the card, outside it —
+ * nothing of the card is given to the name.
+ *
+ * The card itself has to stand at this height, not merely be told it (27.b.8.11.5): the page
+ * once carved the name's rest and line out of the slot, leaving the card some 22 dp short of
+ * the height a provider draws for — 156 against Home's 178 on the cover — and 27.b.8.11.4 told
+ * the bind that shorter truth exactly, yet a provider that draws one fixed layout and never
+ * redraws on an options change (the store widget is one) drew the same tall drawing against
+ * both tellings and lost its lowest row to the card's edge either way. The row now carries the
+ * name's measure on top of the card instead of inside it, so the card a provider stands in is
+ * the card Home gives its span, and the telling and the standing agree again.
+ */
+internal fun todayCardSize(cellWidthDp: Float, widgetHeightDp: Float, rowHeightDp: Float, span: WidgetSpan): WidgetContentSize {
+    val slotWidth = cellWidthDp * span.width
+    // Home's row reckoning (see contentSize): a span's height is the rows' tops differenced,
+    // the first two rows at the widget pitch, the rest at the app pitch, less the rows' gap.
+    val topPitch = (widgetHeightDp + 18f) / 2f
+    fun rowTop(rows: Int) = if (rows <= 2) rows * topPitch else 2f * topPitch + (rows - 2) * rowHeightDp
+    val cardHeight = rowTop(span.height) - 18f
+    return WidgetContentSize((slotWidth - 10f).coerceAtLeast(1f), cardHeight.coerceAtLeast(1f))
+}
+
 fun WidgetGridSizing.contentSize(column: Int, row: Int, spanX: Int, spanY: Int): WidgetContentSize {
     require(column >= 0 && row >= 0 && spanX > 0 && spanY > 0)
     fun rowTop(value: Int) = if (value <= 2) value * topRowHeightDp
@@ -120,29 +153,3 @@ fun widgetSpanConstraints(provider: WidgetProviderSizing, grid: WidgetGridSizing
 private fun spanForSize(sizeDp: Float, cellDp: Float, gapDp: Float): Int =
     ceil(((sizeDp.coerceAtLeast(0f) + gapDp) / cellDp).toDouble()).toInt().coerceAtLeast(1)
 
-/**
- * Size limits for Folio's own widgets, which have no provider to ask. Suggestions resizes freely, from one cell to the
- * whole 4 x 4 grid. Music is short enough for the Strip at its minimum (3 x 1: two columns of a phone leave no room for a title beside the controls) and square at its maximum for the Poster; the
- * others keep the defaults (null).
- */
-fun builtinWidgetConstraints(id: Int): WidgetSpanConstraints? = when (id) {
-    SUGGESTIONS_WIDGET -> WidgetSpanConstraints(
-        preferred = WidgetSpan(2, 2), minimum = WidgetSpan(1, 1), maximum = WidgetSpan(GRID_COLUMNS, 4),
-        canResizeHorizontally = true, canResizeVertically = true)
-    MUSIC_WIDGET -> WidgetSpanConstraints(
-        preferred = WidgetSpan(4, 2), minimum = WidgetSpan(MUSIC_MIN_COLUMNS, 1), maximum = WidgetSpan(GRID_COLUMNS, 4),
-        canResizeHorizontally = true, canResizeVertically = true)
-    // Photos: tall card for the unfolded left pane (2 x 3) by default, square (2 x 2) or a wide strip (4 x 1) when resized.
-    PHOTO_WIDGET -> WidgetSpanConstraints(
-        preferred = WidgetSpan(2, 3), minimum = WidgetSpan(2, 1), maximum = WidgetSpan(GRID_COLUMNS, 4),
-        canResizeHorizontally = true, canResizeVertically = true)
-    // Search: a strip (4 x 1) by default, a card with settings shortcuts from two rows up.
-    SEARCH_WIDGET -> WidgetSpanConstraints(
-        preferred = WidgetSpan(GRID_COLUMNS, 1), minimum = WidgetSpan(3, 1), maximum = WidgetSpan(GRID_COLUMNS, 2),
-        canResizeHorizontally = true, canResizeVertically = true)
-    else -> null
-}
-
-/** The size a built-in widget starts at: its own preferred size, or the Clock's and Date's 2 × 2 (the Big Clock is as wide as the page). */
-fun builtinDefaultSpan(id: Int): WidgetSpan =
-    builtinWidgetConstraints(id)?.preferred ?: WidgetSpan(if (id == BIG_CLOCK_WIDGET) GRID_COLUMNS else 2, 2)

@@ -13,6 +13,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performScrollToNode
@@ -76,12 +79,6 @@ class WidgetPickerDetailLogicTest {
         val medium = WidgetSpanConstraints(WidgetSpan(4, 2), WidgetSpan(2, 2), WidgetSpan(4, 2), canResizeHorizontally = true, canResizeVertically = false)
         assertEquals(WidgetSpan(2, 2), mapResize(medium, 0, 0, 0, 0, 6))
     }
-
-    @Test fun `Folio's own widgets start at their own size`() {
-        assertEquals(WidgetSpan(4, 2), builtinDefaultSpan(BIG_CLOCK_WIDGET))
-        assertEquals(WidgetSpan(2, 2), builtinDefaultSpan(CLOCK_WIDGET))
-        assertEquals(WidgetSpan(4, 1), builtinDefaultSpan(SEARCH_WIDGET))
-    }
 }
 
 /** The picker's second step: a tap on a card opens the widget large, Add commits, and the page map says whether it fits. */
@@ -118,27 +115,96 @@ class WidgetPickerDetailTest {
 
     private fun show(placement: PickerPlacement? = placement()) = compose.setContent {
         VisualWidgetPicker(listOf(alarm), listOf(personal), personal, {}, {}, hiddenForDrag = false, footprint = { WidgetSpan(2, 2) },
-            onBack = {}, onTap = { taps += "tap" }, onBuiltin = { taps += "builtin-$it" }, onDragStart = { _, _ -> }, onDrag = {}, onDrop = {}, onCancelDrag = {},
+            onBack = {}, onTap = { taps += "tap" },
             constraintsOf = { limits }, placement = placement,
-            onAddAt = { provider, builtin, index, span -> added += Triple(if (provider != null) 1 else 0, index, span); builtin?.let { taps += "added-builtin-$it" } })
+            onAddAt = { provider, index, span -> added += Triple(1, index, span) })
+    }
+
+    @Test fun todayAppSwipeAddsOnlyTheChosenVariant() {
+        val clock = entry("com.clock", "Clock", "Time")
+        val fixed = limits.copy(minimum = limits.preferred, maximum = limits.preferred,
+            canResizeHorizontally = false, canResizeVertically = false)
+        var size: WidgetSpan? = null
+        compose.setContent {
+            VisualWidgetPicker(listOf(alarm, clock), listOf(personal), personal, {}, {}, hiddenForDrag = false,
+                footprint = { fixed.preferred }, onBack = {}, onTap = { taps += it.provider.className },
+
+                constraintsOf = { fixed }, onPlaceSize = { size = it })
+        }
+        compose.onNodeWithTag("widget-catalog-search").assertIsDisplayed()
+        compose.onNodeWithTag("today-app-com.clock|0").performClick()
+        compose.onAllNodes(hasTestTag("today-size")).assertCountEquals(0)
+        compose.onNodeWithTag("today-variants").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertTrue(taps.isEmpty())
+        compose.onNodeWithTag("widget-detail-add").performClick()
+        assertEquals(listOf("com.clock.Time"), taps)
+        assertEquals(fixed.preferred, size)
+    }
+
+    @Test fun todaySizeIsIndependentForEachProviderAndReachesAdd() {
+        val schedule = entry("com.clock", "Clock", "Schedule")
+        val resizable = WidgetSpanConstraints(WidgetSpan(3, 2), WidgetSpan(3, 2), WidgetSpan(4, 5), true, true)
+        var size: WidgetSpan? = null
+        compose.setContent {
+            VisualWidgetPicker(listOf(alarm, schedule), listOf(personal), personal, {}, {}, hiddenForDrag = false,
+                footprint = { resizable.preferred }, onBack = {}, onTap = { taps += it.provider.className },
+
+                constraintsOf = { resizable }, onPlaceSize = { size = it })
+        }
+        compose.onNodeWithTag("today-app-com.clock|0").performClick()
+        compose.onNodeWithTag("today-size").performClick()
+        compose.onAllNodes(hasTestTag("today-size-2x2")).assertCountEquals(0)
+        compose.onNodeWithTag("today-size-4x3").performClick()
+        compose.onNodeWithTag("today-size").assertTextContains("4 × 3")
+        compose.onNodeWithTag("today-variants").performTouchInput { swipeLeft() }
+        compose.onNodeWithTag("today-size").assertTextContains("3 × 2")
+        compose.onNodeWithTag("today-size").performClick()
+        compose.onNodeWithTag("today-size-3x4").performClick()
+        compose.onNodeWithTag("widget-detail-add").performClick()
+        assertEquals(listOf("com.clock.Schedule"), taps)
+        assertEquals(WidgetSpan(3, 4), size)
+    }
+
+    @Test fun todaySearchClearsWithoutClosingAndCancelRestoresSuggestions() {
+        compose.setContent {
+            VisualWidgetPicker(listOf(alarm), listOf(personal), personal, {}, {}, hiddenForDrag = false,
+                footprint = { limits.preferred }, onBack = { taps += "exit" }, onTap = { taps += "add" },
+
+                constraintsOf = { limits })
+        }
+        val field = compose.onNodeWithTag("widget-catalog-search")
+        val suggestion = compose.onNodeWithTag("today-suggestion-com.clock|0")
+        suggestion.assertIsDisplayed()
+        field.performClick().performTextInput("missing")
+        compose.onNodeWithTag("today-no-results").assertIsDisplayed()
+        compose.onNodeWithTag("today-clear").performClick()
+        compose.onNodeWithTag("today-app-com.clock|0").assertIsDisplayed()
+        compose.onNodeWithTag("today-cancel-search").performClick()
+        suggestion.assertIsDisplayed().performClick()
+        compose.onNodeWithTag("widget-detail-back").performClick()
+        suggestion.assertIsDisplayed()
+        assertTrue(taps.isEmpty())
     }
 
     private fun openAlarm() {
-        compose.onNodeWithTag("widget-provider-com.clock/com.clock.Alarm", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("widget-detail", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("today-app-com.clock|0").performClick()
+        compose.onNodeWithTag("today-variants").assertIsDisplayed()
     }
 
     @Test fun `a tap opens the widget large and adds nothing yet`() {
         show()
         openAlarm()
-        compose.onNodeWithTag("widget-detail-description", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("today-size").assertIsDisplayed()
         assertTrue(taps.isEmpty() && added.isEmpty())
     }
 
     @Test fun `Add puts the widget at the cell and size the page map ended on`() {
         show()
         openAlarm()
-        compose.onNodeWithTag("widget-detail-size-4x2", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("today-size").performClick()
+        compose.onNodeWithTag("today-size-4x2").performClick()
+        compose.onNodeWithTag("widget-detail-add").performClick()
         compose.onNodeWithTag("widget-detail-add", useUnmergedTree = true).performClick()
         assertEquals(listOf(Triple(1, 8, WidgetSpan(4, 2))), added)
         assertTrue(taps.isEmpty())
@@ -147,13 +213,15 @@ class WidgetPickerDetailTest {
     @Test fun `the size switch shows only sizes the widget accepts`() {
         show()
         openAlarm()
-        compose.onAllNodes(hasTestTag("widget-detail-size-4x4"), useUnmergedTree = true).assertCountEquals(0)
-        compose.onNodeWithTag("widget-detail-size-2x1", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("today-size").performClick()
+        compose.onAllNodes(hasTestTag("today-size-4x4"), useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithTag("today-size-2x1", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun `when nothing fits the page map says so and Add is off`() {
         show(placement(room = false))
         openAlarm()
+        compose.onNodeWithTag("widget-detail-add").performClick()
         compose.onNodeWithTag("widget-detail-add", useUnmergedTree = true).assertIsNotEnabled()
         compose.onNodeWithTag("widget-detail-fit", useUnmergedTree = true).assertIsDisplayed()
         assertTrue(added.isEmpty())
@@ -167,6 +235,7 @@ class WidgetPickerDetailTest {
             freeOnPage = { page, _ -> if (page == 1) homeCellIndex(1, 0) else null },
             firstFree = { _, _ -> homeCellIndex(1, 0) }))
         openAlarm()
+        compose.onNodeWithTag("widget-detail-add").performClick()
         compose.onNodeWithTag("widget-detail-fit", useUnmergedTree = true).assertTextContains("Page 1 has no room at this size, so this starts on Page 2.")
         compose.onNodeWithTag("widget-detail-add", useUnmergedTree = true).assertIsEnabled()
     }
@@ -174,6 +243,7 @@ class WidgetPickerDetailTest {
     @Test fun `a screen reader is told where the widget is and hears the result of a refused drop`() {
         show()
         openAlarm()
+        compose.onNodeWithTag("widget-detail-add").performClick()
         compose.onNodeWithTag("widget-detail-map", useUnmergedTree = true)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Column 1, row 3, 2 wide, 2 tall"))
         compose.onNodeWithTag("widget-detail-fit", useUnmergedTree = true)
@@ -192,16 +262,7 @@ class WidgetPickerDetailTest {
         show()
         openAlarm()
         compose.onNodeWithTag("widget-detail-back", useUnmergedTree = true).performClick()
-        compose.onAllNodes(hasTestTag("widget-detail"), useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodes(hasTestTag("today-variants"), useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithTag("widget-catalog-list", useUnmergedTree = true).assertIsDisplayed()
-    }
-
-    @Test fun `one of Folio's own widgets opens the same step and adds through the page map`() {
-        show()
-        compose.onNodeWithTag("widget-builtin-$CLOCK_WIDGET", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("widget-detail", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithTag("widget-detail-add", useUnmergedTree = true).performClick()
-        assertEquals(listOf("added-builtin-$CLOCK_WIDGET"), taps)
-        assertEquals(1, added.size)
     }
 }

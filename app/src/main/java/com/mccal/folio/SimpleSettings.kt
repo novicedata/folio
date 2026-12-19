@@ -335,7 +335,7 @@ private fun SimplePeople(setup: SimpleSetup, model: LauncherModel, go: (SimpleSc
         SimpleRow(addPeople, if (full) stringResource(R.string.simple_people_full) else null,
             icon = Icons.Rounded.Add, iconColor = FolioColors.GreenLight, enabled = !full) {
             if (!full) runCatching { SimpleHelperPick.launched(); picker.launch(pickContactIntent()) }
-                .onFailure { SimpleHelperPick.finished(); IslandEvents.notice(context, context.getString(R.string.app_is_unavailable, addPeople)) }
+                .onFailure { SimpleHelperPick.finished(); FolioNotice.show(context, context.getString(R.string.app_is_unavailable, addPeople)) }
         }
         if (people.isNotEmpty()) {
             SimpleButtonPair(stringResource(R.string.move_up), Icons.Rounded.ArrowUpward, { if (index >= 0) model.setSimpleSetup(setup.copy(people = people.movedUp(index))) },

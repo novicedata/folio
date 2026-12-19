@@ -6,7 +6,7 @@
   "iconTintFromWallpaper": false,
   "iconShape": "DEFAULT",
   "iconPack": null,
-  "badgeStyle": "DOT",
+  "badgeStyle": "COUNT",
   "badgeColor": "SOFT",
   "liveIcons": true,
   "homeInk": "AUTO",

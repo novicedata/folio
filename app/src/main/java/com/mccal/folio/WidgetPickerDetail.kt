@@ -5,12 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -26,8 +23,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,28 +40,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import androidx.compose.ui.unit.sp
-
-/**
- * [content] laid out at [real], the size a widget has on Home, then drawn [scale] times as big (or small), so a preview shows what Home will show
- * rather than a thumbnail laid out for a different box. This takes up the scaled size.
- */
-@Composable
-internal fun ScaledPreview(real: WidgetContentSize, scale: Float, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val density = LocalDensity.current
-    Layout(content, modifier) { measurables, _ ->
-        val width = with(density) { real.widthDp.dp.roundToPx() }
-        val height = with(density) { real.heightDp.dp.roundToPx() }
-        val placeables = measurables.map { it.measure(Constraints.fixed(width, height)) }
-        layout((width * scale).roundToInt(), (height * scale).roundToInt()) {
-            placeables.forEach { it.placeWithLayer(0, 0) { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f) } }
-        }
-    }
-}
 
 /** The most sizes the picker's size switch offers at once. */
 private const val MAX_SIZE_OPTIONS = 5
@@ -268,38 +244,25 @@ internal fun WidgetPageMap(
     }
 }
 
-/**
- * The picker's second step: one widget, large, with its description, a size switch, and (when it is going to a Home page) the page map where it
- * can be moved and resized before it is added. [onAdd] gets the Home cell index the map ended on and the chosen size; both are null/the default
- * when there is no map (the Today View, a stack), which add at the widget's own size as before.
- */
+/** Home placement only. The shared gallery has already chosen a provider and span. */
 @Composable
-internal fun WidgetDetail(
-    title: String,
-    subtitle: String,
-    description: String,
-    constraints: WidgetSpanConstraints?,
-    defaultSpan: WidgetSpan,
-    placement: PickerPlacement?,
-    onBack: () -> Unit,
-    onAdd: (index: Int?, span: WidgetSpan) -> Unit,
-    /** Choosing the spot on Home itself, full size and on the real page, at the size picked here; shown only with a page map. */
-    onPlace: ((span: WidgetSpan) -> Unit)? = null,
-    preview: @Composable (WidgetSpan) -> Unit,
+internal fun HomePlacementMap(
+    title: String, constraints: WidgetSpanConstraints?, defaultSpan: WidgetSpan,
+    placement: PickerPlacement, onBack: () -> Unit,
+    onAdd: (Int, WidgetSpan) -> Unit, onPlace: (WidgetSpan) -> Unit,
 ) {
-    val options = remember(constraints, defaultSpan) { widgetSizeOptions(constraints, defaultSpan) }
-    var span by remember { mutableStateOf(constraints?.preferred ?: defaultSpan) }
-    fun settle(span: WidgetSpan, from: Int): Int = placement?.let { p ->
-        if (p.fits(from, span)) from else p.firstFree(span, homeCellPage(from)) ?: from
-    } ?: from
-    val startedAt = remember { placement?.let { settle(span, it.startIndex) } ?: 0 }
+    var span by remember { mutableStateOf(defaultSpan) }
+    val startedAt = remember {
+        val from = placement.startIndex
+        if (placement.fits(from, span)) from else placement.firstFree(span, homeCellPage(from)) ?: from
+    }
     var index by remember { mutableIntStateOf(startedAt) }
     var refused by remember { mutableStateOf(false) }
     val ink = Color.White
     val secondary = FolioColors.SecondaryLabel
     val page = homeCellPage(index)
-    val fitsNow = placement == null || placement.fits(index, span)
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.folioSafeTop).navigationBarsPadding().padding(horizontal = 18.dp)
+    val fitsNow = placement.fits(index, span)
+    Column(Modifier.fillMaxSize().background(FolioColors.SecondaryBackground).windowInsetsPadding(WindowInsets.folioSafeTop).navigationBarsPadding().padding(horizontal = 18.dp)
         .testTag("widget-detail"), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth().padding(top = FolioSpace.SNUG.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(FolioTouch.MIN.dp).clickable(onClickLabel = stringResource(R.string.back), role = Role.Button, onClick = onBack)
@@ -313,96 +276,58 @@ internal fun WidgetDetail(
         }
         Column(Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(FolioSpace.MEDIUM.dp)) {
-            Text(subtitle, color = secondary, fontSize = FolioType.SUBHEAD.sp, modifier = Modifier.padding(top = FolioSpace.SMALL.dp))
-            if (description.isNotBlank()) Text(description, color = ink, fontSize = FolioType.CALLOUT.sp, modifier = Modifier.testTag("widget-detail-description"))
-            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val real = placement?.contentSize?.invoke(span, homeCellLocal(index) / GRID_COLUMNS)
-                if (real != null) {
-                    // Drawn at the size it has on Home and scaled up, so what you see here is what Home will show (a Suggestions card has room for
-                    // four apps at 2 x 2 only when it is that size), not a thumbnail laid out for a different box.
-                    // The page map is the part that is used, so at a large font the preview gives it room (A11Y-12): 240 dp tall at 100%, 120 dp at 200%.
-                    val scale = minOf(maxWidth.value / real.widthDp, 240f / LocalDensity.current.fontScale.coerceAtLeast(1f) / real.heightDp, 2.4f)
-                    ScaledPreview(real, scale, Modifier.clip(RoundedCornerShape((FolioRadius.PANEL * scale).dp)).testTag("widget-detail-preview")) { preview(span) }
-                } else {
-                    val ratio = (span.width.toFloat() / span.height).coerceIn(.6f, 2.4f)
-                    val previewWidth = minOf(maxWidth, 168.dp * ratio)
-                    Box(Modifier.width(previewWidth).aspectRatio(ratio).clip(RoundedCornerShape(FolioRadius.NOTIFICATION.dp)).testTag("widget-detail-preview")) { preview(span) }
+            val pageName = if (page < 0) stringResource(R.string.widget_map_leading_page) else stringResource(R.string.widget_map_page, page + 1)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(pageName, color = ink, fontSize = FolioType.CALLOUT.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.widget_map_hint), color = secondary, fontSize = FolioType.GROUP_LABEL.sp)
+                }
+                val move = { target: Int ->
+                    val local = homeCellLocal(index)
+                    val same = homeCellIndex(target, local)
+                    index = if (placement.fits(same, span)) same else placement.freeOnPage(target, span) ?: same
+                    refused = false
+                }
+                Box(Modifier.size(FolioTouch.MIN.dp).then(if (page > placement.firstPage) Modifier.clickable(
+                    onClickLabel = stringResource(R.string.widget_map_previous_page), role = Role.Button) { move(page - 1) } else Modifier),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.ChevronLeft, stringResource(R.string.widget_map_previous_page),
+                        tint = if (page > placement.firstPage) ink else ink.copy(alpha = .3f))
+                }
+                Box(Modifier.size(FolioTouch.MIN.dp).then(if (page < placement.lastPage) Modifier.clickable(
+                    onClickLabel = stringResource(R.string.widget_map_next_page), role = Role.Button) { move(page + 1) } else Modifier),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.ChevronRight, stringResource(R.string.widget_map_next_page),
+                        tint = if (page < placement.lastPage) ink else ink.copy(alpha = .3f))
                 }
             }
-            if (options.size > 1) {
-                Text(stringResource(R.string.widget_detail_size), color = secondary, fontSize = FolioType.GROUP_LABEL.sp, fontWeight = FontWeight.SemiBold)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp)) {
-                    options.forEach { option ->
-                        val on = option == span
-                        Column(Modifier.widthIn(min = 76.dp).heightIn(min = FolioTouch.MIN.dp).clip(RoundedCornerShape(FolioRadius.ROW.dp))
-                            .background(if (on) Color.White else Color.White.copy(alpha = .14f))
-                            .selectable(on, role = Role.RadioButton, onClick = {
-                                span = option; refused = false; index = settle(option, index)
-                            }).padding(horizontal = FolioSpace.MEDIUM.dp, vertical = FolioSpace.SMALL.dp)
-                            .testTag("widget-detail-size-${option.width}x${option.height}"),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text(stringResource(widgetSizeNameRes(option)), color = if (on) Color.Black else ink, fontSize = FolioType.COMPACT.sp,
-                                fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text("${option.width} × ${option.height}", color = if (on) Color.Black.copy(alpha = .7f) else secondary,
-                                fontSize = FolioType.GROUP_LABEL.sp, maxLines = 1)
-                        }
-                    }
-                }
+            // The page the picker was opened for may have no room at this size; then the map starts on the first page that has, and says why.
+            val requestedPage = homeCellPage(placement.startIndex)
+            val skipped = homeCellPage(startedAt) != requestedPage && page == homeCellPage(startedAt)
+            val sentence = when {
+                refused || (!fitsNow && placement.firstFree(span, page) != null) -> stringResource(R.string.widget_map_taken)
+                !fitsNow -> stringResource(R.string.widget_map_no_room)
+                skipped -> stringResource(R.string.widget_map_started_elsewhere,
+                    if (requestedPage < 0) stringResource(R.string.widget_map_leading_page) else stringResource(R.string.widget_map_page, requestedPage + 1), pageName)
+                else -> stringResource(R.string.widget_map_fits, pageName)
             }
-            if (placement != null) {
-                val pageName = if (page < 0) stringResource(R.string.widget_map_leading_page) else stringResource(R.string.widget_map_page, page + 1)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(pageName, color = ink, fontSize = FolioType.CALLOUT.sp, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(R.string.widget_map_hint), color = secondary, fontSize = FolioType.GROUP_LABEL.sp)
-                    }
-                    val move = { target: Int ->
-                        val local = homeCellLocal(index)
-                        val same = homeCellIndex(target, local)
-                        index = if (placement.fits(same, span)) same else placement.freeOnPage(target, span) ?: same
-                        refused = false
-                    }
-                    Box(Modifier.size(FolioTouch.MIN.dp).then(if (page > placement.firstPage) Modifier.clickable(
-                        onClickLabel = stringResource(R.string.widget_map_previous_page), role = Role.Button) { move(page - 1) } else Modifier),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.ChevronLeft, stringResource(R.string.widget_map_previous_page),
-                            tint = if (page > placement.firstPage) ink else ink.copy(alpha = .3f))
-                    }
-                    Box(Modifier.size(FolioTouch.MIN.dp).then(if (page < placement.lastPage) Modifier.clickable(
-                        onClickLabel = stringResource(R.string.widget_map_next_page), role = Role.Button) { move(page + 1) } else Modifier),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.ChevronRight, stringResource(R.string.widget_map_next_page),
-                            tint = if (page < placement.lastPage) ink else ink.copy(alpha = .3f))
-                    }
-                }
-                // The page the picker was opened for may have no room at this size; then the map starts on the first page that has, and says why.
-                val requestedPage = homeCellPage(placement.startIndex)
-                val skipped = homeCellPage(startedAt) != requestedPage && page == homeCellPage(startedAt)
-                val sentence = when {
-                    refused || (!fitsNow && placement.firstFree(span, page) != null) -> stringResource(R.string.widget_map_taken)
-                    !fitsNow -> stringResource(R.string.widget_map_no_room)
-                    skipped -> stringResource(R.string.widget_map_started_elsewhere,
-                        if (requestedPage < 0) stringResource(R.string.widget_map_leading_page) else stringResource(R.string.widget_map_page, requestedPage + 1), pageName)
-                    else -> stringResource(R.string.widget_map_fits, pageName)
-                }
-                // Two lines are always reserved so the map does not jump when a longer sentence replaces a short one.
-                Text(sentence, color = if (fitsNow && !refused) secondary else FolioColors.InvalidDrop, fontSize = FolioType.FOOTNOTE.sp,
-                    textAlign = TextAlign.Start, minLines = 2,
-                    // Polite live region (A11Y-7): "That spot is taken" is announced when a drop is refused, without the person having to look for it.
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("widget-detail-fit"))
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    WidgetPageMap(placement.rows(page), placement.taken(page), homeCellLocal(index), span, constraints,
-                        fits = { local, candidate -> placement.fits(homeCellIndex(page, local), candidate) },
-                        onCommit = { local, next -> span = next; index = homeCellIndex(page, local); refused = false },
-                        onRefused = { refused = true },
-                        description = stringResource(R.string.widget_map_description, pageName), modifier = Modifier.widthIn(max = 420.dp))
-                }
+            // Two lines are always reserved so the map does not jump when a longer sentence replaces a short one.
+            Text(sentence, color = if (fitsNow && !refused) secondary else FolioColors.InvalidDrop, fontSize = FolioType.FOOTNOTE.sp,
+                textAlign = TextAlign.Start, minLines = 2,
+                // Polite live region (A11Y-7): "That spot is taken" is announced when a drop is refused, without the person having to look for it.
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("widget-detail-fit"))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                WidgetPageMap(placement.rows(page), placement.taken(page), homeCellLocal(index), span, constraints,
+                    fits = { local, candidate -> placement.fits(homeCellIndex(page, local), candidate) },
+                    onCommit = { local, next -> span = next; index = homeCellIndex(page, local); refused = false },
+                    onRefused = { refused = true },
+                    description = stringResource(R.string.widget_map_description, pageName), modifier = Modifier.widthIn(max = 420.dp))
             }
         }
-        FolioButton(stringResource(R.string.widget_detail_add), { onAdd(if (placement != null) index else null, span) },
-            Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(top = FolioSpace.MEDIUM.dp, bottom = if (placement != null && onPlace != null) 0.dp else FolioSpace.MEDIUM.dp),
+        FolioButton(stringResource(R.string.widget_detail_add), { onAdd(index, span) },
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(top = FolioSpace.MEDIUM.dp, bottom = 0.dp),
             tag = "widget-detail-add", enabled = fitsNow)
-        if (placement != null && onPlace != null) FolioButton(stringResource(R.string.widget_detail_place), { onPlace(span) },
+        FolioButton(stringResource(R.string.widget_detail_place), { onPlace(span) },
             Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(bottom = FolioSpace.SMALL.dp), style = FolioButtonStyle.PLAIN, tag = "widget-detail-place")
     }
 }

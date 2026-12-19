@@ -23,9 +23,9 @@ class WidgetGallerySearchTest {
     }
 
     @Test fun noWidgetsFoundOnlyShowsWhenNothingAtAllIsShown() {
-        assertTrue(galleryIsEmpty(loaded = true, systemWidgets = 0, folioWidgets = 0))
-        assertFalse(galleryIsEmpty(loaded = true, systemWidgets = 0, folioWidgets = 2))
-        assertFalse(galleryIsEmpty(loaded = true, systemWidgets = 3, folioWidgets = 0))
-        assertFalse(galleryIsEmpty(loaded = false, systemWidgets = 0, folioWidgets = 0))
+        assertTrue(galleryIsEmpty(loaded = true, systemWidgets = 0))
+        assertFalse(galleryIsEmpty(loaded = true, systemWidgets = 2))
+        assertFalse(galleryIsEmpty(loaded = true, systemWidgets = 3))
+        assertFalse(galleryIsEmpty(loaded = false, systemWidgets = 0))
     }
 }

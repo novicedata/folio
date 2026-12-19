@@ -342,7 +342,7 @@ internal fun AlertDialog(onDismissRequest: () -> Unit, confirmButton: @Composabl
         // The accent's ink, not its fill: the alert is always dark, and a fill-weight color on its grey fails
         // contrast (iOS blue measures 3.82:1 there).
         val blue = LocalAccent.current.ink
-        fun buttons(weight: androidx.compose.ui.text.font.FontWeight) = base.copy(labelLarge = androidx.compose.ui.text.TextStyle(fontSize = FolioType.BODY.sp, fontWeight = weight))
+        fun buttons(weight: androidx.compose.ui.text.font.FontWeight) = base.copy(labelLarge = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Text, fontSize = FolioType.BODY.sp, fontWeight = weight))
         FoldAvoidingBox(Modifier.windowInsetsPadding(WindowInsets.safeDrawing), role = FoldRole.INFO) {
             androidx.compose.runtime.CompositionLocalProvider(LocalOverlayExit provides exit) {
             MaterialTheme(colorScheme = FolioSheetColors.copy(primary = blue), typography = base) {
@@ -355,9 +355,9 @@ internal fun AlertDialog(onDismissRequest: () -> Unit, confirmButton: @Composabl
                     .clip(RoundedCornerShape(FolioRadius.CARD.dp)).background(FolioColors.SheetSurface.copy(alpha = .98f))) {
                     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(start = FolioSpace.LARGE.dp, end = FolioSpace.LARGE.dp, top = 19.dp, bottom = FolioSpace.LARGE.dp),
                         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(FolioSpace.TINY.dp)) {
-                        title?.let { androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = FolioType.BODY.sp,
+                        title?.let { androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = FolioType.BODY.sp, fontFamily = FolioFonts.Text,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center), it) }
-                        text?.let { androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(color = Color.White.copy(alpha = .85f), fontSize = FolioType.FOOTNOTE.sp,
+                        text?.let { androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(color = Color.White.copy(alpha = .85f), fontSize = FolioType.FOOTNOTE.sp, fontFamily = FolioFonts.Text,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)) { Box(Modifier.heightIn(max = 420.dp)) { it() } } }
                     }
                     androidx.compose.material3.HorizontalDivider(color = Color.White.copy(alpha = .16f), thickness = .5.dp)
@@ -396,7 +396,8 @@ internal fun AlertDialog(onDismissRequest: () -> Unit, confirmButton: @Composabl
 
 /**
  * Folio's overlay windows (form sheets, alerts, folders): no system window animation, Android's status bar
- * stays hidden like on Home (so nothing shifts), and Home dims and blurs behind, like iOS materials.
+ * stays hidden like on Home (so nothing shifts). A blur radius blurs behind (folders, sheets); a zero radius
+ * leaves the background sharp, like the home menu — the blur flag is cleared, not merely left unset.
  */
 @Composable
 internal fun FolioDialogWindow(dim: Float, blurRadiusDp: Int = 0) {
@@ -409,6 +410,9 @@ internal fun FolioDialogWindow(dim: Float, blurRadiusDp: Int = 0) {
             if (blurRadiusDp > 0) {
                 w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 w.attributes = w.attributes.apply { blurBehindRadius = with(density) { blurRadiusDp.dp.roundToPx() } }
+            } else {
+                w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                w.attributes = w.attributes.apply { blurBehindRadius = 0 }
             }
             androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply {
                 systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

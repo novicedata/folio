@@ -64,11 +64,6 @@ internal enum class FeatureGate(
      */
     FOCUS_TRIGGERS("focusTriggers", closedSince = "2026-10-04", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
 
-    /**
-     * A grabber under the Side Bar dock in edit mode, to drag it up or down instead of using the Dock Height slider
-     * (#21). It sits in the middle of Home's edit gestures, so supporters try it on real phones first.
-     */
-    DOCK_GRABBERS("dockGrabbers", closedSince = "2026-10-04", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
 
     /**
      * Packages from a source update by themselves in the background (M1): the daily refresh stages a checked update
@@ -89,12 +84,6 @@ internal enum class FeatureGate(
      * (the open folder is its own window, which is where the last three bugs were), so the beta gets it first.
      */
     FOLDER_EDITING("folderEditing", closedSince = "2026-10-06", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
-
-    /**
-     * Making the Big Clock your own: Customize (Looks, color, Fine tune) and Place Freely. A clock nobody customizes
-     * and nobody places is drawn exactly as before, so the only thing this holds back is the two menu rows.
-     */
-    CLOCK_CUSTOMIZE("clockCustomize", closedSince = "2026-10-06", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
 
     /**
      * A widget at the top of Home fills exactly two app rows, so every row has one pitch and the dock lines up with the
@@ -148,33 +137,6 @@ internal enum class FeatureGate(
     HINGE_DETENTS("hingeDetents", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
-     * The Music widget (Strip, Card and Poster) in the widget gallery. It adds a new widget to every Home and keeps the
-     * island's media reading alive for it, so supporters and Folio Dev try it first on real players; everyone gets it in
-     * 0.7.0: flip [OPEN_IN_0_7_0] to open it. A Music widget already on Home (from a layout backup) keeps drawing either way.
-     */
-    MUSIC_WIDGET("musicWidget", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
-
-    /**
-     * The Photos widget (a Memories-style card of photos the person picks, with an optional slow slideshow) in the widget
-     * gallery. It adds a new widget to every Home, so supporters and Folio Dev try it first; everyone gets it in 0.7.0: flip
-     * [OPEN_IN_0_7_0] to open it. One already on Home (from a layout backup) keeps drawing either way.
-     */
-    PHOTO_WIDGET("photoWidget", closedSince = "2026-11-13", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
-
-    /**
-     * The Search widget (a Finder-style search box on Home, with shortcuts to a few phone settings) in the widget gallery. It
-     * adds a new widget to every Home, so supporters and Folio Dev try it first; everyone gets it in 0.7.0: flip
-     * [OPEN_IN_0_7_0] to open it. One already on Home (from a layout backup) keeps drawing either way.
-     */
-    SEARCH_WIDGET("searchWidget", closedSince = "2026-11-15", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
-
-    /**
-     * Adjust island: pull a handle to make the island wider, nudge it, or fit it to the camera Android reports. A supporter on a
-     * smaller minimum width found the pill narrower than the camera area; the automatic fit stays the default.
-     */
-    ISLAND_ADJUST("islandAdjust", closedSince = "2026-10-27", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
-
-    /**
      * Control Center without repeats: the Media and Connectivity pages show only when the first page cannot hold what they
      * hold (a short window, a big font, many controls), Now Playing is one slim row while nothing plays, and the battery ring
      * stands apart from the page dots. It changes how many pages the strip shows, so supporters and Folio Dev see it first.
@@ -182,30 +144,8 @@ internal enum class FeatureGate(
      */
     CC_PAGES_DEDUPE("ccPagesDedupe", closedSince = "2026-10-27", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
 
-    /**
-     * AirPods battery from the system, the first root extra for AirPods (docs/airpods-root-tier.md): with root tested on the
-     * System Bridge page, Folio reads Android's own Bluetooth record of the AirPods' left, right and case battery, on demand
-     * only. Its parser was written from AOSP's dump format without a real dump from a Fold, so supporters and Folio Dev try it
-     * first and send a report when it reads wrong. Everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it.
-     */
-    AIRPODS_ROOT("airpodsRoot", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
-    /**
-     * AirPods battery with no root (docs/airpods-ble.md): with the person's switch on and Nearby devices allowed, a few seconds of
-     * filtered Bluetooth scan while an AirPods battery card shows, reading the battery the AirPods broadcast. The decoder was written
-     * from published notes without real AirPods, so supporters and Folio Dev try it first. Everyone gets it in 0.7.0: flip
-     * [OPEN_IN_0_7_0] to open it.
-     */
-    AIRPODS_BLE("airpodsBle", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
-    /**
-     * Advanced island: color, corner radius, animation speed, haptics and gestures on their own page. It is a large new
-     * surface that reaches into the island's touch code and has not been tried on a device yet, so it is gated by risk
-     * apart from Adjust island: supporters and Folio Dev try it in the betas and everyone gets it in 0.7.0: flip
-     * [OPEN_IN_0_7_0] to open it. While shut the Settings row and its search entry are hidden and the island is drawn and
-     * handled exactly as before, whatever was saved ([IslandStyle.active]).
-     */
-    ISLAND_ADVANCED("islandAdvanced", closedSince = "2026-10-27", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
 
     /**
      * Private While Recording: Home switches to a private view while Folio's screen is recorded or shared. It reads a
@@ -278,15 +218,8 @@ internal enum class FeatureGate(
      * springs back to the middle of its own half to clear the crease (McCal, 2 Nov 2026). Supporters and Folio Dev try it in the 0.7.0
      * betas and everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it. While shut, the left page stays centered in its half.
      */
-    DUO_PANE_GAP("duoPaneGap", closedSince = "2026-11-02", opensIn = "0.7.0", { OPEN_IN_0_7_0 }),
+    DUO_PANE_GAP("duoPaneGap", closedSince = "2026-11-02", opensIn = "0.7.0", { OPEN_IN_0_7_0 });
 
-    /**
-     * StandBy 2: posture-aware layouts (book, tabletop, tent, landscape, portrait) and the StandBy 2 tweak options
-     * (clock look, player card, Up Next, timers, notification colors, night mode). Supporters and Folio Dev try it in
-     * the betas and everyone gets it in 0.7.0: flip [OPEN_IN_0_7_0] to open it. While shut the tweak is hidden from
-     * the Tweak Library and [resolveStandByConfig] returns 0.6.9's exact defaults.
-     */
-    STANDBY_2("standby2", closedSince = "2026-11-02", opensIn = "0.7.0", { OPEN_IN_0_7_0 });
 
     /** True once the feature ships to everyone and the gate stops mattering. */
     val open: Boolean get() = openToEveryone()
@@ -310,7 +243,12 @@ internal enum class FeatureGate(
         /** The features built during 0.6.9 for supporters to try first, which open together in the 0.6.9 release. They are open for the last beta and the stable. */
         private const val OPEN_IN_0_6_9 = true
 
-        /** The features built during 0.7.0 for supporters to try first, which open together in the 0.7.0 release. */
+        /**
+         * The features built during 0.7.0 for supporters to try first, which open together in the 0.7.0 release.
+         * This fork numbers its builds 27.b... and never ships upstream's 0.x line, so a gate waiting on a 0.x
+         * release is never overdue here (FeatureGateTest only holds a gate to a release on its own train); the
+         * gates still shut stay shut until someone opens one in this fork on purpose.
+         */
         private const val OPEN_IN_0_7_0 = false
 
         /** The features previewed for supporters ahead of 0.7.2, which open together in the 0.7.2 release. */

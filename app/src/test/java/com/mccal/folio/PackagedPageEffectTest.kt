@@ -34,8 +34,6 @@ class PackagedPageEffectTest {
             override fun removeTweak(feature: TweakFeature) = Unit
             override fun setFeatureScope(id: String, screen: FolioScreen, value: ScopeValue) = Unit
             override fun applyTheme(theme: FolioTheme) = Unit
-            override fun applyArtBackground(art: Artwork, bytes: ByteArray, sha256: String) = ""
-            override fun restoreArtBackground(artId: String, snapshot: String) = Unit
             override fun addPageEffect(effect: PackagedPageEffect) { added += effect }
             override fun removePageEffect(id: String) { removed += id }
         }
@@ -57,8 +55,6 @@ class PackagedPageEffectTest {
             override fun removeTweak(feature: TweakFeature) = Unit
             override fun setFeatureScope(id: String, screen: FolioScreen, value: ScopeValue) = Unit
             override fun applyTheme(theme: FolioTheme) = Unit
-            override fun applyArtBackground(art: Artwork, bytes: ByteArray, sha256: String) = ""
-            override fun restoreArtBackground(artId: String, snapshot: String) = Unit
             override fun addPageEffect(effect: PackagedPageEffect) { added += effect }
             override fun removePageEffect(id: String) = Unit
         }

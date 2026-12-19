@@ -103,20 +103,12 @@ internal object PrivateRecording {
     /** Android 15 added the recording callback; below it the feature has nothing to listen to. */
     val supported: Boolean get() = android.os.Build.VERSION.SDK_INT >= 35
 
-    /** Swapped apps by package with their stand-ins, kept up to date by Home for the island and Notification Center. */
-    val standIns = MutableStateFlow<Map<String, AppEntry>>(emptyMap())
-
-    /** The word for a notification's text, in the person's language. Set from a context when Folio starts. */
-    // Only a fallback until load() replaces it with the translated string at startup.
-    @Volatile var notificationWord: String = "Notification" // english-only
-
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(SettingKeys.PREFS, Context.MODE_PRIVATE)
 
     fun load(context: Context) {
         if (!loaded) synchronized(this) {
             if (!loaded) { state.setEnabled(FeatureGate.PRIVATE_RECORDING.isOpen(context) && prefs(context).getBoolean(SettingKeys.PRIVATE_WHILE_RECORDING, false)); loaded = true }
         }
-        notificationWord = context.getString(R.string.private_notification_word)
     }
 
     fun setEnabled(context: Context, value: Boolean) {
@@ -128,22 +120,6 @@ internal object PrivateRecording {
     /** From the window manager's callback: whether Folio's windows are in a recording now. */
     fun report(visible: Boolean, source: String = PrivateViewState.ACTIVITY) = state.report(visible, source)
     fun detach(source: String) = state.detach(source)
-
-    /** [source], or [transform]ed while the private view is on. */
-    fun <T> redact(source: StateFlow<T>, transform: (T, Map<String, AppEntry>) -> T): StateFlow<T> =
-        combine(source, on, standIns) { value, private, swapped -> if (private) transform(value, swapped) else value }
-            .stateIn(scope, SharingStarted.Eagerly, source.value)
-
-    /** An island event as it is shown right now. */
-    fun redact(event: IslandEvent): IslandEvent =
-        if (on.value) redactEvent(event, standIns.value, notificationWord, neutral((event as? IslandEvent.Message)?.packageName, standIns.value)) else event
-
-    /**
-     * Whether [packageName] is swapped by the saved Swap Apps rules but has no stand-in to show (Home never composed, as
-     * when only the overlay service runs). Its real name and icon must not appear, so callers show a neutral label.
-     */
-    fun neutral(packageName: String?, standIns: Map<String, AppEntry>): Boolean =
-        packageName != null && packageName !in standIns && isSwappedPackage(packageName, ScreenshotSwap.rules.value, SystemPackageCache::isSystem)
 }
 
 /**
@@ -189,37 +165,3 @@ internal fun isSwappedPackage(packageName: String, rules: DisguiseRules, isSyste
 
 /** Notification badges while private: numbers become dots; Off stays Off. */
 internal fun privateBadgeStyle(style: BadgeStyle, private: Boolean) = if (private && style == BadgeStyle.COUNT) BadgeStyle.DOT else style
-
-/**
- * A notification with its title and text replaced by the word [word], and, for a swapped app, the stand-in's name and
- * icon, so a recording never names the real app. It cannot be replied to or marked read from here.
- */
-internal fun redactNotification(item: NotificationItem, standIn: AppEntry?, word: String, neutral: Boolean = false): NotificationItem = item.copy(
-    appLabel = if (neutral) word else standIn?.label ?: item.appLabel, icon = if (neutral) null else standIn?.icon ?: item.icon,
-    title = null, text = word, canReply = false, canMarkRead = false)
-
-/** Messages show the app and [word]; a device's name is dropped. Other events carry nothing personal. */
-internal fun redactEvent(event: IslandEvent, standIns: Map<String, AppEntry>, word: String, neutral: Boolean = false): IslandEvent = when (event) {
-    is IslandEvent.Message -> {
-        val standIn = standIns[event.packageName]
-        val app = if (neutral) word else standIn?.label ?: event.appLabel
-        event.copy(appLabel = app, sender = app, text = word, avatar = null, appIcon = if (neutral) null else standIn?.icon ?: event.appIcon, canReply = false)
-    }
-    is IslandEvent.Bluetooth -> event.copy(name = null)
-    else -> event
-}
-
-/** Music, calls, timers, directions and progress show as the app's icon only: no title, subtitle, caller photo or art. */
-internal fun redactActivity(activity: IslandActivity, standIn: AppEntry?, neutral: Boolean = false): IslandActivity {
-    val icon = if (neutral) null else standIn?.icon ?: activity.icon
-    return when (activity) {
-        is IslandActivity.Media -> {
-            val controller = runCatching { activity.controller }.getOrNull()
-            activity.copy(title = "", subtitle = null, icon = icon, art = null).also { c -> controller?.let { c.controller = it } }
-        }
-        is IslandActivity.Progress -> activity.copy(title = "", subtitle = null, icon = icon)
-        is IslandActivity.Call -> activity.copy(title = "", icon = icon, avatar = null)
-        is IslandActivity.Timer -> activity.copy(title = "", icon = icon)
-        is IslandActivity.Navigation -> activity.copy(title = "", subtitle = null, icon = icon)
-    }
-}

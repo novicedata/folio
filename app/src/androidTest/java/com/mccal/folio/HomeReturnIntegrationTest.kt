@@ -141,8 +141,11 @@ class HomeReturnIntegrationTest {
             assertNotSame(oldOwner, LiveDiscover.owner.get())
             waitForReturnedPage(expected)
 
-            click("All apps page")
-            await { node("All apps", state = true)?.isVisibleToUser == true }
+            // The far-right widget page has no dot or button to tap (the strip's library
+            // button went away in 27.b.8.11.46): scroll the pager forward from the last Home
+            // page to reach it.
+            node(expected, state = true)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            await { node("Widgets", state = true)?.isVisibleToUser == true }
             shell("input keyevent KEYCODE_HOME")
             waitForReturnedPage(expected)
 

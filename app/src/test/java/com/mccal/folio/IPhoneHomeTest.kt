@@ -13,7 +13,7 @@ class IPhoneHomeTest {
     @Test fun `arranges page one and dock without losing apps`() {
         val slots = MutableList<String?>(HOME_CELLS) { null }.apply { this[8] = "old-a"; this[20] = "cal" }
         val layout = HomeLayout(slots = slots, dock = listOf("old-dock", null, null, null),
-            widgetPlacements = listOf(WidgetPlacement(0, CLOCK_WIDGET, 0, 0, 0, 4, 2)),
+            widgetPlacements = listOf(WidgetPlacement(0, 101, 0, 0, 0, 4, 2)),
             folders = listOf(FolderEntry("folder:x", "F", listOf("maps"))))
         val result = arrangeLikeIPhone(layout, mapOf(IPhoneApp.FACETIME to "meet", IPhoneApp.CALENDAR to "cal",
             IPhoneApp.MAPS to "maps", IPhoneApp.PHONE to "dialer", IPhoneApp.MUSIC to "spotify"))

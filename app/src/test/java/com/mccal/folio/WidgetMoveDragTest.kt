@@ -20,7 +20,7 @@ class WidgetMoveDragTest {
         val drag = HomeDragState()
         drag.source = DragRegion(DropTarget.Widget(4), Rect(0f, 0f, 300f, 300f), null, 1, widgetId = 26)
         drag.register(Any(), DragRegion(DropTarget.Home(-24), Rect(0f, 0f, 100f, 100f), null, -1))
-        drag.register(Any(), DragRegion(DropTarget.Widget(2), Rect(0f, 0f, 100f, 100f), null, -1, widgetId = INFO_WIDGET))
+        drag.register(Any(), DragRegion(DropTarget.Widget(2), Rect(0f, 0f, 100f, 100f), null, -1, widgetId = 104))
 
         assertEquals(DropTarget.Home(-24), drag.destination(Offset(50f, 50f), setOf(-1, 0))?.target)
     }

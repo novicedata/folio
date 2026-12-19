@@ -90,33 +90,26 @@ class ShadeZonesTest {
 
 class StatusStyleJsonTest {
     @Test fun roundTrip() {
-        val style = StatusStyle(showTime = false, showDate = true, showBatteryPercent = false, glyph = StatusGlyph.ICONS,
-            colorfulBattery = false, chargingBolt = false, railGlass = .5f, showSilent = false, background = false, spacing = 9f)
+        val style = StatusStyle(railGlass = .5f)
         assertEquals(style, StatusStyle.fromJson(style.toJson()))
-        assertEquals(StatusStyle(spacing = StatusStyle.COMPACT_SPACING), StatusStyle.fromJson(StatusStyle(spacing = 0f).toJson()))
-        for (glyph in StatusGlyph.entries) assertEquals(glyph, StatusStyle.fromJson(StatusStyle(glyph = glyph).toJson()).glyph)
     }
 
-    @Test fun savedSpacingChoicesKeepTheirLook() {
-        // Before the Status spacing slider: Standard or Compact.
-        assertEquals(StatusStyle.COMPACT_SPACING, StatusStyle.fromJson(org.json.JSONObject().put("compactSpacing", true)).spacing)
-        assertEquals(StatusStyle.STANDARD_SPACING, StatusStyle.fromJson(org.json.JSONObject().put("compactSpacing", false)).spacing)
-        assertEquals(StatusStyle.STANDARD_SPACING, StatusStyle.fromJson(org.json.JSONObject()).spacing)
-        assertEquals(true, StatusStyle(spacing = StatusStyle.COMPACT_SPACING).tight)
-        assertEquals(false, StatusStyle().tight)
-        assertEquals(16f, StatusStyle.fromJson(org.json.JSONObject().put("spacing", 99.0)).spacing)
-    }
-
-    @Test fun olderSavedStylesShowTheSilentIcon() {
-        assertEquals(true, StatusStyle.fromJson(org.json.JSONObject().put("glyph", "RING")).showSilent)
-    }
-
-    @Test fun unknownGlyphAndOutOfRangeFrostFallBack() {
-        val json = org.json.JSONObject().put("glyph", "SPARKLES").put("railGlass", 3.0)
-        val style = StatusStyle.fromJson(json)
-        assertEquals(StatusGlyph.GAUGE, style.glyph)
-        assertEquals(1f, style.railGlass)
+    @Test fun outOfRangeFrostFallsBack() {
+        assertEquals(1f, StatusStyle.fromJson(org.json.JSONObject().put("railGlass", 3.0)).railGlass)
+        assertEquals(0f, StatusStyle.fromJson(org.json.JSONObject().put("railGlass", -1.0)).railGlass)
         assertEquals(StatusStyle(), StatusStyle.fromJson(null))
+    }
+
+    @Test fun olderSavesCarryTheirLookAsData() {
+        // Saves and theme files from before the fixing hold the whole old look. It is carried
+        // whole — a load loses none of it, and a save writes it all back — while the struck
+        // stack reads none of it: only the dock's frost still reaches a surface.
+        val json = org.json.JSONObject().put("glyph", "RING").put("spacing", 99.0).put("railGlass", .5)
+        val style = StatusStyle.fromJson(json)
+        assertEquals(StatusGlyph.RING, style.glyph)
+        assertEquals(16f, style.spacing)
+        assertEquals(.5f, style.railGlass)
+        assertEquals(style, StatusStyle.fromJson(style.toJson()))
     }
 }
 
@@ -132,35 +125,6 @@ class PagesTest {
 
     @Test fun contentBeyondExplicitPagesStillCounts() {
         assertEquals(2, layout(HOME_CELLS + 1, minPages = 1).pageCount)
-    }
-}
-
-class IslandGeometryTest {
-    @Test fun pillIsCenteredOnTheCameraAndCappedByTheNarrowSide() {
-        // 1000px wide window, camera 40px wide near the right edge, density 2.
-        val g = islandGeometry(intArrayOf(900, 20, 940, 60), 1000, 2f)
-        assertEquals(920f, g.centerXPx)
-        assertEquals(20f, g.camW)
-        // Room on the narrow (right) side: (1000-920)/2 - 12 = 28dp → max width 56dp.
-        assertEquals(56f, g.maxW)
-        val event = IslandContent.Event(IslandEvent.Silent(true))
-        assertEquals(56f, g.widthFor(event))
-        // Camera spans 10..30dp: pill starts 8dp from the edge and still wraps the camera.
-        assertEquals(8f, g.top)
-        assertEquals(34f, g.pillH)
-        assertTrue(g.top <= 10f && g.top + g.pillH >= 30f)
-    }
-
-    @Test fun noCutoutCentersOnTheWindow() {
-        // A camera closer to the top than the usual gap is still covered: the island starts above it.
-        val high = islandGeometry(intArrayOf(900, 6, 940, 46), 2000, 2f)
-        assertTrue(high.top < 3f)
-        assertTrue(high.top + high.pillH >= 23f + 5f - .01f)
-        val low = islandGeometry(intArrayOf(900, 40, 940, 80), 2000, 2f)
-        assertEquals(15f, low.top)
-        val g = islandGeometry(null as IntArray?, 800, 2f)
-        assertEquals(400f, g.centerXPx)
-        assertEquals(islandWantWidth(IslandContent.Event(IslandEvent.Focus(true)), 0.dp).value, 190f)
     }
 }
 
@@ -198,9 +162,9 @@ class WidgetStacksTest {
     }
 
     @Test fun retainsOnlyStacksWhosePlacementExists() {
-        val stacks = mapOf(0 to listOf(11, CLOCK_WIDGET), 3 to listOf(12))
-        assertEquals(setOf(11), WidgetStacks.retained(stacks, setOf(0, 1)))
-        assertEquals(setOf(11, 12), WidgetStacks.retained(stacks, setOf(0, 3)))
+        val stacks = mapOf(0 to listOf(11, 13), 3 to listOf(12))
+        assertEquals(setOf(11, 13), WidgetStacks.retained(stacks, setOf(0, 1)))
+        assertEquals(setOf(11, 12, 13), WidgetStacks.retained(stacks, setOf(0, 3)))
     }
 
     @Test fun pruneDropsMissingAndEmpty() {
@@ -226,30 +190,131 @@ class WidgetStacksTest {
 }
 
 class TodayViewTest {
-    private fun w(id: Int, size: TodaySize) = TodayWidget(id, size)
+    private fun w(id: Int, span: WidgetSpan) = TodayWidget(id, span)
 
-    @Test fun rowsPackSmallWidgetsInPairs() {
-        val rows = todayRows(listOf(w(1, TodaySize.SMALL), w(2, TodaySize.SMALL), w(3, TodaySize.MEDIUM), w(4, TodaySize.SMALL)))
-        assertEquals(listOf(listOf(1, 2), listOf(3), listOf(4)), rows.map { r -> r.map { it.id } })
+    // The cover's struck measures, the ones the packing below is counted in: its cell (87.7),
+    // its widget height (178.2), its app row (98.1), the name's rest (5) and line (14) under a
+    // card, and the space the rows keep under a name (16).
+    private fun masonry(list: List<TodayWidget>) = todayMasonry(list, 87.7f, 178.2f, 98.1f, 5f, 14f, 16f)
+
+    private fun assertSeat(tile: TodayMasonryTile, x: Float, y: Float) {
+        assertEquals(x, tile.xDp, 0.01f)
+        assertEquals(y, tile.yDp, 0.01f)
     }
 
-    @Test fun largeNeverSharesARow() {
-        val rows = todayRows(listOf(w(1, TodaySize.SMALL), w(2, TodaySize.LARGE), w(3, TodaySize.SMALL)))
-        assertEquals(listOf(listOf(1), listOf(2), listOf(3)), rows.map { r -> r.map { it.id } })
+    @Test fun legacySizeWordsKeepTheSpanTheyDrewAt() {
+        assertEquals(WidgetSpan(2, 2), legacyTodaySpan("SMALL"))
+        assertEquals(WidgetSpan(4, 2), legacyTodaySpan("MEDIUM"))
+        assertEquals(WidgetSpan(4, 4), legacyTodaySpan("LARGE"))
+        assertNull(legacyTodaySpan("HUGE"))
+        assertNull(legacyTodaySpan(null))
+        assertEquals(WidgetSpan(4, 2), parseTodaySpan("MEDIUM"))
+        assertEquals(WidgetSpan(2, 4), parseTodaySpan("2x4"))
+        assertEquals(WidgetSpan(2, 4), parseTodaySpan(todaySpanText(WidgetSpan(2, 4))))
+        assertNull(parseTodaySpan("2-4"))
+        assertNull(parseTodaySpan(null))
     }
 
-    @Test fun sizeFromHomeFootprint() {
-        assertEquals(TodaySize.SMALL, TodaySize.forSpan(2, 2))
-        assertEquals(TodaySize.MEDIUM, TodaySize.forSpan(4, 2))
-        assertEquals(TodaySize.LARGE, TodaySize.forSpan(4, 4))
+    @Test fun masonryBackfillsBesideATallTile() {
+        val packed = masonry(listOf(w(1, WidgetSpan(2, 4)), w(2, WidgetSpan(2, 2)), w(3, WidgetSpan(2, 2))))
+        assertSeat(packed.tiles[0], 0f, 0f)
+        assertSeat(packed.tiles[1], 175.4f, 0f)
+        // The third tile stands under the second, beside the tall first: its head is the
+        // second's whole tile (197.2) plus the rows' space (16).
+        assertSeat(packed.tiles[2], 175.4f, 213.2f)
+        assertEquals(410.4f, packed.heightDp, 0.01f)
+    }
+
+    @Test fun masonryFullWidthStandsBelowBothHalves() {
+        val packed = masonry(listOf(w(1, WidgetSpan(2, 2)), w(2, WidgetSpan(2, 2)), w(3, WidgetSpan(4, 2))))
+        assertSeat(packed.tiles[2], 0f, 213.2f)
+        assertEquals(410.4f, packed.heightDp, 0.01f)
+    }
+
+    @Test fun masonryNeverOverlapsAndIsDeterministic() {
+        val list = listOf(w(1, WidgetSpan(2, 2)), w(2, WidgetSpan(4, 2)), w(3, WidgetSpan(2, 2)),
+            w(4, WidgetSpan(4, 4)), w(5, WidgetSpan(2, 4)), w(6, WidgetSpan(4, 1)))
+        val packed = masonry(list)
+        assertEquals(packed, masonry(list))
+        for (a in packed.tiles) for (b in packed.tiles) {
+            if (a === b) continue
+            val overlap = a.xDp < b.xDp + b.slotWidthDp && b.xDp < a.xDp + a.slotWidthDp &&
+                a.yDp < b.yDp + b.tileHeightDp + 16f && b.yDp < a.yDp + a.tileHeightDp + 16f
+            assertEquals(false, overlap)
+        }
+        assertEquals(packed.tiles.maxOf { it.yDp + it.tileHeightDp }, packed.heightDp, 0.01f)
+    }
+
+    @Test fun insertionIndexFollowsTheCarriedCentre() {
+        val tiles = masonry(listOf(w(1, WidgetSpan(2, 2)), w(2, WidgetSpan(2, 2)))).tiles
+        // The two centres stand at (87.7, 98.6) and (263.1, 98.6) in the ground's dp.
+        assertEquals(0, todayInsertionIndex(tiles, 50f, 98f))
+        assertEquals(1, todayInsertionIndex(tiles, 150f, 98f))
+        assertEquals(2, todayInsertionIndex(tiles, 300f, 98f))
+        assertEquals(2, todayInsertionIndex(tiles, 50f, 400f))
+        assertEquals(0, todayInsertionIndex(emptyList(), 50f, 98f))
+    }
+
+    @Test fun cardSizeIsTheCardTheTileDraws() {
+        // The cover's struck cell (87.7), its widget height (178.2) and its app row (98.1): the
+        // size a bind is told for the page is the card TodayWidgetTile draws — the slot less the
+        // card's rest inside it across, and down the height Home gives the same span, the name
+        // standing under the card and taking nothing out of it. The card once stood at the slot
+        // less the name's rest and line (156 against Home's 178), and a provider that draws one
+        // fixed layout and never redraws on an options change lost its foot to the card's edge
+        // whatever it was told.
+        val medium = todayCardSize(87.7f, 178.2f, 98.1f, WidgetSpan(4, 2))
+        assertEquals(340.8f, medium.widthDp, 0.01f)
+        assertEquals(178.2f, medium.heightDp, 0.01f)
+        val small = todayCardSize(87.7f, 178.2f, 98.1f, WidgetSpan(2, 2))
+        assertEquals(165.4f, small.widthDp, 0.01f)
+        assertEquals(178.2f, small.heightDp, 0.01f)
+        val large = todayCardSize(87.7f, 178.2f, 98.1f, WidgetSpan(4, 4))
+        assertEquals(340.8f, large.widthDp, 0.01f)
+        assertEquals(374.4f, large.heightDp, 0.01f)
+        // A span the grades never held, struck by the same measure: one row at the widget
+        // rows' pitch less the rows' gap, three rows with the third at the app rows' pitch.
+        val row = todayCardSize(87.7f, 178.2f, 98.1f, WidgetSpan(4, 1))
+        assertEquals(340.8f, row.widthDp, 0.01f)
+        assertEquals(80.1f, row.heightDp, 0.01f)
+        val tall = todayCardSize(87.7f, 178.2f, 98.1f, WidgetSpan(2, 3))
+        assertEquals(165.4f, tall.widthDp, 0.01f)
+        assertEquals(276.3f, tall.heightDp, 0.01f)
     }
 
     @Test fun editsKeepOrderAndIgnoreDuplicates() {
-        val list = listOf(w(1, TodaySize.SMALL), w(2, TodaySize.SMALL), w(3, TodaySize.MEDIUM))
-        assertEquals(list, TodayWidgets.add(list, w(2, TodaySize.LARGE)))
+        val list = listOf(w(1, WidgetSpan(2, 2)), w(2, WidgetSpan(2, 2)), w(3, WidgetSpan(4, 2)))
+        assertEquals(list, TodayWidgets.add(list, w(2, WidgetSpan(4, 4))))
         assertEquals(listOf(2, 1, 3), TodayWidgets.move(list, 1, 1).map { it.id })
         assertEquals(list, TodayWidgets.move(list, 1, -1))
-        assertEquals(setOf(1, 2, 3), TodayWidgets.retained(list + w(CLOCK_WIDGET, TodaySize.SMALL)))
+        assertEquals(listOf(2, 3, 1), TodayWidgets.moveTo(list, 1, 2).map { it.id })
+        assertEquals(listOf(3, 1, 2), TodayWidgets.moveTo(list, 3, 0).map { it.id })
+        assertEquals(list, TodayWidgets.moveTo(list, 42, 0))
+        assertEquals(WidgetSpan(4, 4), TodayWidgets.resize(list, 2, WidgetSpan(4, 4))[1].span)
+        assertEquals(list, TodayWidgets.resize(list, 42, WidgetSpan(4, 4)))
+        assertEquals(setOf(1, 2, 3), TodayWidgets.retained(list))
+    }
+
+    @Test fun sizeListNamesExtraLargeWithItsReasonWhereTheWidgetStopsIt() {
+        // A widget whose own limits reach six rows: Home's list stands as it stood, the
+        // Extra Large row present and choosable, struck by the shared list alone.
+        val open = todaySizeChoices(WidgetSpan(2, 2), constraintsKnown = true) { w, h -> w in 1..4 && h in 1..6 }
+        assertEquals(open, widgetSizeChoices(2, 2, true) { w, h -> w in 1..4 && h in 1..6 })
+        val openXl = open.single { it.shape == WidgetShape.EXTRA_LARGE }
+        assertTrue(openXl.enabled); assertTrue(!openXl.selected)
+        // A widget whose own limit stops at five rows: the size stands in the list all the
+        // same, after the named three, dimmed and unchoosable — the page keeps no cap of
+        // its own that stops a 4 x 6, so the stop is seen to be the widget's.
+        val capped = todaySizeChoices(WidgetSpan(2, 2), constraintsKnown = true) { w, h -> w in 1..4 && h in 1..5 }
+        val xl = capped.single { it.shape == WidgetShape.EXTRA_LARGE }
+        assertEquals(WidgetSpan(4, 6), WidgetSpan(xl.width, xl.height))
+        assertTrue(!xl.enabled); assertTrue(!xl.selected)
+        assertEquals(3, capped.indexOf(xl))
+        // The widget standing at 4 x 6 already: the shared list names it as its own
+        // current size, and the page adds nothing beside it.
+        val standing = todaySizeChoices(WidgetSpan(4, 6), constraintsKnown = true) { w, h -> w in 1..4 && h in 1..5 }
+        assertEquals(standing, widgetSizeChoices(4, 6, true) { w, h -> w in 1..4 && h in 1..5 })
+        assertTrue(standing.single { it.shape == WidgetShape.EXTRA_LARGE }.selected)
     }
 }
 

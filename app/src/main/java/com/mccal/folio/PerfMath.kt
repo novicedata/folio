@@ -3,6 +3,7 @@ package com.mccal.folio
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicIntegerArray
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicLongArray
 
 /**
  * The arithmetic behind the Performance log, kept free of Android classes so it can be tested on its own: CPU percent
@@ -129,6 +130,83 @@ internal class PerfScenarios {
     fun record(totalNs: Long, janky: Boolean) {
         for (i in histograms.indices) if (active.get(i) > 0) histograms[i].record(totalNs, janky)
     }
+
+    // The frame's own stages (FrameMetrics' split of the same frame), summed per scenario so a report can say
+    // where a slow scenario's frames went: the app's animation and draw, or the pipeline behind them.
+    private val stageSums = Array(PerfScenario.entries.size) { AtomicLongArray(STAGES) }
+    private val stageFrames = AtomicLongArray(PerfScenario.entries.size)
+
+    /** Adds one frame's stage durations (ns, in [STAGE_NAMES] order) to every scenario standing over it. */
+    fun recordStages(stagesNs: LongArray) {
+        for (i in histograms.indices) if (active.get(i) > 0) {
+            val sums = stageSums[i]
+            for (j in 0 until STAGES) sums.addAndGet(j, stagesNs[j])
+            stageFrames.incrementAndGet(i)
+        }
+    }
+
+    /** How many frames carried stage readings for [s]. */
+    fun stageFrames(s: PerfScenario) = stageFrames.get(s.ordinal)
+
+    /** The mean stage durations for [s], in ms and [STAGES] long, or all zero where no frame carried a reading. */
+    fun stageAveragesMs(s: PerfScenario): DoubleArray {
+        val n = stageFrames.get(s.ordinal)
+        if (n <= 0) return DoubleArray(STAGES)
+        val sums = stageSums[s.ordinal]
+        return DoubleArray(STAGES) { sums.get(it) / n / 1_000_000.0 }
+    }
+
+    // The work counters (see [PerfCounters]), charged to a scenario by the delta struck between two frames:
+    // the frame callback reads the counters whole each frame, and what rose since the last frame belongs to
+    // the scenarios standing over this one. The callback calls this on every frame, standing scenario or
+    // none, so work struck between two windows is never charged to the next window's first frame. Only the
+    // frame callback calls this, on its own thread.
+    private val counterSums = Array(PerfScenario.entries.size) { AtomicLongArray(COUNTERS) }
+    private var lastHomeRecords = -1L
+    private var lastFieldCopyDraws = -1L
+    private var lastLensStrikes = -1L
+
+    fun recordCounters(homeRecords: Long, fieldCopyDraws: Long, lensStrikes: Long) {
+        if (lastHomeRecords >= 0) {
+            val deltas = longArrayOf(homeRecords - lastHomeRecords, fieldCopyDraws - lastFieldCopyDraws, lensStrikes - lastLensStrikes)
+            for (i in histograms.indices) if (active.get(i) > 0) {
+                val sums = counterSums[i]
+                for (j in 0 until COUNTERS) sums.addAndGet(j, deltas[j].coerceAtLeast(0))
+            }
+        }
+        lastHomeRecords = homeRecords; lastFieldCopyDraws = fieldCopyDraws; lastLensStrikes = lensStrikes
+    }
+
+    /** The counter totals charged to [s] over its frames: home records, field copy draws, lens strikes. */
+    fun counterTotals(s: PerfScenario): LongArray {
+        val sums = counterSums[s.ordinal]
+        return LongArray(COUNTERS) { sums.get(it) }
+    }
+
+    companion object {
+        /** The stage readings a frame carries, in the order [recordStages] takes them. */
+        const val STAGES = 6
+        /** The work counters a scenario is charged, in the order [counterTotals] gives them. */
+        const val COUNTERS = 3
+        /** Stage names for the report, in the order [recordStages] takes them. */
+        val STAGE_NAMES = arrayOf("animation", "layout/measure", "draw", "sync", "command issue", "swap buffers") // english-only
+    }
+}
+
+/**
+ * Work counters for the Performance log, struck where the work is struck (the FolioRec pattern): how often
+ * Home's recorded layer is re-recorded, how often the folder field's blurred copy is drawn, and how often the
+ * folder panel's lens is struck. Plain increments on the draw path; [PerfScenarios.recordCounters] charges
+ * them to the scenario standing over the frame that follows.
+ */
+internal object PerfCounters {
+    val homeRecords = AtomicLong()
+    val fieldCopyDraws = AtomicLong()
+    val lensStrikes = AtomicLong()
+
+    fun noteHomeRecord() { homeRecords.incrementAndGet() }
+    fun noteFieldCopyDraw() { fieldCopyDraws.incrementAndGet() }
+    fun noteLensStrike() { lensStrikes.incrementAndGet() }
 }
 
 /** Remembers how long each state held, so a report can say what was happening between two readings. */
@@ -218,6 +296,18 @@ internal object PerfReport {
                 if (h.frames == 0L) continue
                 sb.append("  ${scenarioName(sc)}: ${h.frames} frames, janky ${h.janky} (${PerfMath.fmt(PerfMath.percent(h.janky, h.frames))} %), p50 ${PerfMath.fmt(h.percentileMs(50.0))} ms, p95 ${PerfMath.fmt(h.percentileMs(95.0))} ms, p99 ${PerfMath.fmt(h.percentileMs(99.0))} ms\n") // english-only
             }
+            sb.append("\n")
+        }
+        if (scenarios != null && scenarios.stageFrames(PerfScenario.FOLDER) > 0) {
+            val n = scenarios.stageFrames(PerfScenario.FOLDER)
+            val averages = scenarios.stageAveragesMs(PerfScenario.FOLDER)
+            sb.append("Folder opening phases (average over $n frames)\n") // english-only
+            for (j in 0 until PerfScenarios.STAGES) {
+                sb.append("  ${PerfScenarios.STAGE_NAMES[j]} ${PerfMath.fmt(averages[j])} ms\n") // english-only
+            }
+            val counters = scenarios.counterTotals(PerfScenario.FOLDER)
+            val folderFrames = scenarios.histogram(PerfScenario.FOLDER).frames
+            sb.append("  Over $folderFrames folder frames: home layer recorded ${counters[0]} times, field copy drawn ${counters[1]} times, panel lens struck ${counters[2]} times\n") // english-only
             sb.append("\n")
         }
         sb.append("Memory (Folio's own process)\n")

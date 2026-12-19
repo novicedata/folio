@@ -162,7 +162,7 @@ internal object ScreenshotSwap {
 /**
  * [state] as Home should draw it: with the swap applied while Screenshot Mode or the private view (Private While Recording) is on and a rule is set, and
  * [state] itself otherwise, so Home costs nothing extra when the swap is not in use. Applied where a screen collects
- * the launcher state, so every list under it (grid, dock, folders, App Library, Spotlight, Today) follows; the model
+ * the launcher state, so every list under it (grid, dock, folders, Spotlight, Today) follows; the model
  * and Layout Backup keep the real apps.
  */
 @Composable

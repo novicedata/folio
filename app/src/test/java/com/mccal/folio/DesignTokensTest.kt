@@ -33,7 +33,7 @@ class DesignTokensTest {
     )
 
     /** What each kind is allowed to have left. Lower these as code moves onto the tokens; never raise them. */
-    private val limits = mapOf("hex color" to 30, "ARGB number" to 11, "corner radius" to 96, "text size" to 35)
+    private val limits = mapOf("hex color" to 26, "ARGB number" to 11, "corner radius" to 96, "text size" to 35)
 
     private fun hits(kind: String): List<String> {
         val pattern = patterns.getValue(kind)

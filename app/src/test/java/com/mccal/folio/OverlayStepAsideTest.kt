@@ -1,6 +1,5 @@
 package com.mccal.folio
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,24 +33,5 @@ class OverlayStepAsideTest {
 
     @Test fun `a full-screen app still hides it on the unfolded screen`() {
         assertTrue(overlayStepsAside(true, hideLandscape = true, fullScreen = true, landscape = true, onUnfoldedScreen = true, hideLandscapeUnfolded = false))
-    }
-
-    @Test fun `the unfolded switch saves and loads, and only a save with it needs schema 11`() {
-        val on = LauncherState(islandHideLandscape = true, islandHideLandscapeInner = true)
-        assertEquals(11, stateSchemaFor(on))
-        assertEquals(9, stateSchemaFor(LauncherState(islandHideLandscape = true)))
-        assertEquals(10, stateSchemaFor(on.copy(islandHideLandscapeInner = false, iconActions = mapOf("a" to IconActions(up = ActionRef("TORCH"))))))
-        assertTrue(v10BackupNeeded(sourceSchema = 10, writtenSchema = 11, hasBackup = false))
-        assertFalse(v10BackupNeeded(10, 11, hasBackup = true))
-        assertFalse(v10BackupNeeded(11, 11, hasBackup = false))
-        val saved = LayoutLoadTest().schema8Fixture().put(SettingKeys.ISLAND_HIDE_LANDSCAPE_INNER, true)
-        assertTrue(decodeLauncherState(saved.toString(), legacyRaw = null).islandHideLandscapeInner)
-    }
-
-    @Test fun `a saved layout keeps full screen on and landscape off`() {
-        val state = decodeLauncherState("{}", legacyRaw = null)
-        assertTrue(state.islandHideFullScreen)
-        assertFalse(state.islandHideLandscape)
-        assertFalse(state.islandHideLandscapeInner)
     }
 }

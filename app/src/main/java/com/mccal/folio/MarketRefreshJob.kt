@@ -100,7 +100,7 @@ class MarketRefreshJob : JobService() {
             if (MarketAutoUpdate.enabled(context)) caught("Market: updating packages in the background") {
                 MarketAutoUpdate.stage(context, session)
                 FolioSettingsBridge.liveModel?.get()?.let { model ->
-                    MarketAutoUpdate.applyStaged(context, MarketSession(context, ModelLauncher(model, context)))
+                    MarketAutoUpdate.applyStaged(context, MarketSession(context, ModelLauncher(model)))
                 }
             }
             // Tell the person, once per set of new versions, only if they asked to be told.
@@ -125,8 +125,4 @@ private object ReadOnlyLauncher : MarketLauncher {
     override fun removeTweak(feature: TweakFeature) = Unit
     override fun setFeatureScope(id: String, screen: FolioScreen, value: ScopeValue) = Unit
     override fun applyTheme(theme: FolioTheme) = Unit
-    override fun applyArtBackground(art: Artwork, bytes: ByteArray, sha256: String): String =
-        error("this launcher applies nothing")
-
-    override fun restoreArtBackground(artId: String, snapshot: String) = Unit
 }

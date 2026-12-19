@@ -47,7 +47,47 @@ class HomeDragIntegrationTest {
         compose.runOnIdle { model().restoreLayout(before) }
     }
 
-    @Test fun homeDragInsertsAtOccupiedCellAndUndoRestoresBothSurfaces() {
+    @Test fun holdingPlacedHomeAndDockAppsOverAnIconMakesAFolder() {
+        ready()
+        org.junit.Assume.assumeTrue(FolioMotion.v2 && FeatureGate.FOLDER_EDITING.isOpen(compose.activity))
+        val before = model().state.value.layout
+        try {
+            for (fromDock in listOf(false, true)) {
+                val blocked = before.widgetPlacements.flatMap { it.coveredIndices() }.toSet()
+                val cells = (0 until HOME_CELLS).filter { it !in blocked && homeCellShown(it, model().state.value.homeAppRows) }
+                org.junit.Assume.assumeTrue(cells.size >= 2)
+                val (moving, target) = model().state.value.apps.take(2)
+                val (from, to) = cells
+                val slots = MutableList<String?>(to + 1) { null }.apply {
+                    this[to] = target.id
+                    if (!fromDock) this[from] = moving.id
+                }
+                val dock = MutableList<String?>(MIN_DOCK_SLOTS) { null }.apply {
+                    if (fromDock) this[0] = moving.id
+                }
+                compose.runOnIdle { model().restoreLayout(before.copy(slots = slots, dock = dock, folders = emptyList(),
+                    leadingSlots = List(HOME_CELLS) { null })) }
+                val menuAnchor = compose.onNodeWithTag("home-app-${target.id}")
+                menuAnchor.performTouchInput { longClick() }
+                compose.onNodeWithText("Edit Home Screen").performClick()
+                fun iconCenter(id: String): Offset = compose.runOnIdle {
+                    val bounds = checkNotNull(IconBounds.of(id))
+                    Offset(bounds.exactCenterX(), bounds.exactCenterY())
+                } - root().fetchSemanticsNode().boundsInWindow.topLeft
+
+                val source = iconCenter(moving.id)
+                val destination = iconCenter(target.id)
+                root().performTouchInput { down(source); moveTo(destination, 100) }
+                compose.mainClock.advanceTimeBy(FolderOrRoom.FOLDER_WAIT_MS + 400)
+                root().performTouchInput { up() }
+                compose.waitUntil(5_000) { val layout = model().state.value.layout
+                    layout.slotAt(to)?.let(layout::folder)?.appIds == listOf(moving.id, target.id) }
+                androidx.test.espresso.Espresso.pressBack()
+            }
+        } finally { restore(before) }
+    }
+
+    @Test fun homeDragSwapsAtOccupiedCellAndUndoRestoresBothSurfaces() {
         ready()
         val before = model().state.value.layout
         try {
@@ -55,7 +95,7 @@ class HomeDragIntegrationTest {
             assertTrue("Fixture needs three Home apps", occupied.size >= 3)
             val from = occupied[0]; val to = occupied[2]
             val expected = dropApp(before, before.slots[from]!!, DropTarget.Home(to))
-            assertNotEquals("Fixture must exercise an occupied-cell insertion", before, expected)
+            assertNotEquals("Fixture must exercise an occupied-cell swap", before, expected)
             drag("home-cell-$from", "home-cell-$to")
             assertEquals(expected, model().state.value.layout)
             assertEquals(before.dock, model().state.value.dock)
@@ -82,7 +122,9 @@ class HomeDragIntegrationTest {
             drag("dock-slot-0", "dock-slot-1")
             assertEquals(expectedDockMove, model().state.value.layout)
             val movedOut = expectedDockMove.dock[0]!!
-            val homeTarget = expectedDockMove.slots.indices.first { it !in expectedDockMove.widgetPlacements.flatMap { w -> w.coveredIndices() } }
+            val covered = expectedDockMove.widgetPlacements.flatMap { it.coveredIndices() }.toSet()
+            val homeTarget = (0 until HOME_CELLS).first { it !in covered && expectedDockMove.slotAt(it) == null &&
+                homeCellShown(it, model().state.value.homeAppRows) }
             val expectedVacancy = dropApp(expectedDockMove, movedOut, DropTarget.Home(homeTarget))
             drag("dock-slot-0", "home-cell-$homeTarget")
             assertEquals(expectedVacancy, model().state.value.layout)
@@ -99,7 +141,7 @@ class HomeDragIntegrationTest {
         } finally { restore(before) }
     }
 
-    @Test fun occupiedHomeHoverPreviewsInsertionAcrossARowWithoutSavingAndCancelRestoresIt() {
+    @Test fun occupiedHomeHoverPreviewsSwapWithoutSavingAndCancelRestoresIt() {
         ready()
         val before = model().state.value.layout
         try {
@@ -118,9 +160,9 @@ class HomeDragIntegrationTest {
             compose.waitForIdle()
 
             assertEquals("Hover must not persist", arranged, model().state.value.layout)
-            compose.onNodeWithTag("drag-gap-home-$target", useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithTag("drag-gap-home-$target", useUnmergedTree = true).assertDoesNotExist()
             val preview = center("home-app-$nudged")
-            val expected = center("home-cell-${occupied[2]}")
+            val expected = center("home-cell-$source")
             assertEquals(expected.x, preview.x, 2f)
             assertEquals(expected.y, preview.y, 2f)
 

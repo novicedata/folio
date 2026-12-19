@@ -54,7 +54,13 @@ internal fun rememberHiddenCameraInsets(): WindowInsets {
         val (w, h) = if (view.display.rotation % 2 == 0) size.physicalWidth to size.physicalHeight else size.physicalHeight to size.physicalWidth
         // Inset from whichever edge the camera is nearest.
         val toTop = rect.top; val toBottom = h - rect.bottom; val toLeft = rect.left; val toRight = w - rect.right
-        when (minOf(toTop, toBottom, toLeft, toRight)) {
+        val nearest = minOf(toTop, toBottom, toLeft, toRight)
+        // A camera on a side edge of a tall window is one small circle partway down that edge (the fold's
+        // inner camera, rotated into portrait): nothing Folio lays out in a tall window reaches that spot,
+        // so no full-height lane is surrendered for it — the lane pushed every portrait surface sideways
+        // and walled the pager off from that edge (found on device, 2026-12-01).
+        if ((nearest == toLeft || nearest == toRight) && h > w) return@remember WindowInsets(0, 0, 0, 0)
+        when (nearest) {
             toTop -> WindowInsets(top = rect.bottom)
             toBottom -> WindowInsets(bottom = h - rect.top)
             toLeft -> WindowInsets(left = rect.right)

@@ -27,16 +27,11 @@ val LauncherState.searchPill get() = homeStrip == HomeStrip.SEARCH
 internal enum class StripView { PILL, DOTS, EMPTY }
 
 /**
- * [idle] is true when Home is at rest on a page: not editing, dragging, scrubbing or mid swipe. Away from rest the dots
- * show. A phone that chose Nothing but can't use it (a supporter code that ran out while the option was still in
- * beta) shows the dots rather than a strip with no way to tell where you are.
+ * [idle] is true when Home is at rest on a page: not editing, dragging, scrubbing or mid swipe.
+ *
+ * This fork bakes the Duo's behaviour in (step 5): the dots are what the strip shows, at rest and away from it,
+ * so the [HomeStrip] choice no longer changes the strip. The choice itself stays for now — it is still saved,
+ * the settings row still offers it and the rail's own search control still reads it — until the cleanup pass
+ * takes the setting out and bakes what it pointed at.
  */
-internal fun stripView(strip: HomeStrip, idle: Boolean, nothingOpen: Boolean): StripView {
-    val chosen = if (strip == HomeStrip.NOTHING && !nothingOpen) HomeStrip.DOTS else strip
-    return when {
-        !idle -> StripView.DOTS
-        chosen == HomeStrip.SEARCH -> StripView.PILL
-        chosen == HomeStrip.NOTHING -> StripView.EMPTY
-        else -> StripView.DOTS
-    }
-}
+internal fun stripView(strip: HomeStrip, idle: Boolean, nothingOpen: Boolean): StripView = StripView.DOTS

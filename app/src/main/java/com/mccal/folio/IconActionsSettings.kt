@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
@@ -52,7 +51,7 @@ internal fun IconActionsSettingsPage(apps: List<AppEntry>, actions: Map<String, 
             val rows = iconActionMenuRows(actions[app.id]) {}
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { editing = app.id }.testTag("icon-actions-app-${app.id}"),
                 verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(app, null, Modifier.size(32.dp), shape = RoundedCornerShape(FolioRadius.CONTROL.dp), badge = false)
+                AppIcon(app, null, Modifier.size(32.dp), shape = TileIconShape, badge = false)
                 Column(Modifier.weight(1f).padding(start = FolioSpace.MEDIUM.dp, top = FolioSpace.SNUG.dp, bottom = FolioSpace.SNUG.dp)) {
                     Text(app.label, color = Color.White, fontSize = FolioType.BODY.sp)
                     rows.forEach { (line, _) -> Text(line, color = Color.White.copy(alpha = .7f), fontSize = FolioType.FOOTNOTE.sp) }

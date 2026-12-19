@@ -76,6 +76,9 @@ class DuoApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        // The app's own faces stand before any surface composes (27.b.8.11.22): DuoTheme and the picker
+        // activities read FolioFonts' families as already stood.
+        FolioFonts.install(this)
         // Before anything can post a notice or a toast: Simple Mode keeps quiet from the first moment, not Home's first frame.
         SimpleQuiet.start(SimpleRestoreStore.of(this))
         DiscoverEmbedding.initialize(this)
@@ -100,11 +103,11 @@ class DuoApplication : Application() {
      * way. So the tighter foreground levels are deliberately not handled here.
      *
      * Nothing is recycled, only let go of. A canvas or a RenderThread frame may still be drawing this bitmap, and
-     * [LauncherBackgroundCache] leaves collection to the garbage collector for that reason.
+     * [SystemWallpaperCache] leaves collection to the garbage collector for that reason.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN) LauncherBackgroundCache.changed(null)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) SystemWallpaperCache.changed(null)
     }
 }
 
@@ -391,13 +394,20 @@ private fun DiscoverDock(state: LauncherState, status: DeviceStatus, fullSize: S
     val context = LocalContext.current
     val fullWidth = fullSize.width / density.density
     val classScale = androidx.compose.ui.platform.LocalConfiguration.current.classScale
-    val preset = state.presetFor(layoutScreenFor(fullWidth, fullSize.height / density.density, classScale))
+    val preset = duoRuntimePreset(state.presetFor(layoutScreenFor(fullWidth, fullSize.height / density.density, classScale)), fullWidth, fullSize.height / density.density, classScale)
     val apps = remember(state.apps) { state.apps.associateBy { it.id } }
     val progress = DiscoverMotion.progress.floatValue
-    val backgroundRevision = LauncherBackgroundCache.revision.intValue
-    val backgroundPhoto = remember(backgroundRevision) {
-        LauncherBackgroundCache.bitmap?.takeUnless { it.isRecycled }?.asImageBitmap()
-    }
+    val backgroundRevision = SystemWallpaperCache.revision.intValue
+    val wallpaperKey = wallpaperCopyKeyFor(androidx.compose.ui.platform.LocalConfiguration.current)
+    val backgroundPhoto = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = SystemWallpaperCache.bitmapFor(wallpaperKey)?.asImageBitmap(),
+        backgroundRevision, wallpaperKey) {
+        // The load answers with the copy in hand when it is already this screen-and-posture's, and decodes
+        // its file when it is not, so a new copy arriving for it is picked up here too.
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            loadSystemWallpaperCopy(context, wallpaperKey)
+        }?.asImageBitmap()
+    }.value
     DiscoverMotion.pageWidth = (fullWidth - preset.dockWidth - 28f) * density.density
     Box(Modifier.fillMaxSize().testTag("discover-chrome").semantics { testTagsAsResourceId = true }) {
         if (!usesSystemWallpaper(context)) {
@@ -440,7 +450,7 @@ private fun DiscoverDock(state: LauncherState, status: DeviceStatus, fullSize: S
                 homeBottomSpace = if (context.getSystemService(android.app.role.RoleManager::class.java)
                     .isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) 44f else 88f, classScale = classScale, appRows = state.homeAppRows, shrinkIconsForRows = state.homeRows > BASE_APP_ROWS,
                 // Anchored like Home's dock, so it stays put when Discover opens.
-                homeRailControls = if (state.searchPill) 0 else 1,
+                homeRailControls = 0,
                 // The same rows as Home, so the dock doesn't jump when Discover opens.
                 widgetsFillRows = FeatureGate.WIDGETS_FILL_ROWS.isOpen(context), duoSpacing = FeatureGate.DUO_SPACING.isOpen(context))
             if (state.verticalStatus) StatusRail(status, Modifier.align(Alignment.TopEnd).padding(end = FolioSpace.MEDIUM.dp)
@@ -461,7 +471,7 @@ private fun DiscoverDock(state: LauncherState, status: DeviceStatus, fullSize: S
                             .semantics { contentDescription = app?.label ?: chooseDockApp }
                             .clickable(role = Role.Button) { if (app != null) onLaunch(app) else onHome() }, contentAlignment = Alignment.Center) {
                             if (app != null) AppIcon(app, null,
-                                Modifier.size(geometry.dockIcon.dp).clip(RoundedCornerShape(11.dp)))
+                                Modifier.size(geometry.dockIcon.dp).clip(TileIconShape))
                             else Icon(Icons.Rounded.Home, null, tint = Color.White)
                         }
                     }

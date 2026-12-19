@@ -16,8 +16,12 @@ class FeatureGateTest {
     private val version = Regex("""^val folioVersion = "([^"]+)"""", RegexOption.MULTILINE)
         .find(File(root, "app/build.gradle.kts").readText())!!.groupValues[1]
 
+    /** Whether [opensIn] names a release on this build's own train: this fork ships 27.b..., upstream shipped 0.x, and a gate can only be overdue for a release its own train will actually reach. */
+    private fun onThisTrain(opensIn: String): Boolean = opensIn.contains(".b.") == version.contains(".b.")
+
     @Test fun `no gate is still shut in the release it was meant to open in`() {
         for (gate in FeatureGate.closed()) {
+            if (!onThisTrain(gate.opensIn)) continue
             assertTrue(
                 "The '${gate.key}' gate was meant to open in ${gate.opensIn} and this build is $version. " +
                     "Open it where FeatureGate says it is decided, give the feature a changelog line, or move " +
@@ -35,7 +39,7 @@ class FeatureGateTest {
             assertTrue("${gate.key}: opensIn should be a version, was '${gate.opensIn}'",
                 Regex("""^\d+\.\d+\.\d+$""").matches(gate.opensIn))
             assertTrue("${gate.key}: opensIn ${gate.opensIn} should be a release Folio has not passed",
-                gate.open || SoftwareUpdate.isNewer(gate.opensIn, version))
+                gate.open || !onThisTrain(gate.opensIn) || SoftwareUpdate.isNewer(gate.opensIn, version))
         }
     }
 
@@ -46,16 +50,10 @@ class FeatureGateTest {
         assertTrue("shut for everyone but Folio Dev and beta supporters", !gate.open)
     }
 
-    @Test fun `the Advanced island opens one release after Adjust island on its own gate`() {
-        assertEquals("0.7.0", FeatureGate.ISLAND_ADVANCED.opensIn)
-        assertEquals("0.6.9", FeatureGate.ISLAND_ADJUST.opensIn)
-        assertTrue("it is a gate of its own, not Adjust island's", FeatureGate.ISLAND_ADVANCED != FeatureGate.ISLAND_ADJUST)
-    }
-
     @Test fun `Private While Recording is held back for a later release on a gate of its own`() {
         assertEquals("0.7.0", FeatureGate.PRIVATE_RECORDING.opensIn)
-        assertTrue("it is not Adjust island's or the island style's gate",
-            FeatureGate.PRIVATE_RECORDING != FeatureGate.ISLAND_ADJUST && FeatureGate.PRIVATE_RECORDING != FeatureGate.ISLAND_ADVANCED)
+        assertTrue("it is not the Control Center editor's gate",
+            FeatureGate.PRIVATE_RECORDING != FeatureGate.CC_EDITOR)
     }
 
     @Test fun `the Control Center editor opens with the 0_7_0 release on a gate of its own`() {
@@ -86,11 +84,6 @@ class FeatureGateTest {
     @Test fun `the Crackgate joke opens with this release on a gate of its own`() {
         assertEquals("0.6.9", FeatureGate.CRACKGATE.opensIn)
         assertTrue("it is not the reorder gate", FeatureGate.CRACKGATE != FeatureGate.CC_REORDER)
-    }
-
-    @Test fun `StandBy 2 is held back for 0_7_0 on a gate of its own`() {
-        assertEquals("0.7.0", FeatureGate.STANDBY_2.opensIn)
-        assertTrue("it is not StandBy's charger gate", FeatureGate.STANDBY_2 != FeatureGate.STANDBY_CHARGING)
     }
 
     @Test fun `the Market is the gate it used to be`() {

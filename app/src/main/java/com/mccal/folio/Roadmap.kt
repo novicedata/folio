@@ -38,9 +38,9 @@ internal object Roadmap {
         if (json.optInt("roadmap", 0) != 1) return null
         val sections = json.getJSONArray("sections")
         Content(json.optString("note").takeIf { it.isNotBlank() }?.take(300),
-            (0 until minOf(sections.length(), 12)).mapNotNull { index ->
+            (0 until minOf(sections.length(), 16)).mapNotNull { index ->
                 val section = sections.getJSONObject(index)
-                val release = section.optString("release").takeIf { Regex("""\d+\.\d+\.\d+(-[\w.]+)?""").matches(it) }
+                val release = section.optString("release").takeIf { Regex("""(?:\d+\.\d+\.\d+|\d+\.b\.\d+)(-[\w.]+)?""").matches(it) }
                 val title = section.optString("title").takeIf { it.isNotBlank() }?.take(40)
                 if (release == null && title == null) return@mapNotNull null
                 val items = section.getJSONArray("items")

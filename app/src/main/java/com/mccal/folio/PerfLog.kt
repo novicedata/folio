@@ -231,5 +231,19 @@ internal object PerfLog {
         val janky = PerfMath.isJank(total, metrics.getMetric(FrameMetrics.DEADLINE), fallbackBudgetNs)
         histogram.record(total, janky)
         scenarios.record(total, janky)
+        // The folder opening's work counters (27.b.8.10.15): read on every frame so each window is charged
+        // only its own — three atomic reads, no garbage.
+        scenarios.recordCounters(PerfCounters.homeRecords.get(), PerfCounters.fieldCopyDraws.get(), PerfCounters.lensStrikes.get())
+        // The folder opening's phases, read only while that scenario stands, so the plain frames above
+        // keep their no-garbage word.
+        if (scenarios.isActive(PerfScenario.FOLDER)) {
+            scenarios.recordStages(longArrayOf(
+                metrics.getMetric(FrameMetrics.ANIMATION_DURATION),
+                metrics.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION),
+                metrics.getMetric(FrameMetrics.DRAW_DURATION),
+                metrics.getMetric(FrameMetrics.SYNC_DURATION),
+                metrics.getMetric(FrameMetrics.COMMAND_ISSUE_DURATION),
+                metrics.getMetric(FrameMetrics.SWAP_BUFFERS_DURATION)))
+        }
     }
 }
