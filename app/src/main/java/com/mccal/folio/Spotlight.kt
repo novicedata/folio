@@ -175,6 +175,10 @@ internal fun SpotlightOverlay(visible: Boolean, progress: () -> Float, state: La
         if (!visible) { snapshotFlow { progress() }.first { it <= .001f }; composed = false }
     }
     if (!composed) return
+    // A stopped activity can suspend the closing spring with hit-testable results over Home.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        composed = false
+    }
     val lift = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
     // Reduce Motion: the card only fades (the Lab's "Spotlight summon"), no lift and no scale; the back swipe does not preview either.
     val still = LocalReduceMotion.current

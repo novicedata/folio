@@ -4,13 +4,19 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.junit.Rule
@@ -25,6 +31,27 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SpotlightSettingsWindowTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun interruptedSpotlightFadeCannotCoverHomeOnReturn() {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        val visible = mutableStateOf(true)
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                SpotlightOverlay(visible.value, { .5f }, LauncherState(), {}, {}, {})
+            }
+        }
+        compose.runOnIdle { visible.value = false }
+        compose.onNodeWithTag("spotlight-field").assertExists()
+        compose.runOnIdle {
+            owner.lifecycle.currentState = Lifecycle.State.CREATED
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        }
+        compose.onNodeWithTag("spotlight-field").assertDoesNotExist()
+    }
+
     private fun checkWindow(query: String, title: Int, imageName: String) {
         var host: View? = null
         compose.setContent {

@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private val homeFromFront = mutableStateOf(false)
     /** Set when Folio stops (an app is in front) and cleared once it is back in front; a Home press while it is false is a press on Home. */
     private var stoppedSinceHome = true
+    private val homeReturn = HomeReturnLaunch()
     private val searchRequests = mutableIntStateOf(0)
     /** Opened from Android Settings (Home app gear / "Additional settings in the app"). */
     private val settingsRequests = mutableIntStateOf(0)
@@ -688,6 +689,11 @@ class MainActivity : ComponentActivity() {
         if (restoreShadeDialog || (savedInstanceState == null && intent.getStringExtra("duo_destination") == "shade_setup")) window.decorView.post { if (!isFinishing && !isDestroyed) showShadeSetup() }
     }
 
+    override fun onRestart() {
+        super.onRestart()
+        homeReturn.begin()
+    }
+
     override fun onStart() {
         super.onStart(); widgets.host.startListening()
         Diagnostics.event("Widgets listening") // english-only
@@ -714,6 +720,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         recordingWatch.stop(windowManager)
+        homeReturn.cancel()
         stoppedSinceHome = true
         Diagnostics.panelClosed(topPanel.value, PanelClose.HOME_STOPPED)
         closeOverlays() // never come back to a blurred Home
@@ -729,12 +736,18 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
     override fun onPause() {
+        homeReturn.cancel()
         super.onPause()
         FolioForeground.pausedAt = android.os.SystemClock.uptimeMillis()
         FolioForeground.visible.value = false
         Diagnostics.event(getString(R.string.home_hidden))
         Diagnostics.checkpoint(this, visible = false)
     }
+    override fun onPostResume() {
+        super.onPostResume()
+        homeReturn.resumed(hasWindowFocus())
+    }
+
     override fun onResume() {
         super.onResume()
         stoppedSinceHome = false
@@ -858,7 +871,10 @@ class MainActivity : ComponentActivity() {
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) setStatusMode(model.state.value.verticalStatus)
+        if (hasFocus) {
+            setStatusMode(model.state.value.verticalStatus)
+            homeReturn.focused()
+        }
     }
     override fun onSaveInstanceState(outState: Bundle) {
         widgets.save(outState)
@@ -916,6 +932,7 @@ class MainActivity : ComponentActivity() {
             // Pressing the Home button on Home goes to the first page; from an app (stopped, so true here) it keeps the page you left.
             val overlayOpen = spotlightVisible.value || topPanel.value != null || showFirstRun.value
             homeFromFront.value = intent.hasCategory(Intent.CATEGORY_HOME) && !stoppedSinceHome && !overlayOpen
+            homeReturn.begin()
             closeEverything(); homeRequests.intValue++
         }
         intent.removeExtra("duo_destination")
@@ -939,6 +956,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchApp(app: AppEntry, bounds: android.graphics.Rect? = null) {
+        // Tile bounds are mutable and may be updated while the window is returning.
+        val source = bounds?.let { android.graphics.Rect(it) }
+        homeReturn.select { startSelectedApp(app, source) }
+    }
+
+    private fun startSelectedApp(app: AppEntry, bounds: android.graphics.Rect?) {
         RecentApps.record(this, app.id)
         NewApps.opened(this, app.packageName)
         noteBadgeSeen(BadgeKey.of(app))

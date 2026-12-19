@@ -36,4 +36,41 @@ class HomePressTest {
     @Test fun `no Home pages is page 0`() {
         assertEquals(0, homePressPage(true, false, null, currentPage = 0, homePages = 0, lastHomePage = 0))
     }
+
+    @Test fun firstSelectionWaitsForFocusAndRunsOnlyOnce() {
+        val home = HomeReturnLaunch()
+        val launches = mutableListOf<String>()
+        home.begin()
+        home.resumed(hasFocus = false)
+        home.select { launches.add("first") }
+        home.select { launches.add("second") }
+        assertEquals(emptyList<String>(), launches)
+        home.focused()
+        home.focused()
+        assertEquals(listOf("first"), launches)
+        home.select { launches.add("next") }
+        assertEquals(listOf("first", "next"), launches)
+    }
+
+    @Test fun focusBeforeResumeStillWaitsForResume() {
+        val home = HomeReturnLaunch()
+        var launched = 0
+        home.begin()
+        home.focused()
+        home.select { launched++ }
+        assertEquals(0, launched)
+        home.resumed(hasFocus = true)
+        assertEquals(1, launched)
+    }
+
+    @Test fun leavingHomeDiscardsAnInterruptedReturn() {
+        val home = HomeReturnLaunch()
+        var launched = 0
+        home.begin()
+        home.select { launched++ }
+        home.cancel()
+        home.begin()
+        home.resumed(hasFocus = true)
+        assertEquals(0, launched)
+    }
 }
