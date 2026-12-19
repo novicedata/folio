@@ -1,6 +1,6 @@
 ---
 id: folio-home-edit-ios
-status: open
+status: done
 created: 2026-12-20
 branch: liquid-floating-rail
 ---

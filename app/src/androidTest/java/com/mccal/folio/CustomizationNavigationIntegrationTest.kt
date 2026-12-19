@@ -49,10 +49,10 @@ class CustomizationNavigationIntegrationTest {
         val empty = (0 until HOME_CELLS).first { before.slotAt(it) == null && it !in blocked }
 
         compose.onNodeWithTag("home-cell-$empty").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithTag("jiggle-customize").performClick()
         compose.onNodeWithTag("empty-space-wallpaper").performClick()
-        // The Wallpaper page no longer picks a picture (Home's background is the system wallpaper's copy);
-        // what proves the page opened is the copy's status row.
-        compose.onNodeWithTag("wallpaper-copy-status").assertExists()
+        compose.onNodeWithTag("home-wallpaper").assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.cancel)).performClick()
         assertEquals(before, model().state.value.layout)
         assertEquals(idsBefore, model().state.value.widgetPlacements.map { it.slot to it.id })
     }

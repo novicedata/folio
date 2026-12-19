@@ -7,27 +7,24 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 
-/** Opens customization through the same narrow background margin used on a packed Home page. */
-internal fun ComposeTestRule.openHomeCustomization(page: Int? = null) {
-    val margin = page?.let { onNodeWithTag("home-options-margin-$it") }
-        ?: (-1..20).firstNotNullOfOrNull { candidate ->
-            onNodeWithTag("home-options-margin-$candidate").takeIf {
-                runCatching { it.assertIsDisplayed() }.isSuccess
-            }
-        }
-        ?: error("No visible Home options margin")
-    margin.performTouchInput {
-        down(Offset(center.x, center.y))
-        advanceEventTime(750)
-        up()
+/** The four visual rows are for editing. Settings remains a named brush action. */
+internal fun ComposeTestRule.openHomeCustomization() {
+    if (onAllNodesWithTag("jiggle-customize").fetchSemanticsNodes().isEmpty()) {
+        val margin = (-1..20).firstNotNullOfOrNull { candidate ->
+            onNodeWithTag("home-options-margin-$candidate").takeIf { runCatching { it.assertIsDisplayed() }.isSuccess }
+        } ?: error("No visible Home options margin")
+        margin.performTouchInput { longClick() }
     }
-    waitForIdle()
-    onNodeWithTag("empty-space-customize").performClick()
+    val label = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.folio_settings)
+    val actions = onNodeWithTag("jiggle-customize").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+    runOnIdle { check(actions.single { it.label == label }.action()) }
 }
 
 /**

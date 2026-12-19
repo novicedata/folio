@@ -163,6 +163,7 @@ internal fun BoxScope.JiggleBar(
         exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { -it / 2 }) {
         val editPage = pager.currentPage.coerceIn(0, homePages - 1)
         val done = stringResource(R.string.done)
+        val settings = stringResource(R.string.folio_settings)
         val undo = stringResource(R.string.undo)
         val redo = stringResource(R.string.redo)
         Box(Modifier.fillMaxWidth().padding(end = 4.dp).testTag("jiggle-bar"), contentAlignment = Alignment.CenterEnd) {
@@ -172,6 +173,7 @@ internal fun BoxScope.JiggleBar(
                 .semantics {
                     customActions = buildList {
                         add(CustomAccessibilityAction(done) { homeEdit.stop(); true })
+                        add(CustomAccessibilityAction(settings) { homeEdit.stop(); onSheetChange("settings"); true })
                         if (state.canUndoEdit) add(CustomAccessibilityAction(undo) { model.undoEdit(); true })
                         if (model.canRedoEdit(state.layout)) add(CustomAccessibilityAction(redo) { model.redoEdit(); true })
                     }

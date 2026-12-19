@@ -82,7 +82,7 @@ class HomeDragIntegrationTest {
                 root().performTouchInput { up() }
                 compose.waitUntil(5_000) { val layout = model().state.value.layout
                     layout.slotAt(to)?.let(layout::folder)?.appIds == listOf(moving.id, target.id) }
-                compose.onNodeWithTag("jiggle-done").performClick()
+                androidx.test.espresso.Espresso.pressBack()
             }
         } finally { restore(before) }
     }

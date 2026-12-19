@@ -262,8 +262,8 @@ internal fun HomePlacementMap(
     val secondary = FolioColors.SecondaryLabel
     val page = homeCellPage(index)
     val fitsNow = placement.fits(index, span)
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.folioSafeTop).navigationBarsPadding().padding(horizontal = 18.dp)
-        .background(FolioColors.SecondaryBackground).testTag("widget-detail"), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().background(FolioColors.SecondaryBackground).windowInsetsPadding(WindowInsets.folioSafeTop).navigationBarsPadding().padding(horizontal = 18.dp)
+        .testTag("widget-detail"), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth().padding(top = FolioSpace.SNUG.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(FolioTouch.MIN.dp).clickable(onClickLabel = stringResource(R.string.back), role = Role.Button, onClick = onBack)
                 .testTag("widget-detail-back"), contentAlignment = Alignment.Center) {

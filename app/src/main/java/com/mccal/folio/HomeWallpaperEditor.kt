@@ -76,10 +76,12 @@ internal fun HomeWallpaperEditor(state: LauncherState, page: Int, close: () -> U
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) { photo = uri; source = Source.PHOTO }
     }
-    val preview by key(screen, source, hue, photo, blur) {
+    // Do not re-decode a photo or repeatedly allocate gradients for transient slider positions.
+    var angle by remember { mutableFloatStateOf(hue) }
+    val preview by key(screen, source, angle, photo, blur) {
         produceState<Bitmap?>(null) {
             val choice = source
-            val angle = hue
+            val colorHue = angle
             val uri = photo
             val soften = blur
             value = withContext(Dispatchers.IO) {
@@ -87,7 +89,7 @@ internal fun HomeWallpaperEditor(state: LauncherState, page: Int, close: () -> U
                     val raw = when (choice) {
                         Source.CURRENT -> SystemWallpaperCache.bitmapFor(screen) ?: loadSystemWallpaperCopy(context, screen)
                         Source.SYSTEM -> loadPhoneWallpaper(context, screen != WallpaperCopyKey.COVER)?.asAndroidBitmap()
-                        Source.COLOR, Source.GRADIENT -> wallpaperFill(angle, choice == Source.GRADIENT)
+                        Source.COLOR, Source.GRADIENT -> wallpaperFill(colorHue, choice == Source.GRADIENT)
                         Source.PHOTO -> ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, requireNotNull(uri))) { decoder, info, _ ->
                             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                             val size = info.size
@@ -138,7 +140,7 @@ internal fun HomeWallpaperEditor(state: LauncherState, page: Int, close: () -> U
                 }
             }
             if (source == Source.COLOR || source == Source.GRADIENT) {
-                Slider(hue, { hue = it }, enabled = !saving, valueRange = 0f..360f,
+                Slider(hue, { hue = it }, onValueChangeFinished = { angle = hue }, enabled = !saving, valueRange = 0f..360f,
                     modifier = Modifier.widthIn(max = 360.dp).description(R.string.wallpaper_tweak_hue))
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

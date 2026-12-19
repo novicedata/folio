@@ -32,9 +32,10 @@ class SpecialWidgetReplacementIntegrationTest {
         compose.onNodeWithTag("widget-slot-$slot", useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithText("Replace").performClick()
+        compose.onNodeWithTag("widget-catalog-search").performClick()
         compose.onNodeWithTag("widget-catalog-search").performTextInput(
             provider.loadLabel(compose.activity.packageManager).toString())
-        val tag = "widget-provider-${provider.provider.flattenToString()}"
+        val tag = widgetAppTag(provider)
         compose.onNodeWithTag(tag).performScrollTo().performClick()
         compose.continueToPlacement()
         if (locked) {

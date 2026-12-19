@@ -52,15 +52,14 @@ class SharedGridIntegrationTest {
             compose.runOnIdle { model().removePlacement(DropTarget.Widget(0)) }
             val catalogBaseline = model().state.value.layout
             compose.onNodeWithTag("home-cell-0").performTouchInput { longClick() }
-            compose.onNodeWithText("Add to Home").assertIsDisplayed()
+            compose.onNodeWithTag("jiggle-customize").performClick()
             compose.onNodeWithTag("empty-space-widgets").performClick()
             compose.onNodeWithTag("visual-widget-picker").assertIsDisplayed()
-            compose.onNodeWithText("Widgets").assertIsDisplayed()
-            compose.onNode(hasText("Search widgets") and hasSetTextAction()).assertIsDisplayed()
+            compose.onNodeWithTag("widget-catalog-search").assertIsDisplayed()
             val allProviders = manager.installedProviders.filter { it.profile == android.os.Process.myUserHandle() }
             assertTrue("Emulator fixture needs an Android widget provider", allProviders.isNotEmpty())
             val visibleProvider = allProviders.first { it.provider.className.endsWith("AnalogAppWidgetProvider") }
-            val visibleProviderTag = "widget-provider-${visibleProvider.provider.flattenToString()}"
+            val visibleProviderTag = widgetAppTag(visibleProvider)
             compose.onNodeWithTag("widget-catalog-list", useUnmergedTree = true)
                 .performScrollToNode(hasTestTag(visibleProviderTag))
             compose.onNodeWithTag(visibleProviderTag, useUnmergedTree = true).assertIsDisplayed()
@@ -89,7 +88,7 @@ class SharedGridIntegrationTest {
             compose.onNodeWithText("Widgets").performClick()
             compose.onNodeWithTag("visual-widget-picker").assertIsDisplayed()
             manager.installedProviders.filter { it.profile == android.os.Process.myUserHandle() }.forEach { candidate ->
-                val tag = "widget-provider-${candidate.provider.flattenToString()}"
+                val tag = widgetAppTag(candidate)
                 if (candidate.provider.packageName == packageProvider.provider.packageName) {
                     compose.onNodeWithTag("widget-catalog-list", useUnmergedTree = true)
                         .performScrollToNode(hasTestTag(tag))
@@ -189,10 +188,12 @@ class SharedGridIntegrationTest {
             compose.onNodeWithContentDescription("Home page 2").performClick()
             compose.waitForIdle()
             compose.onNodeWithTag("home-cell-24").performTouchInput { longClick() }
+            compose.onNodeWithTag("jiggle-customize").performClick()
             compose.onNodeWithTag("empty-space-widgets").performClick()
-            compose.onNode(hasText("Search widgets") and hasSetTextAction())
+            compose.onNodeWithTag("widget-catalog-search").performClick()
+            compose.onNodeWithTag("widget-catalog-search")
                 .performTextInput(provider.loadLabel(compose.activity.packageManager).toString())
-            compose.onNodeWithTag("widget-provider-${provider.provider.flattenToString()}").performScrollTo().performClick()
+            compose.onNodeWithTag(widgetAppTag(provider)).performScrollTo().performClick()
             compose.continueToPlacement()
             compose.onNodeWithTag("widget-placement-preview").assertIsDisplayed().assert(
                 SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Ready to place"))

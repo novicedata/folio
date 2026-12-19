@@ -294,16 +294,20 @@ internal fun DockAppColumn(
                     val bounds = remember { android.graphics.Rect() }
                     val removedIcons = LocalRemovedIcons.current
                     val tint = LocalFolderColors.current[folder.id]?.let { Color(it) }
+                    val remove = stringResource(R.string.remove_from_dock, folder.title)
                     Box(Modifier.size(iconSize.dp)
+                        .semantics {
+                            if (edit.active && savedIndex >= 0) customActions = listOf(CustomAccessibilityAction(remove) {
+                                removedIcons?.launchFolder(RemovedFolder(folder.title, tint, folder.appIds.take(9).mapNotNull { appsById[it] }), bounds, iconSize.dp, false)
+                                edit.onRemove(DropTarget.Dock(savedIndex))
+                                true
+                            })
+                        }
                         .onGloballyPositioned { bounds.set(it.boundsInWindow().toAndroidBounds()) }) {
                         FolderTile(folder, appsById, iconSize, false, drag, null,
                             onLaunchApp = { app -> onLaunch(app, null) },
                             onClick = { if (!edit.active) onFolder(id) },
                             backdrop = backdrop)
-                        if (edit.active && savedIndex >= 0) JiggleRemoveButton(stringResource(R.string.remove_from_dock, folder.title), inset = 6.dp) {
-                            removedIcons?.launchFolder(RemovedFolder(folder.title, tint, folder.appIds.take(9).mapNotNull { appsById[it] }), bounds, iconSize.dp, false)
-                            edit.onRemove(DropTarget.Dock(savedIndex))
-                        }
                     }
                 }
             }
@@ -371,12 +375,19 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
         }
     } else Modifier
 
+    val remove = stringResource(R.string.remove_folder_from_home, folder.title)
+    val removedIcons = LocalRemovedIcons.current
+    val tint = LocalFolderColors.current[folder.id]?.let { Color(it) }
+    val bounds = remember { android.graphics.Rect() }
     Column(modifier.then(swipeModifier).clickable(interactionSource = interaction, indication = null, onClick = { if (FolioMotion.v2) opening = true; onClick() }).dropRegion(drag, DropTarget.Folder(folder.id), page = page, folderId = folder.id)
         .semantics(mergeDescendants = true) {
-        contentDescription = folderLabel
-    }, horizontalAlignment = Alignment.CenterHorizontally) {
-        val tint = LocalFolderColors.current[folder.id]?.let { Color(it) }
-        val bounds = remember { android.graphics.Rect() }
+            contentDescription = folderLabel
+            if (onRemove != null) customActions = listOf(CustomAccessibilityAction(remove) {
+                removedIcons?.launchFolder(RemovedFolder(folder.title, tint, folder.appIds.take(9).mapNotNull { apps[it] }), bounds, size.dp, labels)
+                onRemove()
+                true
+            })
+        }, horizontalAlignment = Alignment.CenterHorizontally) {
         // An app held over this folder says so before you let go: the folder lifts a little, and the drop is what adds it.
         // A tile with no page of its own (the dock's) answers for the unpaged regions only:
         // its own folder target is one of them, which is all this check compares against.
@@ -463,12 +474,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             }) {
                 IconBadge(total, folderBadge, look.badgeColor.fixed?.let { Color(it) } ?: BadgeRed, look.badgeLook, look.badgeSize.scale, pop = pop)
             }
-            // Removing leaves a copy of the tile behind to shrink away (RemovedIcons); the layout itself changes at once.
-            val removedIcons = LocalRemovedIcons.current
-            if (onRemove != null) JiggleRemoveButton(stringResource(R.string.remove_folder_from_home, folder.title), onRemove = {
-                removedIcons?.launchFolder(RemovedFolder(folder.title, tint, folder.appIds.take(9).mapNotNull { apps[it] }), bounds, size.dp, labels)
-                onRemove()
-            })
+
         }
         // The same line height as an app's label (AppTile), cap and all (A11Y-13): left to the theme's, the folder's name sat lower in its
         // cell the larger the font, under the Search pill at 200%.

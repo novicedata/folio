@@ -31,8 +31,7 @@ class WidgetPickerE2ETest {
     private fun provider(simpleName: String) = controller().personalProviders().single {
         it.provider.packageName == FolioTestPackages.test && it.provider.className.endsWith(simpleName)
     }
-    private fun providerTag(simpleName: String) = "widget-provider-${provider(simpleName).provider.flattenToString()}"
-    private fun previewTag(simpleName: String) = "widget-preview-${provider(simpleName).provider.flattenToString()}"
+    private fun providerTag(simpleName: String) = widgetAppTag(provider(simpleName))
 
     private fun clickExternalActivity(text: String) {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -56,17 +55,6 @@ class WidgetPickerE2ETest {
             requireNotNull(clickable).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
     }
 
-    private fun injectTouch(action: Int, position: Offset, downTime: Long) {
-        val event = android.view.MotionEvent.obtain(
-            downTime, android.os.SystemClock.uptimeMillis(), action, position.x, position.y, 0)
-        try {
-            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-            check(InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, false)) {
-                "Global input injection rejected action=$action at $position"
-            }
-        } finally { event.recycle() }
-    }
-
     private fun prepareEmptySecondPage() {
         val layout = model().state.value.layout
         val app = model().state.value.apps.first { it.id !in layout.dock }
@@ -87,9 +75,10 @@ class WidgetPickerE2ETest {
         if (compose.onAllNodesWithTag("jiggle-bar").fetchSemanticsNodes().isEmpty()) {
             compose.onNodeWithTag("home-cell-$index").performTouchInput { longClick() }
         }
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.add_widget)).performClick()
+        compose.onNodeWithTag("jiggle-customize").performClick()
+        compose.onNodeWithTag("empty-space-widgets").performClick()
         compose.onNodeWithTag("visual-widget-picker").assertIsDisplayed()
-        compose.onNodeWithTag("widget-catalog-search").performTextClearance()
+        compose.onNodeWithTag("widget-catalog-search").performClick()
     }
 
     private fun placeByTap(simpleName: String) {
@@ -134,28 +123,10 @@ class WidgetPickerE2ETest {
             closeSoftKeyboard()
             compose.onNodeWithTag(providerTag("ModernTargetWidgetProvider"), useUnmergedTree = true)
                 .performScrollTo().assertIsDisplayed().assertIsEnabled()
-            compose.waitUntil(10_000) {
-                runCatching { compose.onNodeWithTag(previewTag("ModernTargetWidgetProvider"), useUnmergedTree = true).fetchSemanticsNode() }.isSuccess
-            }
-            compose.onNodeWithTag("widget-catalog-list", useUnmergedTree = true)
-                .performScrollToNode(hasTestTag(previewTag("ModernTargetWidgetProvider")))
-            compose.onNodeWithTag(previewTag("ModernTargetWidgetProvider"), useUnmergedTree = true).assertIsDisplayed()
-            val previewBounds = compose.onNodeWithTag(previewTag("ModernTargetWidgetProvider"), useUnmergedTree = true)
-                .getUnclippedBoundsInRoot()
-            val previewHeight = previewBounds.bottom - previewBounds.top
-            val maxPreviewHeight = 240.dp
-            assertTrue("Picker preview must remain bounded so its widget title and action stay reachable",
-                previewHeight <= maxPreviewHeight)
-            assertEquals("A 4 × 2 provider preview must retain its footprint aspect ratio",
-                2f, (previewBounds.right - previewBounds.left).value / previewHeight.value, .08f)
-            compose.onNodeWithText("Forecast Canvas 4 by 2").assertIsDisplayed()
-            compose.onNodeWithText("${compose.activity.getString(R.string.medium)} · 4 × 2")
-                .performScrollTo().assertIsDisplayed()
-            compose.onNodeWithTag(providerTag("LegacyResizableWidgetProvider"), useUnmergedTree = true)
-                .assertDoesNotExist()
-
-            compose.onNodeWithTag(providerTag("ModernTargetWidgetProvider"), useUnmergedTree = true)
-                .performScrollTo().performClick()
+            compose.onNodeWithTag(providerTag("ModernTargetWidgetProvider")).performClick()
+            compose.onNodeWithTag("today-variants").assertIsDisplayed()
+            compose.onNodeWithTag("widget-detail-add").assertIsDisplayed()
+            assertEquals(idsBefore, controller().host.appWidgetIds.toSet())
             compose.continueToPlacement()
             compose.onNodeWithTag("widget-placement-preview").assertIsDisplayed()
             compose.onNodeWithTag("widget-placement-cancel").performClick()
@@ -280,7 +251,7 @@ class WidgetPickerE2ETest {
         } finally { cleanup(before, idsBefore) }
     }
 
-    @Test fun heldProviderTurnsToABlankPageAndDropsAtTheChosenAnchorOnly() {
+    @Test fun chosenProviderCanBePlacedOnANewBlankPage() {
         ready()
         val before = model().state.value.layout
         val idsBefore = controller().host.appWidgetIds.toSet()
@@ -289,125 +260,16 @@ class WidgetPickerE2ETest {
             openCatalogAt()
             compose.onNodeWithTag("widget-catalog-search").performTextInput("Instant Conditions")
             val slot = model().nextWidgetSlot()
-            val card = compose.onNodeWithTag(providerTag("OptionalConfigWidgetProvider"), useUnmergedTree = true)
-            card.performScrollTo()
-            closeSoftKeyboard()
+            compose.onNodeWithTag(providerTag("OptionalConfigWidgetProvider")).performScrollTo().performClick()
+            compose.continueToPlacement()
+            compose.onNodeWithContentDescription("Next home page").performClick()
             compose.waitForIdle()
-            val windowLocation = IntArray(2).also {
-                compose.activity.findViewById<android.view.View>(android.R.id.content).getLocationOnScreen(it)
-            }
-            val screenOffset = Offset(windowLocation[0].toFloat(), windowLocation[1].toFloat())
-            val cardBounds = card.fetchSemanticsNode().boundsInRoot
-            val start = Offset(cardBounds.center.x,
-                cardBounds.top + 40f * compose.activity.resources.displayMetrics.density) + screenOffset
-            val root = compose.onNodeWithTag("launcher-root")
-            val right = root.fetchSemanticsNode().boundsInRoot.right + screenOffset.x - 3f
-            val destination = compose.onNodeWithTag("home-cell-$HOME_CELLS").fetchSemanticsNode().boundsInRoot.center + screenOffset
-            val edge = Offset(right, start.y)
-            val outcome = java.util.concurrent.atomic.AtomicReference<Result<Unit>>()
-            val stage = java.util.concurrent.atomic.AtomicInteger(0)
-            val continueGesture = java.util.concurrent.atomic.AtomicBoolean(false)
-            val continueFromEdge = java.util.concurrent.atomic.AtomicBoolean(false)
-            val allowRelease = java.util.concurrent.atomic.AtomicBoolean(false)
-            val gestureThread = Thread {
-                outcome.set(runCatching {
-                    val downTime = android.os.SystemClock.uptimeMillis()
-                    injectTouch(android.view.MotionEvent.ACTION_DOWN, start, downTime)
-                    android.os.SystemClock.sleep(700)
-                    stage.set(1)
-                    while (!continueGesture.get()) android.os.SystemClock.sleep(10)
-                    injectTouch(android.view.MotionEvent.ACTION_MOVE, start + Offset(8f, 0f), downTime)
-                    // Give Compose/InputDispatcher a frame to publish the first drag
-                    // event before the full-window edge move; back-to-back MOVE events
-                    // can be coalesced while the picker recomposes into placement mode.
-                    android.os.SystemClock.sleep(100)
-                    injectTouch(android.view.MotionEvent.ACTION_MOVE, edge, downTime)
-                    stage.set(2)
-                    while (!continueFromEdge.get()) android.os.SystemClock.sleep(10)
-                    injectTouch(android.view.MotionEvent.ACTION_MOVE, destination, downTime)
-                    stage.set(3)
-                    while (!allowRelease.get()) android.os.SystemClock.sleep(10)
-                    injectTouch(android.view.MotionEvent.ACTION_UP, destination, downTime)
-                })
-            }.apply { start() }
-            val gestureDeadline = android.os.SystemClock.uptimeMillis() + 10_000
-            while (stage.get() < 1 && android.os.SystemClock.uptimeMillis() < gestureDeadline) {
-                compose.mainClock.advanceTimeByFrame()
-                android.os.SystemClock.sleep(16)
-            }
-            val started = runCatching {
-                compose.onNodeWithTag("widget-placement-mode").assertExists(
-                    "A visible-card hold must enter widget placement mode before moving")
-            }
-            continueGesture.set(true)
-            if (started.isFailure) {
-                continueFromEdge.set(true)
-                allowRelease.set(true)
-                gestureThread.join(5_000)
-                started.getOrThrow()
-            }
-            while (stage.get() < 2 && android.os.SystemClock.uptimeMillis() < gestureDeadline) {
-                compose.mainClock.advanceTimeByFrame()
-                android.os.SystemClock.sleep(16)
-            }
-            // First publish the MOVE at the edge and let the edge LaunchedEffect start.
-            // Advancing one large interval immediately can launch its 650 ms delay only
-            // on the final frame, leaving no virtual time for the delay itself.
-            compose.mainClock.advanceTimeByFrame()
-            compose.waitForIdle()
-            repeat(20) {
-                if (runCatching { compose.onNode(SemanticsMatcher.expectValue(
-                        androidx.compose.ui.semantics.SemanticsProperties.StateDescription,
-                        "Home page 3 of 3")).fetchSemanticsNode() }.isSuccess) return@repeat
-                compose.mainClock.advanceTimeBy(50)
-                compose.waitForIdle()
-            }
-            val turned = runCatching {
-                compose.onNode(SemanticsMatcher.expectValue(
-                    androidx.compose.ui.semantics.SemanticsProperties.StateDescription,
-                    "Home page 3 of 3")).assertExists()
-            }
-            java.io.File(compose.activity.filesDir, "held-widget-at-edge-semantics.txt")
-                .writeText(compose.onRoot(useUnmergedTree = true).printToString(Int.MAX_VALUE))
-            java.io.File(compose.activity.filesDir, "held-widget-at-edge.png").outputStream().use { output ->
-                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-                    ?.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)
-            }
-            continueFromEdge.set(true)
-            if (turned.isFailure) {
-                allowRelease.set(true)
-                gestureThread.join(5_000)
-                turned.getOrThrow()
-            }
-            while (stage.get() < 3 && android.os.SystemClock.uptimeMillis() < gestureDeadline) {
-                compose.mainClock.advanceTimeByFrame()
-                android.os.SystemClock.sleep(16)
-            }
-            compose.waitUntil(5_000) {
-                runCatching { compose.onNodeWithTag("widget-placement-preview")
-                    .assert(SemanticsMatcher.expectValue(
-                        androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Ready to place")) }.isSuccess
-            }
-            allowRelease.set(true)
-            while (gestureThread.isAlive && android.os.SystemClock.uptimeMillis() < gestureDeadline) {
-                compose.mainClock.advanceTimeByFrame()
-                android.os.SystemClock.sleep(16)
-            }
-            assertFalse("Held provider gesture must terminate", gestureThread.isAlive)
-            requireNotNull(outcome.get()).getOrThrow()
-            val evidence = java.io.File(compose.activity.filesDir, "held-widget-after-gesture.png")
-            evidence.outputStream().use { output ->
-                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-                    ?.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)
-            }
-            java.io.File(compose.activity.filesDir, "held-widget-after-gesture-semantics.txt")
-                .writeText(compose.onRoot(useUnmergedTree = true).printToString(Int.MAX_VALUE))
-            compose.onNode(SemanticsMatcher.expectValue(
-                androidx.compose.ui.semantics.SemanticsProperties.StateDescription,
-                "Home page 3 of 3")).assertExists("Held provider must turn to the new blank page before release")
+            val target = compose.onNodeWithTag("home-cell-${2 * HOME_CELLS}").fetchSemanticsNode().boundsInRoot.center
+            compose.onNodeWithTag("launcher-root").performTouchInput { click(target) }
+            compose.onNodeWithTag("widget-placement-apply").assertIsEnabled().performClick()
             compose.waitUntil(10_000) { model().placement(slot)?.id?.let { it >= 0 } == true }
             val placed = requireNotNull(model().placement(slot))
-            assertEquals("The held provider must use the selected blank-page anchor", 2 * HOME_CELLS,
+            assertEquals("The selected provider must use the selected blank-page anchor", 2 * HOME_CELLS,
                 placed.page * HOME_CELLS + placed.row * GRID_COLUMNS + placed.column)
         } finally { cleanup(before, idsBefore) }
     }
