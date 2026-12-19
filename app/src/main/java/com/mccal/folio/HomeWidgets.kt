@@ -113,6 +113,7 @@ internal fun MovableWidget(id: Int, slot: Int, controller: WidgetController, dra
             val toScreen = it.positionOnScreen() - it.positionInWindow()
             WidgetBounds.update(slot, it.boundsInWindow().translate(toScreen).toAndroidBounds())
         }
+        .then(if (id != EMPTY_WIDGET && !drag.active) Modifier.jiggle("widget-$slot", amount = .4f) else Modifier)
         .graphicsLayer { scaleX = targetScale; scaleY = targetScale }) {
         val chrome = Modifier.fillMaxSize()
             .alpha(if (drag.source?.target == cell) .3f else 1f)

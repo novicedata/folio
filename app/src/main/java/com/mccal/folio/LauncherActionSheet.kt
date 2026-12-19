@@ -1,6 +1,9 @@
 package com.mccal.folio
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.layout.positionInWindow
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.foundation.Image
@@ -71,7 +74,7 @@ internal fun ModalDialogBackHandler(enabled: Boolean = true, onBack: () -> Unit)
  */
 @Composable
 internal fun HomeEditMenu(anchor: androidx.compose.ui.unit.IntRect?, onDismiss: () -> Unit, onWidgets: () -> Unit, onWallpaper: () -> Unit,
-    onLook: () -> Unit, onCustomize: () -> Unit, onPageOverview: () -> Unit, onAddPage: (() -> Unit)?, onRemovePage: (() -> Unit)?) {
+    onLook: () -> Unit, onPageOverview: () -> Unit) {
     val density = LocalDensity.current
     val margin = with(density) { 12.dp.roundToPx() }
     val reduceMotion = LocalReduceMotion.current
@@ -99,26 +102,22 @@ internal fun HomeEditMenu(anchor: androidx.compose.ui.unit.IntRect?, onDismiss: 
     }
     androidx.compose.ui.window.Popup(popupPositionProvider = position, onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
-        Column(Modifier.width(250.dp)
+        var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        Column(Modifier.width(250.dp).onGloballyPositioned { origin = it.positionOnScreen() - it.positionInWindow() }
             .graphicsLayer {
                 val g = appear.value; alpha = g.coerceIn(0f, 1f); scaleX = .7f + .3f * g; scaleY = scaleX
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (alignEnd) 1f else 0f, 0f)
             }
-            .shadow(18.dp, RoundedCornerShape(FolioRadius.FLOATING.dp)).clip(RoundedCornerShape(FolioRadius.FLOATING.dp)).background(FolioColors.PopoverSurface.copy(alpha = .97f))
-            .border(FolioGlass.edge, RoundedCornerShape(18.dp)).testTag("home-edit-menu")) {
-            fun act(action: () -> Unit) = { onDismiss(); action() }
-            Box(Modifier.testTag("empty-space-widgets")) { MenuRow(stringResource(R.string.add_widget_2), Icons.Rounded.Widgets, onClick = act(onWidgets)) }
-            MenuDivider()
-            Box(Modifier.testTag("empty-space-look")) { MenuRow(stringResource(R.string.customize), Icons.Rounded.Palette, onClick = act(onLook)) }
-            MenuDivider()
-            Box(Modifier.testTag("empty-space-wallpaper")) { MenuRow(stringResource(R.string.wallpaper_appearance_2), Icons.Rounded.Wallpaper, onClick = act(onWallpaper)) }
-            // A thicker gap between groups, like iOS menus.
-            Box(Modifier.fillMaxWidth().height(8.dp).background(Color.Black.copy(alpha = .25f)))
-            Box(Modifier.testTag("empty-space-page-overview")) { MenuRow(stringResource(R.string.page_overview), Icons.Rounded.ViewModule, onClick = act(onPageOverview)) }
-            MenuDivider()
-            onAddPage?.let { Box(Modifier.testTag("empty-space-add-page")) { MenuRow(stringResource(R.string.add_page), Icons.Rounded.AddToPhotos, onClick = act(it)) }; MenuDivider() }
-            onRemovePage?.let { Box(Modifier.testTag("empty-space-remove-page")) { MenuRow(stringResource(R.string.remove_this_empty_page), Icons.Rounded.DeleteOutline, destructive = true, onClick = act(it)) }; MenuDivider() }
-            Box(Modifier.testTag("empty-space-customize")) { MenuRow(stringResource(R.string.folio_settings), Icons.Rounded.Tune, onClick = act(onCustomize)) }
+            .dialogGlass(origin, 36, .56f, Color.Black).testTag("home-edit-menu")
+            .verticalScroll(rememberScrollState()).padding(vertical = 9.dp)) {
+            @Composable fun item(tag: String, label: Int, icon: ImageVector, action: () -> Unit) {
+                MenuRow(stringResource(label), icon, tag = "empty-space-$tag", minHeight = 42.dp,
+                    verticalPadding = 8.dp, maxLines = 2) { onDismiss(); action() }
+            }
+            item("widgets", R.string.add_widget_2, Icons.Rounded.Widgets, onWidgets)
+            item("look", R.string.today_customize, Icons.Rounded.Palette, onLook)
+            item("wallpaper", R.string.today_wallpaper, Icons.Rounded.Wallpaper, onWallpaper)
+            item("page-overview", R.string.today_pages, Icons.Rounded.ViewModule, onPageOverview)
         }
     }
 }

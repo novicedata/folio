@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Home edit menu:** (27.b.8.12.70) Use one glass brush for widgets, customization, wallpaper and pages. Tap the editing dots for the overview. <!-- beta 70 -->
 - **Add Widget:** (27.b.8.12.69) Home and the widget page share one gallery with real examples and sizes. Choose a widget, then place it on the Home map or directly on the page. <!-- beta 69 -->
 - **Widget sizes:** (27.b.8.12.68) Tap Size in the widget gallery to choose a supported size before adding a resizable widget. Each widget keeps its own selection while you browse. <!-- beta 68 -->
 - **Widget preview alignment:** (27.b.8.12.67) Smaller previews are centered. If the widget layout fails or draws nothing, the picker tries the supplied image and then the app icon. <!-- beta 67 -->

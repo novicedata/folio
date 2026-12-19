@@ -229,11 +229,11 @@ private fun RemovePill(label: String, red: Boolean, tag: String, modifier: Modif
 }
 
 @Composable
-internal fun Modifier.dialogGlass(origin: Offset, corner: Int, tint: Float): Modifier {
+internal fun Modifier.dialogGlass(origin: Offset, corner: Int, tint: Float, color: Color = FolioColors.LightGlassCard): Modifier {
     val solid = LocalSolidGlass.current
     val density = LocalDensity.current
     val cardShape = squircleRectShape(with(density) { corner.dp.toPx() })
-    val cardBg = FolioColors.LightGlassCard.copy(alpha = if (solid) 1f else tint)
+    val cardBg = color.copy(alpha = if (solid) 1f else tint)
     val cardGround = if (!solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
     val rimHighlight = rememberFolioRimHighlight()
     val cardGlass = if (cardGround != null && isRenderEffectSupported()) {
@@ -243,7 +243,7 @@ internal fun Modifier.dialogGlass(origin: Offset, corner: Int, tint: Float): Mod
             // Same cross-window shift as the menu: the backdrop was recorded in the activity
             // window, so its draw is shifted back by this dialog's screen origin.
             onDrawBackdrop = { withTransform({ translate(-origin.x, -origin.y) }) { it() } },
-            onDrawSurface = { drawRect(FolioColors.LightGlassCard.copy(alpha = tint)) })
+            onDrawSurface = { drawRect(color.copy(alpha = tint)) })
     } else null
     return clip(cardShape).then(cardGlass ?: Modifier.background(cardBg).border(1.dp, Color.White.copy(alpha = .15f), cardShape))
 }

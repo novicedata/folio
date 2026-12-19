@@ -287,13 +287,8 @@ internal fun EmptyCellMenuOverlay(
             onWidgets = {
                 picker.targetIndex = index; picker.exactTarget = true; picker.slot = model.nextWidgetSlot(); picker.packageName = null; picker.profileSerial = null
                 onSheetChange("widgets")
-            }, onWallpaper = { onSheetChange("settings:wallpaper") },
-            onLook = { onCustomizeHomeChange(true) },
-            onCustomize = { onSheetChange("settings") },
-            onPageOverview = openPageOverview,
-            onAddPage = if (focusLock == null) {{ val page = model.addPage(); if (page >= 0) scope.launch { pager.animateScrollToPage(page) } }} else null,
-            onRemovePage = if (focusLock == null && homeCellPage(index) == homePages - 1 && homePages > 1 && state.layout.contentPageCount < homePages) {{
-                if (model.removeLastEmptyPage()) scope.launch { pager.animateScrollToPage(homePages - 2) }
-            }} else null)
+            }, onWallpaper = { homeEdit.stop(); onSheetChange("settings:wallpaper") },
+            onLook = { homeEdit.stop(); onCustomizeHomeChange(true) },
+            onPageOverview = openPageOverview)
     }
 }

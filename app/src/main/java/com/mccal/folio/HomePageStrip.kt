@@ -252,8 +252,8 @@ internal fun BoxScope.HomePageStrip(
                     // Duo style: no worm, no stretch — a dot is simply on (the current page) or off.
                     // The active dot changes when the page settles, with no animation in between.
                     val dotInk = LocalHomeInk.current
-                    Row(Modifier.heightIn(min = 30.dp).background(if (scrubbing) Color.White.copy(alpha = .18f) else Color.Transparent, CircleShape)
-                        .padding(horizontal = if (scrubbing) FolioSpace.SNUG.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.heightIn(min = 30.dp).background(if (scrubbing || homeEdit.active) Color.White.copy(alpha = .18f) else Color.Transparent, CircleShape)
+                        .padding(horizontal = if (scrubbing || homeEdit.active) 5.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (visibleHomePages <= 6) repeat(visibleHomePages) { index ->
                         Box(Modifier.size(17.dp), contentAlignment = Alignment.Center) {
                             if (index == homePages) Icon(Icons.Rounded.Add, null, tint = dotInk.primary, modifier = Modifier.size(14.dp))
@@ -285,7 +285,7 @@ internal fun BoxScope.HomePageStrip(
                                     role = Role.Button,
                                     onClickLabel = dotLabel,
                                     onClick = {
-                                        if (index == pager.currentPage && index > 0) {
+                                        if (homeEdit.active) openPageOverview() else if (index == pager.currentPage && index > 0) {
                                             haptic.perform(FolioHaptic.Step)
                                             scope.launch { pager.animateScrollToPage(0) }
                                         } else {

@@ -81,7 +81,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -150,10 +150,6 @@ internal fun BoxScope.JiggleBar(
     // The lift is as much as the strip above the bar allows, up to JIGGLE_BAR_LIFT: the pills' drawn top sits ~10 dp inside the bar's
     // box, and keeps 4 dp from the window's top edge. A short, wide window has no strip, so its bar stays on screen and Home gives
     // way for what the lift falls short by (HomePagePane reads it from here).
-    // Add can stay on the Side Bar where it fits below the dock. Done and Customize
-    // stay at the top right in every posture.
-    val editControlsOnRail = !geometry.expanded &&
-        windowHeightDp - (geometry.dockTop + geometry.dockHeight) >= dockIconSize(geometry.iconSize).coerceAtLeast(FolioTouch.MIN.toFloat()) + FolioSpace.SMALL + 24f
     val barStripDp = if (barBoxTopPx < 0f) JIGGLE_BAR_LIFT else with(density) { barBoxTopPx.toDp() } + 6.dp
     SideEffect { homeEdit.barLift = barStripDp.coerceIn(0.dp, JIGGLE_BAR_LIFT) }
     androidx.compose.animation.AnimatedVisibility(homeEdit.active && sheet.isEmpty(),
@@ -165,52 +161,31 @@ internal fun BoxScope.JiggleBar(
             .then(if (geometry.expanded) Modifier.offset(y = -homeEdit.barLift) else Modifier),
         enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { -it / 2 },
         exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { -it / 2 }) {
-        val barTop = FolioSpace.HAIR.dp
-        // A narrow window (a flip's cover screen is about 360 dp wide, less the Side Bar) cannot hold Add, Edit, Undo, Redo and Done in
-        // one row: Done was squeezed into a column of single letters. The pills wrap to a second row there instead, and Home gives
-        // way for the height (the bar's own height beyond one row of pills, measured here and read by HomeWorkspace).
-        val barModifier = Modifier.fillMaxWidth().padding(start = FolioSpace.COMFY.dp, end = FolioSpace.COMFY.dp, top = barTop)
-            .onGloballyPositioned { homeEdit.barExtra = (with(density) { it.size.height.toDp() } - barTop - JIGGLE_BAR_ROW).coerceAtLeast(0.dp) }
-            .testTag("jiggle-bar")
-        run {
-            val editPage = pager.currentPage.coerceIn(0, homePages - 1)
-            // Show a single Add control, either here or below the dock.
-            val railHasControls = editControlsOnRail
-            val addPill: @Composable () -> Unit = {
-                if (!railHasControls) JigglePill("", Icons.Rounded.Add, description = stringResource(R.string.add_widget)) {
-                    picker.slot = model.nextWidgetSlot(); picker.targetIndex = homeCellIndex(editPage, 0); picker.anyApp(); picker.profileSerial = null; onSheetChange("widgets")
-                }
-            }
-            // Back and forward beside Edit, as on Apple's: take the last change back, or put it back again. Dimmed when there is nothing to do.
-            // In the narrow strip beside the page there is no width for them in the row, so they stand under Edit instead.
-            val stepsBesideEdit = !jiggleBarBesideGrid(geometry.horizontalDock, geometry.dockBesideRail, geometry.homeWidth, geometry.gridWidth, LocalDensity.current.fontScale)
-            val customize: @Composable () -> Unit = {
-                Box(Modifier.onGloballyPositioned { onEditPillBoundsChange(it.boundsInWindow().roundToIntRect()) }) {
-                    CircleControl(Icons.Rounded.Palette, stringResource(R.string.customize), "jiggle-customize", 36.dp, frosted = true) {
-                        overlays.emptyCell = homeEdit.lastEmptyIndex?.takeIf { homeCellPage(it) == editPage } ?: homeCellIndex(editPage, 0)
+        val editPage = pager.currentPage.coerceIn(0, homePages - 1)
+        val done = stringResource(R.string.done)
+        val undo = stringResource(R.string.undo)
+        val redo = stringResource(R.string.redo)
+        Box(Modifier.fillMaxWidth().padding(end = 4.dp).testTag("jiggle-bar"), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.size(52.dp, JIGGLE_BAR_ROW)
+                .onGloballyPositioned { onEditPillBoundsChange(it.boundsInWindow().roundToIntRect()) }
+                .testTag("jiggle-customize")
+                .semantics {
+                    customActions = buildList {
+                        add(CustomAccessibilityAction(done) { homeEdit.stop(); true })
+                        if (state.canUndoEdit) add(CustomAccessibilityAction(undo) { model.undoEdit(); true })
+                        if (model.canRedoEdit(state.layout)) add(CustomAccessibilityAction(redo) { model.redoEdit(); true })
                     }
                 }
-            }
-            val stepPills: @Composable () -> Unit = {
-                JigglePill("", Icons.AutoMirrored.Rounded.Undo, description = stringResource(R.string.undo), enabled = state.canUndoEdit) {
-                    haptic.perform(FolioHaptic.Commit); model.undoEdit()
-                }
-                JigglePill("", Icons.AutoMirrored.Rounded.Redo, description = stringResource(R.string.redo), enabled = model.canRedoEdit(state.layout)) {
-                    haptic.perform(FolioHaptic.Commit); model.redoEdit()
-                }
-            }
-            FlowRow(barModifier, horizontalArrangement = Arrangement.spacedBy(FolioSpace.SMALL.dp, Alignment.End),
-                itemVerticalAlignment = Alignment.CenterVertically) {
-                addPill()
-                if (stepsBesideEdit) stepPills() else Row { stepPills() }
-                Row {
-                    customize()
-                    CircleControl(Icons.Rounded.Check, stringResource(R.string.done), "jiggle-done", 36.dp, frosted = true) {
-                        haptic.perform(FolioHaptic.Commit); homeEdit.stop()
-                    }
+                .clickable(role = Role.Button, interactionSource = null, indication = null) {
+                    haptic.perform(FolioHaptic.Step)
+                    overlays.emptyCell = homeEdit.lastEmptyIndex?.takeIf { homeCellPage(it) == editPage } ?: homeCellIndex(editPage, 0)
+                }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(50.dp, 26.dp).dialogGlass(Offset.Zero, 13, .32f, Color.Black),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Brush, stringResource(R.string.customize), Modifier.size(18.dp), tint = Color.White)
                 }
             }
         }
     }
-    return editControlsOnRail
+    return false // Add lives in the menu in every posture.
 }
