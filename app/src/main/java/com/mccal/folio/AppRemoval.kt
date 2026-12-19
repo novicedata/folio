@@ -136,9 +136,11 @@ internal fun isInstalled(context: Context, packageName: String): Boolean =
     runCatching { context.packageManager.getApplicationInfo(packageName, 0); true }.getOrDefault(false)
 
 /**
- * Remove App's one alert, Duo's glass card: title and reason on the menu's frosted glass, the choices as full-width
- * pills with Cancel last in the stack, Delete in red. The card is the menu's own glass (same tint, blur and rim) so
- * the alert reads as the same surface the menu hung off, and Home dims behind it like Duo's.
+ * Remove App's one alert, Duo's glass card: title and reason on frosted glass, the choices as full-width pills with
+ * Cancel last in the stack, Delete in red. The card shares the menu's tint, blur and rim but lays the tint thicker
+ * (.85 against the menu's .6) and the pills fill stronger (.45): measured against Duo's alert, the menu's values left
+ * card and pills within a few luminance points of each other over a dark wallpaper, where Duo's step is about fifty.
+ * Home dims behind it like Duo's.
  */
 @Composable
 internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (RemoveChoice) -> Unit, onDismiss: () -> Unit) {
@@ -152,7 +154,7 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() }
             .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)) {
             val cardShape = squircleRectShape(with(density) { 40.dp.toPx() })
-            val cardBg = FolioColors.LightGlassCard.copy(alpha = if (solid) 1f else .6f)
+            val cardBg = FolioColors.LightGlassCard.copy(alpha = if (solid) 1f else .85f)
             val cardGround = if (!solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
             val rimHighlight = rememberFolioRimHighlight()
             val cardGlass = if (cardGround != null && isRenderEffectSupported()) {
@@ -162,7 +164,7 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
                     // Same cross-window shift as the menu: the backdrop was recorded in the activity
                     // window, so its draw is shifted back by this dialog's screen origin.
                     onDrawBackdrop = { withTransform({ translate(-origin.x, -origin.y) }) { it() } },
-                    onDrawSurface = { drawRect(FolioColors.LightGlassCard.copy(alpha = .6f)) })
+                    onDrawSurface = { drawRect(FolioColors.LightGlassCard.copy(alpha = .85f)) })
             } else null
             Column(Modifier.align(Alignment.Center)
                 .width(minOf(maxWidth * .86f, 320.dp))
@@ -207,7 +209,7 @@ private fun RemovePill(label: String, red: Boolean, tag: String, onClick: () -> 
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(percent = 50))
-        .background(FolioColors.TertiaryFill.copy(alpha = if (pressed) .28f else .16f))
+        .background(FolioColors.TertiaryFill.copy(alpha = if (pressed) .58f else .45f))
         .clickable(source, null, onClick = onClick)
         .testTag(tag), contentAlignment = Alignment.Center) {
         Text(label, color = if (red) FolioColors.RedLight else Color.Black, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.SemiBold)
