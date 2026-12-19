@@ -81,10 +81,12 @@ internal class HomeDragState {
                 is DropTarget.Widget -> false
                 is DropTarget.Home -> source?.appId != null || source?.target is DropTarget.Widget
                 is DropTarget.Dock -> source?.appId != null
-                // A dragged folder is drawn under the finger with its own drop target, and folders don't nest,
-                // so a folder only ever lands on Home cells (and apps never on the folder they're leaving).
+                // An app dropped on a folder goes into it, from Home, the dock or the Library alike, as on the Duo.
+                // A dragged folder is drawn under the finger with its own drop target and folders don't nest, so it
+                // only ever lands on Home cells, and an app never drops on the folder it is leaving.
                 is DropTarget.Folder -> source?.let { region ->
-                    region.target is DropTarget.Library && region.folderId != it.target.id &&
+                    (region.target is DropTarget.Library || region.target is DropTarget.Home || region.target is DropTarget.Dock) &&
+                        region.folderId != it.target.id &&
                         region.appId?.let { id -> !isFolderId(id) } == true
                 } == true
                 DropTarget.Remove -> mayRemove

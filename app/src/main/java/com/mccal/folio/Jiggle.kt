@@ -87,12 +87,22 @@ internal val LocalJiggle = compositionLocalOf<State<Float>?> { null }
 
 @Composable
 internal fun ProvideJiggle(edit: HomeEditMode, content: @Composable () -> Unit) {
-    val clock = if (edit.active && !LocalReduceMotion.current) {
+    CompositionLocalProvider(LocalHomeEdit provides edit, LocalJiggle provides jiggleClock(edit.active), content = content)
+}
+
+/** An open folder's own edit mode wiggles its icons on Home's clock, keyed on the folder's editing state. */
+@Composable
+internal fun ProvideFolderJiggle(editing: Boolean, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalJiggle provides jiggleClock(editing), content = content)
+}
+
+/** The shared wiggle phase while [active], null otherwise or under Reduce Motion. */
+@Composable
+private fun jiggleClock(active: Boolean): State<Float>? =
+    if (active && !LocalReduceMotion.current) {
         val transition = rememberInfiniteTransition(label = "jiggle")
         transition.animateFloat(0f, 1f, infiniteRepeatable(tween(280, easing = LinearEasing)), label = "jiggle phase")
     } else null
-    CompositionLocalProvider(LocalHomeEdit provides edit, LocalJiggle provides clock, content = content)
-}
 
 /** Wiggle this element while jiggling; [key] staggers the phase so neighbors don't move in sync. */
 @Composable

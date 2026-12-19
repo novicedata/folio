@@ -41,15 +41,14 @@ class FolderDragTest {
         assertEquals(DropTarget.Home(5), drag.destination(Offset(50f, 50f), setOf(0))?.target)
     }
 
-    @Test fun `placed icons swap with the folder tile and Library apps can enter it`() {
+    @Test fun `an app dropped on a folder tile enters it from Home, the dock or the Library`() {
         for (source in listOf(
             DragRegion(DropTarget.Dock(1), Rect.Zero, "pkg/.Dock", null),
             DragRegion(DropTarget.Library("pkg/.Lib"), Rect.Zero, "pkg/.Lib", null),
             DragRegion(DropTarget.Home(40), Rect.Zero, "pkg/.Far", 1),
         )) {
             val drag = state().apply { this.source = source }
-            val expected = if (source.target is DropTarget.Library) DropTarget.Folder(folder) else DropTarget.Home(5)
-            assertEquals(expected, drag.destination(Offset(50f, 50f), setOf(0))?.target)
+            assertEquals(DropTarget.Folder(folder), drag.destination(Offset(50f, 50f), setOf(0))?.target)
         }
     }
 

@@ -400,7 +400,8 @@ internal fun FolderPanel(
                     }
                 })
         } }
-        Box {
+        // The folder's icons wiggle in its own edit mode, on Home's clock.
+        ProvideFolderJiggle(folderEdit) { Box {
         val slots = remember(folder) { folder.slots() }
         var draggingAppId by remember(folder.id) { mutableStateOf<String?>(null) }
         var dragOffset by remember(folder.id) { mutableStateOf(Offset.Zero) }
@@ -821,7 +822,7 @@ internal fun FolderPanel(
         // owner's word — the Duo's folder is the measure it is. A size already struck by hand is
         // still honoured where the card's measures are struck above; nothing here sets a new one,
         // and the onSize callback stands uninvoked on the panel's signature.
-        }
+        } }
         }
         }
     }
@@ -875,8 +876,10 @@ private fun FolderChild(
                 .padding(horizontal = FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // The child goes back to its own size while its menu is open, like a Home tile (no lift, no shadow):
                 // without this the menu opened next to a flat icon once the Dialog's lifted copy was removed.
-                Box(Modifier.size(iconSize.dp)) {
-                    AppIcon(app, null, Modifier.fillMaxSize().onGloballyPositioned { onIconBounds(it.boundsInWindow()) }
+                // Bounds are read outside the wiggle layer, as on Home, so jiggling doesn't report a new position every frame.
+                Box(Modifier.size(iconSize.dp).onGloballyPositioned { onIconBounds(it.boundsInWindow()) }
+                    .jiggle(app.id)) {
+                    AppIcon(app, null, Modifier.fillMaxSize()
                         .pressFeedback(false, lifted, cornerShape = TileIconShape, kind = PressFeedback.Kind.APP),
                         shape = TileIconShape, badgePlacement = badgePlacement, dotBadges = false)
                     if (editing) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = onRemove)
