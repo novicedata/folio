@@ -260,9 +260,10 @@ private fun WidgetCatalog(groups: List<List<WidgetCatalogEntry>>, loaded: Boolea
 
 @Composable
 private fun Preview(card: Variant, modifier: Modifier) {
-    // No plate behind the preview: the card is the widget's own example at its own ratio,
-    // and a forced frame only showed as grey where the example did not fill it.
-    WidgetProviderPreview(card.entry, card.span, modifier.shadow(14.dp, cardShape), edgeToEdge = true)
+    // No plate and no shadow behind the preview: the card is the widget's own example at its
+    // own ratio, and a shadow under transparent content draws a grey rounded silhouette of
+    // the frame the example does not fill.
+    WidgetProviderPreview(card.entry, card.span, modifier.clip(cardShape), edgeToEdge = true)
 }
 
 @Composable
