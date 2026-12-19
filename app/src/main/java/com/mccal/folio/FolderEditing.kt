@@ -106,17 +106,24 @@ fun addAppsToFolder(layout: HomeLayout, folderId: String, appIds: List<String>):
     return appIds.distinct().fold(layout) { current, appId -> addAppToFolder(current, folderId, appId) }
 }
 
+/** Destination of an original cell when one member is inserted at a different cell. */
+internal fun folderInsertionIndex(index: Int, from: Int, to: Int): Int = when {
+    index == from -> to
+    from < index && index <= to -> index - 1
+    to <= index && index < from -> index + 1
+    else -> index
+}
+
 fun moveFolderApp(layout: HomeLayout, folderId: String, appId: String, index: Int): HomeLayout {
     val folder = layout.folder(folderId) ?: return layout
-    val slots = folder.slots().toMutableList()
+    val slots = folder.slots()
     val from = slots.indexOf(appId)
     // The last page can contain empty cells after its final saved app.
     val pageEnd = ((slots.size + 8) / 9) * 9
     if (from < 0 || index !in 0 until pageEnd || from == index) return layout
-    while (slots.size <= index) slots.add(null)
-    slots[from] = slots[index]
-    slots[index] = appId
-    return layout.copy(folders = layout.folders.map { if (it.id == folderId) it.withSlots(slots) else it })
+    val reordered = MutableList<String?>(maxOf(slots.size, index + 1)) { null }
+    slots.forEachIndexed { oldIndex, member -> reordered[folderInsertionIndex(oldIndex, from, index)] = member }
+    return layout.copy(folders = layout.folders.map { if (it.id == folderId) it.withSlots(reordered) else it })
 }
 
 /** Replaces a folder's whole member order at once, e.g. for a "Sort A-Z" action - [appIds] must be exactly the

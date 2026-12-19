@@ -72,14 +72,15 @@ class FolderEditingTest {
         assertSame(before, removeAppFromFolder(before, folderId, "b", DropTarget.Dock(6)))
     }
 
-    @Test fun swappingAndMovingToEmptyFolderSlotsSurviveReload() {
+    @Test fun insertingAndMovingToEmptyFolderSlotsSurviveReload() {
         val folder = FolderEntry(folderId, "Group", listOf("a", "b", "c"))
         val layout = HomeLayout(listOf(folderId), emptyList(), folders = listOf(folder))
-        val swapped = moveFolderApp(layout, folderId, "a", 2)
-        assertEquals(listOf("c", "b", "a"), swapped.folder(folderId)?.slots())
-        val moved = moveFolderApp(swapped, folderId, "b", 5)
+        val inserted = moveFolderApp(layout, folderId, "a", 2)
+        assertEquals(listOf("b", "c", "a"), inserted.folder(folderId)?.slots())
+        assertEquals(layout, moveFolderApp(inserted, folderId, "a", 0))
+        val moved = moveFolderApp(inserted, folderId, "b", 5)
         val loaded = LayoutHistory.decodeLayout(LayoutHistory.encodeLayout(moved))
-        assertEquals(listOf("c", null, "a", null, null, "b"), loaded.folder(folderId)?.slots())
+        assertEquals(listOf("c", "a", null, null, null, "b"), loaded.folder(folderId)?.slots())
         assertEquals(listOf("c", "a", "b"), loaded.folder(folderId)?.appIds)
         assertSame(moved, moveFolderApp(moved, folderId, "b", 9))
     }

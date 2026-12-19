@@ -1,6 +1,8 @@
 package com.mccal.folio
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -405,9 +407,10 @@ internal fun FolderPanel(
         val slots = remember(folder) { folder.slots() }
         var draggingAppId by remember(folder.id) { mutableStateOf<String?>(null) }
         var dragOffset by remember(folder.id) { mutableStateOf(Offset.Zero) }
+        var previewCell by remember(folder.id) { mutableStateOf<Int?>(null) }
         var grabPoint by remember(folder.id) { mutableStateOf(Offset.Zero) }
         var cardBounds by remember(folder.id) { mutableStateOf(Rect.Zero) }
-        val cells = remember(folder.id) { mutableMapOf<Int, Rect>() }
+        val cells = remember(folder.id) { mutableMapOf<Int, FolderReorderCell>() }
         val latestOnReorder by rememberUpdatedState(onReorder)
         val latestCarryStart by rememberUpdatedState(onCarryStart)
         val latestCarryFinish by rememberUpdatedState(onCarryFinish)
@@ -671,11 +674,27 @@ internal fun FolderPanel(
             fun FolderCell(index: Int, appId: String?) {
                 DisposableEffect(index) { onDispose { cells.remove(index) } }
                 Box(Modifier.fillMaxWidth().then(if (duoCells || appId == null) Modifier.height(folderRowHeight) else Modifier)
-                    .onGloballyPositioned { cells[index] = it.boundsInWindow() }) {
+                    .onGloballyPositioned { cells[index] = FolderReorderCell(it.boundsInWindow(), it) }) {
                     val app = apps[appId] ?: return@Box
                     var iconBounds by remember(app.id) { mutableStateOf(Rect.Zero) }
                     val isDragging = app.id == draggingAppId
                     val reduceMotion = LocalReduceMotion.current
+                    val sourceIndex = slots.indexOf(draggingAppId)
+                    val destinationIndex = previewCell?.takeIf { sourceIndex >= 0 && !isDragging }
+                        ?.let { folderInsertionIndex(index, sourceIndex, it) } ?: index
+                    // The grid stays at its saved positions. Use its unshifted cells as the
+                    // hit targets and translate only the icons when the insertion cell changes.
+                    val shift = if (destinationIndex == index) Offset.Zero else {
+                        val sourceCell = cells[index]?.coordinates
+                        val destinationCell = cells[destinationIndex]?.coordinates
+                        if (sourceCell?.isAttached == true && destinationCell?.isAttached == true)
+                            sourceCell.localPositionOf(destinationCell, Offset.Zero)
+                        else Offset.Zero
+                    }
+                    val previewOffset by key(app.id) {
+                        animateOffsetAsState(shift, if (reduceMotion) snap() else FolioMotion.spring(FolioMotion.Snap),
+                            label = "folder reorder")
+                    }
                     var cellCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                     val gesture = if (!folderEdit || !editing) Modifier else Modifier
                         .onGloballyPositioned { cellCoordinates = it }
@@ -705,9 +724,15 @@ internal fun FolderPanel(
                                                 drag.moved = true
                                                 drag.landing.begin(scope, iconAtPickup.translate(-drag.rootOrigin),
                                                     drag.origin - drag.rootOrigin, reduceMotion)
+                                                previewCell = null
                                                 carrying = true
                                                 carry()
-                                            } else dragOffset = change.position - down.position
+                                            } else {
+                                                dragOffset = change.position - down.position
+                                                previewCell = cells.entries.firstOrNull { (target, cell) ->
+                                                    target != index && cell.bounds.contains(windowPoint)
+                                                }?.key
+                                            }
                                         }
                                         if (carrying) {
                                             drag.pointer = toHome(windowPoint)
@@ -716,9 +741,7 @@ internal fun FolderPanel(
                                         change.consume()
                                         if (!change.pressed) {
                                             cancelled = false
-                                            if (!carrying) cells.entries.firstOrNull { (target, bounds) ->
-                                                target != index && bounds.contains(windowPoint)
-                                            }?.let { (target, _) ->
+                                            if (!carrying) previewCell?.let { target ->
                                                 latestOnReorder(app.id, target)
                                                 haptic.perform(FolioHaptic.Commit)
                                             }
@@ -732,6 +755,7 @@ internal fun FolderPanel(
                                 } finally {
                                     draggingAppId = null
                                     dragOffset = Offset.Zero
+                                    previewCell = null
                                     if (carrying) {
                                         carrying = false
                                         latestCarryFinish(cancelled)
@@ -761,6 +785,9 @@ internal fun FolderPanel(
                                     transformOrigin = TransformOrigin(grabPoint.x / this.size.width.coerceAtLeast(1f),
                                         grabPoint.y / this.size.height.coerceAtLeast(1f))
                                     alpha = if (carrying) 0f else 1f
+                                } else {
+                                    translationX = previewOffset.x
+                                    translationY = previewOffset.y
                                 }
                             }.zIndex(if (isDragging) 1f else 0f))
                 }
@@ -827,6 +854,8 @@ internal fun FolderPanel(
         }
     }
 }
+
+private data class FolderReorderCell(val bounds: Rect, val coordinates: LayoutCoordinates)
 
 /** The chosen number of columns, but never cells too narrow for an icon and its name (small cover screens). */
 private data class FolderColumns(val columns: Int) : GridCells {
