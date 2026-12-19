@@ -590,7 +590,7 @@ class MainActivity : ComponentActivity() {
                     onDiscover = ::openDiscover, searchRequests = searchRequests.intValue, settingsRequests = settingsRequests.intValue,
                     onLaunchFrom = ::launchApp, onGoogleSearch = ::openGoogleSearch,
                     appearance = appearance.state,
-                    onAppearanceMode = { cancelAppearanceLocation(); appearance.setMode(it, systemDark()) },
+                    onAppearanceMode = ::selectAppearance,
                     onAppearanceAccent = { appearance.setAccent(it, systemDark()) },
                     onAppearanceManual = { place, lat, lon -> cancelAppearanceLocation(); appearance.setManual(place, lat, lon, systemDark()) },
                     onAppearanceDeviceLocation = ::useAppearanceLocation,
@@ -1084,6 +1084,12 @@ class MainActivity : ComponentActivity() {
 
     private fun updateDefaultHome() {
         defaultHome.value = holdsHomeRole()
+    }
+
+    internal val homeAppearance get() = appearance.state.mode
+    internal fun selectAppearance(mode: AppearanceMode) {
+        cancelAppearanceLocation()
+        appearance.setMode(mode, systemDark())
     }
 
     private fun systemDark() = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
