@@ -6,11 +6,13 @@ branch: liquid-floating-rail
 ---
 # Home-screen editing, iOS-style; one widget add sheet everywhere
 
-연우's direction, 2026-12-20. 연우 attaches a reference recording
-(iPhone SE3) of home-screen editing — its UI, behaviour and design — to
-the coding chat directly. **Watch it and do the rest yourself**: infer
-the behaviour, measure the layout, select what to change, and implement
-it. There is no transcript to follow — the recording is the spec.
+연우's direction, 2026-12-20. The reference recording (iPhone SE3,
+home-screen editing — its UI, behaviour and design) is in the repo at
+`tasks/reference/home-edit-se3.mp4.b64`: base64-decode it to an mp4 and
+watch it (extract frames with ffmpeg if that is how you see video).
+**Watch it and do the rest yourself**: infer the behaviour, measure the
+layout, select what to change, and implement it. There is no transcript
+to follow — the recording is the spec.
 
 Goal: Folio's home-screen editing matches the recording across the
 board — how edit mode is entered and left, what elements appear, how
