@@ -1,6 +1,6 @@
 ---
 id: folio-home-return-tap-and-spotlight-dim
-status: open
+status: done
 created: 2026-12-19
 branch: liquid-floating-rail
 ---

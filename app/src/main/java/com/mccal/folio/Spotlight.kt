@@ -234,7 +234,11 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     LaunchedEffect(active) {
         // Keyboard only after Spotlight's first frames are on screen and the field is attached
         // (idea credited to QuickLaunch).
-        if (active) raiseKeyboard() else { query = ""; focusManager.clearFocus(force = true) }
+        // Keep the selected result on screen through the closing fade.
+        if (active) {
+            query = ""
+            raiseKeyboard()
+        } else focusManager.clearFocus(force = true)
     }
     // Coming back to Spotlight (permission prompt, shade, app switch) brings the keyboard back.
     LaunchedEffect(active, windowInfo.isWindowFocused) {
@@ -649,12 +653,34 @@ private fun PanelDivider() {
     Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .12f)))
 }
 
+/** Observe the whole launch target, but draw the press only on its icon and badge. */
+private class SpotlightAppPress(val target: Modifier, val icon: Modifier)
+
+@Composable
+private fun rememberSpotlightAppPress(app: AppEntry, onLaunch: () -> Unit, onLongClick: (() -> Unit)? = null): SpotlightAppPress {
+    val touch = remember(app.id) { IconTouch() }
+    val interaction = remember(app.id) { MutableInteractionSource() }
+    var launching by remember(app.id) { mutableStateOf(false) }
+    if (launching) LaunchedEffect(app.id) {
+        kotlinx.coroutines.delay(PressFeedback.HOLD_MS)
+        launching = false
+    }
+    val target = Modifier.iconTouch(touch).combinedClickable(
+        interactionSource = interaction, indication = null, onClickLabel = app.label,
+        onLongClick = onLongClick, onClick = {
+            launching = true
+            onLaunch()
+        })
+    return SpotlightAppPress(target, Modifier.iconDim(touch, launching, lifted = false, holdAlpha = rememberUpdatedState(1f)))
+}
+
 /** One app result in the panel: a 44 icon and its name on a 53 row, the Duo's struck measures. */
 @Composable
 private fun AppResultRow(app: AppEntry, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(53.dp).clip(RoundedCornerShape(FolioRadius.ROW.dp)).clickable(onClickLabel = app.label, onClick = onClick),
+    val press = rememberSpotlightAppPress(app, onClick)
+    Row(Modifier.fillMaxWidth().height(53.dp).then(press.target),
         verticalAlignment = Alignment.CenterVertically) {
-        AppIcon(app, app.label, Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)))
+        AppIcon(app, app.label, Modifier.size(44.dp).then(press.icon), shape = RoundedCornerShape(11.dp))
         Spacer(Modifier.width(12.dp))
         Text(app.label, color = Color.White, fontSize = FolioType.CALLOUT.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -667,13 +693,13 @@ private fun SuggestionRow(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) {
         apps.forEach { app ->
             val view = androidx.compose.ui.platform.LocalView.current
             val ctx = LocalContext.current
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(FolioRadius.CARD.dp))
-                .combinedClickable(onClick = { onLaunch(app) }, onLongClick = {
-                    // Long-press to drag into split screen beside the app that's open.
-                    startSplitDrag(view, ctx, app.component, app.user, app.label, app.icon)
-                }).padding(vertical = FolioSpace.SNUG.dp),
+            val press = rememberSpotlightAppPress(app, { onLaunch(app) }, onLongClick = {
+                // Long-press to drag into split screen beside the app that's open.
+                startSplitDrag(view, ctx, app.component, app.user, app.label, app.icon)
+            })
+            Column(Modifier.weight(1f).then(press.target).padding(vertical = FolioSpace.SNUG.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                AppIcon(app, app.label, Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)))
+                AppIcon(app, app.label, Modifier.size(52.dp).then(press.icon), shape = RoundedCornerShape(13.dp))
                 Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
             }
@@ -692,9 +718,10 @@ private fun SuggestionRow(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) {
 @Composable
 private fun TopResultRow(top: AppEntry, offer: HomeOffer, onAdd: () -> Unit, onLaunch: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FolioSpace.LARGE.dp)) {
-        Column(Modifier.width(76.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)).clickable(onClickLabel = top.label, onClick = onLaunch)
+        val press = rememberSpotlightAppPress(top, onLaunch)
+        Column(Modifier.width(76.dp).then(press.target)
             .padding(vertical = FolioSpace.TINY.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            AppIcon(top, top.label, Modifier.size(56.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)))
+            AppIcon(top, top.label, Modifier.size(56.dp).then(press.icon), shape = RoundedCornerShape(FolioRadius.CARD.dp))
             Text(top.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
         }
@@ -740,9 +767,10 @@ private fun SuggestionStrip(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) 
         val fit = (maxWidth / (FolioTouch.MIN.dp + FolioSpace.SMALL.dp)).toInt().coerceAtLeast(1)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             apps.take(fit).forEach { app ->
-                Box(Modifier.size(FolioTouch.MIN.dp).clip(RoundedCornerShape(FolioRadius.CARD.dp)).clickable(onClickLabel = app.label) { onLaunch(app) },
+                val press = rememberSpotlightAppPress(app, { onLaunch(app) })
+                Box(Modifier.size(FolioTouch.MIN.dp).then(press.target),
                     contentAlignment = Alignment.Center) {
-                    AppIcon(app, app.label, Modifier.size(40.dp).clip(RoundedCornerShape(FolioRadius.CONTROL.dp)))
+                    AppIcon(app, app.label, Modifier.size(40.dp).then(press.icon), shape = RoundedCornerShape(FolioRadius.CONTROL.dp))
                 }
             }
         }
