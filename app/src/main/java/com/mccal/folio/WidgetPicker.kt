@@ -202,9 +202,9 @@ internal fun WidgetProviderPreview(entry: WidgetCatalogEntry, span: WidgetSpan, 
             }, modifier = Modifier.fillMaxSize().padding(if (edgeToEdge) 0.dp else FolioSpace.SNUG.dp))
             is CatalogPreview.Picture -> Image(value.bitmap.asImageBitmap(), null, Modifier.fillMaxSize().padding(if (edgeToEdge) 0.dp else FolioSpace.SMALL.dp),
                 contentScale = ContentScale.Fit)
-            CatalogPreview.Missing -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(entry.providerLabel, style = MaterialTheme.typography.bodySmall, color = Color.White)
-                Text("${span.width} × ${span.height}", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .6f))
+            // No example shipped: the app icon alone, no plate and no label.
+            CatalogPreview.Missing -> entry.appIcon?.let {
+                Image(it.asImageBitmap(), null, Modifier.fillMaxSize(.42f).clip(RoundedCornerShape(24)))
             }
             null -> SnapLoader(size = 26.dp, color = Color.White)
         }

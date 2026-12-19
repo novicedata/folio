@@ -98,9 +98,11 @@ internal fun TodayAddSheet(entries: List<WidgetCatalogEntry>?, profiles: List<Ap
     }
     if (selected != null) {
         val variants = remember(selected, catalog, limits, footprint) {
-            catalog.orEmpty().filter { it.appKey() == selected.appKey() }.flatMap { entry ->
-                val span = footprint(entry.provider) ?: return@flatMap emptyList()
-                widgetSizeOptions(limits(entry.provider), span).map { Variant(entry, it) }
+            // Only sizes the app actually ships: one page per provider, at its own footprint.
+            // Inventing spans inside the resize limits repeated the same widget at sizes it
+            // does not offer.
+            catalog.orEmpty().filter { it.appKey() == selected.appKey() }.mapNotNull { entry ->
+                footprint(entry.provider)?.let { Variant(entry, it) }
             }
         }
         if (variants.isNotEmpty()) WidgetSheet(80.dp, { chosen = null }) {
@@ -231,7 +233,7 @@ private fun WidgetCatalog(groups: List<List<WidgetCatalogEntry>>, loaded: Boolea
             val entry = card.entry
             Column(Modifier.fillMaxWidth().testTag("today-suggestion-${entry.appKey()}").clickable { open(entry) }.padding(bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Preview(card, Modifier.fillMaxWidth().aspectRatio(if (card == wide) 2.18f else 1f))
+                Preview(card, Modifier.fillMaxWidth().aspectRatio(card.span.width.toFloat() / card.span.height))
                 Spacer(Modifier.height(5.dp))
                 Text(entry.appLabel, fontSize = FolioType.GROUP_LABEL.sp, lineHeight = 15.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -258,8 +260,9 @@ private fun WidgetCatalog(groups: List<List<WidgetCatalogEntry>>, loaded: Boolea
 
 @Composable
 private fun Preview(card: Variant, modifier: Modifier) {
-    WidgetProviderPreview(card.entry, card.span, modifier.shadow(14.dp, cardShape)
-        .background(FolioColors.SecondaryBackground), edgeToEdge = true)
+    // No plate behind the preview: the card is the widget's own example at its own ratio,
+    // and a forced frame only showed as grey where the example did not fill it.
+    WidgetProviderPreview(card.entry, card.span, modifier.shadow(14.dp, cardShape), edgeToEdge = true)
 }
 
 @Composable
@@ -291,7 +294,7 @@ private fun VariantPages(variants: List<Variant>, initial: Variant, close: () ->
             contentPadding = PaddingValues(horizontal = 54.dp)) { page ->
             val card = variants[page]
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                val ratio = (card.span.width.toFloat() / card.span.height).coerceIn(.65f, 2.18f)
+                val ratio = card.span.width.toFloat() / card.span.height
                 val width = minOf(maxWidth - 12.dp, maxHeight * ratio,
                     if (card.span.width <= 2 && card.span.height <= 2) 150.dp else 320.dp).coerceAtLeast(1.dp)
                 // Bring the next small card into the gutter without moving the selected card.
