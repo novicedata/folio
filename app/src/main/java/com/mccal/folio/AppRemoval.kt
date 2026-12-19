@@ -165,7 +165,7 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
                     onDrawSurface = { drawRect(FolioColors.LightGlassCard.copy(alpha = .6f)) })
             } else null
             Column(Modifier.align(Alignment.Center)
-                .width(minOf(maxWidth * .86f, 340.dp))
+                .width(minOf(maxWidth * .86f, 320.dp))
                 .graphicsLayer {
                     val s = .92f + .08f * appear.value
                     scaleX = s; scaleY = s
@@ -174,10 +174,10 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
                 .clip(cardShape).then(cardGlass ?: Modifier.background(cardBg).border(1.dp, Color.White.copy(alpha = .15f), cardShape))
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .testTag("remove-app-alert")
-                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 16.dp)) {
+                .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
                 val ink = Color.Black
                 Text(stringResource(R.string.remove_app_title, app.label), color = ink,
-                    fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.Bold,
+                    fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 4.dp))
                 Spacer(Modifier.height(8.dp))
                 Text(when (options.reason) {
@@ -193,7 +193,7 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
                         RemoveChoice.DELETE -> R.string.delete_app
                     }), red = choice == RemoveChoice.DELETE,
                         tag = "remove-app-${choice.name.lowercase()}") { onChoice(choice) }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                 }
                 RemovePill(stringResource(R.string.cancel), red = false, tag = "remove-app-cancel", onClick = onDismiss)
             }
@@ -206,10 +206,10 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
 private fun RemovePill(label: String, red: Boolean, tag: String, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(percent = 50))
+    Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(percent = 50))
         .background(FolioColors.TertiaryFill.copy(alpha = if (pressed) .28f else .16f))
         .clickable(source, null, onClick = onClick)
         .testTag(tag), contentAlignment = Alignment.Center) {
-        Text(label, color = if (red) FolioColors.RedLight else Color.Black, fontSize = FolioType.BODY.sp)
+        Text(label, color = if (red) FolioColors.RedLight else Color.Black, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.SemiBold)
     }
 }
