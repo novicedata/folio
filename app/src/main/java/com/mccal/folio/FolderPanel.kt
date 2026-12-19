@@ -886,15 +886,16 @@ private fun FolderChild(
     // the panel's drag owns the finger and lifts the icon itself, so the press does not grow it.
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val touch = remember(app.id) { IconTouch() }
     var launching by remember { mutableStateOf(false) }
     LaunchedEffect(launching) { if (launching) { kotlinx.coroutines.delay(PressFeedback.HOLD_MS); launching = false } }
     CompositionLocalProvider(LocalContentColor provides Color.White) {
     Box(reorderModifier.fillMaxWidth()) {
         androidx.compose.foundation.layout.BoxWithConstraints {
             val badgePlacement = FolderBadge.placement(maxWidth.value, iconSize)
-            Column(Modifier.fillMaxWidth().testTag("folder-child-${app.id}").combinedClickable(
+            Column(Modifier.fillMaxWidth().testTag("folder-child-${app.id}").iconTouch(touch).combinedClickable(
                 interactionSource = interaction, indication = null,
-                onClick = { if (!editing) { if (FolioMotion.v2) launching = true; onLaunch(app, launchBounds()) } },
+                onClick = { if (!editing) { launching = true; onLaunch(app, launchBounds()) } },
                 onLongClick = onMenu)
                 .padding(horizontal = FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // The child goes back to its own size while its menu is open, like a Home tile (no lift, no shadow):
@@ -903,7 +904,7 @@ private fun FolderChild(
                 Box(Modifier.size(iconSize.dp).onGloballyPositioned { onIconBounds(it.boundsInWindow()) }
                     .jiggle(app.id)) {
                     AppIcon(app, null, Modifier.fillMaxSize()
-                        .pressFeedback(pressed && !editing, lifted, launching = launching, cornerShape = TileIconShape, kind = PressFeedback.Kind.APP),
+                        .pressFeedback(pressed && !editing, lifted, touch = if (editing) null else touch, launching = launching, cornerShape = TileIconShape, kind = PressFeedback.Kind.APP),
                         shape = TileIconShape, badgePlacement = badgePlacement, dotBadges = false)
                     if (editing) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = onRemove)
                 }

@@ -151,6 +151,8 @@ internal fun DockAppColumn(
     val dimDragged = drag.active && !drag.moved && source != null && LocalOpenMenuId.current != draggedId
     val launchBounds = remember(savedDock.size) { List(savedDock.size) { android.graphics.Rect() } }
     val interactions = remember(savedDock.size) { List(savedDock.size) { MutableInteractionSource() } }
+    val touches = remember(savedDock.size) { List(savedDock.size) { IconTouch() } }
+    val menuId = LocalOpenMenuId.current
     val reduceMotion = LocalReduceMotion.current
     // The icon stays dipped for a moment after a tap, until the app is up.
     var launchingSlot by remember { mutableIntStateOf(-1) }
@@ -160,13 +162,11 @@ internal fun DockAppColumn(
         val launching = launchingSlot == index
         // The long-press grow is slow (Duo takes about 0.55 s to peak); every other move answers on Quick.
         val growing = FolioMotion.v2 && !reduceMotion && pressed && !launching
-        animateFloatAsState(PressFeedback.scale(pressed, false, reduceMotion, PressFeedback.Kind.DOCK, FolioMotion.v2, launching), FolioMotion.spring(if (growing) PressFeedback.GROW_SPRING else PressFeedback.springFor(PressFeedback.Kind.DOCK, FolioMotion.v2)), label = "dock press $index")
+        animateFloatAsState(PressFeedback.scale(pressed, menuId != null && menuId == savedDock[index], reduceMotion, PressFeedback.Kind.DOCK, FolioMotion.v2, launching), FolioMotion.spring(if (growing) PressFeedback.GROW_SPRING else PressFeedback.springFor(PressFeedback.Kind.DOCK, FolioMotion.v2)), label = "dock press $index")
     }
     val slotAlphas = savedDock.indices.map { index ->
         val pressed by interactions[index].collectIsPressedAsState()
-        val launching = launchingSlot == index
-        val growing = FolioMotion.v2 && !reduceMotion && pressed && !launching
-        animateFloatAsState(PressFeedback.alpha(pressed, false, PressFeedback.Kind.DOCK, FolioMotion.v2, launching), FolioMotion.spring(PressFeedback.springFor(PressFeedback.Kind.DOCK, FolioMotion.v2)), label = "dock press alpha")
+        animateFloatAsState(PressFeedback.alpha(pressed, menuId != null && menuId == savedDock[index], PressFeedback.Kind.DOCK, FolioMotion.v2), FolioMotion.spring(PressFeedback.springFor(PressFeedback.Kind.DOCK, FolioMotion.v2)), label = "dock press alpha")
     }
     val density = LocalDensity.current
     val rowHeightPx = with(density) { rowHeight.dp.toPx() }
@@ -200,7 +200,7 @@ internal fun DockAppColumn(
                 if (previewId == null && hiddenIndex != index)
                     Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(24.dp))
             }
-            val dockClick = { if (savedApp != null) { if (!edit.active) { if (FolioMotion.v2) launchingSlot = index; onLaunch(savedApp, launchBounds[index]) } } else if (savedFolder != null) { if (!edit.active) onFolder(savedFolder.id) } else onChoose(index) }
+            val dockClick = { if (savedApp != null) { if (!edit.active) { launchingSlot = index; onLaunch(savedApp, launchBounds[index]) } } else if (savedFolder != null) { if (!edit.active) onFolder(savedFolder.id) } else onChoose(index) }
             // No ripple: it greyed the whole dock cell, where Duo dims only the icon and its badge (the press
             // alpha above). Home, folder and library icons already pass null.
             val indication: androidx.compose.foundation.Indication? = null
@@ -213,6 +213,7 @@ internal fun DockAppColumn(
             Box(Modifier.slot(index)
                 .testTag("dock-slot-$index").dropRegion(drag, cell, savedApp?.id ?: savedFolder?.id)
                 .semantics(mergeDescendants = true) { contentDescription = savedApp?.label ?: savedFolder?.title ?: "Choose dock app ${index + 1}" }
+                .iconTouch(touches[index])
                 .then(dockGestures.modifier)
                 .semantics {
                     onLongClick(chooseDockLabel) { onChoose(index); true }
@@ -247,11 +248,15 @@ internal fun DockAppColumn(
                             1f + magnifyAmount * (1f - kotlin.math.abs(center - y) / (rowHeightPx * 1.5f)).coerceAtLeast(0f)
                         } ?: 1f, FolioMotion.spring(FolioMotion.Control), label = "dock magnify $id") // english-only
                         AppIcon(app, null, Modifier.fillMaxSize().graphicsLayer {
-                            val s = slotScales[renderIndex].value * magnification; scaleX = s; scaleY = s; alpha = slotAlphas[renderIndex].value * (if (app.available) 1f else UNAVAILABLE_APP_ALPHA)
+                            val s = slotScales[renderIndex].value * magnification; scaleX = s; scaleY = s
+                            val touch = touches[renderIndex]
+                            alpha = if (launchingSlot == renderIndex || menuId == id || (touch.down && !touch.held)) 1f
+                                else slotAlphas[renderIndex].value
+                            if (!app.available) alpha *= UNAVAILABLE_APP_ALPHA
                             // Grow toward the screen, away from the edge the dock sits on.
                             transformOrigin = if (horizontal) androidx.compose.ui.graphics.TransformOrigin(.5f, 1f)
                                 else androidx.compose.ui.graphics.TransformOrigin(if (leftHanded) 0f else 1f, .5f)
-                        }, shape = TileIconShape)
+                        }.iconDim(touches[renderIndex], launchingSlot == renderIndex, menuId == id, slotAlphas[renderIndex]), shape = TileIconShape)
                         if (edit.active && savedIndex >= 0) JiggleRemoveButton(stringResource(R.string.remove_from_dock, app.label), inset = 6.dp) {
                             removedIcons?.launch(app, launchBounds[savedIndex], iconSize.dp, false)
                             edit.onRemove(DropTarget.Dock(savedIndex))
@@ -505,7 +510,8 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
     // exactly the code it always did (see rememberIconGestures).
     val stack = if (app.id in LocalStackedApps.current) LocalIconStack.current else null
     // A tap holds the icon dipped while the app starts (press feedback), whichever path the tap takes.
-    val tap = { if (onRemove == null && FolioMotion.v2) launching = true; onClick(bounds) }
+    val touch = remember(app.id) { IconTouch() }
+    val tap = { if (onRemove == null) launching = true; onClick(bounds) }
     val gestures = rememberIconGestures(app, interaction, null, openPanel, stack, tap,
         plain = Modifier.iconSwipes(openPanel?.let { { it(app) } }, stack?.let { { it(app) } })
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = tap))
@@ -520,6 +526,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
         BadgeSpeech.NONE -> app.label
     }
     Column(modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = spokenLabel }
+        .iconTouch(touch)
         .then(gestures.modifier)
         .semantics {
             onLongClick(appOptionsLabel) { onLongClick(); true }
@@ -544,7 +551,7 @@ internal fun AppTile(app: AppEntry, size: Float, labels: Boolean, modifier: Modi
                     // An app that is turned off keeps its place, dimmed, until it comes back (see keptWhileDisabled).
                     if (!app.available) alpha = UNAVAILABLE_APP_ALPHA
                 }
-                .pressFeedback(pressed, lifted, launching = launching, cornerShape = TileIconShape, kind = PressFeedback.Kind.APP), shape = TileIconShape)
+                .pressFeedback(pressed, lifted, touch = touch, launching = launching, cornerShape = TileIconShape, kind = PressFeedback.Kind.APP), shape = TileIconShape)
             if (removeIcon != null) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = removeIcon)
         }
         val ink = LocalHomeInk.current
