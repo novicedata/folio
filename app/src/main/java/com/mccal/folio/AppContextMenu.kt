@@ -254,7 +254,7 @@ internal fun AppContextMenu(
             // The tint is drawn over the backdrop blur; without a backdrop it falls back to the old fill.
             // The tint is .6, not .8, so the blurred backdrop's own colours show through and the tint
             // follows the environment (warm where the home is warm) instead of reading as milky grey.
-            val menuBg = Color(0xFFF3F2F7).copy(alpha = if (solid) 1f else .6f)
+            val menuBg = FolioColors.LightGlassCard.copy(alpha = if (solid) 1f else .6f)
             val menuGround = if (!solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
             // The menu's own blur: Duo's backdrop is far softer than the shared 1.2dp frost, so the
             // menu carries a stronger blur of its own (like the folder panel's 17dp, per-surface).
@@ -281,7 +281,7 @@ internal fun AppContextMenu(
                     onDrawBackdrop = {
                         withTransform({ translate(-origin.x, -origin.y) }) { it() }
                     },
-                    onDrawSurface = { drawRect(Color(0xFFF3F2F7).copy(alpha = .6f)) })
+                    onDrawSurface = { drawRect(FolioColors.LightGlassCard.copy(alpha = .6f)) })
             } else null
             CompositionLocalProvider(LocalLightIconMenu provides true) {
             Column(Modifier.offset {

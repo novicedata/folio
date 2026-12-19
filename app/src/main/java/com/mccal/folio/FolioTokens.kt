@@ -119,6 +119,10 @@ internal object FolioColors {
     val MenuSurface = Color(Value.MenuSurface)
     /** iOS's grouped background in light appearance, for the few Folio surfaces that follow the system theme. */
     val LightBackground = Color(Value.LightBackground)
+    /** The light frosted card the app menu and the remove alert sit on, drawn at 60% over the backdrop blur. */
+    val LightGlassCard = Color(0xFFF3F2F7)
+    /** iOS's tertiary fill base, used at low alpha for pill buttons on a light card. */
+    val TertiaryFill = Color(0xFF787880)
     /** The darkest container in the sheet scheme, under [SecondaryBackground]. */
     val SurfaceLowest = Color(0xFF141416)
     /** The container glass cards are built on ([FolioGlass.card]), and the sheet scheme's `surfaceContainer`. */

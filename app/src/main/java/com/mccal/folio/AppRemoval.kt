@@ -152,7 +152,7 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionOnScreen() }
             .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)) {
             val cardShape = squircleRectShape(with(density) { 40.dp.toPx() })
-            val cardBg = Color(0xFFF3F2F7).copy(alpha = if (solid) 1f else .6f)
+            val cardBg = FolioColors.LightGlassCard.copy(alpha = if (solid) 1f else .6f)
             val cardGround = if (!solid) PanelGlass.backdrop(LocalContext.current.asActivity(), PanelGlass.Kind.HOME) else null
             val rimHighlight = rememberFolioRimHighlight()
             val cardGlass = if (cardGround != null && isRenderEffectSupported()) {
@@ -162,7 +162,7 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
                     // Same cross-window shift as the menu: the backdrop was recorded in the activity
                     // window, so its draw is shifted back by this dialog's screen origin.
                     onDrawBackdrop = { withTransform({ translate(-origin.x, -origin.y) }) { it() } },
-                    onDrawSurface = { drawRect(Color(0xFFF3F2F7).copy(alpha = .6f)) })
+                    onDrawSurface = { drawRect(FolioColors.LightGlassCard.copy(alpha = .6f)) })
             } else null
             Column(Modifier.align(Alignment.Center)
                 .width(minOf(maxWidth * .86f, 340.dp))
@@ -175,7 +175,7 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .testTag("remove-app-alert")
                 .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 16.dp)) {
-                val ink = Color(0xFF1C1C1E)
+                val ink = Color.Black
                 Text(stringResource(R.string.remove_app_title, app.label), color = ink,
                     fontSize = FolioType.TITLE3.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 4.dp))
@@ -206,10 +206,10 @@ internal fun RemoveAppAlert(app: AppEntry, options: RemoveOptions, onChoice: (Re
 private fun RemovePill(label: String, red: Boolean, tag: String, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp))
-        .background(Color(0xFF787880).copy(alpha = if (pressed) .28f else .16f))
+    Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(percent = 50))
+        .background(FolioColors.TertiaryFill.copy(alpha = if (pressed) .28f else .16f))
         .clickable(source, null, onClick = onClick)
         .testTag(tag), contentAlignment = Alignment.Center) {
-        Text(label, color = if (red) FolioColors.RedLight else Color(0xFF1C1C1E), fontSize = FolioType.BODY.sp)
+        Text(label, color = if (red) FolioColors.RedLight else Color.Black, fontSize = FolioType.BODY.sp)
     }
 }
