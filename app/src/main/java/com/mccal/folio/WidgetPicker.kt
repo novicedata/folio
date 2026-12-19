@@ -17,6 +17,8 @@ import android.os.Process
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.widget.RemoteViews
+import android.widget.FrameLayout
+import android.view.Gravity
 import android.appwidget.AppWidgetManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -129,23 +131,23 @@ private object WidgetPreviewCache {
     }
 }
 
-private suspend fun loadWidgetPreview(context: Context, provider: AppWidgetProviderInfo, span: WidgetSpan): CatalogPreview {
+private suspend fun loadWidgetPreview(context: Context, provider: AppWidgetProviderInfo, span: WidgetSpan, imageOnly: Boolean): CatalogPreview {
     val density = context.resources.displayMetrics.densityDpi
-    val key = "${provider.provider.flattenToString()}|${provider.profile.hashCode()}|$density|${span.width}x${span.height}"
+    val key = "${provider.provider.flattenToString()}|${provider.profile.hashCode()}|$density|${span.width}x${span.height}|$imageOnly"
     WidgetPreviewCache.get(key)?.let { return it }
     val loaded = withContext(Dispatchers.IO) {
         val manager = AppWidgetManager.getInstance(context)
         var remote: RemoteViews? = null
-        if (android.os.Build.VERSION.SDK_INT >= 35 &&
+        if (!imageOnly && android.os.Build.VERSION.SDK_INT >= 35 &&
             provider.generatedPreviewCategories and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0) {
             remote = runCatching { manager.getWidgetPreview(provider.provider, provider.profile,
                 AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN) }.getOrNull()
         }
-        if (remote == null && provider.previewLayout != 0)
+        if (!imageOnly && remote == null && provider.previewLayout != 0)
             remote = runCatching { RemoteViews(provider.provider.packageName, provider.previewLayout) }.getOrNull()
         remote?.let(CatalogPreview::Remote) ?: run {
             val drawable = runCatching { provider.loadPreviewImage(context, density) }.getOrNull()
-                ?: runCatching { provider.loadIcon(context, density) }.getOrNull()
+                ?: if (imageOnly) null else runCatching { provider.loadIcon(context, density) }.getOrNull()
             drawable
         }
     }
@@ -180,24 +182,82 @@ private fun Drawable.catalogBitmap(): Bitmap {
     }
 }
 
+/** A provider may supply a wrap-content view or draw into just one corner
+ * of a match-parent root. Keep its dimensions and centre the painted area. */
+internal class WidgetExampleFrame(context: Context, private val unavailable: () -> Unit) : FrameLayout(context) {
+    override fun dispatchTouchEvent(event: android.view.MotionEvent?): Boolean = false
+
+    fun bind(views: RemoteViews) {
+        runCatching {
+            val example = views.apply(context, this)
+            val params = example.layoutParams as? LayoutParams
+                ?: LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+            params.gravity = Gravity.CENTER
+            addView(example, params)
+        }.onFailure { unavailable() }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (!changed || width == 0 || height == 0 || childCount == 0) return
+        val child = getChildAt(0)
+        child.translationX = 0f
+        child.translationY = 0f
+        // A small mask only on initial layout or size change, never during drawing.
+        // Hardware-only content may reject a software canvas. Keep its centred layout.
+        val side = 96
+        val mask = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(side * side)
+        try {
+            val canvas = android.graphics.Canvas(mask)
+            canvas.scale(side.toFloat() / width, side.toFloat() / height)
+            dispatchDraw(canvas)
+            mask.getPixels(pixels, 0, side, 0, 0, side, side)
+        } catch (_: RuntimeException) {
+            return
+        } finally {
+            mask.recycle()
+        }
+        var x0 = side
+        var y0 = side
+        var x1 = 0
+        var y1 = 0
+        for (i in pixels.indices) {
+            if (pixels[i] ushr 24 == 0) continue
+            val x = i % side
+            val y = i / side
+            x0 = minOf(x0, x)
+            y0 = minOf(y0, y)
+            x1 = maxOf(x1, x + 1)
+            y1 = maxOf(y1, y + 1)
+        }
+        if (x0 == side) {
+            unavailable()
+            return
+        }
+        child.translationX = (side - x0 - x1) * width / (2f * side)
+        child.translationY = (side - y0 - y1) * height / (2f * side)
+    }
+}
+
 @Composable
 internal fun WidgetProviderPreview(entry: WidgetCatalogEntry, span: WidgetSpan, modifier: Modifier = Modifier, edgeToEdge: Boolean = false) {
     val context = LocalContext.current
-    val preview by produceState<CatalogPreview?>(null, entry.provider, span, context.resources.displayMetrics.densityDpi) {
-        value = loadWidgetPreview(context, entry.provider, span)
+    val density = context.resources.displayMetrics.densityDpi
+    var imageOnly by remember(entry.provider, span, density) { mutableStateOf(false) }
+    val preview by key(entry.provider, span, density, imageOnly) {
+        produceState<CatalogPreview?>(null) {
+            value = loadWidgetPreview(context, entry.provider, span, imageOnly)
+        }
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         when (val value = preview) {
             is CatalogPreview.Remote -> AndroidView(factory = { previewContext ->
-                object : android.widget.FrameLayout(previewContext) {
-                    override fun dispatchTouchEvent(event: android.view.MotionEvent?): Boolean = false
-                }.apply {
+                WidgetExampleFrame(previewContext) { imageOnly = true }.apply {
                     importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                     isFocusable = false
                     isClickable = false
-                    runCatching { addView(value.views.apply(previewContext, this)) }
-                        .onFailure { addView(android.widget.TextView(previewContext).apply { text = entry.providerLabel
-                            FolioFonts.textTypeface(androidx.compose.ui.text.font.FontWeight.Normal)?.let { typeface = it } }) }
+                    bind(value.views)
                 }
             }, modifier = Modifier.fillMaxSize().padding(if (edgeToEdge) 0.dp else FolioSpace.SNUG.dp))
             is CatalogPreview.Picture -> Image(value.bitmap.asImageBitmap(), null, Modifier.fillMaxSize().padding(if (edgeToEdge) 0.dp else FolioSpace.SMALL.dp),
@@ -205,7 +265,7 @@ internal fun WidgetProviderPreview(entry: WidgetCatalogEntry, span: WidgetSpan, 
             // No example shipped: the app icon alone, no plate and no label.
             CatalogPreview.Missing -> entry.appIcon?.let {
                 Image(it.asImageBitmap(), null, Modifier.fillMaxSize(.42f).clip(RoundedCornerShape(24)))
-            }
+            } ?: Icon(Icons.Rounded.Widgets, null, Modifier.fillMaxSize(.42f), tint = FolioColors.LabelVariant)
             null -> SnapLoader(size = 26.dp, color = Color.White)
         }
     }
