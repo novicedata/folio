@@ -11,7 +11,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowOutward
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -334,43 +334,26 @@ internal fun FolderPanel(
         // original's title ink measures 30.2 pt tall against Folio's 24.4 dp at
         // 28 sp — the same font's ink runs .87 of its size — so the field takes
         // 35 sp to stand the Duo's height.
-        var editingFolder by rememberSaveable(folder.id) { mutableStateOf(false) }
+        // The folder's edit mode lives only while the panel stands (27.b.8.12.47): closing the
+        // folder leaves it, so there is no Done button to tap — the title is edited by tapping
+        // the label itself, in or out of edit mode, and carries no pill or close button.
+        var editingFolder by remember(folder.id) { mutableStateOf(false) }
         var menuApp by remember(folder.id) { mutableStateOf<String?>(null) }
         var menuAnchor by remember(folder.id) { mutableStateOf<android.graphics.Rect?>(null) }
         val folderEdit = editingFolder
         val haptic = LocalHapticFeedback.current
-        val focus = androidx.compose.ui.platform.LocalFocusManager.current
-        val titleShape = CircleShape
-        val titleGround = if (folderEdit && !solidGlass) PanelGlass.backdrop(glassOwner, PanelGlass.Kind.HOME) else null
-        val titleRecipe = rememberGlassRecipe()
-        val titleGlass = if (titleGround != null && isRenderEffectSupported()) {
-            Modifier.drawBackdrop(titleGround, shape = { titleShape },
-                effects = { folioGlassEffects(titleRecipe.blurDp, titleRecipe.bandDp, titleRecipe.strengthDp) },
-                highlight = null, shadow = null, onDrawSurface = { drawRect(Color.White.copy(alpha = .22f)) })
-        } else Modifier.background(Color.White.copy(alpha = if (solidGlass) .36f else .22f), titleShape)
         Box(Modifier.width(folderW.dp).padding(bottom = FolioSpace.XL.dp)
             .onGloballyPositioned { headerHeightPx = it.size.height.toFloat() }
             .graphicsLayer { if (pass) alpha = FolderOpening.contentAlpha(appear.value) }) {
-            if (folderEdit) Spacer(Modifier.matchParentSize().then(titleGlass))
             androidx.compose.foundation.text.BasicTextField(title, { title = it },
-                Modifier.align(Alignment.CenterStart).padding(start = 26.dp, end = if (folderEdit) 52.dp else 0.dp)
+                Modifier.align(Alignment.CenterStart).padding(start = 26.dp)
                     .widthIn(max = 320.dp).testTag("folder-name"), singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FolioFonts.Display, color = Color.White, fontSize = 35.sp,
-                    fontWeight = if (folderEdit) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Start),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (title.isNotBlank()) onRename(title) }))
-            if (folderEdit) Box(Modifier.align(Alignment.CenterEnd).matchParentSize(), contentAlignment = Alignment.CenterEnd) {
-                Box(Modifier.padding(end = 8.dp).size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = .24f))
-                    .clickable(onClickLabel = stringResource(R.string.done)) {
-                        if (title.isNotBlank()) onRename(title)
-                        focus.clearFocus()
-                        editingFolder = false
-                    }.testTag("folder-edit-done"), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.done), tint = Color.White, modifier = Modifier.size(20.dp))
-                }
-            }
         }
         menuApp?.let { id -> apps[id]?.let { app ->
             val dismiss = { menuApp = null }
@@ -896,12 +879,23 @@ private fun FolderChild(
     // of the pill cut flat at the cell's top edge, its upper side bitten by the corner's arc
     // (the owner's captures, 27.b.8.7.78). The surface carried nothing but the white content
     // colour, which the provider below keeps.
+    // The child answers a finger the way a Home tile does (27.b.8.12.47): held, it grows and
+    // greys while the long press is recognised and returns to its own size when its menu opens
+    // (lifted); a tap dips while the app starts. It used to take the default ripple — a grey
+    // box over the cell — and pressFeedback never saw the press, so nothing grew. In edit mode
+    // the panel's drag owns the finger and lifts the icon itself, so the press does not grow it.
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    var launching by remember { mutableStateOf(false) }
+    LaunchedEffect(launching) { if (launching) { kotlinx.coroutines.delay(PressFeedback.HOLD_MS); launching = false } }
     CompositionLocalProvider(LocalContentColor provides Color.White) {
     Box(reorderModifier.fillMaxWidth()) {
         androidx.compose.foundation.layout.BoxWithConstraints {
             val badgePlacement = FolderBadge.placement(maxWidth.value, iconSize)
             Column(Modifier.fillMaxWidth().testTag("folder-child-${app.id}").combinedClickable(
-                onClick = { if (!editing) onLaunch(app, launchBounds()) }, onLongClick = onMenu)
+                interactionSource = interaction, indication = null,
+                onClick = { if (!editing) { if (FolioMotion.v2) launching = true; onLaunch(app, launchBounds()) } },
+                onLongClick = onMenu)
                 .padding(horizontal = FolioSpace.SNUG.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // The child goes back to its own size while its menu is open, like a Home tile (no lift, no shadow):
                 // without this the menu opened next to a flat icon once the Dialog's lifted copy was removed.
@@ -909,7 +903,7 @@ private fun FolderChild(
                 Box(Modifier.size(iconSize.dp).onGloballyPositioned { onIconBounds(it.boundsInWindow()) }
                     .jiggle(app.id)) {
                     AppIcon(app, null, Modifier.fillMaxSize()
-                        .pressFeedback(false, lifted, cornerShape = TileIconShape, kind = PressFeedback.Kind.APP),
+                        .pressFeedback(pressed && !editing, lifted, launching = launching, cornerShape = TileIconShape, kind = PressFeedback.Kind.APP),
                         shape = TileIconShape, badgePlacement = badgePlacement, dotBadges = false)
                     if (editing) JiggleRemoveButton(stringResource(R.string.remove_from_home_2, app.label), onRemove = onRemove)
                 }

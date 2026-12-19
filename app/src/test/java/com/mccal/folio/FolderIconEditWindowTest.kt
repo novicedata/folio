@@ -5,7 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -47,7 +47,8 @@ class FolderIconEditWindowTest {
         }
         compose.onNodeWithTag("folder-child-a").performSemanticsAction(SemanticsActions.OnLongClick) { it() }
         compose.onNodeWithText("Edit Home Screen").performClick()
-        compose.onNodeWithTag("folder-edit-done").assertIsDisplayed()
+        // Edit mode carries no Done button any more (27.b.8.12.47): closing the folder leaves it.
+        compose.onNodeWithTag("folder-edit-done").assertDoesNotExist()
 
         val panel = compose.onNodeWithTag("folder-panel")
         val origin = panel.fetchSemanticsNode().boundsInRoot.topLeft
@@ -64,8 +65,6 @@ class FolderIconEditWindowTest {
         compose.runOnIdle { assertEquals(listOf("b", "c", "a"), layout.value.folders.single().appIds) }
         assertEquals(bPreview, b.fetchSemanticsNode().boundsInRoot.center.x, 2f)
 
-        compose.onNodeWithTag("folder-edit-done").performClick()
-        compose.onNodeWithTag("folder-edit-done").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(listOf("b", "c", "a"), layout.value.folders.single().appIds)
         }
