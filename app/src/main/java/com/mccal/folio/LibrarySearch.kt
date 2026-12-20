@@ -1,0 +1,261 @@
+package com.mccal.folio
+
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.DialogProperties
+import java.text.Collator
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+internal fun LibrarySearchHint() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Search, null, Modifier.size(22.dp), tint = Color.White)
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.library_title), color = Color.White, fontSize = FolioType.TITLE3.sp,
+            fontFamily = FolioFonts.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// PixelCopy downsamples straight into a small buffer. Never read the full window back
+// to the CPU or sample it again when the keyboard, query or scroll position changes.
+@Composable
+private fun LibrarySearchGround() {
+    val window = LocalContext.current.asActivity()?.window
+    val solid = LocalSolidGlass.current
+    val scope = rememberCoroutineScope()
+    var ground by remember(window, solid) { mutableStateOf<ImageBitmap?>(null) }
+    DisposableEffect(window, solid) {
+        var active = true
+        if (!solid && window != null) {
+            val view = window.decorView
+            val scale = 192f / maxOf(view.width, view.height, 1)
+            if (view.width > 0 && view.height > 0) {
+                val shot = Bitmap.createBitmap((view.width * scale).toInt().coerceAtLeast(1),
+                    (view.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                try {
+                    PixelCopy.request(window, shot, { result ->
+                        if (active && result == PixelCopy.SUCCESS) scope.launch {
+                            val image = withContext(Dispatchers.Default) { FrostBlur.blurred(shot, maxSide = 192) }
+                            if (active) ground = image.asImageBitmap()
+                        }
+                    }, Handler(Looper.getMainLooper()))
+                } catch (_: IllegalArgumentException) {
+                    // The window can lose its surface during a fold. Keep the dark fallback.
+                }
+            }
+        }
+        onDispose { active = false }
+    }
+    val image = ground
+    if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = when {
+        solid -> 1f
+        image == null -> .76f
+        else -> .32f
+    })))
+}
+
+internal data class LibraryIndex(val apps: List<AppEntry>, val sections: Map<String, Int>)
+
+internal fun libraryIndex(apps: List<AppEntry>, locale: Locale): LibraryIndex {
+    val collator = Collator.getInstance(locale)
+    val groups = apps.groupBy { Pinyin.heading(it.label) }
+    val labels = groups.keys.sortedWith(compareBy<String> { it == "#" }.thenComparator { a, b -> collator.compare(a, b) })
+    val ordered = ArrayList<AppEntry>(apps.size)
+    val sections = linkedMapOf<String, Int>()
+    for (label in labels) {
+        sections[label] = ordered.size
+        ordered.addAll(groups.getValue(label).sortedWith { a, b -> collator.compare(a.label, b.label) })
+    }
+    return LibraryIndex(ordered, sections)
+}
+
+@Composable
+internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, screen: LayoutScreen, apps: List<AppEntry>,
+    launchApp: (AppEntry) -> Unit, close: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val density = LocalDensity.current
+    val left = with(density) { anchor.x.toDp().coerceAtLeast(0.dp) }
+    val top = with(density) { anchor.y.toDp().coerceAtLeast(0.dp) }
+    val index by produceState<LibraryIndex?>(null, apps, locale) {
+        value = withContext(Dispatchers.Default) { libraryIndex(apps, locale) }
+    }
+    var query by remember { mutableStateOf("") }
+    val words = query.trim()
+    val results = remember(index, words) {
+        index?.apps?.let { list -> if (words.isEmpty()) list else list.filter { appMatches(it, words) } }
+    }
+    val reduce = LocalReduceMotion.current
+    val appear = remember { Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reduce) appear.animateTo(1f, tween(180)) }
+    FolioDialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        FolioDialogWindow(dim = 0f)
+        Box(Modifier.fillMaxSize().testTag("library-search")) {
+            LibrarySearchGround()
+            BoxWithConstraints(Modifier.fillMaxSize().imePadding().navigationBarsPadding()
+                .absolutePadding(left = left, top = top)) {
+                val fieldWidth = minOf(width, maxWidth)
+                val gap = if (screen == LayoutScreen.COVER) 12.dp else 14.dp
+                val listGap = when (screen) {
+                    LayoutScreen.COVER -> 12.dp
+                    LayoutScreen.INNER_UPRIGHT -> 28.dp
+                    LayoutScreen.INNER -> 34.dp
+                }
+                val spare = maxWidth - fieldWidth
+                val header = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .19f))
+                    .border(1.dp, Color.White.copy(alpha = .32f), CircleShape)
+                val focus = remember { FocusRequester() }
+                val keyboard = LocalSoftwareKeyboardController.current
+                LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
+                Row(Modifier.width(fieldWidth).height(height), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).fillMaxHeight().then(header).padding(start = 14.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Search, null, Modifier.size(22.dp), tint = Color.White)
+                        Spacer(Modifier.width(6.dp))
+                        BasicTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus).testTag("library-query"),
+                            textStyle = TextStyle(color = Color.White, fontSize = FolioType.TITLE3.sp, fontFamily = FolioFonts.Text),
+                            cursorBrush = SolidColor(Color.White), singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() })) { field ->
+                            Box {
+                                if (query.isEmpty()) Text(stringResource(R.string.library_title), color = Color.White.copy(alpha = .8f),
+                                    fontFamily = FolioFonts.Text, fontSize = FolioType.TITLE3.sp, maxLines = 1)
+                                field()
+                            }
+                        }
+                        if (query.isNotEmpty()) Box(Modifier.size(42.dp).testTag("library-clear").clickable(role = Role.Button) {
+                            query = ""; focus.requestFocus(); keyboard?.show()
+                        }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Cancel, stringResource(R.string.clear_search), Modifier.size(21.dp), tint = Color.White)
+                        }
+                    }
+                    Spacer(Modifier.width(gap))
+                    Box(Modifier.size(height).then(header).testTag("library-close").clickable(role = Role.Button, onClick = close),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.cancel), Modifier.size(29.dp), tint = Color.White)
+                    }
+                }
+                Box(Modifier.fillMaxSize().padding(top = height + listGap).graphicsLayer {
+                    alpha = appear.value
+                    translationY = (1f - appear.value) * 12.dp.toPx()
+                }) {
+                    if (results != null && results.isEmpty() && words.isNotEmpty()) {
+                        Column(Modifier.width(fieldWidth).align(Alignment.CenterStart).testTag("library-empty"),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            val ink = Color.White.copy(alpha = .75f)
+                            Icon(Icons.Rounded.Search, null, Modifier.size(54.dp), tint = ink)
+                            Spacer(Modifier.height(12.dp))
+                            Text(stringResource(R.string.widget_search_empty, words), color = ink, fontSize = FolioType.TITLE3.sp,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            Text(stringResource(R.string.widget_search_retry), color = ink, fontSize = FolioType.SUBHEAD.sp, textAlign = TextAlign.Center)
+                        }
+                    } else if (results != null) {
+                        val list = rememberLazyListState()
+                        LaunchedEffect(words) { list.scrollToItem(0) }
+                        LazyColumn(Modifier.width(fieldWidth).fillMaxHeight().testTag("library-results"), state = list) {
+                            items(results, key = { it.id }) { app ->
+                                LibraryResult(app, if (screen == LayoutScreen.COVER) 74.dp else 70.dp) { close(); launchApp(app) }
+                            }
+                        }
+                        if (words.isEmpty()) {
+                            val scope = rememberCoroutineScope()
+                            val side = minOf(42.dp, spare)
+                            val inset = minOf(when (screen) {
+                                LayoutScreen.COVER -> 62.dp
+                                LayoutScreen.INNER_UPRIGHT -> 21.dp
+                                LayoutScreen.INNER -> 52.dp
+                            }, (spare - side / 2).coerceAtLeast(0.dp))
+                            LibraryLetters(index!!.sections, Modifier.absoluteOffset(x = fieldWidth + inset - side / 2)
+                                .width(side).align(Alignment.CenterStart)) { scope.launch { list.scrollToItem(it) } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryResult(app: AppEntry, height: Dp, launch: () -> Unit) {
+    val touch = remember(app.id) { IconTouch() }
+    Column(Modifier.fillMaxWidth().height(height).testTag("library-result-${app.id}")
+        .iconTouch(touch, onScrollTap = launch)
+        .clickable(remember { MutableInteractionSource() }, indication = null, onClick = launch)
+        .pressFeedback(pressed = false, dimOnly = true, touch = touch)) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(app, null, Modifier.size(48.dp), shape = TileIconShape, badge = false)
+            Text(app.label, Modifier.padding(start = 16.dp), color = Color.White, fontSize = FolioType.BODY.sp,
+                fontFamily = FolioFonts.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.padding(start = 64.dp).fillMaxWidth().height(.5.dp).background(Color.White.copy(alpha = .18f)))
+    }
+}
+
+@Composable
+private fun LibraryLetters(sections: Map<String, Int>, modifier: Modifier, jump: (Int) -> Unit) {
+    if (sections.isEmpty()) return
+    val letters = remember(sections) { sections.keys.toList() }
+    BoxWithConstraints(modifier.testTag("library-index")) {
+        val count = minOf(letters.size, (maxHeight / 14.dp).toInt().coerceAtLeast(1))
+        Column(Modifier.height(14.dp * count).fillMaxWidth().pointerInput(letters) {
+            awaitPointerEventScope {
+                var previous = -1
+                while (true) {
+                    val change = awaitPointerEvent().changes.first()
+                    if (!change.pressed) { previous = -1; continue }
+                    change.consume()
+                    val i = (change.position.y * letters.size / size.height.coerceAtLeast(1)).toInt().coerceIn(letters.indices)
+                    if (previous != i) { jump(sections.getValue(letters[i])); previous = i }
+                }
+            }
+        }, horizontalAlignment = Alignment.CenterHorizontally) {
+            repeat(count) { row ->
+                val i = row * (letters.size - 1) / (count - 1).coerceAtLeast(1)
+                Text(if (count < letters.size && row % 2 == 1 && row != count - 1) "•" else letters[i],
+                    color = Color.White, fontSize = FolioType.CAPTION.sp, lineHeight = 14.sp, maxLines = 1,
+                    modifier = Modifier.height(14.dp))
+            }
+        }
+    }
+}

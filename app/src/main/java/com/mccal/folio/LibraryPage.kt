@@ -20,9 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
@@ -71,8 +71,7 @@ import kotlinx.coroutines.withContext
  * Categories: Yeonwoo's seven, by `ApplicationInfo.category` (spec §6, approved 22:24).
  * Mini cluster: Yeonwoo's 22:24 answer — the four minis are the same squircle as the
  * base icon, outer corners flush to the slot's corners, gap scaled by the icon-size
- * ratio (spec §2). NOT implemented: tapping a bundled (mini 2×2) cluster, and tapping
- * search on the pill — both inert until Yeonwoo specifies them.
+ * ratio (spec §2). The bundled mini cluster stays inert.
  */
 
 /** Per-posture Library values, from Yeonwoo's measurements (spec §2). All dp. */
@@ -358,22 +357,22 @@ private fun LibraryCategoryBox(
     }
 }
 
-/** The search pill: the swipe-down capsule's shape (RoundedCornerShape(50)) wearing the
- *  folder-icon glass, with the search magnifier and "검색" at the search field's 20sp.
- *  Inert for now (Yeonwoo will say what tapping search opens later). */
+/** Keep the input pinned to the measured capsule even in the trailing pane. */
 @Composable
-private fun LibrarySearchPill(spec: LibrarySpec, left: Dp, top: Dp, backdrop: Backdrop?) {
-    val ink = LocalHomeInk.current
+private fun LibrarySearchPill(spec: LibrarySpec, screen: LayoutScreen, left: Dp, top: Dp, backdrop: Backdrop?,
+    apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) {
     val pillShape = RoundedCornerShape(50)
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var anchor by remember(spec) { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     Box(Modifier.offset(x = left, y = top).size(spec.pillW.dp, spec.pillH.dp)
+        .onGloballyPositioned { coordinates = it }
         .clip(pillShape).then(libraryGlassPlate(backdrop, lensShape = pillShape, silhouette = pillShape))
-        .testTag("library-search-pill")) {
-        Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Search, null, tint = ink.primary.copy(alpha = .55f), modifier = Modifier.size(20.dp))
-            Text(stringResource(R.string.search), Modifier.padding(start = 8.dp),
-                color = ink.primary, fontFamily = FolioFonts.Text, fontSize = 20.sp)
-        }
+        .clickable { anchor = coordinates?.takeIf { it.isAttached }?.positionInWindow() }
+        .testTag("library-search-pill"), contentAlignment = Alignment.Center) {
+        LibrarySearchHint()
+    }
+    anchor?.let { position ->
+        LibrarySearch(position, spec.pillW.dp, spec.pillH.dp, screen, apps, onLaunch) { anchor = null }
     }
 }
 
@@ -481,10 +480,10 @@ internal fun LibraryPage(
             // The pill, fixed above the scroll: its centre rides the grid's centre.
             val pillCentreX = anchorX + spec.pillDxFromGrid.dp
             val pillCentreY = centreY + spec.pillDy.dp
-            LibrarySearchPill(spec,
+            LibrarySearchPill(spec, screen,
                 left = pillCentreX - (spec.pillW / 2f).dp,
                 top = pillCentreY - (spec.pillH / 2f).dp,
-                backdrop = backdrop)
+                backdrop = backdrop, apps = apps, onLaunch = onLaunch)
         }
     }
 }
