@@ -2292,7 +2292,7 @@ internal fun NotificationIconGrid(items: List<NotificationItem>, ink: Color, onO
     // The tap is the whole 2-by-2 block, filled or not, so a lone icon is as easy to hit
     // as four: the blank cells are spacers, but the clickable rides on the column, which
     // stands at the block's full size whatever the cells hold.
-    Column(Modifier.size(cell * 2 + gap).clickable(onClickLabel = stringResource(R.string.notifications_title), role = Role.Button, onClick = onOpen),
+    Column(Modifier.size(cell * 2 + gap).hideDuringLibrarySearch().clickable(onClickLabel = stringResource(R.string.notifications_title), role = Role.Button, onClick = onOpen),
         verticalArrangement = Arrangement.spacedBy(gap)) {
         cells.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {

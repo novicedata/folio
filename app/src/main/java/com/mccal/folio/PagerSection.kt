@@ -433,7 +433,7 @@ internal fun PagerSection(
         // to spend. Every other stand keeps the band at the first page.
         leadingBandPage = if (geometry.expanded && todayMode) firstHome else -1,
     )) {
-        val pagerModifier = Modifier.align(if (state.leftHanded) Alignment.TopEnd else Alignment.TopStart)
+        val pagerModifier = Modifier.hideDuringLibrarySearch().align(if (state.leftHanded) Alignment.TopEnd else Alignment.TopStart)
             .fillMaxHeight().width(pagerWidth)
             .then(if (pagerLift != null) Modifier.layout { measurable, constraints ->
                 // The full-bleed measure itself (27.b.8.11.4): the pager is measured past the

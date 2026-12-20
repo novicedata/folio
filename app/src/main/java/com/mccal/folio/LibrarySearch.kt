@@ -1,9 +1,5 @@
 package com.mccal.folio
 
-import android.graphics.Bitmap
-import android.os.Handler
-import android.os.Looper
-import android.view.PixelCopy
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -40,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -104,17 +99,24 @@ internal fun Modifier.libraryStatusSource(): Modifier {
     }
 }
 
-// Measured independently in the three Duo search recordings. The upright
-// index sits beside the results. The other two track the live rail centre.
-internal data class LibrarySearchGeometry(
-    val rise: Dp, val indexDx: Dp, val firstDy: Dp, val lastDy: Dp, val rows: Int,
+// Preserve layout and scroll state while exposing the existing wallpaper frost.
+@Composable
+internal fun Modifier.hideDuringLibrarySearch(): Modifier {
+    val search = LocalLibrarySearch.current ?: return this
+    return drawWithContent { if (!search.active) drawContent() }
+}
+
+private data class LibrarySearchGeometry(
+    val rise: Dp, val indexDx: Dp, val rows: Int, val listGap: Dp, val rowHeight: Dp,
 )
 
-internal fun librarySearchGeometry(screen: LayoutScreen) = when (screen) {
-    LayoutScreen.COVER -> LibrarySearchGeometry(40.8.dp, 185.1.dp, (-160).dp, 29.1.dp, 16)
-    LayoutScreen.INNER_UPRIGHT -> LibrarySearchGeometry(53.dp, 221.1.dp, (-275).dp, 115.2.dp, 32)
-    LayoutScreen.INNER -> LibrarySearchGeometry(52.8.dp, 428.dp, (-176).dp, 64.dp, 20)
+private fun librarySearchGeometry(screen: LayoutScreen) = when (screen) {
+    LayoutScreen.COVER -> LibrarySearchGeometry(40.8.dp, 185.1.dp, 16, 12.dp, 74.dp)
+    LayoutScreen.INNER_UPRIGHT -> LibrarySearchGeometry(0.dp, 221.1.dp, 32, 28.dp, 70.dp)
+    LayoutScreen.INNER -> LibrarySearchGeometry(52.8.dp, 428.dp, 20, 34.dp, 70.dp)
 }
+
+private val LibraryResultIconSize = 48.dp
 
 @Composable
 internal fun LibrarySearchHint() {
@@ -124,46 +126,6 @@ internal fun LibrarySearchHint() {
         Text(stringResource(R.string.library_title), color = Color.White, fontSize = FolioType.TITLE3.sp,
             fontFamily = FolioFonts.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-}
-
-// PixelCopy downsamples straight into a small buffer. Never read the full window back
-// to the CPU or sample it again when the keyboard, query or scroll position changes.
-@Composable
-private fun LibrarySearchGround() {
-    val window = LocalContext.current.asActivity()?.window
-    val solid = LocalSolidGlass.current || SafeMode.active
-    val scope = rememberCoroutineScope()
-    var ground by remember(window, solid) { mutableStateOf<ImageBitmap?>(null) }
-    DisposableEffect(window, solid) {
-        var active = true
-        if (!solid && window != null) {
-            val view = window.decorView
-            val scale = 192f / maxOf(view.width, view.height, 1)
-            if (view.width > 0 && view.height > 0) {
-                val shot = Bitmap.createBitmap((view.width * scale).toInt().coerceAtLeast(1),
-                    (view.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-                try {
-                    PixelCopy.request(window, shot, { result ->
-                        if (active && result == PixelCopy.SUCCESS) scope.launch {
-                            val image = withContext(Dispatchers.Default) { FrostBlur.blurred(shot, maxSide = 192) }
-                            if (active) ground = image.asImageBitmap()
-                        }
-                    }, Handler(Looper.getMainLooper()))
-                } catch (_: IllegalArgumentException) {
-                    // The window can lose its surface during a fold. Keep the dark fallback.
-                }
-            }
-        }
-        onDispose { active = false }
-    }
-    val image = ground
-    if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-    val dim = when {
-        solid -> 1f
-        image == null -> .76f
-        else -> .32f
-    }
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = dim) })
 }
 
 internal data class LibraryIndex(val apps: List<AppEntry>, val sections: Map<String, Int>)
@@ -215,9 +177,8 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope {
         while (true) awaitPointerEvent()
     } }.testTag("library-search")) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }) { LibrarySearchGround() }
+        if (LocalSolidGlass.current || SafeMode.active) Box(Modifier.fillMaxSize().background(Color.Black))
         val spec = remember(screen) { librarySearchGeometry(screen) }
-        val centreY = maxHeight / 2
         val list = rememberLazyListState()
         val rail = LocalLibrarySearch.current?.rail
         val indexX = if (screen != LayoutScreen.INNER_UPRIGHT && rail != null)
@@ -235,11 +196,6 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
         BoxWithConstraints(Modifier.fillMaxSize().absolutePadding(left = left, top = top)) {
             val fieldWidth = minOf(width, maxWidth)
             val gap = if (screen == LayoutScreen.COVER) 12.dp else 14.dp
-            val listGap = when (screen) {
-                LayoutScreen.COVER -> 12.dp
-                LayoutScreen.INNER_UPRIGHT -> 28.dp
-                LayoutScreen.INNER -> 34.dp
-            }
             val header = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .19f))
                 .border(1.dp, Color.White.copy(alpha = .32f), CircleShape)
             val focus = remember { FocusRequester() }
@@ -281,7 +237,7 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
                     Icon(Icons.Rounded.Close, stringResource(R.string.cancel), Modifier.size(29.dp), tint = Color.White)
                 }
             }
-            Box(Modifier.fillMaxSize().imePadding().navigationBarsPadding().padding(top = height + listGap).graphicsLayer {
+            Box(Modifier.fillMaxSize().imePadding().navigationBarsPadding().padding(top = height + spec.listGap).graphicsLayer {
                 alpha = ((appear.value - .45f) / .55f).coerceIn(0f, 1f)
                 translationY = (1f - appear.value) * 12.dp.toPx()
             }) {
@@ -299,7 +255,7 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
                     LaunchedEffect(words) { list.scrollToItem(0) }
                     LazyColumn(Modifier.width(fieldWidth).fillMaxHeight().testTag("library-results"), state = list) {
                         items(results, key = { it.id }) { app ->
-                            LibraryResult(app, if (screen == LayoutScreen.COVER) 74.dp else 70.dp) { keyboard?.hide(); close(); launchApp(app) }
+                            LibraryResult(app, spec.rowHeight) { keyboard?.hide(); close(); launchApp(app) }
                         }
                     }
                 }
@@ -309,13 +265,15 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
             val scope = rememberCoroutineScope()
             val side = 42.dp
             val x = (indexX - side / 2).coerceIn(0.dp, (maxWidth - side).coerceAtLeast(0.dp))
-            val first = maxOf(centreY + spec.firstDy, railBottom + 18.dp, top + height + 7.dp)
-            val last = centreY + spec.lastDy
+            // Follow the same first icon and IME insets as the results, including
+            // when the keyboard animates or switches to a different height.
+            val iconTop = top + height + spec.listGap + (spec.rowHeight - LibraryResultIconSize) / 2
+            val start = maxOf(iconTop, railBottom + 8.dp)
             BoxWithConstraints(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
-                val end = minOf(last, maxHeight - 18.dp)
-                if (end >= first) {
-                    LibraryLetters(catalog.sections, spec, end - first,
-                        Modifier.absoluteOffset(x, first - 7.dp).width(side).graphicsLayer {
+                val available = maxHeight - start
+                if (available >= 14.dp) {
+                    LibraryLetters(catalog.sections, spec, available - 14.dp,
+                        Modifier.absoluteOffset(x, start).width(side).graphicsLayer {
                             alpha = ((appear.value - .45f) / .55f).coerceIn(0f, 1f)
                         }) { scope.launch { list.scrollToItem(it) } }
                 }
@@ -332,7 +290,7 @@ private fun LibraryResult(app: AppEntry, height: Dp, launch: () -> Unit) {
         .clickable(remember { MutableInteractionSource() }, indication = null, onClick = launch)
         .pressFeedback(pressed = false, dimOnly = true, touch = touch)) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(app, null, Modifier.size(48.dp), shape = TileIconShape, badge = false)
+            AppIcon(app, null, Modifier.size(LibraryResultIconSize), shape = TileIconShape, badge = false)
             Text(app.label, Modifier.padding(start = 16.dp), color = Color.White, fontSize = FolioType.BODY.sp,
                 fontFamily = FolioFonts.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -349,7 +307,7 @@ private fun LibraryLetters(sections: Map<String, Int>, spec: LibrarySearchGeomet
     // Keep separator dots for a busy index even if every heading would fit.
     val dotted = letters.size > slots / 2 + 1
     val count = if (dotted) slots else minOf(slots, letters.size)
-    val pitch = minOf(span / (count - 1).coerceAtLeast(1), (spec.lastDy - spec.firstDy) / (spec.rows - 1))
+    val pitch = span / (count - 1).coerceAtLeast(1)
     Box(modifier.height(pitch * (count - 1) + 14.dp).testTag("library-index").pointerInput(sections) {
         awaitPointerEventScope {
             var previous = -1

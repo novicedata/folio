@@ -1,6 +1,12 @@
 package com.mccal.folio
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
@@ -24,13 +30,15 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "ko-rKR-w480dp-h840dp")
 class LibrarySearchTest {
     @get:Rule val compose = createComposeRule()
-    private fun setLibraryContent(page: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun setLibraryContent(keyboardDp: Int = 0, page: @androidx.compose.runtime.Composable () -> Unit) {
         compose.setContent {
             val layer = remember { LibrarySearchLayer() }
             androidx.compose.runtime.CompositionLocalProvider(LocalLibrarySearch provides layer) {
                 androidx.compose.foundation.layout.Box {
                     page()
-                    layer.Render()
+                    androidx.compose.foundation.layout.Box(Modifier.padding(bottom = keyboardDp.dp)) {
+                        layer.Render()
+                    }
                 }
             }
         }
@@ -46,6 +54,22 @@ class LibrarySearchTest {
         assertEquals("Apple", index.apps[index.sections.getValue("A")].label)
         assertEquals("#", index.sections.keys.last())
         assertEquals(5, index.apps.size)
+    }
+
+    @Test fun searchExposesWallpaperAndRestoresPageOnClose() {
+        setLibraryContent {
+            Box(Modifier.fillMaxSize().testTag("ground").background(Color.Red)
+                .hideDuringLibrarySearch().background(Color.Blue)) {
+                LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, emptyList(), {}, true)
+            }
+        }
+        fun corner() = compose.onNodeWithTag("ground").captureToImage().toPixelMap()[3, 3]
+        assertEquals(Color.Blue, corner())
+        compose.onNodeWithTag("library-search-pill").performClick()
+        compose.onNodeWithTag("library-query").assertIsDisplayed()
+        assertEquals(Color.Red, corner())
+        compose.onNodeWithTag("library-close").performClick()
+        assertEquals(Color.Blue, corner())
     }
 
     @Test fun filterClearSelectAndCancel() {
@@ -140,19 +164,19 @@ class LibrarySearchTest {
 
     @Test
     @Config(qualifiers = "ko-rKR-w475dp-h751dp")
-    fun coverIndexUnderRing() = checkIndex(LayoutScreen.COVER, 237.5f, 375.5f, 185f, 40.8f, 185f, -160f, 29.1f, 7)
+    fun coverIndexUnderRing() = checkIndex(LayoutScreen.COVER, 237.5f, 375.5f, 185f, 40.8f, 185f, 238, 7)
 
     @Test
     @Config(qualifiers = "ko-rKR-w704dp-h932dp")
-    fun uprightIndexBesideResults() = checkIndex(LayoutScreen.INNER_UPRIGHT, 352f, 466f, 286.5f, 53f, 221.1f, -275f, 115.2f, 15)
+    fun uprightIndexBesideResults() = checkIndex(LayoutScreen.INNER_UPRIGHT, 352f, 466f, 286.5f, 0f, 221.1f, 247, 15)
 
     @Test
     @Config(qualifiers = "ko-rKR-w932dp-h704dp-land")
-    fun landscapeIndexUnderRing() = checkIndex(LayoutScreen.INNER, 466f, 352f, 428f, 52.8f, 428f, -176f, 64f, 9)
+    fun landscapeIndexUnderRing() = checkIndex(LayoutScreen.INNER, 466f, 352f, 428f, 52.8f, 428f, 211, 9)
 
     private fun checkIndex(screen: LayoutScreen, cx: Float, cy: Float, railDx: Float, rise: Float,
-        dx: Float, first: Float, last: Float, dots: Int) {
-        setLibraryContent {
+        dx: Float, keyboardDp: Int, dots: Int) {
+        setLibraryContent(keyboardDp) {
             val apps = remember {
                 ("가나다" + ('A'..'Z').joinToString("")).map {
                     AppEntry("$it", "$it", Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888))
@@ -167,8 +191,10 @@ class LibrarySearchTest {
         val index = compose.onNodeWithTag("library-index").getUnclippedBoundsInRoot()
         assertEquals(70f - rise, status.top.value, 1f)
         assertEquals(cx + dx, (index.left.value + index.right.value) / 2, 1f)
-        assertEquals(cy + first, index.top.value + 7, 1f)
-        assertEquals(cy + last, index.bottom.value - 7, 1f)
+        val first = compose.onNodeWithTag("library-results").getUnclippedBoundsInRoot()
+        assertEquals(first.top.value + if (screen == LayoutScreen.COVER) 13f else 11f, index.top.value, 1f)
+        assertTrue(index.top >= status.bottom)
+        assertEquals(cy * 2 - keyboardDp, index.bottom.value, 1f)
         compose.onAllNodesWithTag("library-index-dot").assertCountEquals(dots)
     }
 

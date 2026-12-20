@@ -156,7 +156,7 @@ internal fun BoxScope.DockSection(
             .offset(x = screenCenterShift)
             .width(dockBarWidthShown).height(geometry.dockBarHeight.dp)
         else Modifier.align(railTop(state.leftHanded)).railEdge(state.leftHanded, 12.dp + caseFitInset).offset(y = dockTopShown.dp)
-            .width(preset.dockWidth.dp).height(dockRailHeightShown.dp)).graphicsLayer {
+            .width(preset.dockWidth.dp).height(dockRailHeightShown.dp)).hideDuringLibrarySearch().graphicsLayer {
             translationX = dockShake.value * this.density
             if (dockStepsAsideForToday || geometry.horizontalDock) {
                 // Read here, not in composition, so following the swipe doesn't recompose the screen.
