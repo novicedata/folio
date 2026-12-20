@@ -41,12 +41,37 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.DialogProperties
+import androidx.activity.compose.BackHandler
 import java.text.Collator
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+// Above the pager and side dock, in the same root coordinates as the tapped pill.
+// The page owns the session and drops it when it leaves the viewport.
+internal class LibrarySearchLayer {
+    private var owner by mutableStateOf<Any?>(null)
+    private var content by mutableStateOf<(@Composable () -> Unit)?>(null)
+
+    fun showing(token: Any) = owner === token
+
+    fun show(token: Any, search: @Composable () -> Unit) {
+        owner = token
+        content = search
+    }
+
+    fun dismiss(token: Any) {
+        if (showing(token)) {
+            owner = null
+            content = null
+        }
+    }
+
+    @Composable fun Render() { content?.invoke() }
+}
+
+internal val LocalLibrarySearch = compositionLocalOf<LibrarySearchLayer> { error("Missing LibrarySearchLayer") }
 
 @Composable
 internal fun LibrarySearchHint() {
@@ -61,7 +86,7 @@ internal fun LibrarySearchHint() {
 // PixelCopy downsamples straight into a small buffer. Never read the full window back
 // to the CPU or sample it again when the keyboard, query or scroll position changes.
 @Composable
-private fun LibrarySearchGround(progress: () -> Float) {
+private fun LibrarySearchGround() {
     val window = LocalContext.current.asActivity()?.window
     val solid = LocalSolidGlass.current || SafeMode.active
     val scope = rememberCoroutineScope()
@@ -95,7 +120,7 @@ private fun LibrarySearchGround(progress: () -> Float) {
         image == null -> .76f
         else -> .32f
     }
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = dim * progress()) })
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = dim) })
 }
 
 internal data class LibraryIndex(val apps: List<AppEntry>, val sections: Map<String, Int>)
@@ -114,7 +139,7 @@ internal fun libraryIndex(apps: List<AppEntry>, locale: Locale): LibraryIndex {
 }
 
 @Composable
-internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, screen: LayoutScreen, apps: List<AppEntry>,
+internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: Int, screen: LayoutScreen, apps: List<AppEntry>,
     launchApp: (AppEntry) -> Unit, close: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val density = LocalDensity.current
@@ -133,91 +158,103 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, screen: Layout
     }
     val reduce = LocalReduceMotion.current
     val appear = remember { Animatable(if (reduce) 1f else 0f) }
-    LaunchedEffect(Unit) { if (!reduce) appear.animateTo(1f, tween(180)) }
-    FolioDialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        FolioDialogWindow(dim = 0f)
-        Box(Modifier.fillMaxSize().testTag("library-search")) {
-            LibrarySearchGround { appear.value }
-            BoxWithConstraints(Modifier.fillMaxSize().imePadding().navigationBarsPadding()
-                .absolutePadding(left = left, top = top)) {
-                val fieldWidth = minOf(width, maxWidth)
-                val gap = if (screen == LayoutScreen.COVER) 12.dp else 14.dp
-                val listGap = when (screen) {
-                    LayoutScreen.COVER -> 12.dp
-                    LayoutScreen.INNER_UPRIGHT -> 28.dp
-                    LayoutScreen.INNER -> 34.dp
-                }
-                val spare = maxWidth - fieldWidth
-                val header = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .19f))
-                    .border(1.dp, Color.White.copy(alpha = .32f), CircleShape)
-                val focus = remember { FocusRequester() }
-                val keyboard = LocalSoftwareKeyboardController.current
-                LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
-                Row(Modifier.width(fieldWidth).height(height), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).fillMaxHeight().then(header).padding(start = 14.dp, end = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Search, null, Modifier.size(22.dp), tint = Color.White)
-                        Spacer(Modifier.width(6.dp))
-                        BasicTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus).testTag("library-query"),
-                            textStyle = TextStyle(color = Color.White, fontSize = FolioType.TITLE3.sp, fontFamily = FolioFonts.Text),
-                            cursorBrush = SolidColor(Color.White), singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() })) { field ->
-                            Box {
-                                if (query.isEmpty()) Text(stringResource(R.string.library_title), color = Color.White.copy(alpha = .8f),
-                                    fontFamily = FolioFonts.Text, fontSize = FolioType.TITLE3.sp, maxLines = 1)
-                                field()
-                            }
-                        }
-                        if (query.isNotEmpty()) Box(Modifier.size(42.dp).testTag("library-clear").clickable(role = Role.Button) {
-                            query = ""; focus.requestFocus(); keyboard?.show()
-                        }, contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Cancel, stringResource(R.string.clear_search), Modifier.size(21.dp), tint = Color.White)
+    val keyboard = LocalSoftwareKeyboardController.current
+    var closing by remember { mutableStateOf(false) }
+    val dismiss = { keyboard?.hide(); query = ""; closing = true }
+    BackHandler { dismiss() }
+    LaunchedEffect(closing) {
+        if (closing) {
+            if (!reduce) appear.animateTo(0f, tween(170))
+            close()
+        } else if (!reduce) appear.animateTo(1f, tween(240))
+    }
+    // Block touches to Home even in the empty margins of the search results.
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope {
+        while (true) awaitPointerEvent()
+    } }.testTag("library-search")) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }) { LibrarySearchGround() }
+        BoxWithConstraints(Modifier.fillMaxSize().absolutePadding(left = left, top = top)) {
+            val fieldWidth = minOf(width, maxWidth)
+            val gap = if (screen == LayoutScreen.COVER) 12.dp else 14.dp
+            val listGap = when (screen) {
+                LayoutScreen.COVER -> 12.dp
+                LayoutScreen.INNER_UPRIGHT -> 28.dp
+                LayoutScreen.INNER -> 34.dp
+            }
+            val spare = maxWidth - fieldWidth
+            val header = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .19f))
+                .border(1.dp, Color.White.copy(alpha = .32f), CircleShape)
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
+            Box(Modifier.width(fieldWidth).height(height)) {
+                val progress = appear.value
+                val startInset = with(density) { (fieldWidth - hintWidthPx.toDp()) / 2 }
+                val inset = startInset + (14.dp - startInset) * progress
+                Row(Modifier.width(fieldWidth - (height + gap) * progress).fillMaxHeight()
+                    .testTag("library-field").then(header).padding(start = inset.coerceAtLeast(0.dp), end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Search, null, Modifier.size(22.dp), tint = Color.White)
+                    Spacer(Modifier.width(6.dp))
+                    BasicTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus).testTag("library-query"),
+                        textStyle = TextStyle(color = Color.White, fontSize = FolioType.TITLE3.sp, fontFamily = FolioFonts.Text),
+                        cursorBrush = SolidColor(Color.White), singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() })) { field ->
+                        Box {
+                            if (query.isEmpty()) Text(stringResource(R.string.library_title), color = Color.White.copy(alpha = 1f - .2f * progress),
+                                fontFamily = FolioFonts.Text, fontSize = FolioType.TITLE3.sp, maxLines = 1)
+                            field()
                         }
                     }
-                    Spacer(Modifier.width(gap))
-                    Box(Modifier.size(height).graphicsLayer {
-                        alpha = appear.value
-                        scaleX = .75f + .25f * appear.value
-                        scaleY = scaleX
-                    }.then(header).testTag("library-close").clickable(role = Role.Button, onClick = close),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Close, stringResource(R.string.cancel), Modifier.size(29.dp), tint = Color.White)
+                    if (query.isNotEmpty()) Box(Modifier.size(42.dp).testTag("library-clear").clickable(role = Role.Button) {
+                        query = ""; focus.requestFocus(); keyboard?.show()
+                    }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Cancel, stringResource(R.string.clear_search), Modifier.size(21.dp), tint = Color.White)
                     }
                 }
-                Box(Modifier.fillMaxSize().padding(top = height + listGap).graphicsLayer {
-                    alpha = appear.value
-                    translationY = (1f - appear.value) * 12.dp.toPx()
-                }) {
-                    if (results != null && results.isEmpty() && words.isNotEmpty()) {
-                        Column(Modifier.width(fieldWidth).align(Alignment.CenterStart).testTag("library-empty"),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            val ink = Color.White.copy(alpha = .75f)
-                            Icon(Icons.Rounded.Search, null, Modifier.size(54.dp), tint = ink)
-                            Spacer(Modifier.height(12.dp))
-                            Text(stringResource(R.string.widget_search_empty, words), color = ink, fontSize = FolioType.TITLE3.sp,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                            Text(stringResource(R.string.widget_search_retry), color = ink, fontSize = FolioType.SUBHEAD.sp, textAlign = TextAlign.Center)
+                Box(Modifier.align(Alignment.CenterEnd).size(height).graphicsLayer {
+                    val split = ((appear.value - .52f) / .48f).coerceIn(0f, 1f)
+                    alpha = split
+                    translationX = (1f - split) * height.toPx() * .5f
+                    scaleX = .65f + .35f * split
+                    scaleY = scaleX
+                }.then(header).testTag("library-close").clickable(role = Role.Button, onClick = dismiss),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Close, stringResource(R.string.cancel), Modifier.size(29.dp), tint = Color.White)
+                }
+            }
+            Box(Modifier.fillMaxSize().imePadding().navigationBarsPadding().padding(top = height + listGap).graphicsLayer {
+                alpha = ((appear.value - .45f) / .55f).coerceIn(0f, 1f)
+                translationY = (1f - appear.value) * 12.dp.toPx()
+            }) {
+                if (results != null && results.isEmpty() && words.isNotEmpty()) {
+                    Column(Modifier.width(fieldWidth).align(Alignment.CenterStart).testTag("library-empty"),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        val ink = Color.White.copy(alpha = .75f)
+                        Icon(Icons.Rounded.Search, null, Modifier.size(54.dp), tint = ink)
+                        Spacer(Modifier.height(12.dp))
+                        Text(stringResource(R.string.widget_search_empty, words), color = ink, fontSize = FolioType.TITLE3.sp,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.widget_search_retry), color = ink, fontSize = FolioType.SUBHEAD.sp, textAlign = TextAlign.Center)
+                    }
+                } else if (results != null) {
+                    val list = rememberLazyListState()
+                    LaunchedEffect(words) { list.scrollToItem(0) }
+                    LazyColumn(Modifier.width(fieldWidth).fillMaxHeight().testTag("library-results"), state = list) {
+                        items(results, key = { it.id }) { app ->
+                            LibraryResult(app, if (screen == LayoutScreen.COVER) 74.dp else 70.dp) { keyboard?.hide(); close(); launchApp(app) }
                         }
-                    } else if (results != null) {
-                        val list = rememberLazyListState()
-                        LaunchedEffect(words) { list.scrollToItem(0) }
-                        LazyColumn(Modifier.width(fieldWidth).fillMaxHeight().testTag("library-results"), state = list) {
-                            items(results, key = { it.id }) { app ->
-                                LibraryResult(app, if (screen == LayoutScreen.COVER) 74.dp else 70.dp) { close(); launchApp(app) }
-                            }
-                        }
-                        if (words.isEmpty() && catalog != null) {
-                            val scope = rememberCoroutineScope()
-                            val side = minOf(42.dp, spare)
-                            val inset = minOf(when (screen) {
-                                LayoutScreen.COVER -> 62.dp
-                                LayoutScreen.INNER_UPRIGHT -> 21.dp
-                                LayoutScreen.INNER -> 52.dp
-                            }, (spare - side / 2).coerceAtLeast(0.dp))
-                            LibraryLetters(catalog.sections, Modifier.absoluteOffset(x = fieldWidth + inset - side / 2)
-                                .width(side).align(Alignment.CenterStart)) { scope.launch { list.scrollToItem(it) } }
-                        }
+                    }
+                    if (words.isEmpty() && catalog != null) {
+                        val scope = rememberCoroutineScope()
+                        val side = minOf(42.dp, spare)
+                        val inset = minOf(when (screen) {
+                            LayoutScreen.COVER -> 62.dp
+                            LayoutScreen.INNER_UPRIGHT -> 21.dp
+                            LayoutScreen.INNER -> 52.dp
+                        }, (spare - side / 2).coerceAtLeast(0.dp))
+                        LibraryLetters(catalog.sections, Modifier.absoluteOffset(x = fieldWidth + inset - side / 2)
+                            .width(side).align(Alignment.CenterStart)) { scope.launch { list.scrollToItem(it) } }
                     }
                 }
             }

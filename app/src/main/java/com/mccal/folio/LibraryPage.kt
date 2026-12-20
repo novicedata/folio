@@ -30,8 +30,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
@@ -367,16 +371,27 @@ private fun LibrarySearchPill(spec: LibrarySpec, screen: LayoutScreen, left: Dp,
     apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit, reset: () -> Unit) {
     val pillShape = RoundedCornerShape(50)
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var anchor by remember(spec) { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    val layer = LocalLibrarySearch.current
+    val currentApps by rememberUpdatedState(apps)
+    val launch by rememberUpdatedState(onLaunch)
+    val owner = remember(spec, layer) { Any() }
+    val hintWidth = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    DisposableEffect(owner) { onDispose { layer.dismiss(owner) } }
     Box(Modifier.offset(x = left, y = top).size(spec.pillW.dp, spec.pillH.dp)
         .onGloballyPositioned { coordinates = it }
+        .drawWithContent { if (!layer.showing(owner)) drawContent() }
         .clip(pillShape).then(libraryGlassPlate(backdrop, lensShape = pillShape, silhouette = pillShape, blurDp = 6f))
-        .clickable { anchor = coordinates?.takeIf { it.isAttached }?.positionInWindow() }
+        .clickable(remember { MutableInteractionSource() }, indication = null) {
+            val anchor = coordinates?.takeIf { it.isAttached }?.positionInRoot() ?: return@clickable
+            layer.show(owner) {
+                LibrarySearch(anchor, spec.pillW.dp, spec.pillH.dp, hintWidth.intValue, screen, currentApps, launch) {
+                    layer.dismiss(owner)
+                    reset()
+                }
+            }
+        }
         .testTag("library-search-pill"), contentAlignment = Alignment.Center) {
-        LibrarySearchHint()
-    }
-    anchor?.let { position ->
-        LibrarySearch(position, spec.pillW.dp, spec.pillH.dp, screen, apps, onLaunch) { anchor = null; reset() }
+        Box(Modifier.onSizeChanged { hintWidth.intValue = it.width }) { LibrarySearchHint() }
     }
 }
 

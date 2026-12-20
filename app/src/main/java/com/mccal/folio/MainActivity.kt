@@ -444,7 +444,9 @@ class MainActivity : ComponentActivity() {
             // Folio's own Reduce Motion, or Android's Remove animations: the same flag to every screen.
             val reduceMotion = reduceMotionState.value || state.reduceMotion
             val iconTint = if (state.iconTintFromWallpaper) wallpaperIconTint(wallpaperTone)?.toLong()?.and(0xFFFFFFFFL) ?: state.iconTint else state.iconTint
+            val librarySearch = androidx.compose.runtime.remember(homeRequests.intValue) { LibrarySearchLayer() }
             androidx.compose.runtime.CompositionLocalProvider(
+                LocalLibrarySearch provides librarySearch,
                 LocalWallpaperTone provides wallpaperTone,
                 LocalGlassLook provides GlassLook(state.widgetGlass, state.glassOutline),
                 LocalSolidGlass provides solidGlass,
@@ -598,6 +600,7 @@ class MainActivity : ComponentActivity() {
                     onShadeSetup = ::showShadeSetup, onShowWhatsNew = { whatsNewRequested.value = true },
                     drag = homeDrag, overlays = homeOverlays, homeEdit = homeEditMode)
                 }
+                librarySearch.Render()
                 // An open folder's dim stands here, in Home's window, not in the folder's own (27.b.8.7.73): the folder's
                 // Dialog window is kept out of the strips the system keeps for itself — the camera's at the top of the
                 // cover screen, the swipe bar's at the foot of every screen — however it is flagged (.72 gave it the

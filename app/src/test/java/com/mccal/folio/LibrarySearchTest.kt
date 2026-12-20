@@ -20,6 +20,18 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "ko-rKR-w480dp-h840dp")
 class LibrarySearchTest {
     @get:Rule val compose = createComposeRule()
+    private fun setLibraryContent(page: @androidx.compose.runtime.Composable () -> Unit) {
+        compose.setContent {
+            val layer = remember { LibrarySearchLayer() }
+            androidx.compose.runtime.CompositionLocalProvider(LocalLibrarySearch provides layer) {
+                androidx.compose.foundation.layout.Box {
+                    page()
+                    layer.Render()
+                }
+            }
+        }
+    }
+
     private fun entries() = listOf("Zoo", "건강", "Apple", "계산기", "1Password").map {
         AppEntry(it, it, Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888))
     }
@@ -34,7 +46,7 @@ class LibrarySearchTest {
 
     @Test fun filterClearSelectAndCancel() {
         val launches = mutableListOf<String>()
-        compose.setContent {
+        setLibraryContent {
             val apps = remember { entries() }
             LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, apps, { launches.add(it.id) }, true)
         }
@@ -56,6 +68,43 @@ class LibrarySearchTest {
         compose.runOnIdle { assertEquals(listOf("건강"), launches) }
     }
 
+    @Test fun searchSplitsAndRejoinsAtTheSameAnchor() {
+        setLibraryContent {
+            LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, emptyList(), {}, true)
+        }
+        val pill = compose.onNodeWithTag("library-search-pill")
+        val start = pill.getUnclippedBoundsInRoot()
+        val field = compose.onNodeWithTag("library-field")
+        compose.mainClock.autoAdvance = false
+        pill.performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(112)
+        compose.waitForIdle()
+        val opening = field.getUnclippedBoundsInRoot()
+        compose.mainClock.advanceTimeBy(300)
+        compose.waitForIdle()
+        val open = field.getUnclippedBoundsInRoot()
+        compose.onNodeWithTag("library-close").performSemanticsAction(SemanticsActions.OnClick)
+        repeat(7) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        compose.waitForIdle()
+        val closing = field.getUnclippedBoundsInRoot()
+        for (bounds in listOf(opening, closing)) {
+            assertEquals(start.left.value, bounds.left.value, 1f)
+            assertEquals(start.top.value, bounds.top.value, 1f)
+            assertEquals(start.bottom.value, bounds.bottom.value, 1f)
+            assertTrue("opening=$opening closing=$closing open=$open start=$start", bounds.right > open.right && bounds.right < start.right)
+        }
+        compose.mainClock.advanceTimeBy(250)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = true
+        field.assertDoesNotExist()
+        assertEquals(start, pill.getUnclippedBoundsInRoot())
+    }
+
     @Test fun coverScrollKeepsPillPinned() = checkScroll(LayoutScreen.COVER, 240f, 420f, 345f, -43f, -276.5f)
 
     @Test
@@ -67,7 +116,7 @@ class LibrarySearchTest {
     fun landscapeScrollKeepsPillPinned() = checkScroll(LayoutScreen.INNER, 466f, 328f, 329f, 201.9f, -259.1f)
 
     private fun checkScroll(screen: LayoutScreen, cx: Float, cy: Float, width: Float, dx: Float, dy: Float) {
-        compose.setContent {
+        setLibraryContent {
             LibraryPage(screen, (cx + libraryGridDx(screen)).dp, cy.dp, 5.dp, null, emptyList(), {}, true)
         }
         val pill = compose.onNodeWithTag("library-search-pill")
@@ -82,6 +131,14 @@ class LibrarySearchTest {
         assertTrue(first.getUnclippedBoundsInRoot().top < initial)
         assertEquals(start, pill.getUnclippedBoundsInRoot())
         pill.performClick()
+        val field = compose.onNodeWithTag("library-field").getUnclippedBoundsInRoot()
+        val close = compose.onNodeWithTag("library-close").getUnclippedBoundsInRoot()
+        assertEquals(start.left.value, field.left.value, 1f)
+        assertEquals(start.top.value, field.top.value, 1f)
+        assertEquals(start.bottom.value, field.bottom.value, 1f)
+        assertEquals(start.right.value, close.right.value, 1f)
+        assertTrue(field.right < close.left)
+        compose.onAllNodes(isDialog()).assertCountEquals(0)
         compose.onNodeWithTag("library-close").performClick()
         compose.waitForIdle()
         assertEquals(initial, first.getUnclippedBoundsInRoot().top)
