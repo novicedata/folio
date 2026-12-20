@@ -1907,41 +1907,44 @@ fun StatusRail(
         Column(Modifier.fillMaxWidth()
             .then(if (pressShade > 0f) Modifier.background(ink.copy(alpha = pressShade), stackShape) else Modifier)
             .graphicsLayer { translationY = risePx }.clip(stackShape), horizontalAlignment = Alignment.CenterHorizontally) {
-            focus?.let {
-                Icon(it.icon(), stringResource(R.string.focus_on_named, it.name), tint = androidx.compose.ui.graphics.Color(it.color).let { c ->
-                    if (homeInk.dark) c else androidx.compose.ui.graphics.lerp(c, androidx.compose.ui.graphics.Color.White, .35f) },
-                    modifier = Modifier.size(17.6.dp).testTag("status-focus"))
-                Spacer(Modifier.height(4.4.dp))
-            }
-            // The Duo's top seat — where its location arrow stands — holds the ringer's mode
-            // icon instead, in every mode: the speaker and its waves for sound, the speaker
-            // under a slash for silent, the same speaker slashed with its zigzag beside it
-            // for vibrate — One UI's own three, traced off the owner's captures. The
-            // seat keeps its height; the mark stood enlarged to 22.5 dp from 27.b.8.7.66 (the
-            // owner's strike then, 1.8 times the arrow's own measure), and his clean stills
-            // restrike it in 27.b.8.11.20 at the Duo's own 12.5 dp again. 27.b.8.11.24, on the
-            // owner's word: the mark grows by half again, to 18.75 dp, inside the same seat —
-            // and the cover's stack top in the table is struck against this size, so the
-            // mark's top edge stands on the first row's top edge there. 27.b.8.11.29, on the
-            // owner's strike, the whole stack grows 1.2 times; 27.b.8.11.30 restrikes it at
-            // 1.1 times: the mark to 20.625 dp inside a 22 dp seat, the clock to 17.6 sp,
-            // the ring to 45.1 dp — the column's top never moves (the table's [statusTopDy]
-            // stands), so the stack grows downward only.
-            // A change of mode is never a hard swap — the old mark fades and shrinks as the
-            // new one grows in.
-            Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
-                AnimatedContent(targetState = status.ringerMode, transitionSpec = { statusGlyphTransition(still) },
-                    contentAlignment = Alignment.Center, label = "ringer mode") { mode -> // english-only
-                    RingerModeIcon(mode, ink, Modifier.size(20.625.dp))
+            val clock = if (island != null) Modifier.libraryStatusSource() else Modifier
+            Column(clock.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                focus?.let {
+                    Icon(it.icon(), stringResource(R.string.focus_on_named, it.name), tint = androidx.compose.ui.graphics.Color(it.color).let { c ->
+                        if (homeInk.dark) c else androidx.compose.ui.graphics.lerp(c, androidx.compose.ui.graphics.Color.White, .35f) },
+                        modifier = Modifier.size(17.6.dp).testTag("status-focus"))
+                    Spacer(Modifier.height(4.4.dp))
                 }
+                // The Duo's top seat — where its location arrow stands — holds the ringer's mode
+                // icon instead, in every mode: the speaker and its waves for sound, the speaker
+                // under a slash for silent, the same speaker slashed with its zigzag beside it
+                // for vibrate — One UI's own three, traced off the owner's captures. The
+                // seat keeps its height; the mark stood enlarged to 22.5 dp from 27.b.8.7.66 (the
+                // owner's strike then, 1.8 times the arrow's own measure), and his clean stills
+                // restrike it in 27.b.8.11.20 at the Duo's own 12.5 dp again. 27.b.8.11.24, on the
+                // owner's word: the mark grows by half again, to 18.75 dp, inside the same seat —
+                // and the cover's stack top in the table is struck against this size, so the
+                // mark's top edge stands on the first row's top edge there. 27.b.8.11.29, on the
+                // owner's strike, the whole stack grows 1.2 times; 27.b.8.11.30 restrikes it at
+                // 1.1 times: the mark to 20.625 dp inside a 22 dp seat, the clock to 17.6 sp,
+                // the ring to 45.1 dp — the column's top never moves (the table's [statusTopDy]
+                // stands), so the stack grows downward only.
+                // A change of mode is never a hard swap — the old mark fades and shrinks as the
+                // new one grows in.
+                Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
+                    AnimatedContent(targetState = status.ringerMode, transitionSpec = { statusGlyphTransition(still) },
+                        contentAlignment = Alignment.Center, label = "ringer mode") { mode -> // english-only
+                        RingerModeIcon(mode, ink, Modifier.size(20.625.dp))
+                    }
+                }
+                Spacer(Modifier.height(3.3.dp))
+                Text(now.format(timeFormatter), color = ink, fontSize = timeSize, fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(fontFamily = FolioFonts.Rounded, fontFeatureSettings = "tnum"),
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                Spacer(Modifier.height(6.05.dp))
+                DuoRing(status = status, wifiVisual = wifiVisual, cellularVisual = cellularVisual,
+                    ink = ink, onLight = onLight, batteryColor = batteryColor, still = still)
             }
-            Spacer(Modifier.height(3.3.dp))
-            Text(now.format(timeFormatter), color = ink, fontSize = timeSize, fontWeight = FontWeight.SemiBold,
-                style = TextStyle(fontFamily = FolioFonts.Rounded, fontFeatureSettings = "tnum"),
-                maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-            Spacer(Modifier.height(6.05.dp))
-            DuoRing(status = status, wifiVisual = wifiVisual, cellularVisual = cellularVisual,
-                ink = ink, onLight = onLight, batteryColor = batteryColor, still = still)
             // The island is handed the stack's ink: only the rail knows what the ink is on this
     // background, and the island's marks are tinted in it.
     island?.let { Spacer(Modifier.height(8.8.dp)); it(ink) }

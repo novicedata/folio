@@ -29,6 +29,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,6 +62,9 @@ internal class LibrarySearchLayer {
     private var owner by mutableStateOf<Any?>(null)
     private var content by mutableStateOf<(@Composable () -> Unit)?>(null)
 
+    internal var rail by mutableStateOf<SearchRail?>(null)
+    val active get() = owner != null
+
     fun showing(token: Any) = owner === token
 
     fun show(token: Any, search: @Composable () -> Unit) {
@@ -71,7 +82,32 @@ internal class LibrarySearchLayer {
     @Composable fun Render() { content?.invoke() }
 }
 
-internal val LocalLibrarySearch = compositionLocalOf<LibrarySearchLayer> { error("Missing LibrarySearchLayer") }
+internal val LocalLibrarySearch = compositionLocalOf<LibrarySearchLayer?> { null }
+
+internal data class SearchRail(val image: GraphicsLayer, val bounds: Rect)
+
+// Redirect only the existing clock and gauge during search. Their layout slot,
+// notifications and dock stay in place. No second clock, bitmap or blur pass.
+@Composable
+internal fun Modifier.libraryStatusSource(): Modifier {
+    val search = LocalLibrarySearch.current ?: return this
+    val image = rememberGraphicsLayer()
+    DisposableEffect(search, image) {
+        onDispose { if (search.rail?.image === image) search.rail = null }
+    }
+    return onGloballyPositioned {
+        search.rail = SearchRail(image, Rect(it.positionInRoot(), Size(it.size.width.toFloat(), it.size.height.toFloat())))
+    }.drawWithContent {
+        if (search.active) image.record { this@drawWithContent.drawContent() }
+        else drawContent()
+    }
+}
+
+internal fun libraryRailRise(screen: LayoutScreen): Dp = when (screen) {
+    LayoutScreen.COVER -> 41.dp
+    LayoutScreen.INNER_UPRIGHT -> 54.dp
+    LayoutScreen.INNER -> 54.dp
+}
 
 @Composable
 internal fun LibrarySearchHint() {
@@ -173,6 +209,16 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
         while (true) awaitPointerEvent()
     } }.testTag("library-search")) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }) { LibrarySearchGround() }
+        val rail = LocalLibrarySearch.current?.rail
+        val railBottom = if (rail == null) 0.dp else with(density) {
+            val bounds = rail.bounds
+            val rise = minOf(libraryRailRise(screen), (bounds.top.toDp() - 4.dp).coerceAtLeast(0.dp))
+            Box(Modifier.absoluteOffset(bounds.left.toDp(), bounds.top.toDp())
+                .size(bounds.width.toDp(), bounds.height.toDp())
+                .graphicsLayer { translationY = -rise.toPx() * appear.value }
+                .testTag("library-status").drawBehind { drawLayer(rail.image) })
+            bounds.bottom.toDp() - rise
+        }
         BoxWithConstraints(Modifier.fillMaxSize().absolutePadding(left = left, top = top)) {
             val fieldWidth = minOf(width, maxWidth)
             val gap = if (screen == LayoutScreen.COVER) 12.dp else 14.dp
@@ -253,8 +299,9 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
                             LayoutScreen.INNER_UPRIGHT -> 21.dp
                             LayoutScreen.INNER -> 52.dp
                         }, (spare - side / 2).coerceAtLeast(0.dp))
+                        val clearance = (railBottom + 12.dp - top - height - listGap).coerceAtLeast(0.dp)
                         LibraryLetters(catalog.sections, Modifier.absoluteOffset(x = fieldWidth + inset - side / 2)
-                            .width(side).align(Alignment.CenterStart)) { scope.launch { list.scrollToItem(it) } }
+                            .width(side).align(Alignment.CenterStart).padding(top = clearance, bottom = 12.dp)) { scope.launch { list.scrollToItem(it) } }
                     }
                 }
             }
@@ -298,9 +345,12 @@ private fun LibraryLetters(sections: Map<String, Int>, modifier: Modifier, jump:
         }, horizontalAlignment = Alignment.CenterHorizontally) {
             repeat(count) { row ->
                 val i = row * (letters.size - 1) / (count - 1).coerceAtLeast(1)
-                Text(if (count < letters.size && row % 2 == 1 && row != count - 1) "•" else letters[i],
-                    color = Color.White, fontSize = FolioType.CAPTION.sp, lineHeight = 14.sp, maxLines = 1,
-                    modifier = Modifier.height(14.dp))
+                if (count < letters.size && row % 2 == 1 && row != count - 1) {
+                    Box(Modifier.height(14.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(5.dp).background(Color.White, CircleShape).testTag("library-index-dot"))
+                    }
+                } else Text(letters[i], color = Color.White, fontWeight = FontWeight.Bold,
+                    fontSize = FolioType.CAPTION.sp, lineHeight = 14.sp, maxLines = 1, modifier = Modifier.height(14.dp))
             }
         }
     }

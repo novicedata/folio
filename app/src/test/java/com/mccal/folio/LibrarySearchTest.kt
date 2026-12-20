@@ -1,6 +1,10 @@
 package com.mccal.folio
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsActions
@@ -103,6 +107,35 @@ class LibrarySearchTest {
         compose.mainClock.autoAdvance = true
         field.assertDoesNotExist()
         assertEquals(start, pill.getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "ko-rKR-w480dp-h520dp")
+    fun coverSearchLiftsTheLiveRailAndLeavesRoomForIndex() {
+        setLibraryContent {
+            val apps = remember {
+                ('A'..'Z').map { AppEntry("$it", "$it", Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)) }
+            }
+            LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, apps, {}, true)
+            StatusRail(LocalDeviceStatus.current, Modifier.offset(397.dp, 124.dp).width(70.dp), island = {})
+        }
+        val original = compose.onNodeWithTag("status-rail").getUnclippedBoundsInRoot()
+        compose.onNodeWithTag("library-search-pill").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("library-index").fetchSemanticsNodes().isNotEmpty() }
+        val raised = compose.onNodeWithTag("library-status").getUnclippedBoundsInRoot()
+        val pixels = compose.onNodeWithTag("library-status").captureToImage().toPixelMap()
+        assertTrue("Clock and ring should be drawn above the search dim",
+            (0 until pixels.height).any { y -> (0 until pixels.width).any { x -> pixels[x, y].red > .85f } })
+        assertEquals(original.left.value, raised.left.value, 1f)
+        assertEquals(original.top.value - 41f, raised.top.value, 1f)
+        assertTrue(compose.onNodeWithTag("library-index").getUnclippedBoundsInRoot().top >= raised.bottom)
+        val dot = compose.onAllNodesWithTag("library-index-dot").onFirst()
+        dot.assertWidthIsEqualTo(5.dp).assertHeightIsEqualTo(5.dp)
+        compose.onNodeWithTag("library-query").performTextInput("A")
+        compose.onNodeWithTag("library-status").assertIsDisplayed()
+        compose.onNodeWithTag("library-close").performClick()
+        compose.onNodeWithTag("library-status").assertDoesNotExist()
+        assertEquals(original, compose.onNodeWithTag("status-rail").getUnclippedBoundsInRoot())
     }
 
     @Test fun coverScrollKeepsPillPinned() = checkScroll(LayoutScreen.COVER, 240f, 420f, 345f, -43f, -276.5f)

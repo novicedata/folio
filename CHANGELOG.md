@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **App Library search:** (27.b.8.12.83) Lift the live status ring above the search index and make its letters and separator dots bolder. <!-- beta 83 -->
 - **App Library search:** (27.b.8.12.82) Keep the search pill in place as it narrows to reveal the close button and expands again on dismissal. <!-- beta 82 -->
 - **App Library dock:** (27.b.8.12.81) Let blurred side dock icons fade into the wallpaper without a rectangular edge. <!-- beta 81 -->
 - **App Library on the cover:** (27.b.8.12.81) Prepare the adjacent Library after Home settles to reduce work during entry. <!-- beta 81 -->

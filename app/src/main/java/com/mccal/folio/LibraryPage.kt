@@ -371,7 +371,7 @@ private fun LibrarySearchPill(spec: LibrarySpec, screen: LayoutScreen, left: Dp,
     apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit, reset: () -> Unit) {
     val pillShape = RoundedCornerShape(50)
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val layer = LocalLibrarySearch.current
+    val layer = checkNotNull(LocalLibrarySearch.current)
     val currentApps by rememberUpdatedState(apps)
     val launch by rememberUpdatedState(onLaunch)
     val owner = remember(spec, layer) { Any() }
