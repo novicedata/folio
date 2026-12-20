@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **App Library search:** (27.b.8.12.86) Keep the landscape status ring still and share the same glass finish across category boxes, search and close controls. <!-- beta 86 -->
 - **App Library search:** (27.b.8.12.85) Stretch the index from the first app to the keyboard, keep the upright inner status ring still and show only the blurred wallpaper behind results. <!-- beta 85 -->
 - **App Library search:** (27.b.8.12.84) Match the status ring lift and index position separately on the cover, upright inner screen and landscape inner screen. <!-- beta 84 -->
 - **App Library search:** (27.b.8.12.83) Lift the live status ring above the search index and make its letters and separator dots bolder. <!-- beta 83 -->

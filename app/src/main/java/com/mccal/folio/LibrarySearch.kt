@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -113,7 +112,7 @@ private data class LibrarySearchGeometry(
 private fun librarySearchGeometry(screen: LayoutScreen) = when (screen) {
     LayoutScreen.COVER -> LibrarySearchGeometry(40.8.dp, 185.1.dp, 16, 12.dp, 74.dp)
     LayoutScreen.INNER_UPRIGHT -> LibrarySearchGeometry(0.dp, 221.1.dp, 32, 28.dp, 70.dp)
-    LayoutScreen.INNER -> LibrarySearchGeometry(52.8.dp, 428.dp, 20, 34.dp, 70.dp)
+    LayoutScreen.INNER -> LibrarySearchGeometry(0.dp, 428.dp, 20, 34.dp, 70.dp)
 }
 
 private val LibraryResultIconSize = 48.dp
@@ -196,8 +195,7 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
         BoxWithConstraints(Modifier.fillMaxSize().absolutePadding(left = left, top = top)) {
             val fieldWidth = minOf(width, maxWidth)
             val gap = if (screen == LayoutScreen.COVER) 12.dp else 14.dp
-            val header = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .19f))
-                .border(1.dp, Color.White.copy(alpha = .32f), CircleShape)
+            val header = Modifier.libraryGlass(CircleShape)
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
             Box(Modifier.width(fieldWidth).height(height)) {
@@ -215,7 +213,7 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() })) { field ->
                         Box {
-                            if (query.isEmpty()) Text(stringResource(R.string.library_title), color = Color.White.copy(alpha = 1f - .2f * progress),
+                            if (query.isEmpty()) Text(stringResource(R.string.library_title), color = Color.White,
                                 fontFamily = FolioFonts.Text, fontSize = FolioType.TITLE3.sp, maxLines = 1)
                             field()
                         }

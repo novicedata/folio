@@ -72,6 +72,24 @@ class LibrarySearchTest {
         assertEquals(Color.Blue, corner())
     }
 
+    @Test fun searchKeepsPillGlassWhenCloseSplitsOff() {
+        setLibraryContent {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, emptyList(), {}, true)
+            }
+        }
+        fun sample(tag: String): Float {
+            val pixels = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
+            return pixels[pixels.width - pixels.height / 5, pixels.height / 2].red
+        }
+        val idle = sample("library-search-pill")
+        assertTrue(idle in 0.1f..0.25f)
+        compose.onNodeWithTag("library-search-pill").performClick()
+        compose.onNodeWithTag("library-close").assertIsDisplayed()
+        assertEquals(idle, sample("library-field"), .01f)
+        assertEquals(idle, sample("library-close"), .01f)
+    }
+
     @Test fun filterClearSelectAndCancel() {
         val launches = mutableListOf<String>()
         setLibraryContent {
@@ -172,7 +190,7 @@ class LibrarySearchTest {
 
     @Test
     @Config(qualifiers = "ko-rKR-w932dp-h704dp-land")
-    fun landscapeIndexUnderRing() = checkIndex(LayoutScreen.INNER, 466f, 352f, 428f, 52.8f, 428f, 211, 9)
+    fun landscapeIndexUnderRing() = checkIndex(LayoutScreen.INNER, 466f, 352f, 428f, 0f, 428f, 211, 9)
 
     private fun checkIndex(screen: LayoutScreen, cx: Float, cy: Float, railDx: Float, rise: Float,
         dx: Float, keyboardDp: Int, dots: Int) {
@@ -192,7 +210,8 @@ class LibrarySearchTest {
         assertEquals(70f - rise, status.top.value, 1f)
         assertEquals(cx + dx, (index.left.value + index.right.value) / 2, 1f)
         val first = compose.onNodeWithTag("library-results").getUnclippedBoundsInRoot()
-        assertEquals(first.top.value + if (screen == LayoutScreen.COVER) 13f else 11f, index.top.value, 1f)
+        val iconTop = first.top.value + if (screen == LayoutScreen.COVER) 13f else 11f
+        assertEquals(maxOf(iconTop, status.bottom.value + 8f), index.top.value, 1f)
         assertTrue(index.top >= status.bottom)
         assertEquals(cy * 2 - keyboardDp, index.bottom.value, 1f)
         compose.onAllNodesWithTag("library-index-dot").assertCountEquals(dots)

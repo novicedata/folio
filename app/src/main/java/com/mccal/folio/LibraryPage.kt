@@ -38,7 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
@@ -59,7 +59,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
 import java.text.Collator
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +74,7 @@ import kotlinx.coroutines.withContext
  * ("widgets") — only its content changes.
  *
  * Values: library-rebuild-spec-65.md (§2, per posture, dp, true-screen-centre origin).
- * Glass: the folder ICON's glass, exactly as-is (HomeTiles.kt `FolderTile`, spec §4).
+ * Glass: shared by the categories, search field and close button.
  * Pill shape: the swipe-down search capsule, RoundedCornerShape(50) (Spotlight.kt:376).
  * Labels: the home page labels (11sp/14sp, gap 5dp cover/landscape, 11dp portrait).
  * Categories: Yeonwoo's seven, by `ApplicationInfo.category` (spec §6, approved 22:24).
@@ -229,41 +228,25 @@ private fun buildLibraryBoxes(
     }
 }
 
-/** The Library box's white veil (27.b.8.11.77, panel-only frost): a flat white
- *  haze over the box's blurred ground, the mockup's soft frosted look — struck
- *  from the mockup, a touch past the old background frost's 0.15 brightness
- *  because the plate stands alone now, with no frosted ground behind it to
- *  lift it. A solid colour only, never a blur: one flat draw, no texture read. */
-private const val LIBRARY_BOX_VEIL_ALPHA = 0.20f
+// The wallpaper is already frosted. Light catches the horizontal edges of
+// Duo's glass and falls away along the sides, including on the split-off X.
+private val libraryFill = Brush.verticalGradient(
+    0f to Color(0x42FFFFFF), .12f to Color(0x26FFFFFF),
+    .86f to Color(0x26FFFFFF), 1f to Color(0x38FFFFFF),
+)
+private val libraryRim = Brush.verticalGradient(
+    0f to Color(0xADFFFFFF), .22f to Color(0x33FFFFFF),
+    .5f to Color(0x26000000), .78f to Color(0x33FFFFFF), 1f to Color(0xA6FFFFFF),
+)
 
-/**
- * The Library box's and search pill's plate (27.b.8.11.77, panel-only frost):
- * 1.9dp for boxes and 6dp for the fixed search header, no refraction — the fused lens (folioGlassEffects)
- * is gone from this plate — plus the white veil above, so the plate reads as
- * a frosted panel, not liquid glass. The rim highlight, the DockGlassTint
- * luminosity rect and the trim stand as they stood. The background frost is
- * gone with the same build: the wallpaper stands sharp and only the plates
- * blur, so the blur's area is the plates, not the whole window. No folder
- * colour tint: the boxes and the pill are uncoloured, so the onDrawSurface is
- * only the luminosity rect.
- */
-@Composable
-private fun libraryGlassPlate(backdrop: Backdrop?, lensShape: Shape, silhouette: Shape, blurDp: Float = FOLIO_RAIL_BLUR_DP): Modifier {
-    val rimHighlight = rememberFolioRimHighlight()
-    val railTint = DockGlassTint
-    return if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { lensShape },
-        effects = {
-            // Leave room for the kernel at each edge of the plate.
-            val blurPx = blurDp.dp.toPx()
-            blur(blurPx)
-            if (blurPx > padding) padding = blurPx
-        },
-        highlight = { rimHighlight },
-        shadow = null,
-        onDrawSurface = { drawRect(railTint.copy(alpha = FOLIO_RAIL_TINT_ALPHA), blendMode = BlendMode.Luminosity) })
-        .background(Color.White.copy(alpha = LIBRARY_BOX_VEIL_ALPHA))
-        .folioGlassTrim(silhouette)
-    else Modifier.background(Glass.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .55f), silhouette)
+internal fun Modifier.libraryGlass(shape: Shape, passing: Backdrop? = null): Modifier {
+    val plate = clip(shape)
+    // Only the pinned pill needs a second blur when icons scroll underneath.
+    val ground = if (passing == null) plate else plate.drawBackdrop(
+        passing, shape = { shape }, effects = { folioGlassBlurOnly(6f) },
+        highlight = null, shadow = null,
+    )
+    return ground.background(libraryFill).border(1.dp, libraryRim, shape)
 }
 
 /** One app icon inside a box. A single icon launches on tap; a cluster mini is inert
@@ -332,7 +315,7 @@ private fun LibraryBoxIcons(
  *  with exponent 2.5 and the tangent at 22% of the box's width — cover 36.0dp, portrait
  *  40.7dp, landscape 34.3dp. NOT the app icon's corner (TileIconShape, 2.33 / 28.7%):
  *  that tangent (47.0dp cover) is wider than the folder panel's own 38dp, so it read as
- *  a magnified folder icon. One shape serves the clip, the lens and the trim. */
+ *  a magnified folder icon. One shape serves the clip and the rim. */
 private val LibraryBoxShape = SuperellipseBoxShape(2.5f, 0.22f)
 
 /** One category box (squircle, folder-icon glass) with its label below it, struck the
@@ -344,17 +327,13 @@ private fun LibraryCategoryBox(
     cluster: List<AppEntry>,
     spec: LibrarySpec,
     labelGap: Dp,
-    backdrop: Backdrop?,
     onLaunch: (AppEntry) -> Unit,
 ) {
     val labelSize = LocalLabelSize.current
     val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
     val ink = LocalHomeInk.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(spec.boxSide.dp).clip(LibraryBoxShape)
-            .then(libraryGlassPlate(backdrop,
-                lensShape = LibraryBoxShape,
-                silhouette = LibraryBoxShape))) {
+        Box(Modifier.size(spec.boxSide.dp).libraryGlass(LibraryBoxShape)) {
             LibraryBoxIcons(singles, cluster, spec, onLaunch)
         }
         Text(title, Modifier.width(spec.boxSide.dp).padding(top = labelGap),
@@ -380,7 +359,7 @@ private fun LibrarySearchPill(spec: LibrarySpec, screen: LayoutScreen, left: Dp,
     Box(Modifier.offset(x = left, y = top).size(spec.pillW.dp, spec.pillH.dp)
         .onGloballyPositioned { coordinates = it }
         .drawWithContent { if (!layer.showing(owner)) drawContent() }
-        .clip(pillShape).then(libraryGlassPlate(backdrop, lensShape = pillShape, silhouette = pillShape, blurDp = 6f))
+        .libraryGlass(pillShape, backdrop)
         .clickable(remember { MutableInteractionSource() }, indication = null) {
             val anchor = coordinates?.takeIf { it.isAttached }?.positionInRoot() ?: return@clickable
             layer.show(owner) {
@@ -467,11 +446,10 @@ internal fun LibraryPage(
             val rowHeight = spec.rowPitch.dp
             val lastRowHeight = (spec.boxSide.dp + labelGap + labelLineHeight + 2.dp)
             val rows = boxes.chunked(2)
-            // The fixed glass samples the passing icons only while scrolled. Its
-            // backdrop is separate from the wallpaper sampled by the boxes themselves.
+            // The fixed glass samples the passing icons only while scrolled.
             val scrolled by remember(scrollState) { derivedStateOf { scrollState.value > 0 } }
             val passing = if (scrolled && backdrop != null && isRenderEffectSupported()) rememberLayerBackdrop() else null
-            val pillGround = if (passing != null && backdrop != null) rememberCombinedBackdrop(backdrop, passing) else backdrop
+            val pillGround = if (passing != null && backdrop != null) rememberCombinedBackdrop(backdrop, passing) else null
             Column(Modifier.fillMaxSize().then(if (passing != null) Modifier.layerBackdrop(passing) else Modifier)
                 .verticalScroll(scrollState).offset(x = gridOffsetX).padding(top = topPadding),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -484,7 +462,7 @@ internal fun LibraryPage(
                         Row(Modifier.width(rowWidth), horizontalArrangement = Arrangement.spacedBy(colGap)) {
                             row.forEach { box ->
                                 LibraryCategoryBox(stringResource(box.category.titleRes), box.singles, box.cluster,
-                                    spec, labelGap, backdrop, onLaunch)
+                                    spec, labelGap, onLaunch)
                             }
                             if (row.size == 1) Spacer(Modifier.width(spec.boxSide.dp))
                         }
