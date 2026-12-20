@@ -23,8 +23,8 @@ internal fun PagerState.libraryTravel() = PagerFeel.guardedEntryProgress(
     currentPage + currentPageOffsetFraction, lastHomePage = pageCount - 2)
 
 /**
- * Only the side dock and the neighbouring Home pane go soft. Keep their original
- * placement, hit testing and gesture owners. The shared wallpaper stays sharp.
+ * Soften the side dock and neighbouring Home pane without changing placement,
+ * hit testing or gesture owners. HomeBackground handles wallpaper separately.
  * Record once at the original measure, then filter a quarter-size replay. No
  * readback, animated kernel, or full-window render target.
  */

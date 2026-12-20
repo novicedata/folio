@@ -30,34 +30,11 @@ internal class HomeBackdrops(
     val home: Backdrop
 )
 
-// The frost is left-widget-page-only since 27.b.8.11.78: 27.b.8.11.77
-// struck the background frost entire (both sides) and left the Library's
-// plates to blur alone, but the owner corrected it — the left widget page
-// keeps its background blur as before, and only the right Library page
-// stays sharp with panel-only blur. The frost below is the quarter-scale
-// blur of Experiment B (27.b.8.11.76) restored, gated here in this file to
-// the left side (see the todayBlurShown note): the Library side never
-// composes it, so its recorded ground stays the sharp wallpaper and the
-// plates blur their own sample. The gate reads the pager's own place
-// against its own page count — the Library is always the last page, so
-// `right > 0` exactly when `position > pageCount - 2`, and where the gate
-// passes the shared alpha is the left turn alone. The brightness slider
-// works again for the left frost; the divisor slider stays inactive (the
-// frost is a fixed quarter scale, not the divisor's low-res). The frost's
-// history — the low-res divisors (16 too sharp, 64 soft but greyish, 48
-// the compromise), the full-res 17dp blur of A, the quarter-scale blur of
-// B — stands at the baked constants' own notes and the changelog.
-
-// The widget page frost's low-res divisor lives in GlassLab (27.b.8.11.73):
-// the recipe's todayFrostDivisor, the lab's word while the lab is on, its baked
-// 48 otherwise — the history of the struck values (16 too sharp, 64 soft but
-// greyish, 48 the compromise) stands at the baked constant's own note.
-// Experiment B (27.b.8.11.76) blurs a quarter-scale copy instead (17dp/4 on
-// the small layer, scaled back up), so the divisor slider stays temporarily
-// inactive: the lab keeps the preference and the UI, but nothing in this file
-// reads it until a rendering path is selected after the device measurement.
-// Experiment A (27.b.8.11.75) restored the full-res 17dp blur copy and regressed
-// on device (cover scroll stutter + heat), which is what B is testing past.
+// The caller suppresses Today View's fade on expanded layouts. Library travel
+// still applies there, with the same landing guard as the dock and Home pane.
+internal fun wallpaperFrostAlpha(position: Float, lastHomePage: Int, todayAlpha: Float): Float =
+    if (position > lastHomePage) PagerFeel.guardedEntryProgress(position, lastHomePage)
+    else todayAlpha
 
 // Home's background, cut out of LauncherScreen's one large composition (section split S2): the kept copy of
 // Android's wallpaper (or the window showing through), its dim, and a removed icon's copy playing out. It makes
@@ -69,14 +46,7 @@ internal fun HomeBackground(
     nativePager: PagerState,
     dim: Float,
     removedIcons: RemovedIcons,
-    /** The widget page's frost (27.b.8.11.14): the alpha the wallpaper's blurred copy stands
-     *  at, read in the draw phase — the share of the turn toward the widget page, struck by
-     *  the caller, which keeps it at nothing wherever the page does not stand as a page of
-     *  the folded pager (unfolded above all, where the page stands in the spread beside
-     *  Home and the ground stays sharp). Null on a runtime without render effects.
-     *  The caller reads both ends (left widget page and far-right Library page,
-     *  27.b.8.11.64), but this file gates the frost to the left side only since
-     *  27.b.8.11.78 (see todayBlurShown): the Library side stays sharp. */
+    /** Caller fade for Today View. Null on a runtime without render effects. */
     todayBlurAlpha: (() -> Float)? = null
 ): HomeBackdrops {
     // Android's wallpaper is the background: drawn from Folio's kept copy of it, or showing through the
@@ -116,71 +86,29 @@ internal fun HomeBackground(
         // as a dark, cool band some 17–25 dp wide. Clamping repeats the edge pixel instead, and the
         // frost reaches the window's edge uniform, the way the Duo's does. The part-window layers
         // (the page strip, the dock) keep their decal: their edge fade is inside their own design.
-        // The widget page's frost (27.b.8.11.14) stands inside the recorded layer since
-        // 27.b.8.11.16 — see its note below — so the wallpaper layer is struck once here,
-        // in the one shape both stands of it share, and the library's live blur wraps the
-        // whole of it where it runs.
+        // Record the fade with the wallpaper so glass also samples the blurred background.
         val wallpaperLayer: @Composable () -> Unit = {
             Box(Modifier.layerBackdrop(wallpaperBackdrop)) {
                 DuneWallpaper(Modifier.foldMotionWallpaper())
-                // The widget page's frost (27.b.8.11.14): a second copy of the wallpaper
-                // over the sharp one, blurred at the folder panel's struck radius
-                // (FOLDER_PANEL_BLUR_DP — the owner's word: the page's frost at the
-                // folder's own strength) and faded in by the turn toward the page, the
-                // Duo's Today View ground. Experiment B (27.b.8.11.76) blurs a
-                // quarter-scale copy: the wallpaper laid out at 1/4 of each dimension
-                // (1/16 of the pixels), blurred at 17dp/4 on that small layer, then
-                // scaled back up 4x around the top-left corner — the blur's smooth
-                // spread without the full-res blur's cost. Experiment A (27.b.8.11.75)
-                // restored the full-res 17dp blur and regressed on device (cover
-                // first-entry scroll stutter + heat after a few scrolls), so B is the
-                // test of whether the blur can be cheap and smooth at once; the
-                // low-res copy (27.b.8.11.70–.74) read as blocks on device at every
-                // divisor, even 4 — a box filter spreads as squares, never like a
-                // Gaussian — so the blur itself, not the downscale, has to do the
-                // spreading. The copy is a still picture, so its blurred layer is
-                // struck once — when the layer is first drawn as the turn begins,
-                // and again only when the wallpaper or the window's size changes —
-                // and the fade is a draw-phase read of the pager's place: no frame
-                // of the turn, and no frame of the column's scroll over it, strikes
-                // the blur again; a frame pays only the compositing of a struck
-                // layer. It is composed only while the pager stands in the page's
-                // segment at all, so Home at rest carries none of it.
-                // 27.b.8.11.16: the copy stands inside the recorded wallpaper layer now,
-                // not outside it. Outside, the ground the glass samples stayed sharp, so
-                // on the folded widget page the whole screen frosted except the ground
-                // under the Side Bar — the rail's own strip of wallpaper read clear
-                // through its glass while everything around it stood frosted (the owner's
-                // word). Recorded with the layer, the frost is the ground the rail, the
-                // dock and the folder's tiles all sample, at the fade the page itself
-                // shows; the library's blur above keeps its own stand outside, untouched,
-                // and where the frost is not composed — Home at rest above all — the
-                // recording is the sharp wallpaper exactly as it was, so no glass on Home
-                // reads anything new. A folder opened as a turn toward Home runs out
-                // samples the fading frost for the turn's own length and no longer: the
-                // fade is the turn's, and it is gone by the rest the folder opens into.
-                // 27.b.8.11.78: the frost is left-widget-page-only. The shared alpha
-                // is maxOf(left, right), so it rises toward the Library too — the
-                // gate below is what keeps the Library side sharp. The Library is
-                // always the last page (pageCount - 1), so `right > 0` exactly when
-                // `position > pageCount - 2`; where the gate passes, `right` is 0
-                // and the alpha is the left turn alone, so the existing fade is
-                // correct as-is. Where it fails — turning toward or standing on
-                // the Library — the frost is not composed at all and the recorded
-                // ground stays sharp, and the Library's plates blur their own
-                // sample (LibraryPage's libraryGlassPlate, 27.b.8.11.77).
+                // Share one quarter-scale blur between Today View and App Library.
+                // Only crossing the visibility threshold changes composition. Read the
+                // continuous swipe progress on the layer and keep the blur radius fixed.
                 if (todayBlurAlpha != null) {
-                    val todayBlurShown by remember(nativePager, todayBlurAlpha) {
-                        derivedStateOf {
-                            val position = nativePager.currentPage + nativePager.currentPageOffsetFraction
-                            todayBlurAlpha() > 0f && position <= nativePager.pageCount - 2
+                    val frostAlpha = remember(nativePager, todayBlurAlpha) {
+                        {
+                            wallpaperFrostAlpha(
+                                nativePager.currentPage + nativePager.currentPageOffsetFraction,
+                                nativePager.pageCount - 2,
+                                todayBlurAlpha()
+                            )
                         }
                     }
-                    if (todayBlurShown) Box(
+                    val frostShown by remember(frostAlpha) { derivedStateOf { frostAlpha() > 0f } }
+                    if (frostShown) Box(
                         Modifier
                             .fillMaxSize()
                             .foldMotionWallpaper()
-                            .graphicsLayer { alpha = todayBlurAlpha() }
+                            .graphicsLayer { alpha = frostAlpha() }
                     ) {
                         // The quarter-scale blur frost (Experiment B, 27.b.8.11.76):
                         // the wallpaper laid out at 1/4 of each dimension and the
