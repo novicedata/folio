@@ -1,8 +1,7 @@
 package com.mccal.folio
 
 import android.content.pm.ApplicationInfo
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +33,11 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -237,25 +241,81 @@ internal fun buildLibraryBoxes(
     }
 }
 
-// The wallpaper is already frosted. Light catches the horizontal edges of
-// Duo's glass and falls away along the sides, including on the split-off X.
-private val libraryFill = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = 0.259f), .12f to Color.White.copy(alpha = 0.149f),
-    .86f to Color.White.copy(alpha = 0.149f), 1f to Color.White.copy(alpha = 0.220f),
-)
-private val libraryRim = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = 0.678f), .22f to Color.White.copy(alpha = 0.200f),
-    .5f to Color.Black.copy(alpha = 0.149f), .78f to Color.White.copy(alpha = 0.200f), 1f to Color.White.copy(alpha = 0.651f),
-)
+internal data class LibraryLight(val top: Float, val bottom: Float)
 
-internal fun Modifier.libraryGlass(shape: Shape, passing: Backdrop? = null): Modifier {
+/** Read the existing 32×32 wallpaper grid in window coordinates, independently
+ * of which pane hosts the page. No bitmap sampling or scroll-frame reads. */
+@Composable
+private fun rememberLibraryLight(dx: Float, dy: Float, width: Float, height: Float): LibraryLight {
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current.density
+    val revision = SystemWallpaperCache.revision.intValue
+    val fallback = rememberBackdropLuma()
+    val fraction = WallpaperPlacement.fraction
+    return remember(window, density, revision, fallback, fraction, dx, dy, width, height) {
+        val w = window.width / density
+        val h = window.height / density
+        val copy = SystemWallpaperCache.copyAndGridFor(w / h.coerceAtLeast(1f))
+        if (copy == null) return@remember LibraryLight(fallback, fallback)
+        val (bitmap, grid) = copy
+        val strip = minOf(24f, height / 2)
+        fun edge(y: Float) = wallpaperLumaBehind(grid, bitmap.width, bitmap.height, w, h, fraction,
+            w / 2 + dx - width / 2, h / 2 + dy + y, width, strip) ?: fallback
+        LibraryLight(edge(-height / 2), edge(height / 2 - strip))
+    }
+}
+
+@Composable
+private fun settledScrollDp(scroll: ScrollState): Float {
+    val density = LocalDensity.current.density
+    val settled by produceState(remember(scroll) { scroll.value }, scroll) {
+        snapshotFlow { if (scroll.isScrollInProgress) null else scroll.value }
+            .collect { if (it != null) value = it }
+    }
+    return settled / density
+}
+
+/** The 720px cover reference has a ~9px inner band on both the pill and
+ * the much taller boxes. Keep its reach in dp and follow the corner tangent
+ * separately for the hairline. The wallpaper already supplies the frost. */
+internal fun Modifier.libraryGlass(shape: Shape, light: LibraryLight, passing: Backdrop? = null): Modifier {
     val plate = clip(shape)
-    // Only the pinned pill needs a second blur when icons scroll underneath.
     val ground = if (passing == null) plate else plate.drawBackdrop(
         passing, shape = { shape }, effects = { folioGlassBlurOnly(6f) },
         highlight = null, shadow = null,
     )
-    return ground.background(libraryFill).border(1.dp, libraryRim, shape)
+    return ground.drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val band = (6.dp.toPx() / size.height.coerceAtLeast(1f)).coerceAtMost(.49f)
+        val corner = (shape as? SuperellipseBoxShape)?.tangentFraction ?: .5f
+        val box = shape is SuperellipseBoxShape
+        fun strength(luma: Float) = ((luma - .12f) / .62f).coerceIn(0f, 1f)
+        val top = strength(light.top)
+        val bottom = strength(light.bottom)
+        val base = if (box) .055f else .115f
+        fun white(alpha: Float) = Color.White.copy(alpha = alpha)
+        val fill = Brush.verticalGradient(
+            0f to white(base + .05f + .17f * top),
+            band * .4f to white(base + .02f + .06f * top),
+            band to white(base), 1f - band to white(base),
+            1f - band * .4f to white(base + .02f + .07f * bottom),
+            1f to white(base + .05f + .19f * bottom),
+        )
+        val side = Color.Black.copy(alpha = .36f)
+        val rim = Brush.verticalGradient(
+            0f to white(.29f + .63f * top),
+            corner * .3f to white(.11f + .24f * top),
+            corner * .85f to side, 1f - corner * .85f to side,
+            1f - corner * .3f to white(.08f + .27f * bottom),
+            1f to white(.20f + .70f * bottom),
+        )
+        // The outer half of this centred stroke is clipped by the plate.
+        val stroke = Stroke(width = 1.5.dp.toPx())
+        onDrawBehind {
+            drawRect(fill)
+            drawOutline(outline, rim, style = stroke)
+        }
+    }
 }
 
 /** One app icon inside a box. A single icon launches on tap; a cluster mini is inert
@@ -335,13 +395,14 @@ private fun LibraryCategoryBox(
     cluster: List<AppEntry>,
     spec: LibrarySpec,
     labelGap: Dp,
+    light: LibraryLight,
     onLaunch: (AppEntry) -> Unit,
 ) {
     val labelSize = LocalLabelSize.current
     val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
     val ink = LocalHomeInk.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(spec.boxSide.dp).libraryGlass(LibraryBoxShape)) {
+        Box(Modifier.size(spec.boxSide.dp).libraryGlass(LibraryBoxShape, light)) {
             LibraryBoxIcons(singles, cluster, spec, onLaunch)
         }
         Text(title, Modifier.width(spec.boxSide.dp).padding(top = labelGap),
@@ -356,6 +417,7 @@ private fun LibraryCategoryBox(
 @Composable
 private fun LibrarySearchPill(spec: LibrarySpec, screen: LayoutScreen, left: Dp, top: Dp, backdrop: Backdrop?,
     apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit, reset: () -> Unit) {
+    val light = rememberLibraryLight(spec.pillDx, spec.pillDy, spec.pillW, spec.pillH)
     val pillShape = RoundedCornerShape(50)
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val layer = checkNotNull(LocalLibrarySearch.current)
@@ -367,11 +429,11 @@ private fun LibrarySearchPill(spec: LibrarySpec, screen: LayoutScreen, left: Dp,
     Box(Modifier.offset(x = left, y = top).size(spec.pillW.dp, spec.pillH.dp)
         .onGloballyPositioned { coordinates = it }
         .drawWithContent { if (!layer.showing(owner)) drawContent() }
-        .libraryGlass(pillShape, backdrop)
+        .libraryGlass(pillShape, light, backdrop)
         .clickable(remember { MutableInteractionSource() }, indication = null) {
             val anchor = coordinates?.takeIf { it.isAttached }?.positionInRoot() ?: return@clickable
             layer.show(owner) {
-                LibrarySearch(anchor, spec.pillW.dp, spec.pillH.dp, hintWidth.intValue, screen, currentApps, launch) {
+                LibrarySearch(anchor, spec.pillW.dp, spec.pillH.dp, hintWidth.intValue, screen, currentApps, light, launch) {
                     layer.dismiss(owner)
                     reset()
                 }
@@ -464,6 +526,7 @@ internal fun LibraryPage(
             val rowHeight = spec.rowPitch.dp
             val lastRowHeight = (spec.boxSide.dp + labelGap + labelLineHeight + 2.dp)
             val rows = boxes.chunked(2)
+            val scrollDp = settledScrollDp(scrollState)
             // The fixed glass samples the passing icons only while scrolled.
             val scrolled by remember(scrollState) { derivedStateOf { scrollState.value > 0 } }
             val passing = if (scrolled && backdrop != null && isRenderEffectSupported()) rememberLayerBackdrop() else null
@@ -478,9 +541,11 @@ internal fun LibraryPage(
                     val isLastRow = rowIndex == rows.size - 1
                     Box(Modifier.height(if (isLastRow) lastRowHeight else rowHeight)) {
                         Row(Modifier.width(rowWidth), horizontalArrangement = Arrangement.spacedBy(colGap)) {
-                            row.forEach { box ->
+                            row.forEachIndexed { column, box ->
+                                val light = rememberLibraryLight(spec.box1Dx + column * spec.colPitch,
+                                    spec.box1Dy + rowIndex * spec.rowPitch - scrollDp, spec.boxSide, spec.boxSide)
                                 LibraryCategoryBox(stringResource(box.category.titleRes), box.singles, box.cluster,
-                                    spec, labelGap, onLaunch)
+                                    spec, labelGap, light, onLaunch)
                             }
                             if (row.size == 1) Spacer(Modifier.width(spec.boxSide.dp))
                         }

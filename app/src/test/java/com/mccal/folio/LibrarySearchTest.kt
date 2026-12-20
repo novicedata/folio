@@ -3,6 +3,9 @@ package com.mccal.folio
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.graphics.Color
@@ -106,6 +109,27 @@ class LibrarySearchTest {
         assertEquals(Color.Red, corner())
         compose.onNodeWithTag("library-close").performClick()
         assertEquals(Color.Blue, corner())
+    }
+
+    @Test fun glassBandsHaveFixedReachAndIndependentEdgeLight() {
+        compose.setContent {
+            Column(Modifier.background(Color.Black)) {
+                val light = LibraryLight(.85f, .1f)
+                Box(Modifier.size(180.dp, 50.dp).testTag("pill").libraryGlass(CircleShape, light))
+                Box(Modifier.size(164.dp).testTag("box")
+                    .libraryGlass(SuperellipseBoxShape(2.5f, .22f), light))
+            }
+        }
+        for (tag in listOf("box", "pill")) {
+            val pixels = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
+            val x = pixels.width / 2
+            val px = with(compose.density) { 2.dp.roundToPx() }
+            val middle = pixels[x, pixels.height / 2].red
+            assertTrue(pixels[x, px].red > pixels[x, pixels.height - 1 - px].red)
+            assertTrue(pixels[x, px].red > middle + .04f)
+            assertEquals(middle, pixels[x, px * 4].red, .01f)
+            assertEquals(middle, pixels[x, pixels.height - 1 - px * 4].red, .01f)
+        }
     }
 
     @Test fun searchKeepsPillGlassWhenCloseSplitsOff() {

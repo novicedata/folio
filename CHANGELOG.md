@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **App Library glass:** (27.b.8.12.88) Narrow the inner light bands, soften the fill and match rim highlights to the wallpaper behind each edge. <!-- beta 88 -->
 - **App Library:** (27.b.8.12.87) Match Duo’s nine categories and reading order, show four full-size apps before grouping overflow, and suggest apps from local launch history. <!-- beta 87 -->
 - **App Library search:** (27.b.8.12.86) Keep the landscape status ring still and share the same glass finish across category boxes, search and close controls. <!-- beta 86 -->
 - **App Library search:** (27.b.8.12.85) Stretch the index from the first app to the keyboard, keep the upright inner status ring still and show only the blurred wallpaper behind results. <!-- beta 85 -->

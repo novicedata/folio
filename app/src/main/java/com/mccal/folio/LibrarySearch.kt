@@ -144,7 +144,7 @@ internal fun libraryIndex(apps: List<AppEntry>, locale: Locale): LibraryIndex {
 
 @Composable
 internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: Int, screen: LayoutScreen, apps: List<AppEntry>,
-    launchApp: (AppEntry) -> Unit, close: () -> Unit) {
+    light: LibraryLight, launchApp: (AppEntry) -> Unit, close: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val density = LocalDensity.current
     val left = with(density) { anchor.x.toDp().coerceAtLeast(0.dp) }
@@ -195,7 +195,7 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
         BoxWithConstraints(Modifier.fillMaxSize().absolutePadding(left = left, top = top)) {
             val fieldWidth = minOf(width, maxWidth)
             val gap = if (screen == LayoutScreen.COVER) 12.dp else 14.dp
-            val header = Modifier.libraryGlass(CircleShape)
+            val header = Modifier.libraryGlass(CircleShape, light)
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
             Box(Modifier.width(fieldWidth).height(height)) {
