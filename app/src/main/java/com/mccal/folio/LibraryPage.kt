@@ -231,12 +231,12 @@ private fun buildLibraryBoxes(
 // The wallpaper is already frosted. Light catches the horizontal edges of
 // Duo's glass and falls away along the sides, including on the split-off X.
 private val libraryFill = Brush.verticalGradient(
-    0f to Color(0x42FFFFFF), .12f to Color(0x26FFFFFF),
-    .86f to Color(0x26FFFFFF), 1f to Color(0x38FFFFFF),
+    0f to Color.White.copy(alpha = 0.259f), .12f to Color.White.copy(alpha = 0.149f),
+    .86f to Color.White.copy(alpha = 0.149f), 1f to Color.White.copy(alpha = 0.220f),
 )
 private val libraryRim = Brush.verticalGradient(
-    0f to Color(0xADFFFFFF), .22f to Color(0x33FFFFFF),
-    .5f to Color(0x26000000), .78f to Color(0x33FFFFFF), 1f to Color(0xA6FFFFFF),
+    0f to Color.White.copy(alpha = 0.678f), .22f to Color.White.copy(alpha = 0.200f),
+    .5f to Color.Black.copy(alpha = 0.149f), .78f to Color.White.copy(alpha = 0.200f), 1f to Color.White.copy(alpha = 0.651f),
 )
 
 internal fun Modifier.libraryGlass(shape: Shape, passing: Backdrop? = null): Modifier {
