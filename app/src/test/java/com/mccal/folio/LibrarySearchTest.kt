@@ -48,6 +48,42 @@ class LibrarySearchTest {
         AppEntry(it, it, Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888))
     }
 
+    @Test fun duoCategoryOrderAndLastRow() {
+        setLibraryContent {
+            LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, emptyList(), {}, true)
+        }
+        val titles = listOf("제안", "최근 추가된 항목", "유틸리티", "소셜 미디어",
+            "엔터테인먼트", "창의력", "생산성 및 금융", "정보 및 도서", "기타")
+        val bounds = titles.map { compose.onNodeWithText(it).getUnclippedBoundsInRoot() }
+        bounds.chunked(2).forEach { row ->
+            assertEquals(bounds.first().left, row.first().left)
+            if (row.size == 2) {
+                assertEquals(row.first().top, row.last().top)
+                assertTrue(row.first().left < row.last().left)
+            }
+        }
+        assertTrue(bounds.chunked(2).zipWithNext().all { (a, b) -> a.first().top < b.first().top })
+        compose.onNodeWithText("기타").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun suggestionsRecentAndFourFullSizeIcons() {
+        val icon = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        val apps = (1..5).map { AppEntry("photo$it/.Main", "Photo $it", icon) }
+        val calc = AppEntry("com.sec.android.app.popupcalculator/.Main", "Calculator", icon)
+        val data = LibraryAppData(apps.associate { it.packageName to android.content.pm.ApplicationInfo.CATEGORY_IMAGE },
+            mapOf(calc.packageName to 42L))
+        fun boxes(count: Int) = buildLibraryBoxes(apps.take(count) + calc, data, java.text.Collator.getInstance(),
+            mapOf(apps[2].id to 2.0)).associateBy { it.category }
+        val four = boxes(4)
+        assertEquals(apps[2], four.getValue(LibraryCategory.SUGGESTIONS).singles.first())
+        assertEquals(calc, four.getValue(LibraryCategory.RECENT).singles.first())
+        assertEquals(listOf(calc), four.getValue(LibraryCategory.UTILITIES).singles)
+        assertEquals(apps.take(4), four.getValue(LibraryCategory.CREATIVITY).singles)
+        val five = boxes(5).getValue(LibraryCategory.CREATIVITY)
+        assertEquals(apps.take(3), five.singles)
+        assertEquals(apps.drop(3), five.cluster)
+    }
+
     @Test fun sectionsPointAtFirstAppAndSymbolsComeLast() {
         val index = libraryIndex(entries(), Locale.KOREAN)
         assertEquals("건강", index.apps[index.sections.getValue("ㄱ")].label)

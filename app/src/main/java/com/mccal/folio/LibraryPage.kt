@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
  * Glass: shared by the categories, search field and close button.
  * Pill shape: the swipe-down search capsule, RoundedCornerShape(50) (Spotlight.kt:376).
  * Labels: the home page labels (11sp/14sp, gap 5dp cover/landscape, 11dp portrait).
- * Categories: Yeonwoo's seven, by `ApplicationInfo.category` (spec §6, approved 22:24).
+ * Categories: Duo's nine boxes in reading order.
  * Mini cluster: Yeonwoo's 22:24 answer — the four minis are the same squircle as the
  * base icon, outer corners flush to the slot's corners, gap scaled by the icon-size
  * ratio (spec §2). The bundled mini cluster stays inert.
@@ -148,38 +148,48 @@ internal fun libraryGridDx(screen: LayoutScreen): Float = librarySpec(screen).gr
 /** The Library's firstRowDy for the caller's screen-centre strike. */
 internal fun libraryFirstRowDy(screen: LayoutScreen): Float = librarySpec(screen).firstRowDy
 
-/** Yeonwoo's seven categories, in the order he gave them. */
+/** Reading order in the Duo portrait recording, including the last row at 5.22s. */
 internal enum class LibraryCategory(@androidx.annotation.StringRes val titleRes: Int) {
+    SUGGESTIONS(R.string.suggestions),
     RECENT(R.string.library_category_recent),
+    UTILITIES(R.string.library_category_utilities),
     SOCIAL(R.string.library_category_social),
     ENTERTAINMENT(R.string.library_category_entertainment),
+    CREATIVITY(R.string.library_category_creativity),
+    PRODUCTIVITY_FINANCE(R.string.library_category_productivity_finance),
     INFO_BOOKS(R.string.library_category_info_books),
-    PHOTO_VIDEO(R.string.library_category_photo_video),
-    FINANCE_PRODUCTIVITY(R.string.library_category_finance_productivity),
     OTHER(R.string.library_category_other),
 }
 
-/** Android category → Yeonwoo's category (spec §6, approved by Yeonwoo 2026-12-11 22:24).
- *  Only the constants the Android SDK actually declares on ApplicationInfo are used
- *  (8.11.66: CATEGORY_ENTERTAINMENT, CATEGORY_MUSIC, CATEGORY_BOOKS, CATEGORY_EDUCATION
- *  and CATEGORY_FINANCE do not exist on ApplicationInfo, so the .65 lines naming them
- *  never compiled). Apps that would have carried those tags therefore land in 기타:
- *  book/education apps have no BOOKS/EDUCATION tag to carry, and finance apps have no
- *  FINANCE tag — only NEWS still feeds 정보 및 도서, only PRODUCTIVITY still feeds
- *  금융 및 생산성. Music players still land in 엔터테인먼트 through CATEGORY_AUDIO
- *  (the SDK's own description is "audio or music"), and games through CATEGORY_GAME.
- *  Everything else, including CATEGORY_UNDEFINED, lands in 기타 — Yeonwoo accepts this. */
-private fun libraryCategoryFor(androidCategory: Int): LibraryCategory = when (androidCategory) {
-    ApplicationInfo.CATEGORY_SOCIAL -> LibraryCategory.SOCIAL
-    ApplicationInfo.CATEGORY_GAME, ApplicationInfo.CATEGORY_AUDIO -> LibraryCategory.ENTERTAINMENT
-    ApplicationInfo.CATEGORY_NEWS -> LibraryCategory.INFO_BOOKS
-    ApplicationInfo.CATEGORY_IMAGE, ApplicationInfo.CATEGORY_VIDEO -> LibraryCategory.PHOTO_VIDEO
-    ApplicationInfo.CATEGORY_PRODUCTIVITY -> LibraryCategory.FINANCE_PRODUCTIVITY
-    else -> LibraryCategory.OTHER
+// Android has no Utilities or Books category. Use known system counterparts first,
+// even when the icon substitution setting is off.
+private fun libraryCategoryFor(pkg: String, androidCategory: Int): LibraryCategory {
+    when (IconSubstitution.assetFor(pkg)) {
+        "calculator", "settings", "findmy" -> return LibraryCategory.UTILITIES
+        "phone", "messages" -> return LibraryCategory.SOCIAL
+        "music", "games", "tv" -> return LibraryCategory.ENTERTAINMENT
+        "photos", "voicememos" -> return LibraryCategory.CREATIVITY
+        "finder", "contacts", "notes", "reminders", "mail" -> return LibraryCategory.PRODUCTIVITY_FINANCE
+        "news", "books", "weather" -> return LibraryCategory.INFO_BOOKS
+    }
+    return when (pkg) {
+        "com.android.calculator2", "com.sec.android.app.clockpackage", "com.google.android.deskclock",
+        "com.samsung.android.app.watchmanager" -> LibraryCategory.UTILITIES
+        "com.sec.android.app.camera", "com.google.android.GoogleCamera" -> LibraryCategory.CREATIVITY
+        else -> when (androidCategory) {
+            ApplicationInfo.CATEGORY_ACCESSIBILITY -> LibraryCategory.UTILITIES
+            ApplicationInfo.CATEGORY_SOCIAL -> LibraryCategory.SOCIAL
+            ApplicationInfo.CATEGORY_GAME, ApplicationInfo.CATEGORY_AUDIO -> LibraryCategory.ENTERTAINMENT
+            ApplicationInfo.CATEGORY_NEWS -> LibraryCategory.INFO_BOOKS
+            ApplicationInfo.CATEGORY_IMAGE, ApplicationInfo.CATEGORY_VIDEO -> LibraryCategory.CREATIVITY
+            ApplicationInfo.CATEGORY_PRODUCTIVITY -> LibraryCategory.PRODUCTIVITY_FINANCE
+            else -> LibraryCategory.OTHER
+        }
+    }
 }
 
 /** Per-app tags and install times, read off the main thread (Spotlight.kt:281 pattern). */
-private data class LibraryAppData(
+internal data class LibraryAppData(
     val categories: Map<String, Int>,
     val installTimes: Map<String, Long>,
 )
@@ -196,35 +206,34 @@ private object LibraryAppDataCache {
     fun put(installKey: String, value: LibraryAppData) { key = installKey; data = value }
 }
 
-/** One box's contents: up to 3 single apps, then up to 4 overflow apps in the cluster. */
-private data class LibraryBoxData(
+internal data class LibraryBoxData(
     val category: LibraryCategory,
     val singles: List<AppEntry>,
     val cluster: List<AppEntry>,
 )
 
-/**
- * Assigns apps to the seven boxes. "최근 추가된 항목" is the 4 most recently installed
- * apps (by firstInstallTime, most recent first); the other categories are alphabetical
- * (가나다순) by app name. A category shows at most 7 apps (3 singles + 4 in the cluster);
- * an 8th app and beyond is not shown. The 4 recent apps also appear in their tag
- * category's box (as iOS does) — the spec is silent on this, so the duplication is noted.
- */
-private fun buildLibraryBoxes(
+/** Suggestions reuse Spotlight's local launch scores. Fill any open seats in
+ * launcher order. Recently added is independent of launch history. */
+internal fun buildLibraryBoxes(
     apps: List<AppEntry>,
     data: LibraryAppData?,
     collator: Collator,
+    scores: Map<String, Double>,
 ): List<LibraryBoxData> {
     val recent = if (data != null) apps.sortedByDescending { data.installTimes[it.packageName] ?: 0L }.take(4)
     else emptyList()
-    val byCategory = LibraryCategory.entries.filter { it != LibraryCategory.RECENT }.associateWith { category ->
-        if (data == null) emptyList()
-        else apps.filter { libraryCategoryFor(data.categories[it.packageName] ?: ApplicationInfo.CATEGORY_UNDEFINED) == category }
-            .sortedWith { a, b -> collator.compare(a.label, b.label) }
+    val suggested = if (scores.isEmpty()) apps.take(4) else apps.sortedByDescending { scores[it.id] ?: 0.0 }.take(4)
+    val grouped = if (data == null) emptyMap() else apps.groupBy {
+        libraryCategoryFor(it.packageName, data.categories[it.packageName] ?: ApplicationInfo.CATEGORY_UNDEFINED)
     }
     return LibraryCategory.entries.map { category ->
-        val list = if (category == LibraryCategory.RECENT) recent else byCategory[category] ?: emptyList()
-        LibraryBoxData(category, singles = list.take(3), cluster = list.drop(3).take(4))
+        val list = when (category) {
+            LibraryCategory.SUGGESTIONS -> suggested
+            LibraryCategory.RECENT -> recent
+            else -> grouped[category].orEmpty().sortedWith { a, b -> collator.compare(a.label, b.label) }
+        }
+        if (list.size <= 4) LibraryBoxData(category, list, emptyList())
+        else LibraryBoxData(category, list.take(3), list.drop(3).take(4))
     }
 }
 
@@ -282,8 +291,7 @@ private fun LibraryAppIcon(
         shape = TileIconShape)
 }
 
-/** The 2×2 inside a box: slots (1,1), (1,2), (2,1) are single apps; slot (2,2) is the
- *  mini 2×2 cluster of the overflow apps (top-left first). An empty slot shows nothing. */
+/** Four full-size slots. Only overflow turns the last slot into a mini grid. */
 @Composable
 private fun LibraryBoxIcons(
     singles: List<AppEntry>,
@@ -291,9 +299,9 @@ private fun LibraryBoxIcons(
     spec: LibrarySpec,
     onLaunch: (AppEntry) -> Unit,
 ) {
-    val slots = listOf(0 to 0, 0 to 1, 1 to 0)
     singles.forEachIndexed { index, app ->
-        val (row, col) = slots[index]
+        val row = index / 2
+        val col = index % 2
         LibraryAppIcon(app, spec.iconSize,
             offsetX = spec.iconPadL + col * spec.iconColPitch,
             offsetY = spec.iconPadT + row * spec.iconRowPitch,
@@ -428,7 +436,17 @@ internal fun LibraryPage(
         }
     }
     val collator = remember { Collator.getInstance() }
-    val boxes = remember(apps, appData, collator) { buildLibraryBoxes(apps, appData, collator) }
+    var scores by remember { mutableStateOf(emptyMap<String, Double>()) }
+    if (visible) {
+        val scope = rememberCoroutineScope()
+        androidx.lifecycle.compose.LifecycleResumeEffect(context) {
+            val refresh = scope.launch {
+                scores = withContext(Dispatchers.IO) { RecentApps.frecency(context) }
+            }
+            onPauseOrDispose { refresh.cancel() }
+        }
+    }
+    val boxes = remember(apps, appData, collator, scores) { buildLibraryBoxes(apps, appData, collator, scores) }
     val labelSize = LocalLabelSize.current
     val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
     val labelLineHeight = with(LocalDensity.current) { (labelSize.lineSp * labelFactor).sp.toDp() }
@@ -453,7 +471,7 @@ internal fun LibraryPage(
             Column(Modifier.fillMaxSize().then(if (passing != null) Modifier.layerBackdrop(passing) else Modifier)
                 .verticalScroll(scrollState).offset(x = gridOffsetX).padding(top = topPadding),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                // Four rows; each row's box centres sit exactly one row pitch apart, so the
+                // Five rows; each row's box centres sit exactly one row pitch apart, so the
                 // label's height never moves a box. The last row holds a single box in the
                 // left column, a spacer keeping the row's width (and the box's seat).
                 rows.forEachIndexed { rowIndex, row ->
