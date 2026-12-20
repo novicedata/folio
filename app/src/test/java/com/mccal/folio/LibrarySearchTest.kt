@@ -138,6 +138,40 @@ class LibrarySearchTest {
         assertEquals(original, compose.onNodeWithTag("status-rail").getUnclippedBoundsInRoot())
     }
 
+    @Test
+    @Config(qualifiers = "ko-rKR-w475dp-h751dp")
+    fun coverIndexUnderRing() = checkIndex(LayoutScreen.COVER, 237.5f, 375.5f, 185f, 40.8f, 185f, -160f, 29.1f, 7)
+
+    @Test
+    @Config(qualifiers = "ko-rKR-w704dp-h932dp")
+    fun uprightIndexBesideResults() = checkIndex(LayoutScreen.INNER_UPRIGHT, 352f, 466f, 286.5f, 53f, 221.1f, -275f, 115.2f, 15)
+
+    @Test
+    @Config(qualifiers = "ko-rKR-w932dp-h704dp-land")
+    fun landscapeIndexUnderRing() = checkIndex(LayoutScreen.INNER, 466f, 352f, 428f, 52.8f, 428f, -176f, 64f, 9)
+
+    private fun checkIndex(screen: LayoutScreen, cx: Float, cy: Float, railDx: Float, rise: Float,
+        dx: Float, first: Float, last: Float, dots: Int) {
+        setLibraryContent {
+            val apps = remember {
+                ("가나다" + ('A'..'Z').joinToString("")).map {
+                    AppEntry("$it", "$it", Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888))
+                }
+            }
+            LibraryPage(screen, (cx + libraryGridDx(screen)).dp, cy.dp, 5.dp, null, apps, {}, true)
+            StatusRail(LocalDeviceStatus.current, Modifier.offset((cx + railDx - 35).dp, 70.dp).width(70.dp), island = {})
+        }
+        compose.onNodeWithTag("library-search-pill").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("library-index").fetchSemanticsNodes().isNotEmpty() }
+        val status = compose.onNodeWithTag("library-status").getUnclippedBoundsInRoot()
+        val index = compose.onNodeWithTag("library-index").getUnclippedBoundsInRoot()
+        assertEquals(70f - rise, status.top.value, 1f)
+        assertEquals(cx + dx, (index.left.value + index.right.value) / 2, 1f)
+        assertEquals(cy + first, index.top.value + 7, 1f)
+        assertEquals(cy + last, index.bottom.value - 7, 1f)
+        compose.onAllNodesWithTag("library-index-dot").assertCountEquals(dots)
+    }
+
     @Test fun coverScrollKeepsPillPinned() = checkScroll(LayoutScreen.COVER, 240f, 420f, 345f, -43f, -276.5f)
 
     @Test

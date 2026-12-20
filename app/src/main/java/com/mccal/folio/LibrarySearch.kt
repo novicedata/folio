@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.*
 import androidx.activity.compose.BackHandler
 import java.text.Collator
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -103,10 +104,16 @@ internal fun Modifier.libraryStatusSource(): Modifier {
     }
 }
 
-internal fun libraryRailRise(screen: LayoutScreen): Dp = when (screen) {
-    LayoutScreen.COVER -> 41.dp
-    LayoutScreen.INNER_UPRIGHT -> 54.dp
-    LayoutScreen.INNER -> 54.dp
+// Measured independently in the three Duo search recordings. The upright
+// index sits beside the results. The other two track the live rail centre.
+internal data class LibrarySearchGeometry(
+    val rise: Dp, val indexDx: Dp, val firstDy: Dp, val lastDy: Dp, val rows: Int,
+)
+
+internal fun librarySearchGeometry(screen: LayoutScreen) = when (screen) {
+    LayoutScreen.COVER -> LibrarySearchGeometry(40.8.dp, 185.1.dp, (-160).dp, 29.1.dp, 16)
+    LayoutScreen.INNER_UPRIGHT -> LibrarySearchGeometry(53.dp, 221.1.dp, (-275).dp, 115.2.dp, 32)
+    LayoutScreen.INNER -> LibrarySearchGeometry(52.8.dp, 428.dp, (-176).dp, 64.dp, 20)
 }
 
 @Composable
@@ -205,14 +212,20 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
         } else if (!reduce) appear.animateTo(1f, tween(240))
     }
     // Block touches to Home even in the empty margins of the search results.
-    Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope {
+    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope {
         while (true) awaitPointerEvent()
     } }.testTag("library-search")) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }) { LibrarySearchGround() }
+        val spec = remember(screen) { librarySearchGeometry(screen) }
+        val centreY = maxHeight / 2
+        val list = rememberLazyListState()
         val rail = LocalLibrarySearch.current?.rail
+        val indexX = if (screen != LayoutScreen.INNER_UPRIGHT && rail != null)
+            with(density) { rail.bounds.center.x.toDp() }
+        else maxWidth / 2 + spec.indexDx
         val railBottom = if (rail == null) 0.dp else with(density) {
             val bounds = rail.bounds
-            val rise = minOf(libraryRailRise(screen), (bounds.top.toDp() - 4.dp).coerceAtLeast(0.dp))
+            val rise = minOf(spec.rise, (bounds.top.toDp() - 4.dp).coerceAtLeast(0.dp))
             Box(Modifier.absoluteOffset(bounds.left.toDp(), bounds.top.toDp())
                 .size(bounds.width.toDp(), bounds.height.toDp())
                 .graphicsLayer { translationY = -rise.toPx() * appear.value }
@@ -227,7 +240,6 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
                 LayoutScreen.INNER_UPRIGHT -> 28.dp
                 LayoutScreen.INNER -> 34.dp
             }
-            val spare = maxWidth - fieldWidth
             val header = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .19f))
                 .border(1.dp, Color.White.copy(alpha = .32f), CircleShape)
             val focus = remember { FocusRequester() }
@@ -284,25 +296,28 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, hintWidthPx: I
                         Text(stringResource(R.string.widget_search_retry), color = ink, fontSize = FolioType.SUBHEAD.sp, textAlign = TextAlign.Center)
                     }
                 } else if (results != null) {
-                    val list = rememberLazyListState()
                     LaunchedEffect(words) { list.scrollToItem(0) }
                     LazyColumn(Modifier.width(fieldWidth).fillMaxHeight().testTag("library-results"), state = list) {
                         items(results, key = { it.id }) { app ->
                             LibraryResult(app, if (screen == LayoutScreen.COVER) 74.dp else 70.dp) { keyboard?.hide(); close(); launchApp(app) }
                         }
                     }
-                    if (words.isEmpty() && catalog != null) {
-                        val scope = rememberCoroutineScope()
-                        val side = minOf(42.dp, spare)
-                        val inset = minOf(when (screen) {
-                            LayoutScreen.COVER -> 62.dp
-                            LayoutScreen.INNER_UPRIGHT -> 21.dp
-                            LayoutScreen.INNER -> 52.dp
-                        }, (spare - side / 2).coerceAtLeast(0.dp))
-                        val clearance = (railBottom + 12.dp - top - height - listGap).coerceAtLeast(0.dp)
-                        LibraryLetters(catalog.sections, Modifier.absoluteOffset(x = fieldWidth + inset - side / 2)
-                            .width(side).align(Alignment.CenterStart).padding(top = clearance, bottom = 12.dp)) { scope.launch { list.scrollToItem(it) } }
-                    }
+                }
+            }
+        }
+        if (words.isEmpty() && catalog != null) {
+            val scope = rememberCoroutineScope()
+            val side = 42.dp
+            val x = (indexX - side / 2).coerceIn(0.dp, (maxWidth - side).coerceAtLeast(0.dp))
+            val first = maxOf(centreY + spec.firstDy, railBottom + 18.dp, top + height + 7.dp)
+            val last = centreY + spec.lastDy
+            BoxWithConstraints(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
+                val end = minOf(last, maxHeight - 18.dp)
+                if (end >= first) {
+                    LibraryLetters(catalog.sections, spec, end - first,
+                        Modifier.absoluteOffset(x, first - 7.dp).width(side).graphicsLayer {
+                            alpha = ((appear.value - .45f) / .55f).coerceIn(0f, 1f)
+                        }) { scope.launch { list.scrollToItem(it) } }
                 }
             }
         }
@@ -326,31 +341,38 @@ private fun LibraryResult(app: AppEntry, height: Dp, launch: () -> Unit) {
 }
 
 @Composable
-private fun LibraryLetters(sections: Map<String, Int>, modifier: Modifier, jump: (Int) -> Unit) {
+private fun LibraryLetters(sections: Map<String, Int>, spec: LibrarySearchGeometry, span: Dp,
+    modifier: Modifier, jump: (Int) -> Unit) {
     if (sections.isEmpty()) return
     val letters = remember(sections) { sections.keys.toList() }
-    BoxWithConstraints(modifier.testTag("library-index")) {
-        val count = minOf(letters.size, (maxHeight / 14.dp).toInt().coerceAtLeast(1))
-        Column(Modifier.height(14.dp * count).fillMaxWidth().pointerInput(sections) {
-            awaitPointerEventScope {
-                var previous = -1
-                while (true) {
-                    val change = awaitPointerEvent().changes.first()
-                    if (!change.pressed) { previous = -1; continue }
-                    change.consume()
-                    val i = (change.position.y * letters.size / size.height.coerceAtLeast(1)).toInt().coerceIn(letters.indices)
-                    if (previous != i) { jump(sections.getValue(letters[i])); previous = i }
-                }
+    val slots = minOf(spec.rows, 1 + (span / 11.dp).toInt())
+    // Keep separator dots for a busy index even if every heading would fit.
+    val dotted = letters.size > slots / 2 + 1
+    val count = if (dotted) slots else minOf(slots, letters.size)
+    val pitch = minOf(span / (count - 1).coerceAtLeast(1), (spec.lastDy - spec.firstDy) / (spec.rows - 1))
+    Box(modifier.height(pitch * (count - 1) + 14.dp).testTag("library-index").pointerInput(sections) {
+        awaitPointerEventScope {
+            var previous = -1
+            while (true) {
+                val change = awaitPointerEvent().changes.first()
+                if (!change.pressed) { previous = -1; continue }
+                change.consume()
+                // The first and last glyph centres bound the drag range.
+                val fraction = (change.position.y - 7.dp.toPx()) / (size.height - 14.dp.toPx()).coerceAtLeast(1f)
+                val i = (fraction.coerceIn(0f, 1f) * letters.lastIndex).roundToInt()
+                if (previous != i) { jump(sections.getValue(letters[i])); previous = i }
             }
-        }, horizontalAlignment = Alignment.CenterHorizontally) {
-            repeat(count) { row ->
-                val i = row * (letters.size - 1) / (count - 1).coerceAtLeast(1)
-                if (count < letters.size && row % 2 == 1 && row != count - 1) {
-                    Box(Modifier.height(14.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(5.dp).background(Color.White, CircleShape).testTag("library-index-dot"))
-                    }
+        }
+    }) {
+        // Position each centre from the same origin to avoid cumulative pixel rounding.
+        repeat(count) { row ->
+            val i = (row * letters.lastIndex.toFloat() / (count - 1).coerceAtLeast(1)).roundToInt()
+            Box(Modifier.absoluteOffset(y = pitch * row).height(14.dp).fillMaxWidth(),
+                contentAlignment = Alignment.Center) {
+                if (dotted && row % 2 == 1 && row != count - 1) {
+                    Box(Modifier.size(5.dp).background(Color.White, CircleShape).testTag("library-index-dot"))
                 } else Text(letters[i], color = Color.White, fontWeight = FontWeight.Bold,
-                    fontSize = FolioType.CAPTION.sp, lineHeight = 14.sp, maxLines = 1, modifier = Modifier.height(14.dp))
+                    fontSize = FolioType.CAPTION.sp, lineHeight = 14.sp, maxLines = 1)
             }
         }
     }
