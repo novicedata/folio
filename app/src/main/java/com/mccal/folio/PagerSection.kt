@@ -562,8 +562,9 @@ internal fun PagerSection(
                     // would run while the user scrolls Home. The Library's physical page
                     // is firstHome + rightWidgetPage; it starts becoming visible when the
                     // pager position passes the last Home page (one page before it).
-                    val libraryPosition = nativePager.currentPage + nativePager.currentPageOffsetFraction
-                    val libraryVisible = libraryPosition > (firstHome + rightWidgetPage - 1).toFloat()
+                    val libraryVisible by remember(nativePager) {
+                        derivedStateOf { nativePager.libraryTravel() > 0f }
+                    }
                     CompositionLocalProvider(LocalPagerWindowLift provides pagerLift) {
                         libraryContent(libraryAnchorX, libraryCentreY,
                             Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift),

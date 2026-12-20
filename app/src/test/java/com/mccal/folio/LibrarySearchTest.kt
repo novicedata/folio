@@ -3,6 +3,7 @@ package com.mccal.folio
 import android.graphics.Bitmap
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -53,5 +54,36 @@ class LibrarySearchTest {
         compose.onNodeWithTag("library-close").performClick()
         compose.onNodeWithTag("library-search-pill").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf("건강"), launches) }
+    }
+
+    @Test fun coverScrollKeepsPillPinned() = checkScroll(LayoutScreen.COVER, 240f, 420f, 345f, -43f, -276.5f)
+
+    @Test
+    @Config(qualifiers = "ko-rKR-w656dp-h932dp")
+    fun portraitScrollKeepsPillPinned() = checkScroll(LayoutScreen.INNER_UPRIGHT, 328f, 466f, 392f, .6f, -354.8f)
+
+    @Test
+    @Config(qualifiers = "ko-rKR-w932dp-h656dp-land")
+    fun landscapeScrollKeepsPillPinned() = checkScroll(LayoutScreen.INNER, 466f, 328f, 329f, 201.9f, -259.1f)
+
+    private fun checkScroll(screen: LayoutScreen, cx: Float, cy: Float, width: Float, dx: Float, dy: Float) {
+        compose.setContent {
+            LibraryPage(screen, (cx + libraryGridDx(screen)).dp, cy.dp, 5.dp, null, emptyList(), {}, true)
+        }
+        val pill = compose.onNodeWithTag("library-search-pill")
+        val start = pill.getUnclippedBoundsInRoot()
+        assertEquals(width, (start.right - start.left).value, 1f)
+        assertEquals(cx + dx, (start.left.value + start.right.value) / 2, 1f)
+        assertEquals(cy + dy, (start.top.value + start.bottom.value) / 2, 1f)
+        val first = compose.onNodeWithText("최근 추가된 항목")
+        val initial = first.getUnclippedBoundsInRoot().top
+        compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 80f) }
+        compose.waitForIdle()
+        assertTrue(first.getUnclippedBoundsInRoot().top < initial)
+        assertEquals(start, pill.getUnclippedBoundsInRoot())
+        pill.performClick()
+        compose.onNodeWithTag("library-close").performClick()
+        compose.waitForIdle()
+        assertEquals(initial, first.getUnclippedBoundsInRoot().top)
     }
 }

@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **App Library motion:** (27.b.8.12.79) Soften the adjacent Home pane and side dock on entry. Scroll categories behind the pinned search field and return to the top after search. <!-- beta 79 -->
 - **App Library search:** (27.b.8.12.78) Tap the centered App Library field to browse an alphabetical list, jump by initial or filter and open apps. <!-- beta 78 -->
 - **Edit Wallpaper icon:** (27.b.8.12.77) Keep the flower petals centered at every screen density so they stay clear of the label. <!-- beta 77 -->
 - **Edit menu:** (27.b.8.12.76) Home and the widget page now share compact rows, white outline icons and deeper glass that keeps the wallpaper colors. <!-- beta 76 -->

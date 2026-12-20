@@ -48,6 +48,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.isRenderEffectSupported
@@ -228,7 +234,7 @@ private const val LIBRARY_BOX_VEIL_ALPHA = 0.20f
 
 /**
  * The Library box's and search pill's plate (27.b.8.11.77, panel-only frost):
- * the 1.9dp rail blur only, no refraction — the fused lens (folioGlassEffects)
+ * 1.9dp for boxes and 6dp for the fixed search header, no refraction — the fused lens (folioGlassEffects)
  * is gone from this plate — plus the white veil above, so the plate reads as
  * a frosted panel, not liquid glass. The rim highlight, the DockGlassTint
  * luminosity rect and the trim stand as they stood. The background frost is
@@ -238,15 +244,13 @@ private const val LIBRARY_BOX_VEIL_ALPHA = 0.20f
  * only the luminosity rect.
  */
 @Composable
-private fun libraryGlassPlate(backdrop: Backdrop?, lensShape: Shape, silhouette: Shape): Modifier {
+private fun libraryGlassPlate(backdrop: Backdrop?, lensShape: Shape, silhouette: Shape, blurDp: Float = FOLIO_RAIL_BLUR_DP): Modifier {
     val rimHighlight = rememberFolioRimHighlight()
     val railTint = DockGlassTint
     return if (backdrop != null && isRenderEffectSupported()) Modifier.drawBackdrop(backdrop, shape = { lensShape },
         effects = {
-            // Blur only: the rail's 1.9dp, the same radius the fused-lens chain
-            // struck, with the same padding raise the chain laid so the kernel
-            // does not starve at the plate's edge. No fused lens, no vibrancy.
-            val blurPx = FOLIO_RAIL_BLUR_DP.dp.toPx()
+            // Leave room for the kernel at each edge of the plate.
+            val blurPx = blurDp.dp.toPx()
             blur(blurPx)
             if (blurPx > padding) padding = blurPx
         },
@@ -360,19 +364,19 @@ private fun LibraryCategoryBox(
 /** Keep the input pinned to the measured capsule even in the trailing pane. */
 @Composable
 private fun LibrarySearchPill(spec: LibrarySpec, screen: LayoutScreen, left: Dp, top: Dp, backdrop: Backdrop?,
-    apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) {
+    apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit, reset: () -> Unit) {
     val pillShape = RoundedCornerShape(50)
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var anchor by remember(spec) { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     Box(Modifier.offset(x = left, y = top).size(spec.pillW.dp, spec.pillH.dp)
         .onGloballyPositioned { coordinates = it }
-        .clip(pillShape).then(libraryGlassPlate(backdrop, lensShape = pillShape, silhouette = pillShape))
+        .clip(pillShape).then(libraryGlassPlate(backdrop, lensShape = pillShape, silhouette = pillShape, blurDp = 6f))
         .clickable { anchor = coordinates?.takeIf { it.isAttached }?.positionInWindow() }
         .testTag("library-search-pill"), contentAlignment = Alignment.Center) {
         LibrarySearchHint()
     }
     anchor?.let { position ->
-        LibrarySearch(position, spec.pillW.dp, spec.pillH.dp, screen, apps, onLaunch) { anchor = null }
+        LibrarySearch(position, spec.pillW.dp, spec.pillH.dp, screen, apps, onLaunch) { anchor = null; reset() }
     }
 }
 
@@ -453,7 +457,13 @@ internal fun LibraryPage(
             val rowHeight = spec.rowPitch.dp
             val lastRowHeight = (spec.boxSide.dp + labelGap + labelLineHeight + 2.dp)
             val rows = boxes.chunked(2)
-            Column(Modifier.fillMaxSize().verticalScroll(scrollState).offset(x = gridOffsetX).padding(top = topPadding),
+            // The fixed glass samples the passing icons only while scrolled. Its
+            // backdrop is separate from the wallpaper sampled by the boxes themselves.
+            val scrolled by remember(scrollState) { derivedStateOf { scrollState.value > 0 } }
+            val passing = if (scrolled && backdrop != null && isRenderEffectSupported()) rememberLayerBackdrop() else null
+            val pillGround = if (passing != null && backdrop != null) rememberCombinedBackdrop(backdrop, passing) else backdrop
+            Column(Modifier.fillMaxSize().then(if (passing != null) Modifier.layerBackdrop(passing) else Modifier)
+                .verticalScroll(scrollState).offset(x = gridOffsetX).padding(top = topPadding),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 // Four rows; each row's box centres sit exactly one row pitch apart, so the
                 // label's height never moves a box. The last row holds a single box in the
@@ -470,20 +480,24 @@ internal fun LibraryPage(
                         }
                     }
                 }
-                // 200 dp of space below the last row: the scroll used to stop the
-                // moment the last box's label touched the screen's bottom edge, and the
-                // owner asked for the limit raised so the cover and portrait scrolls
-                // can be compared side by side. The rest position (scroll 0) is
-                // untouched — only the scroll range grows, in every posture.
-                Spacer(Modifier.height(200.dp))
+                // Leave the last caption just above the edge, without the old
+                // 200 dp comparison spacer. All measured box centres stay unchanged.
+                Spacer(Modifier.height(when (screen) {
+                    LayoutScreen.COVER -> 44.dp
+                    LayoutScreen.INNER_UPRIGHT -> 52.dp
+                    LayoutScreen.INNER -> 38.dp
+                }))
             }
             // The pill, fixed above the scroll: its centre rides the grid's centre.
             val pillCentreX = anchorX + spec.pillDxFromGrid.dp
             val pillCentreY = centreY + spec.pillDy.dp
+            val scope = rememberCoroutineScope()
             LibrarySearchPill(spec, screen,
                 left = pillCentreX - (spec.pillW / 2f).dp,
                 top = pillCentreY - (spec.pillH / 2f).dp,
-                backdrop = backdrop, apps = apps, onLaunch = onLaunch)
+                backdrop = pillGround, apps = apps, onLaunch = onLaunch) {
+                scope.launch { scrollState.scrollTo(0) }
+            }
         }
     }
 }

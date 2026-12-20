@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.*
@@ -60,9 +61,9 @@ internal fun LibrarySearchHint() {
 // PixelCopy downsamples straight into a small buffer. Never read the full window back
 // to the CPU or sample it again when the keyboard, query or scroll position changes.
 @Composable
-private fun LibrarySearchGround() {
+private fun LibrarySearchGround(progress: () -> Float) {
     val window = LocalContext.current.asActivity()?.window
-    val solid = LocalSolidGlass.current
+    val solid = LocalSolidGlass.current || SafeMode.active
     val scope = rememberCoroutineScope()
     var ground by remember(window, solid) { mutableStateOf<ImageBitmap?>(null) }
     DisposableEffect(window, solid) {
@@ -89,11 +90,12 @@ private fun LibrarySearchGround() {
     }
     val image = ground
     if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = when {
+    val dim = when {
         solid -> 1f
         image == null -> .76f
         else -> .32f
-    })))
+    }
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = dim * progress()) })
 }
 
 internal data class LibraryIndex(val apps: List<AppEntry>, val sections: Map<String, Int>)
@@ -118,13 +120,16 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, screen: Layout
     val density = LocalDensity.current
     val left = with(density) { anchor.x.toDp().coerceAtLeast(0.dp) }
     val top = with(density) { anchor.y.toDp().coerceAtLeast(0.dp) }
-    val index by produceState<LibraryIndex?>(null, apps, locale) {
-        value = withContext(Dispatchers.Default) { libraryIndex(apps, locale) }
+    val index by key(apps, locale) {
+        produceState<LibraryIndex?>(null) {
+            value = withContext(Dispatchers.Default) { libraryIndex(apps, locale) }
+        }
     }
     var query by remember { mutableStateOf("") }
     val words = query.trim()
-    val results = remember(index, words) {
-        index?.apps?.let { list -> if (words.isEmpty()) list else list.filter { appMatches(it, words) } }
+    val catalog = index
+    val results = remember(catalog, words) {
+        catalog?.apps?.let { list -> if (words.isEmpty()) list else list.filter { appMatches(it, words) } }
     }
     val reduce = LocalReduceMotion.current
     val appear = remember { Animatable(if (reduce) 1f else 0f) }
@@ -132,7 +137,7 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, screen: Layout
     FolioDialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         FolioDialogWindow(dim = 0f)
         Box(Modifier.fillMaxSize().testTag("library-search")) {
-            LibrarySearchGround()
+            LibrarySearchGround { appear.value }
             BoxWithConstraints(Modifier.fillMaxSize().imePadding().navigationBarsPadding()
                 .absolutePadding(left = left, top = top)) {
                 val fieldWidth = minOf(width, maxWidth)
@@ -171,7 +176,11 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, screen: Layout
                         }
                     }
                     Spacer(Modifier.width(gap))
-                    Box(Modifier.size(height).then(header).testTag("library-close").clickable(role = Role.Button, onClick = close),
+                    Box(Modifier.size(height).graphicsLayer {
+                        alpha = appear.value
+                        scaleX = .75f + .25f * appear.value
+                        scaleY = scaleX
+                    }.then(header).testTag("library-close").clickable(role = Role.Button, onClick = close),
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Close, stringResource(R.string.cancel), Modifier.size(29.dp), tint = Color.White)
                     }
@@ -198,7 +207,7 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, screen: Layout
                                 LibraryResult(app, if (screen == LayoutScreen.COVER) 74.dp else 70.dp) { close(); launchApp(app) }
                             }
                         }
-                        if (words.isEmpty()) {
+                        if (words.isEmpty() && catalog != null) {
                             val scope = rememberCoroutineScope()
                             val side = minOf(42.dp, spare)
                             val inset = minOf(when (screen) {
@@ -206,7 +215,7 @@ internal fun LibrarySearch(anchor: Offset, width: Dp, height: Dp, screen: Layout
                                 LayoutScreen.INNER_UPRIGHT -> 21.dp
                                 LayoutScreen.INNER -> 52.dp
                             }, (spare - side / 2).coerceAtLeast(0.dp))
-                            LibraryLetters(index!!.sections, Modifier.absoluteOffset(x = fieldWidth + inset - side / 2)
+                            LibraryLetters(catalog.sections, Modifier.absoluteOffset(x = fieldWidth + inset - side / 2)
                                 .width(side).align(Alignment.CenterStart)) { scope.launch { list.scrollToItem(it) } }
                         }
                     }
@@ -238,7 +247,7 @@ private fun LibraryLetters(sections: Map<String, Int>, modifier: Modifier, jump:
     val letters = remember(sections) { sections.keys.toList() }
     BoxWithConstraints(modifier.testTag("library-index")) {
         val count = minOf(letters.size, (maxHeight / 14.dp).toInt().coerceAtLeast(1))
-        Column(Modifier.height(14.dp * count).fillMaxWidth().pointerInput(letters) {
+        Column(Modifier.height(14.dp * count).fillMaxWidth().pointerInput(sections) {
             awaitPointerEventScope {
                 var previous = -1
                 while (true) {

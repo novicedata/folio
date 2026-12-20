@@ -516,7 +516,8 @@ internal fun ExpandedWorkspace(
             key("expanded-home-$page") {
                 stateHolder.SaveableStateProvider("expanded-home-$page") {
                     Box(Modifier.place(page, initialHomeOrigin + page * stride).clearOfMargin(page, initialHomeOrigin + page * stride)
-                        .width((geometry.gridWidth + 16f).dp).fillMaxHeight()) {
+                        .width((geometry.gridWidth + 16f).dp).fillMaxHeight()
+                        .then(if (page == visibleHomePages - 1) Modifier.libraryDefocus(nativePager) else Modifier)) {
                         HomePagePane(
                             page, state, previewSlots, previewLeadingSlots, previewWidgetPlacements, appsById, geometry, contentHeight, bottomSpace,
                             widgets, drag, target, insertionTarget, showLargeWidget = page > 0,
