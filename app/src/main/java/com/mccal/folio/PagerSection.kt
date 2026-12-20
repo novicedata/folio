@@ -113,6 +113,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -556,19 +558,19 @@ internal fun PagerSection(
                     val libraryCentreX = ((maxWidth.value - leftInset + rightInset) / 2f - screenCenterShift.value - homeCenterShift.value).dp
                     val libraryCentreY = geometry.contentTop.dp + geometry.iconSize.dp / 2f - libraryFirstRowDy(layoutScreen).dp + (pagerLift?.top ?: 0.dp)
                     val libraryAnchorX = libraryCentreX + libraryGridDx(layoutScreen).dp
-                    // The Library loads and composes only when it enters the viewport
-                    // (8.11.67): the pager pre-composes two pages beyond the viewport, so
-                    // without this gate the Library's PackageManager load and its 49 icons
-                    // would run while the user scrolls Home. The Library's physical page
-                    // is firstHome + rightWidgetPage; it starts becoming visible when the
-                    // pager position passes the last Home page (one page before it).
+                    // Cover alone combines the single-page pager's cold composition
+                    // with a live side dock. Prepare its existing neighbour after a
+                    // quiet landing, never during a Home fling. A fast swipe can
+                    // always enter immediately without waiting for preparation.
                     val libraryVisible by remember(nativePager) {
                         derivedStateOf { nativePager.libraryTravel() > 0f }
                     }
-                    CompositionLocalProvider(LocalPagerWindowLift provides pagerLift) {
-                        libraryContent(libraryAnchorX, libraryCentreY,
-                            Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage).offset(x = screenCenterShift + homeCenterShift),
-                            libraryVisible)
+                    val prepared = layoutScreen == LayoutScreen.COVER && rememberCoverLibraryReady(nativePager)
+                    val pageModifier = Modifier.fillMaxSize().pageEffect(pageEffect, nativePager, physicalPage)
+                        .offset(x = screenCenterShift + homeCenterShift)
+                        .drawWithContent { if (libraryVisible) drawContent() }
+                    CompositionLocalProvider(LocalPagerWindowLift provides pagerLift, LocalPrepareCoverLibrary provides prepared) {
+                        libraryContent(libraryAnchorX, libraryCentreY, pageModifier, libraryVisible)
                     }
                 } else {
                     // Centered beside the rail when the grid is narrower than the space (short, wide windows).
@@ -612,4 +614,31 @@ internal fun PagerSection(
     return PagerLayout(contentWidth = contentWidth, contentHeight = contentHeight, windowWidth = windowWidth,
         pagerWidth = pagerWidth, panelWidth = panelWidth, homeStride = homeStride, controlsSpace = controlsSpace, bottomSpace = bottomSpace,
         screenCenterShift = screenCenterShift, dockUnderControls = dockUnderControls, dockScroll = dockScroll)
+}
+
+internal val LocalPrepareCoverLibrary = compositionLocalOf { false }
+
+// Keep at most the already attached Library neighbour ready. Drop it when
+// the pager settles farther away, and cancel a pending warmup on movement.
+@Composable
+private fun rememberCoverLibraryReady(pager: androidx.compose.foundation.pager.PagerState): Boolean {
+    var ready by remember(pager) { mutableStateOf(false) }
+    LaunchedEffect(pager) {
+        snapshotFlow {
+            coverLibraryIdleSeat(pager.isScrollInProgress, pager.settledPage, pager.pageCount)
+        }.collectCoverPreparation { ready = it }
+    }
+    return ready
+}
+
+// null preserves the previous decision during a gesture.
+internal fun coverLibraryIdleSeat(moving: Boolean, settledPage: Int, pageCount: Int): Boolean? =
+    if (moving) null else settledPage >= pageCount - 2
+
+internal suspend fun Flow<Boolean?>.collectCoverPreparation(setReady: (Boolean) -> Unit) {
+    collectLatest { adjacent ->
+        if (adjacent == null) return@collectLatest
+        if (adjacent) delay(250)
+        setReady(adjacent)
+    }
 }

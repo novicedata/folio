@@ -9,6 +9,8 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **App Library dock:** (27.b.8.12.81) Let blurred side dock icons fade into the wallpaper without a rectangular edge. <!-- beta 81 -->
+- **App Library on the cover:** (27.b.8.12.81) Prepare the adjacent Library after Home settles to reduce work during entry. <!-- beta 81 -->
 - **App Library wallpaper:** (27.b.8.12.80) Blur the wallpaper behind the App Library on the cover and in both inner screen orientations. <!-- beta 80 -->
 - **App Library motion:** (27.b.8.12.79) Soften the adjacent Home pane and side dock on entry. Scroll categories behind the pinned search field and return to the top after search. <!-- beta 79 -->
 - **App Library search:** (27.b.8.12.78) Tap the centered App Library field to browse an alphabetical list, jump by initial or filter and open apps. <!-- beta 78 -->

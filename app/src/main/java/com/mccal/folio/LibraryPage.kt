@@ -386,12 +386,8 @@ private fun LibrarySearchPill(spec: LibrarySpec, screen: LayoutScreen, left: Dp,
  * of the true screen centre — the caller strikes both from the window (see
  * PagerSection / ExpandedWorkspace). The pill rides the grid, not the screen's width
  * centre. The grid scrolls; the pill is a fixed header above it.
- * [visible] is whether the page is (entering) the viewport (8.11.67): the pager
- * pre-composes two pages beyond the viewport, so the page is composed while the user
- * scrolls Home — and without this gate its PackageManager load and its 49 icons
- * would run on the home-scroll path. While [visible] is false the shell alone stands
- * (an empty page under the library-page tag); the load starts on first visible entry
- * and the icons and glass plates compose only while visible.
+ * [visible] gates the search UI independently of idle category preparation.
+ * The pager suppresses offscreen drawing while the cover neighbour is warm.
  */
 @Composable
 internal fun LibraryPage(
@@ -410,12 +406,13 @@ internal fun LibraryPage(
     // The install-state key: the sorted distinct package names. The data cache is
     // keyed on this, so an install/uninstall reloads but a dispose/recompose does not.
     val installKey = remember(apps) { apps.map { it.packageName }.distinct().sorted().joinToString(",") }
-    // The load runs only when the page is visible, and the result is cached by install
+    // The load runs on entry or idle cover preparation, and the result is cached by install
     // key: a later entry — or a dispose/recompose — reads the cache and never re-runs
-    // the IO. While the page is off-screen the producer does nothing, so no
+    // the IO. While the page is cold the producer does nothing, so no
     // PackageManager call and no completion recomposition reach the home scroll.
-    val appData by produceState<LibraryAppData?>(LibraryAppDataCache.get(installKey), visible, installKey) {
-        if (visible) {
+    val showCategories = visible || LocalPrepareCoverLibrary.current
+    val appData by produceState<LibraryAppData?>(LibraryAppDataCache.get(installKey), showCategories, installKey) {
+        if (showCategories) {
             val cached = LibraryAppDataCache.get(installKey)
             if (cached != null) {
                 value = cached
@@ -443,10 +440,8 @@ internal fun LibraryPage(
     val labelLineHeight = with(LocalDensity.current) { (labelSize.lineSp * labelFactor).sp.toDp() }
     val scrollState = rememberScrollState()
     BoxWithConstraints(modifier.fillMaxSize().testTag("library-page")) {
-        // The shell alone stands while the page is off-screen: the boxes, their 49
-        // icons and their 8 glass plates, and the pill, compose only while visible, so
-        // the pre-composed page costs the home scroll nothing.
-        if (visible) {
+        // Keep only the shell until entry or idle preparation.
+        if (showCategories) {
             val pageWidth = maxWidth
             val gridOffsetX = anchorX - pageWidth / 2f
             // The first box's top edge, struck from the screen centre (scroll = 0 rests it
@@ -488,6 +483,8 @@ internal fun LibraryPage(
                     LayoutScreen.INNER -> 38.dp
                 }))
             }
+            // An offscreen neighbour must never keep a search dialog alive.
+            if (!visible) return@BoxWithConstraints
             // The pill, fixed above the scroll: its centre rides the grid's centre.
             val pillCentreX = anchorX + spec.pillDxFromGrid.dp
             val pillCentreY = centreY + spec.pillDy.dp

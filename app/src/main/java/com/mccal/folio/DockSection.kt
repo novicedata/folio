@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -120,6 +121,25 @@ internal fun BoxScope.DockSection(
     // and every other window keeps the padding chain exactly as it was.
     val dockBarPlacedByCoordinates = geometry.horizontalDock && geometry.coordinateMode &&
         !(hinge?.active == true && hinge.vertical) && !geometry.dockBesideRail
+    // During Library entry the wallpaper is already frosted. Blurring the
+    // live pager + wallpaper again under the icons leaves a rectangular seam.
+    val defocused by remember(nativePager, geometry.horizontalDock) {
+        derivedStateOf { !geometry.horizontalDock && libraryBlurStep(nativePager.libraryTravel()) >= 0 }
+    }
+    val iconsOnly = defocused && isRenderEffectSupported() && !SafeMode.active
+    val dockSurface = if (iconsOnly) Modifier.libraryDefocus(nativePager, padEdges = true)
+    else Modifier
+        .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
+            effects = { folioGlassEffects(if (geometry.horizontalDock) glassRecipe.blurDp else FOLIO_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
+            highlight = { rimHighlight },
+            shadow = null,
+            // The flat frost stays as the surface colour, at the user's own strength, blended by
+            // luminosity so the backdrop's colours survive inside the dock (Dock glass token).
+            onDrawSurface = { drawRect(dockGlassTint.copy(alpha = dockGlassAlpha), blendMode = BlendMode.Luminosity) })
+        // No render effects on this runtime: the dock keeps its flat frost instead of the glass.
+        else Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha), RoundedCornerShape(dockCorner)))
+        .folioGlassTrim(RoundedCornerShape(dockCorner), rail = !geometry.horizontalDock,
+            railKnobs = !geometry.horizontalDock)
     // Portrait still clears its bottom dock. The two side docks stay seated and defocus.
     if (!dockAwayForToday) { Box((if (geometry.horizontalDock) (if (hinge?.active == true && hinge.vertical)
             // Half folded like a book: the bar sits centered on the trailing half, off the hinge.
@@ -151,21 +171,10 @@ internal fun BoxScope.DockSection(
                 translationY = towardWidget * size.height * .6f
             }
             // Composite the stationary dock independently of the shared pager layer (not while magnifying: it would clip).
-            compositingStrategy = if (state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
+            compositingStrategy = if (iconsOnly || state.dockMagnify) androidx.compose.ui.graphics.CompositingStrategy.Auto
                 else androidx.compose.ui.graphics.CompositingStrategy.Offscreen
         }.layerBackdrop(dockBackdrop)
-        .then(if (!geometry.horizontalDock) Modifier.libraryDefocus(nativePager) else Modifier)
-        .then(if (isRenderEffectSupported()) Modifier.drawBackdrop(homeBackdrop, shape = { RoundedCornerShape(dockCorner) },
-            effects = { folioGlassEffects(if (geometry.horizontalDock) glassRecipe.blurDp else FOLIO_RAIL_BLUR_DP, glassRecipe.bandDp, glassRecipe.strengthDp) },
-            highlight = { rimHighlight },
-            shadow = null,
-            // The flat frost stays as the surface colour, at the user's own strength, blended by
-            // luminosity so the backdrop's colours survive inside the dock (Dock glass token).
-            onDrawSurface = { drawRect(dockGlassTint.copy(alpha = dockGlassAlpha), blendMode = BlendMode.Luminosity) })
-        // No render effects on this runtime: the dock keeps its flat frost instead of the glass.
-        else Modifier.background(dockGlassTint.copy(alpha = dockGlassAlpha), RoundedCornerShape(dockCorner)))
-        .folioGlassTrim(RoundedCornerShape(dockCorner), rail = !geometry.horizontalDock,
-            railKnobs = !geometry.horizontalDock).testTag("dock")) {
+        .then(dockSurface).testTag("dock")) {
         Column(if (geometry.horizontalDock) (if (dockBarScrolls) Modifier.fillMaxHeight().horizontalEdgeFade(dockBarScroll).horizontalScroll(dockBarScroll) else Modifier.fillMaxSize()).padding(horizontal = FolioSpace.SMALL.dp) else Modifier.padding(vertical = FolioSpace.SNUG.dp).edgeFade(dockScroll).verticalScroll(dockScroll)) {
             DockAppColumn(if (geometry.horizontalDock) shownDock else shownDock.take(geometry.dockShownSlots), if (geometry.horizontalDock) previewDock else previewDock.take(geometry.dockShownSlots), appsById, dockPitchShown,
                 geometry.dockIcon, drag, insertionTarget,

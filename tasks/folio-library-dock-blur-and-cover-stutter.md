@@ -1,6 +1,6 @@
 ---
 id: folio-library-dock-blur-and-cover-stutter
-status: open
+status: done
 created: 2026-12-20
 branch: liquid-floating-rail
 ---
