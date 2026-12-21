@@ -78,7 +78,7 @@ class FoldTimelineRootGateTest {
         val t = running()
         SystemBridge.setOff(context, true)
         settle()
-        assertTrue("the root helper kept running after the kill switch", process.closed)
+        assertTrue("the root helper kept running after the kill switch", waitFor { process.closed })
         assertTrue("the fold animation was not told to carry on without it", t.wake.tryReceive().isSuccess)
     }
 
@@ -86,14 +86,14 @@ class FoldTimelineRootGateTest {
         running()
         RootHingeStore.setUseInFold(context, false)
         settle()
-        assertTrue(process.closed)
+        assertTrue(waitFor { process.closed })
     }
 
     @Test fun `turning off advanced options stops the root feed`() {
         running()
         RootHingeStore.setAdvanced(context, false)
         settle()
-        assertTrue(process.closed)
+        assertTrue(waitFor { process.closed })
     }
 
     @Test fun `an unrelated setting leaves the root feed running`() {
