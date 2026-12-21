@@ -71,7 +71,7 @@ class LibrarySearchTest {
 
     @Test fun suggestionsRecentAndFourFullSizeIcons() {
         val icon = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
-        val apps = (1..5).map { AppEntry("photo$it/.Main", "Photo $it", icon) }
+        val apps = (1..9).map { AppEntry("photo$it/.Main", "Photo $it", icon) }
         val calc = AppEntry("com.sec.android.app.popupcalculator/.Main", "Calculator", icon)
         val data = LibraryAppData(apps.associate { it.packageName to android.content.pm.ApplicationInfo.CATEGORY_IMAGE },
             mapOf(calc.packageName to 42L))
@@ -84,7 +84,30 @@ class LibrarySearchTest {
         assertEquals(apps.take(4), four.getValue(LibraryCategory.CREATIVITY).singles)
         val five = boxes(5).getValue(LibraryCategory.CREATIVITY)
         assertEquals(apps.take(3), five.singles)
-        assertEquals(apps.drop(3), five.cluster)
+        assertEquals(apps.slice(3..4), five.cluster)
+        val nine = boxes(9).getValue(LibraryCategory.CREATIVITY)
+        assertEquals(apps.slice(3..6), nine.cluster)
+        assertEquals(apps, nine.apps)
+    }
+
+    @Test fun openScrolledCategoryLaunchBeyondPreviewAndRestorePosition() {
+        val icon = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        val apps = (1..9).map { AppEntry("other$it/.Main", "Other $it", icon) }
+        var launched: AppEntry? = null
+        setLibraryContent {
+            LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, apps, { launched = it }, true)
+        }
+        compose.waitUntil(10000) {
+            compose.onAllNodes(hasText("기타") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        val tile = compose.onNodeWithText("기타").performScrollTo()
+        val top = tile.getUnclippedBoundsInRoot().top
+        tile.performClick()
+        compose.onNodeWithContentDescription("Other 9").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(apps.last(), launched) }
+        compose.onNodeWithTag("library-category").performClick()
+        compose.onNodeWithTag("library-category").assertDoesNotExist()
+        assertEquals(top, tile.getUnclippedBoundsInRoot().top)
     }
 
     @Test fun sectionsPointAtFirstAppAndSymbolsComeLast() {

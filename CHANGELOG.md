@@ -8,6 +8,9 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ## [27.b.8.12] - Unreleased
 
+### Added
+- **App Library:** (27.b.8.12.97) Tap a group of small icons to open the whole category, launch an app, or tap the background to return to the same spot. <!-- beta 97 -->
+
 ### Fixed
 - **Folders:** (27.b.8.12.96) Keep the title closer to its final position and soften the lower edge while carrying the upper highlight into the corners. <!-- beta 96 -->
 - **Folders:** (27.b.8.12.95) Let more background contrast through the glass and dim the surrounding Home screen slightly more. <!-- beta 95 -->

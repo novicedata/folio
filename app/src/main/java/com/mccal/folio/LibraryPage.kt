@@ -1,6 +1,19 @@
 package com.mccal.folio
 
 import android.content.pm.ApplicationInfo
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -84,7 +97,7 @@ import kotlinx.coroutines.withContext
  * Categories: Duo's nine boxes in reading order.
  * Mini cluster: Yeonwoo's 22:24 answer — the four minis are the same squircle as the
  * base icon, outer corners flush to the slot's corners, gap scaled by the icon-size
- * ratio (spec §2). The bundled mini cluster stays inert.
+ * ratio (spec §2). The minis open the category together.
  */
 
 /** Per-posture Library values, from Yeonwoo's measurements (spec §2). All dp. */
@@ -212,9 +225,11 @@ private object LibraryAppDataCache {
 
 internal data class LibraryBoxData(
     val category: LibraryCategory,
-    val singles: List<AppEntry>,
-    val cluster: List<AppEntry>,
-)
+    val apps: List<AppEntry>,
+) {
+    val singles = if (apps.size <= 4) apps else apps.take(3)
+    val cluster = if (apps.size <= 4) emptyList() else apps.subList(3, minOf(7, apps.size))
+}
 
 /** Suggestions reuse Spotlight's local launch scores. Fill any open seats in
  * launcher order. Recently added is independent of launch history. */
@@ -236,8 +251,7 @@ internal fun buildLibraryBoxes(
             LibraryCategory.RECENT -> recent
             else -> grouped[category].orEmpty().sortedWith { a, b -> collator.compare(a.label, b.label) }
         }
-        if (list.size <= 4) LibraryBoxData(category, list, emptyList())
-        else LibraryBoxData(category, list.take(3), list.drop(3).take(4))
+        LibraryBoxData(category, list)
     }
 }
 
@@ -328,6 +342,7 @@ private fun LibraryAppIcon(
     offsetX: Float,
     offsetY: Float,
     onLaunch: ((AppEntry) -> Unit)?,
+    description: String? = null,
 ) {
     val frame = Modifier.offset(x = offsetX.dp, y = offsetY.dp).size(size.dp)
     if (onLaunch == null) {
@@ -345,7 +360,7 @@ private fun LibraryAppIcon(
         launching = true
         onLaunch(app)
     }
-    AppIcon(app, null, frame.iconTouch(touch, onScrollTap = tap)
+    AppIcon(app, description, frame.iconTouch(touch, onScrollTap = tap)
         .clickable(interaction, indication = null, onClick = tap)
         .pressFeedback(pressed = false, launching = launching, dimOnly = true, touch = touch),
         shape = TileIconShape)
@@ -358,6 +373,7 @@ private fun LibraryBoxIcons(
     cluster: List<AppEntry>,
     spec: LibrarySpec,
     onLaunch: (AppEntry) -> Unit,
+    onOpen: () -> Unit,
 ) {
     singles.forEachIndexed { index, app ->
         val row = index / 2
@@ -370,11 +386,16 @@ private fun LibraryBoxIcons(
     if (cluster.isNotEmpty()) {
         // The cluster fills one large-icon slot: the four minis sit at the slot's four
         // corners, outer corners flush to the slot's corners (no padding inside the slot).
-        cluster.forEachIndexed { index, app ->
-            LibraryAppIcon(app, spec.miniSize,
-                offsetX = spec.iconPadL + spec.iconColPitch + (index % 2) * (spec.miniSize + spec.miniGap),
-                offsetY = spec.iconPadT + spec.iconRowPitch + (index / 2) * (spec.miniSize + spec.miniGap),
-                onLaunch = null)
+        val touch = remember { IconTouch() }
+        Box(Modifier.offset((spec.iconPadL + spec.iconColPitch).dp, (spec.iconPadT + spec.iconRowPitch).dp)
+            .size(spec.iconSize.dp).iconTouch(touch, onScrollTap = onOpen)
+            .pressFeedback(pressed = false, dimOnly = true, touch = touch)) {
+            cluster.forEachIndexed { index, app ->
+                LibraryAppIcon(app, spec.miniSize,
+                    offsetX = (index % 2) * (spec.miniSize + spec.miniGap),
+                    offsetY = (index / 2) * (spec.miniSize + spec.miniGap),
+                    onLaunch = null)
+            }
         }
     }
 }
@@ -397,13 +418,16 @@ private fun LibraryCategoryBox(
     labelGap: Dp,
     light: LibraryLight,
     onLaunch: (AppEntry) -> Unit,
+    onOpen: () -> Unit,
 ) {
     val labelSize = LocalLabelSize.current
     val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
     val ink = LocalHomeInk.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val open = if (cluster.isEmpty()) Modifier else Modifier
+        .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onOpen)
+    Column(open, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(spec.boxSide.dp).libraryGlass(LibraryBoxShape, light)) {
-            LibraryBoxIcons(singles, cluster, spec, onLaunch)
+            LibraryBoxIcons(singles, cluster, spec, onLaunch, onOpen)
         }
         Text(title, Modifier.width(spec.boxSide.dp).padding(top = labelGap),
             color = ink.primary,
@@ -415,7 +439,7 @@ private fun LibraryCategoryBox(
 
 /** Keep the input pinned to the measured capsule even in the trailing pane. */
 @Composable
-private fun LibrarySearchPill(spec: LibrarySpec, screen: LayoutScreen, left: Dp, top: Dp, backdrop: Backdrop?,
+private fun LibrarySearchPill(ground: Modifier, spec: LibrarySpec, screen: LayoutScreen, left: Dp, top: Dp, backdrop: Backdrop?,
     apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit, reset: () -> Unit) {
     val light = rememberLibraryLight(spec.pillDx, spec.pillDy, spec.pillW, spec.pillH)
     val pillShape = RoundedCornerShape(50)
@@ -426,7 +450,7 @@ private fun LibrarySearchPill(spec: LibrarySpec, screen: LayoutScreen, left: Dp,
     val owner = remember(spec, layer) { Any() }
     val hintWidth = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     DisposableEffect(owner) { onDispose { layer.dismiss(owner) } }
-    Box(Modifier.offset(x = left, y = top).size(spec.pillW.dp, spec.pillH.dp)
+    Box(ground.offset(x = left, y = top).size(spec.pillW.dp, spec.pillH.dp)
         .onGloballyPositioned { coordinates = it }
         .drawWithContent { if (!layer.showing(owner)) drawContent() }
         .libraryGlass(pillShape, light, backdrop)
@@ -513,6 +537,13 @@ internal fun LibraryPage(
     val labelFactor = glanceFontFactor(LocalDensity.current.fontScale)
     val labelLineHeight = with(LocalDensity.current) { (labelSize.lineSp * labelFactor).sp.toDp() }
     val scrollState = rememberScrollState()
+    var selected by remember(visible, screen) { mutableStateOf<LibraryCategory?>(null) }
+    val category = boxes.firstOrNull { it.category == selected }
+    val progress = if (category != null) remember(category.category) { Animatable(0f) } else null
+    val ground = if (progress == null) Modifier else Modifier.clearAndSetSemantics {}.graphicsLayer {
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+        alpha = (1f - progress.value * 1.8f).coerceAtLeast(0f)
+    }
     BoxWithConstraints(modifier.fillMaxSize().testTag("library-page")) {
         // Keep only the shell until entry or idle preparation.
         if (showCategories) {
@@ -531,7 +562,12 @@ internal fun LibraryPage(
             val scrolled by remember(scrollState) { derivedStateOf { scrollState.value > 0 } }
             val passing = if (scrolled && backdrop != null && isRenderEffectSupported()) rememberLayerBackdrop() else null
             val pillGround = if (passing != null && backdrop != null) rememberCombinedBackdrop(backdrop, passing) else null
-            Column(Modifier.fillMaxSize().then(if (passing != null) Modifier.layerBackdrop(passing) else Modifier)
+            val zoom = if (progress == null) Modifier else Modifier.graphicsLayer {
+                scaleX = 1f + .12f * progress.value
+                scaleY = scaleX
+            }
+            Column(Modifier.fillMaxSize().then(ground).then(zoom)
+                .then(if (passing != null) Modifier.layerBackdrop(passing) else Modifier)
                 .verticalScroll(scrollState).offset(x = gridOffsetX).padding(top = topPadding),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 // Five rows; each row's box centres sit exactly one row pitch apart, so the
@@ -545,7 +581,7 @@ internal fun LibraryPage(
                                 val light = rememberLibraryLight(spec.box1Dx + column * spec.colPitch,
                                     spec.box1Dy + rowIndex * spec.rowPitch - scrollDp, spec.boxSide, spec.boxSide)
                                 LibraryCategoryBox(stringResource(box.category.titleRes), box.singles, box.cluster,
-                                    spec, labelGap, light, onLaunch)
+                                    spec, labelGap, light, onLaunch) { selected = box.category }
                             }
                             if (row.size == 1) Spacer(Modifier.width(spec.boxSide.dp))
                         }
@@ -565,11 +601,98 @@ internal fun LibraryPage(
             val pillCentreX = anchorX + spec.pillDxFromGrid.dp
             val pillCentreY = centreY + spec.pillDy.dp
             val scope = rememberCoroutineScope()
-            LibrarySearchPill(spec, screen,
+            LibrarySearchPill(ground, spec, screen,
                 left = pillCentreX - (spec.pillW / 2f).dp,
                 top = pillCentreY - (spec.pillH / 2f).dp,
                 backdrop = pillGround, apps = apps, onLaunch = onLaunch) {
                 scope.launch { scrollState.scrollTo(0) }
+            }
+            if (category != null && progress != null) {
+                val index = boxes.indexOf(category)
+                val tileX = anchorX + spec.colPitch.dp * (index % 2 - .5f)
+                val tileY = centreY + spec.box1Dy.dp + rowHeight * (index / 2) -
+                    with(LocalDensity.current) { scrollState.value.toDp() }
+                OpenLibraryCategory(category, spec, anchorX, centreY, tileX, tileY, progress, onLaunch) {
+                    selected = null
+                }
+            }
+        }
+    }
+}
+
+// SE3 at 375pt: three rows have centres at -34, +52, +138, with the title
+// 86pt above the first. Removing a row moves the whole group down half a pitch.
+// Keep the Library's own four-column span and icon size on each posture.
+@Composable
+private fun OpenLibraryCategory(
+    category: LibraryBoxData,
+    spec: LibrarySpec,
+    anchorX: Dp,
+    centreY: Dp,
+    tileX: Dp,
+    tileY: Dp,
+    progress: Animatable<Float, AnimationVector1D>,
+    onLaunch: (AppEntry) -> Unit,
+    onClosed: () -> Unit,
+) {
+    var closing by remember { mutableStateOf(false) }
+    val reduce = LocalReduceMotion.current
+    BackHandler { closing = true }
+    LaunchedEffect(closing, reduce) {
+        val target = if (closing) 0f else 1f
+        if (reduce) progress.snapTo(target)
+        else progress.animateTo(target, tween(if (closing) 300 else 380,
+            easing = CubicBezierEasing(.2f, .75f, .25f, 1f)))
+        if (closing) onClosed()
+    }
+    val ink = LocalHomeInk.current
+    val label = LocalLabelSize.current
+    val factor = glanceFontFactor(LocalDensity.current.fontScale)
+    val line = with(LocalDensity.current) { (label.lineSp * factor).sp.toDp() }
+    BoxWithConstraints(Modifier.fillMaxSize()
+        .clickable(remember { MutableInteractionSource() }, indication = null) { closing = true }
+        .testTag("library-category")) {
+        val width = minOf(maxWidth, (spec.boxSide + spec.colPitch).dp)
+        val pitch = maxOf(86.dp, spec.iconSize.dp + line + 8.dp)
+        val rows = (category.apps.size + 3) / 4
+        val titleTop = maxOf(40.dp, centreY - 140.dp - pitch * ((rows - 3) / 2f))
+        val left = anchorX - width / 2
+        val gridTop = 106.dp - spec.iconSize.dp / 2
+        val pivot = centreY - titleTop
+        val startScale = spec.boxSide / width.value.coerceAtLeast(spec.boxSide)
+        // Transform the visible rows as a unit. The pager still owns horizontal
+        // swipes, and the wallpaper already has the Library's blur.
+        Column(Modifier.offset(left, titleTop).width(width).height((maxHeight - titleTop - 24.dp).coerceAtLeast(0.dp))
+            .graphicsLayer {
+                val remaining = 1f - progress.value
+                val scale = 1f - remaining * (1f - startScale)
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+                transformOrigin = TransformOrigin(.5f, pivot.toPx() / size.height.coerceAtLeast(1f))
+                scaleX = scale
+                scaleY = scale
+                translationX = (tileX - anchorX).toPx() * remaining
+                translationY = (tileY - centreY).toPx() * remaining
+                alpha = (progress.value * 1.5f).coerceAtMost(1f)
+            }) {
+            Text(stringResource(category.category.titleRes),
+                Modifier.padding(start = maxOf(0.dp, (width / 4 - spec.iconSize.dp) / 2 + 4.dp))
+                    .height(40.dp).graphicsLayer { alpha = progress.value * progress.value },
+                color = ink.primary, fontFamily = FolioFonts.Text, fontWeight = FontWeight.Bold,
+                fontSize = (32 * factor).sp, lineHeight = (40 * factor).sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(gridTop - 40.dp - 8.dp))
+            LazyVerticalGrid(GridCells.Fixed(4), Modifier.width(width),
+                contentPadding = PaddingValues(top = 8.dp)) {
+                items(category.apps.size, key = { category.apps[it].id }) { index ->
+                    val app = category.apps[index]
+                    Column(Modifier.height(pitch), horizontalAlignment = Alignment.CenterHorizontally) {
+                        LibraryAppIcon(app, spec.iconSize, 0f, 0f, onLaunch, app.label)
+                        Text(app.label, Modifier.padding(top = 4.dp), color = ink.primary,
+                            fontSize = (label.sp * factor).sp, lineHeight = (label.lineSp * factor).sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(fontFamily = FolioFonts.Text, shadow = ink.labelShadow))
+                    }
+                }
             }
         }
     }
