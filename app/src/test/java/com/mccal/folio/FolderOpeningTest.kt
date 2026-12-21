@@ -20,13 +20,34 @@ class FolderOpeningTest {
             for (time in 0L until end step 1_000_000L) {
                 val p = spring.getValueFromNanos(time, zero, one, zero).value
                 assertTrue(p in previous..1f)
-                if (p < .90f) assertEquals(original.getValueFromNanos(time, zero, one, zero).value, p, .00001f)
+                if (p <= .50f) assertEquals(original.getValueFromNanos(time, zero, one, zero).value, p, .00001f)
                 previous = p
             }
             val last = spring.getValueFromNanos(end - 8_333_333L, zero, one, zero).value
             val jump = (1f - last) * 1500f
             assertTrue("speed=$speed jump=$jump", jump in 0f..1f)
         }
+    }
+
+    @Test fun `default opening reaches ninety percent earlier without a second speed peak`() {
+        val opening = FolderOpenSpec(GlassLab.BAKED_FOLDER_SPEED)
+        val original = FolioMotion.spring<Float>(1f to 400f * GlassLab.BAKED_FOLDER_SPEED).vectorize(Float.VectorConverter)
+        val zero = AnimationVector1D(0f)
+        val one = AnimationVector1D(1f)
+        val end = opening.getDurationNanos(0f, 1f, 0f)
+        var leadMs = 0
+        var lastSpeed = Float.MAX_VALUE
+        for (time in 0L..end step 1_000_000L) {
+            val p = opening.getValueFromNanos(time, 0f, 1f, 0f)
+            val v = opening.getVelocityFromNanos(time, 0f, 1f, 0f)
+            if (p >= .9f && original.getValueFromNanos(time, zero, one, zero).value < .9f) leadMs++
+            if (p > .5f) {
+                assertTrue("speed at $time: $v after $lastSpeed", v >= 0f && v <= lastSpeed + .0001f)
+                lastSpeed = v
+            }
+        }
+        assertTrue("lead=$leadMs ms", leadMs in 30..40)
+        assertEquals(0f, lastSpeed, .001f)
     }
 
     @Test fun `close has one speed peak and no long tail during handoff`() {
@@ -46,14 +67,18 @@ class FolderOpeningTest {
                     assertTrue(at(end * 2 / 3) > FolderOpening.HANDOVER)
                     assertTrue(at(end * 3 / 4) < FolderOpening.HANDOVER)
                 }
+                assertEquals(start * .9f, at(end * 15 / 100), .02f)
+                assertEquals(start * .5f, at(end * 45 / 100), .02f)
+                assertEquals(start * .1f, at(end * 80 / 100), .02f)
+                val peak = end * 45 / 100
                 var previous = start
                 var lastStep = 0f
                 for (time in 1_000_000L..end step 1_000_000L) {
                     val p = at(time)
                     val step = previous - p
                     assertTrue(step > 0f)
-                    if (time <= end / 2) assertTrue(step >= lastStep - .000001f)
-                    if (time > end / 2 + 1_000_000L) assertTrue(step <= lastStep + .000001f)
+                    if (time <= peak) assertTrue(step >= lastStep - .000001f)
+                    if (time > peak + 2_000_000L) assertTrue(step <= lastStep + .000001f)
                     previous = p
                     lastStep = step
                 }
@@ -80,6 +105,9 @@ class FolderOpeningTest {
 
     @Test fun `the folder's tile hands over to the panel in the first fifth of the growth`() {
         assertEquals(1f, FolderOpening.tileAlpha("f1", openId = "f1", progress = 0f), 0f)
+        assertTrue(FolderOpening.panelAlpha(.001f) > 0f)
+        assertTrue(FolderOpening.panelAlpha(.05f) < .25f)
+        assertTrue(FolderOpening.panelAlpha(.15f) > .75f)
         assertEquals(.5f, FolderOpening.tileAlpha("f1", openId = "f1", progress = .1f), .001f)
         assertEquals(0f, FolderOpening.tileAlpha("f1", openId = "f1", progress = .2f), 0f)
         assertEquals(0f, FolderOpening.tileAlpha("f1", openId = "f1", progress = 1.04f), 0f)

@@ -949,23 +949,37 @@ internal object FolderBadge {
     fun placement(cellWidth: Float, icon: Float, corner: BadgeCorner = CORNER) = BadgePlacement(corner, endLimit(cellWidth, icon), startLimit(cellWidth, icon))
 }
 
-/**
- * A critically damped close spent over half its duration in the last fifth,
- * making the tile handoff look like a second animation. One cubic comes to rest
- * at the tile. Match the old peak speed (sqrt(stiffness) / e) to the cubic's
- * 1.5 / duration, shortening partial closes for the distance left after a swipe.
- */
+/** Cubic Hermite segment. Slopes are in units of the whole animation, shared across joins. */
+private fun closeSegment(t: Float, start: Float, end: Float, from: Float, to: Float,
+    startSlope: Float, endSlope: Float): Float {
+    val span = end - start
+    val u = (t - start) / span
+    return from + (to - from) * u * u * (3f - 2f * u) +
+        span * u * (1f - u) * ((1f - u) * startSlope - u * endSlope)
+}
+
+// At the default 218 ms, 90% → 50% still takes 65 ms. Moving the single speed
+// peak to 45% of the duration gives 50% → 10% 76 ms and leaves no pause at the tile.
+private val folderCloseEasing = Easing { t ->
+    when {
+        t < .15f -> closeSegment(t, 0f, .15f, 0f, .1f, 0f, 1.08f)
+        t < .45f -> closeSegment(t, .15f, .45f, .1f, .5f, 1.08f, 1.5f)
+        t < .80f -> closeSegment(t, .45f, .80f, .5f, .9f, 1.5f, .9f)
+        else -> closeSegment(t, .80f, 1f, .9f, 1f, .9f, 0f)
+    }
+}
+
+/** Keep the peak speed and shorten a partial close for the distance left after a swipe. */
 internal fun folderCloseSpec(speed: Float, remaining: Float): TweenSpec<Float> {
     val stiffness = FolioMotion.Firm.second * speed * MotionSpeed.current.factor
     val duration = 1500 * E * sqrt(remaining.coerceIn(0f, 1f) / stiffness)
-    return tween(durationMillis = duration.roundToInt(), easing = Easing { t -> t * t * (3f - 2f * t) })
+    return tween(durationMillis = duration.roundToInt(), easing = folderCloseEasing)
 }
 
 /**
- * The initial 0 → 1 grow only. Compose ends the Float spring with about 1%
- * left to travel, a visible step from a distant tile. Keep its duration and
- * speed settings, easing the last tenth into that cutoff. The cubic matches
- * the incoming velocity at .90 and reaches zero velocity at .99.
+ * Keep the spring through halfway and its original duration. Map .85 to .90
+ * (about 36 ms earlier at default speed), spending that time easing into the
+ * spring cutoff. The two cubics meet at slope 1.25 and end at rest.
  */
 internal class FolderOpenSpec(speed: Float) : FloatAnimationSpec {
     private val motion = FolioMotion.spring<Float>(1f to 400f * speed, visibilityThreshold = .01f)
@@ -974,19 +988,26 @@ internal class FolderOpenSpec(speed: Float) : FloatAnimationSpec {
     override fun getDurationNanos(initialValue: Float, targetValue: Float, initialVelocity: Float) =
         base.getDurationNanos(initialValue, targetValue, initialVelocity)
 
+    private fun cubic(t: Float) = t * t * (1.25f - .25f * t)
+    private fun slope(t: Float) = t * (2.5f - .75f * t)
+
     override fun getValueFromNanos(playTimeNanos: Long, initialValue: Float, targetValue: Float, initialVelocity: Float): Float {
         val p = base.getValueFromNanos(playTimeNanos, initialValue, targetValue, initialVelocity)
-        if (p <= .90f) return p
-        val t = ((.99f - p) / .09f).coerceAtLeast(0f)
-        return 1f - .1f * t * t * (2.1f - 1.1f * t)
+        return when {
+            p <= .5f -> p
+            p < .85f -> p + .05f * cubic((p - .5f) / .35f)
+            else -> 1f - .1f * cubic(((.99f - p) / .14f).coerceAtLeast(0f))
+        }
     }
 
     override fun getVelocityFromNanos(playTimeNanos: Long, initialValue: Float, targetValue: Float, initialVelocity: Float): Float {
         val v = base.getVelocityFromNanos(playTimeNanos, initialValue, targetValue, initialVelocity)
         val p = base.getValueFromNanos(playTimeNanos, initialValue, targetValue, initialVelocity)
-        if (p <= .90f) return v
-        val t = ((.99f - p) / .09f).coerceAtLeast(0f)
-        return v * t * (4.2f - 3.3f * t) / .9f
+        return when {
+            p <= .5f -> v
+            p < .85f -> v * (1f + .05f / .35f * slope((p - .5f) / .35f))
+            else -> v * (.1f / .14f) * slope(((.99f - p) / .14f).coerceAtLeast(0f))
+        }
     }
 }
 
@@ -1047,8 +1068,12 @@ internal object FolderOpening {
     fun tileAlpha(folderId: String, openId: String?, progress: Float) =
         if (folderId != openId) 1f else 1f - panelAlpha(progress)
 
-    // Complement the departing tile exactly. A second progress fade hides the start of the grow.
-    fun panelAlpha(progress: Float) = (progress / HANDOVER).coerceIn(0f, 1f)
+    // Narrow the time both grids are strong. Keep a linear component so even
+    // the first tick is visible, with the tile reading the exact complement.
+    fun panelAlpha(progress: Float): Float {
+        val t = (progress / HANDOVER).coerceIn(0f, 1f)
+        return t * (.25f + .75f * t * (3f - 2f * t))
+    }
 
     /** The panel's title and contents come in after the panel itself has mostly grown. */
     fun contentAlpha(progress: Float) = ((progress - .35f) / .5f).coerceIn(0f, 1f)
