@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.13] - Unreleased
 
 ### Changed
+- **Spotlight:** (27.b.8.13.4) Remove the white band around the search pill as it opens and closes, like the Duo. <!-- beta 4 -->
 - **Spotlight:** (27.b.8.13.3) Thin the white rim around the search pill as it opens and closes. <!-- beta 3 -->
 - **Spotlight:** (27.b.8.13.2) The droplet stretches from the top centre as the suggestions panel drops with it. The two keep their gap and settle together after a slight bounce. <!-- beta 2 -->
 - **Spotlight:** (27.b.8.13.1) Align both edges of the search pill and results panel on the cover screen. The panel has rounder corners and shows suggestions at Home icon size. <!-- beta 1 -->

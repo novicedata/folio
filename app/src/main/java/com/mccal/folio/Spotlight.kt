@@ -45,8 +45,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
@@ -57,7 +55,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -415,12 +412,6 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             val startOffset = if (cover) (rightInset - leftInset) / 2 else 0.dp
             val travel = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + pillHeight).toPx() }
             val still = LocalReduceMotion.current
-            // The rim is one static image inside the capsule (27.b.8.12.7, heat on
-            // cover): derivedStateOf flips only once, when the overlay passes .75,
-            // so the rim is recorded once with the capsule and removed once — no
-            // per-frame opacity work, and the landed capsule has no rim. The rim
-            // no longer fades smoothly; it is at a fixed .65 until .75, then gone.
-            val showRim by remember(still) { derivedStateOf { !still && progress() < .75f } }
             Box(Modifier.fillMaxWidth().height(pillHeight)
                 .graphicsLayer {
                     val p = progress().coerceAtLeast(0f)
@@ -471,23 +462,6 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                         Icon(Icons.Rounded.Mic, null, tint = Color.White.copy(alpha = .75f), modifier = Modifier.size(24.dp))
                     }
                 }
-            }
-            // One static stroke inside the capsule image: fixed .65, no per-frame
-            // opacity, removed once at .75 by showRim above.
-            if (showRim) {
-                Spacer(Modifier.matchParentSize()
-                    .drawBehind {
-                        if (size.minDimension <= 0f) return@drawBehind
-                        val stroke = minOf(2.dp.toPx(), size.minDimension / 2f)
-                        val inset = stroke / 2f
-                        drawRoundRect(
-                            color = Color.White.copy(alpha = .65f),
-                            topLeft = Offset(inset, inset),
-                            size = Size(size.width - stroke, size.height - stroke),
-                            cornerRadius = CornerRadius(size.minDimension / 2f - inset),
-                            style = Stroke(stroke),
-                        )
-                    })
             }
             }
 
