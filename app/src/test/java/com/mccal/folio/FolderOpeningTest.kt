@@ -129,10 +129,32 @@ class FolderOpeningTest {
         assertEquals(1f, FolderOpening.tileAlpha("f2", openId = null, progress = 0f), 0f)
     }
 
-    @Test fun `the contents come in after the panel has mostly grown`() {
-        assertEquals(0f, FolderOpening.contentAlpha(.3f), 0f)
-        assertEquals(.5f, FolderOpening.contentAlpha(.6f), .001f)
-        assertEquals(1f, FolderOpening.contentAlpha(.9f), 0f)
+    @Test fun `only the moving title fades later and returns along the same curve`() {
+        assertEquals(0f, FolderOpening.contentAlpha(.6f), 0f)
+        assertEquals(.5f, FolderOpening.contentAlpha(.775f), .001f)
+        assertEquals(1f, FolderOpening.contentAlpha(1f), 0f)
+        assertEquals(.5f, FolderOpening.contentAlpha(.6f, still = true), .001f)
+        assertEquals(1f, FolderOpening.panelAlpha(.6f), 0f)
+    }
+
+    @Test fun `title compensation leaves a little motion and ends at the original editing position`() {
+        for (start in listOf(0f, .5f, 1f)) {
+            for (p in listOf(.65f, .8f, .95f)) {
+                val grow = folderGrowInverse(p, start, false, tile, panel, card)
+                val correction = FolderOpening.titleCorrection(p, start, tile.width / panel.width)
+                if (grow == null) {
+                    assertEquals(0f, correction, 0f)
+                    continue
+                }
+                val netScale = grow.scale * (1f + .8f * correction)
+                assertEquals(1f - .15f * (1f - grow.scale), netScale, .0001f)
+                val shift = (panel.center - tile.center) * (grow.scale * correction)
+                assertEquals(.15f * grow.translationX, grow.translationX + shift.x, .001f)
+                assertEquals(.15f * grow.translationY, grow.translationY + shift.y, .001f)
+            }
+            assertEquals(0f, FolderOpening.titleCorrection(1f, start, .2f), 0f)
+        }
+        assertTrue(FolderOpening.titleCorrection(0f, 0f, 0f) < 1.5f)
     }
 
     @Test fun `Home stands still behind an open folder, however far the spring runs`() {

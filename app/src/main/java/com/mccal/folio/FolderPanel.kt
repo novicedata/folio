@@ -343,7 +343,29 @@ internal fun FolderPanel(
         val haptic = LocalHapticFeedback.current
         Box(Modifier.width(folderW.dp).padding(bottom = FolioSpace.XL.dp)
             .onGloballyPositioned { headerHeightPx = it.size.height.toFloat() }
-            .graphicsLayer { if (pass) alpha = FolderOpening.contentAlpha(appear.value) }) {
+            .graphicsLayer {
+                if (!pass) return@graphicsLayer
+                val p = appear.value
+                alpha = FolderOpening.contentAlpha(p, still)
+                if (still || alpha == 0f || p >= 1f || panelBounds.width <= 0f || this.size.height <= 0f)
+                    return@graphicsLayer
+
+                // The header starts at the top of the column. Undo most of the
+                // parent's transform about that same centre, on this layer alone.
+                val share = tile?.let { (it.width() / panelBounds.width).coerceIn(0f, 1f) } ?: .2f
+                val correction = FolderOpening.titleCorrection(p, growPathStart, share)
+                val pivotY = panelBounds.height / 2f
+                transformOrigin = TransformOrigin(.5f, pivotY / this.size.height)
+                scaleX = 1f + (1f - share) * correction
+                scaleY = scaleX
+                if (tile != null) {
+                    translationX = (panelBounds.center.x - tile.exactCenterX()) * correction
+                    // From a high tile the card can pass behind the title.
+                    // Preserve the gap below the header in column coordinates.
+                    val limit = (pivotY - this.size.height).coerceAtLeast(0f) * (scaleY - 1f)
+                    translationY = minOf((panelBounds.center.y - tile.exactCenterY()) * correction, limit)
+                }
+            }) {
             androidx.compose.foundation.text.BasicTextField(title, { title = it },
                 Modifier.align(Alignment.CenterStart).padding(start = 26.dp)
                     .widthIn(max = 320.dp).testTag("folder-name"), singleLine = true,
@@ -1075,8 +1097,19 @@ internal object FolderOpening {
         return t * (.25f + .75f * t * (3f - 2f * t))
     }
 
-    /** The panel's title and contents come in after the panel itself has mostly grown. */
-    fun contentAlpha(progress: Float) = ((progress - .35f) / .5f).coerceIn(0f, 1f)
+    /** The title settles late and disappears early on the reverse path. Keep the still fade in place. */
+    fun contentAlpha(progress: Float, still: Boolean = false): Float {
+        if (still) return ((progress - .35f) / .5f).coerceIn(0f, 1f)
+        val t = ((progress - .60f) / .35f).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
+    /** Cancel 85% of the remaining travel in the parent's scaled coordinate space. */
+    fun titleCorrection(progress: Float, pathStart: Float, tileShare: Float): Float {
+        val remaining = (1f - pathStart) * (1f - progress.coerceIn(0f, 1f))
+        val scale = 1f - (1f - tileShare) * remaining
+        return .85f * remaining / scale.coerceAtLeast(.6f)
+    }
 
     /**
      * Home's scale while a folder is open: it stands still (27.b.8.7.71). The step back it used to take — six

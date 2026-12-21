@@ -11,6 +11,24 @@ import org.junit.Test
  */
 class GlowFanTest {
 
+    @Test fun `folder top ends meet brighter corners without changing the fan limits`() {
+        val fan = GlassLab.BAKED_PANEL_FAN_STRENGTH
+        assertTrue(panelTopFanStrength(fan) > fan)
+        assertTrue(panelTopFanStrength(fan) < 1f)
+        assertEquals(0f, panelTopFanStrength(0f), 0f)
+        assertEquals(1f, panelTopFanStrength(1f), 0f)
+    }
+
+    @Test fun `lower folder rim keeps the peak and width and falls faster inside`() {
+        val top = FOLIO_PANEL_CORE_STOPS
+        val bottom = FOLIO_PANEL_BOTTOM_CORE_STOPS
+        assertEquals(top.map { it.first }, bottom.map { it.first })
+        assertEquals(0f to 1f, bottom.first())
+        assertEquals(FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP to 0f, bottom.last())
+        assertTrue(bottom.zipWithNext().all { (a, b) -> a.second > b.second })
+        for (i in 1 until bottom.lastIndex) assertTrue(bottom[i].second < top[i].second)
+    }
+
     @Test fun `a table reads its own points`() {
         val table = listOf(0f to 1f, 10f to .5f, 20f to 0f)
         assertEquals(1f, glowTableAt(table, 0f), .0001f)

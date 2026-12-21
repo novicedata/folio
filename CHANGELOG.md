@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Folders:** (27.b.8.12.96) Keep the title closer to its final position and soften the lower edge while carrying the upper highlight into the corners. <!-- beta 96 -->
 - **Folders:** (27.b.8.12.95) Let more background contrast through the glass and dim the surrounding Home screen slightly more. <!-- beta 95 -->
 - **Folders:** (27.b.8.12.94) Reach the open size sooner, ease more gradually back into the tile and shorten the overlap between the two sets of icons. <!-- beta 94 -->
 - **Folders:** (27.b.8.12.93) Blur Home earlier as a folder opens and bring it back into focus smoothly on the way to the tile. <!-- beta 93 -->

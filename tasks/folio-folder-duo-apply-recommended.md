@@ -1,6 +1,6 @@
 ---
 id: folio-folder-duo-apply-recommended
-status: open
+status: done
 created: 2026-12-21
 branch: liquid-floating-rail
 ---

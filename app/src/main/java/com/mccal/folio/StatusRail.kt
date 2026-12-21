@@ -958,7 +958,7 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                 // library recipe's values (the head's peak at the boxes' own .14, read through the
                 // panel glow strength), where constants of the panels' own stood before.
                 if (panel) drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
-                    outline = outline, top = true, fanK = recipe.panelFanStrength,
+                    outline = outline, top = true, fanK = panelTopFanStrength(recipe.panelFanStrength),
                     fanCorners = seCorners?.let { it[0] to it[1] })
                 // A folder panel's foot band stands at its head's own measures since
                 // 27.b.8.7.89 — the owner's word: at the foot's own struck values (its band at
@@ -982,37 +982,12 @@ internal fun Modifier.folioGlassTrim(shape: Shape, rail: Boolean = false, box: B
                     curve = bottomCurve, outline = outline, top = false,
                     taper = FOLIO_GLOW_ARC_TAPER, fanK = bandFanK, walkedFan = panel,
                     fanCorners = seCorners?.let { it[3] to it[2] })
-                // The foot's inside smear (27.b.8.7.81, restruck 27.b.8.7.83): the same falloff
-                // as the head's — and the head's own peak since 27.b.8.7.89, the foot's own
-                // struck peak gone at the owner's word, so the one knob drives both edges —
-                // and the head's own pooled run and corner fans since 27.b.8.7.85, the foot's
-                // corners fanned by the same hand: all four corners take the fan, driven by
-                // the one fan knob.
-                // The foot's smear is drawn by the head's own call in a flipped frame since
-                // 27.b.8.7.97: through every mirroring — .89's values, .91's walked band fans,
-                // .95's plain blend — the head's bright ridge stood on the device and the
-                // foot's never did, though the two calls audit as exact mirrors in every
-                // value, stop, brush coordinate and corner between them; the one road the two
-                // never shared was the mirrored construction itself, the foot's gradient
-                // struck running the other way and its corners struck off the foot's own
-                // angles. So where the outline's head and foot corners stand alike, the
-                // foot's smear is the head's call turned over the panel's middle — the same
-                // stops running the same way, the same fans off the same angles, landing on
-                // the foot by the turn, at the foot's own blend as it stood. An outline
-                // whose corners differ head from foot keeps the mirrored call it had.
-                // 27.b.8.7.99: the panel's outline is the superellipse now, whose corners the
-                // turned frame cannot read either — the foot's smear is struck directly off
-                // the curve's own corners there (the first branch below), and the turned
-                // frame stands only for an outline that is not the panel's shape.
+                // Keep the same peak and width, but let the lower rim fall away
+                // faster on both the straight run and the superellipse corners.
                 if (panel && seCorners != null) {
-                    // On the superellipse the foot's smear is struck by the head's own hand
-                    // directly (27.b.8.7.99): its corner fans come from the one parametric
-                    // run, mirrored only by the corners' signs — no turned frame, no mirrored
-                    // gradient — so the road the .97 frame was built to close stands closed
-                    // by construction, and the frame goes back to the fallback below.
                     drawPanelCoreSmear(alpha0 = recipe.panelTopLight * recipe.panelGlowStrength,
                         outline = outline, top = false, fanK = recipe.panelFanStrength,
-                        fanCorners = seCorners[3] to seCorners[2])
+                        fanCorners = seCorners[3] to seCorners[2], curve = FOLIO_PANEL_BOTTOM_CORE_STOPS)
                 } else if (panel) {
                     val rr = (outline as? Outline.Rounded)?.roundRect
                     if (rr != null && rr.topLeftCornerRadius == rr.bottomLeftCornerRadius &&
@@ -1186,9 +1161,19 @@ private val FOLIO_GLOW_TOP_STOPS = listOf(
  * way the Duo's panel light does: a peak just inside the boundary, softening inward to the panel's
  * plain inside.
  */
-private val FOLIO_PANEL_CORE_STOPS = listOf(
+internal val FOLIO_PANEL_CORE_STOPS = listOf(
     0f to 1f, .5f to .88f, 1f to .6f, 1.5f to .25f, 2f to 0f,
 )
+
+// One pixel inside the lower rim the report found 50 luma levels above
+// the interior on Duo and 88 on Folio. Reduce the inner stops in that ratio.
+internal val FOLIO_PANEL_BOTTOM_CORE_STOPS = listOf(
+    0f to 1f, .5f to .50f, 1f to .34f, 1.5f to .14f, 2f to 0f,
+)
+
+/** Lift the top ends and their adjoining corner fans together. Preserve the lab's off and full settings. */
+internal fun panelTopFanStrength(fan: Float) = fan + fan * (1f - fan).coerceAtLeast(0f)
+
 /**
  * How the panels' inside light eases as it rides the corner arc (27.b.8.7.83): the shared arc taper
  * falls to .40 by 40 dp around the turn, and on the device the panels' light died before the corner
@@ -1653,11 +1638,11 @@ private fun DrawScope.drawPanelCoreSmear(alpha0: Float, outline: Outline, top: B
      *  caller as [folioEdgeGlowFan] takes them: the pooled run stands as it stood, and the
      *  corner fans are struck by [drawSuperellipseFan] off the curve itself. Null keeps the
      *  circle's corners and [drawPanelCornerFan] below. */
-    fanCorners: Pair<FanCorner?, FanCorner?>? = null) {
+    fanCorners: Pair<FanCorner?, FanCorner?>? = null,
+    curve: List<Pair<Float, Float>> = FOLIO_PANEL_CORE_STOPS) {
     if (alpha0 <= 0f) return
     val lengthDp = FolderBackdrop.PANEL_TRIM_CORE_LENGTH_DP
     val length = lengthDp.dp.toPx()
-    val curve = FOLIO_PANEL_CORE_STOPS
     val bandBlend = blendMode
     val bandStops = normalizeGlowStops(curve.map { (d, r) ->
         (if (top) d / lengthDp else 1f - d / lengthDp) to
