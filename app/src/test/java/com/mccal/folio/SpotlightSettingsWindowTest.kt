@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -36,6 +37,33 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SpotlightSettingsWindowTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test @Config(qualifiers = "w475dp-h800dp")
+    fun coverPillAndPanelShareBothEdgesBeforeAndAfterTyping() {
+        val artwork = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        val apps = List(4) { AppEntry("example.app$it/.Main", "Test $it", artwork) }
+        val state = LauncherState(apps = apps, dock = apps.map { it.id })
+        compose.setContent { SpotlightOverlay(true, { 1f }, state, {}, {}, {}) }
+
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val column = bounds("spotlight")
+        val pill = bounds("spotlight-pill")
+        assertEquals(24f, (pill.left - column.left).value, 1f)
+        assertEquals(92f, (column.right - pill.right).value, 1f)
+        assertEquals(92f, (pill.bottom - pill.top).value, 1f)
+        fun checkPanel() {
+            val panel = bounds("spotlight-panel")
+            assertEquals(pill.left, panel.left)
+            assertEquals(pill.right, panel.right)
+            assertEquals(11f, (panel.top - pill.bottom).value, 1f)
+        }
+        checkPanel()
+        val icon = compose.onNodeWithContentDescription("Test 0", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(60f, (icon.bottom - icon.top).value, 1f)
+        assertEquals(28f, (icon.top - bounds("spotlight-panel").top).value, 1f)
+        compose.onNodeWithTag("spotlight-field").performTextInput("Test")
+        checkPanel()
+    }
 
     @Test fun interruptedSpotlightFadeCannotCoverHomeOnReturn() {
         val owner = object : LifecycleOwner {

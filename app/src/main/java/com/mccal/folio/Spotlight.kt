@@ -348,15 +348,12 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     // re-layout a single time instead of on each frame of the keyboard sliding in.
     // Half folded, Spotlight moves off the hinge like iPhone Duo's system panels.
     FoldAvoidingBox(contentAlignment = Alignment.TopCenter) {
-    // The Duo's frame (27.b.8.9.0), struck off the owner's Duo captures (search-duo-frame-survey):
-    // a black capsule at the very top and one frosted panel under it in the same column. This one
-    // surface is measured from the top, at the owner's word — search comes down from the top, so it
-    // sits on the phone's head — where every other Folio measure hangs from the centre. The column
-    // leaves the rail's zone alone on the cover screen (12 in from the left, 92 short of the width)
-    // and stands at a fixed 470 in the middle of the inner screens. The panel's fill was the folder
-    // panels' frost for the frame's first pass; the glass itself — both surfaces over the recorded
-    // ground, each with its own fall of tint — is 27.b.8.9.2, at the owner's read of the Duo.
+    // In the 720 px Duo clip (1.34 s), BOTH surfaces span x ≈ 36..580. On the
+    // recorded cover (1.51 px/dp) that leaves 24 dp at the start and the same
+    // 92 dp rail clearance. Keep the inner screens' centred 470 dp column.
     val cover = !configuration.fitsRegularHomeLayout()
+    val coverStart = 24.dp
+    val coverEnd = 92.dp
     val solidGlass = LocalSolidGlass.current
     // The search's own glass (27.b.8.9.2): the capsule and the panel stand in this window, over the
     // ground Home records — the one ground the library stands on, posted by the screen that strikes
@@ -377,8 +374,8 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             val rects = runCatching { androidx.core.view.ViewCompat.getRootWindowInsets(view)?.displayCutout?.boundingRects }
                 .getOrNull().orEmpty()
             with(density) {
-                val columnStart = 12.dp.roundToPx()
-                val columnEnd = configuration.screenWidthDp.dp.roundToPx() - 92.dp.roundToPx()
+                val columnStart = coverStart.roundToPx()
+                val columnEnd = configuration.screenWidthDp.dp.roundToPx() - coverEnd.roundToPx()
                 rects.filter { it.right > columnStart && it.left < columnEnd }.maxOfOrNull { it.bottom }?.toDp() ?: 0.dp
             }
         }
@@ -387,18 +384,16 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.imeAnimationTarget),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.weight(1f).testTag("spotlight")
-            .then(if (cover) Modifier.fillMaxWidth().padding(start = 12.dp, end = 92.dp) else Modifier.width(470.dp))
+            .then(if (cover) Modifier.fillMaxWidth().padding(start = coverStart, end = coverEnd) else Modifier.width(470.dp))
             .padding(top = pillTop)) {
             // The search capsule: the query and its cursor at the left, the microphone's seat at the
             // right while nothing is typed and the clear button there once it is — no result rides
             // in the capsule (27.b.8.9.1); every result stands in the panel below it.
             val fieldScope = rememberCoroutineScope()
-            // At 720 px across, the cover recording gives 1.51 px/dp (88 dp spans
-            // 133 px). Duo spans x=35..581 and is 138 px tall. Keep the rail edge,
-            // camera clearance and panel bounds, taking the extra height from the gap.
-            val pillInset = if (cover) 11.dp else 0.dp
+            // Duo y ≈ 37..176, then 192..399. Keep the semicircular ends and
+            // measure the gap from the pill's foot even below a camera cutout.
             val pillHeight = if (cover) 92.dp else 88.dp
-            val panelGap = 102.dp - pillHeight
+            val panelGap = if (cover) 11.dp else 14.dp
             val pillShape = RoundedCornerShape(50)
             // The capsule's glass (27.b.8.9.2, the owner's read of the Duo): the shared chain over
             // the ground, wearing the tint the Duo's capsule wears — black at its head, thinning
@@ -424,7 +419,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             // per-frame opacity work, and the landed capsule has no rim. The rim
             // no longer fades smoothly; it is at a fixed .65 until .75, then gone.
             val showRim by remember { derivedStateOf { !still && progress() < .75f } }
-            Box(Modifier.fillMaxWidth().padding(start = pillInset).height(pillHeight)
+            Box(Modifier.fillMaxWidth().height(pillHeight)
                 .graphicsLayer {
                     if (still) return@graphicsLayer
                     val fallFrac = ((progress() - .5f) / .5f).coerceIn(0f, 1f)
@@ -437,7 +432,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     scaleY = dotScaleY + (1f - dotScaleY) * spotlightHeightGrowth(fallFrac)
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
                 }) {
-            Row(Modifier.fillMaxSize().then(pillSurface).clip(pillShape)
+            Row(Modifier.fillMaxSize().testTag("spotlight-pill").then(pillSurface).clip(pillShape)
                 // The whole capsule is the tap target, not just the text line.
                 .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
                 .padding(start = if (cover) 34.dp else FolioSpace.XXL.dp,
@@ -494,11 +489,9 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             // of the keyboard, Home showing in the gap as it does under the Duo's panel
             // (27.b.8.9.1). Its fill stood in for one pass as the folder panels' frost and sheen;
             // since 27.b.8.9.2 it is the true glass below, over the sharp Home it frosts itself.
-            // The panel's outline (27.b.8.9.3): the folder panels' own corner — the icons'
-            // superellipse (2.33) at a 38 tangent, in the corner-based form the lens reads —
-            // where the plain 28 circular arc read as a squarish rectangle on the device. The
-            // one shape feeds the lens, the trim, the flat fill's border and the clip alike.
-            val panelShape = SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, 38.dp)
+            // The cover's upper-right contour fits a 75 px tangent at n = 2.33.
+            // The lens, trim, flat fill and clip all use the same outline.
+            val panelShape = SuperellipsePanelGlassShape(TILE_ICON_EXPONENT, if (cover) 50.dp else 38.dp)
             val showPanel = if (q.isEmpty()) shows(SpotlightSection.SUGGESTIONS) && recent.isNotEmpty() &&
                 suggestionsShape(aboveKeyboard.value) != SuggestionsShape.NONE else !noPanelRoom
             if (showPanel) {
@@ -519,8 +512,9 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                         highlight = { rimHighlight }, shadow = null,
                         onDrawSurface = { drawRect(spotlightPanelTint()) })
                     .folioGlassTrim(panelShape)
-                else Modifier.background(FolderBackdrop.cardBrush(solidGlass)).border(FolioGlass.edge, panelShape)
-                Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = panelMaxHeight).then(panelSurface).clip(panelShape)) {
+                else Modifier.background(FolderBackdrop.cardBrush(solidGlass), panelShape).border(FolioGlass.edge, panelShape)
+                Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = panelMaxHeight)
+                    .testTag("spotlight-panel").then(panelSurface).clip(panelShape)) {
                     if (!glassOk && !solidGlass) Box(Modifier.matchParentSize().background(FolderBackdrop.cardSheen()))
                     val resultsState = androidx.compose.foundation.lazy.rememberLazyListState()
                     // The list rewinds to its head when the words change (27.b.8.10.1): the state
@@ -538,7 +532,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                         verticalArrangement = Arrangement.spacedBy(FolioSpace.COMFY.dp)) {
                         if (q.isEmpty()) {
                             when (suggestionsShape(aboveKeyboard.value)) {
-                                SuggestionsShape.FULL -> item("suggestions") { SuggestionRow(recent.take(4), launch) }
+                                SuggestionsShape.FULL -> item("suggestions") { SuggestionRow(recent.take(4), cover, launch) }
                                 SuggestionsShape.STRIP -> item("suggestions-strip") { SuggestionStrip(recent, launch) }
                                 SuggestionsShape.NONE -> Unit
                             }
@@ -700,7 +694,14 @@ private fun AppResultRow(app: AppEntry, onClick: () -> Unit) {
 
 /** The empty search's one row: four suggested apps, icon and name, the Duo's suggestion strip. */
 @Composable
-private fun SuggestionRow(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) {
+private fun SuggestionRow(apps: List<AppEntry>, cover: Boolean, onLaunch: (AppEntry) -> Unit) {
+    // On Duo the suggestions are Home-sized, 43 px below the panel's top.
+    // Together with the list's 18 dp insets this gives a ~206 px cover panel
+    // at default text size, still free to grow with the label or stop at the IME.
+    val iconSize = if (cover) DUO_PHONE_ICON_DP.dp else 52.dp
+    val top = if (cover) FolioSpace.COMPACT.dp else FolioSpace.SNUG.dp
+    val bottom = if (cover) FolioSpace.TINY.dp else FolioSpace.SNUG.dp
+    val labelGap = if (cover) FolioSpace.HAIR.dp else FolioSpace.TINY.dp
     Row(Modifier.fillMaxWidth()) {
         apps.forEach { app ->
             val view = androidx.compose.ui.platform.LocalView.current
@@ -709,11 +710,11 @@ private fun SuggestionRow(apps: List<AppEntry>, onLaunch: (AppEntry) -> Unit) {
                 // Long-press to drag into split screen beside the app that's open.
                 startSplitDrag(view, ctx, app.component, app.user, app.label, app.icon)
             })
-            Column(Modifier.weight(1f).then(press.target).padding(vertical = FolioSpace.SNUG.dp),
+            Column(Modifier.weight(1f).then(press.target).padding(top = top, bottom = bottom),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                AppIcon(app, app.label, Modifier.size(52.dp).then(press.icon), shape = RoundedCornerShape(13.dp))
+                AppIcon(app, app.label, Modifier.width(iconSize).aspectRatio(1f).then(press.icon), shape = RoundedCornerShape(25))
                 Text(app.label, color = Color.White, fontSize = FolioType.CAPTION.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = FolioSpace.TINY.dp, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
+                    modifier = Modifier.padding(top = labelGap, start = FolioSpace.HAIR.dp, end = FolioSpace.HAIR.dp))
             }
         }
         repeat(4 - apps.size) { Spacer(Modifier.weight(1f)) }
