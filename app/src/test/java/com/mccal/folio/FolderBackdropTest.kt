@@ -6,6 +6,19 @@ import org.junit.Test
 
 /** What sits behind an open folder: a light veil over the blurred field, and a glass card the field shows through. */
 class FolderBackdropTest {
+    @Test fun sharpHomeCanHideOnlyUnderTheFullyOpaqueCopy() {
+        val fade = HomeFolderFieldFade()
+        for (step in 0..100) {
+            val level = step / 100f
+            assertEquals((level / HomeFolderFieldFade.RAMP_FULL).coerceAtMost(1f), fade.alpha(level), .00001f)
+        }
+        for (step in 100 downTo 30) assertEquals(1f, fade.alpha(step / 100f), 0f)
+        assertEquals(.25f, fade.alpha(.2f), .00001f)
+        assertEquals(0f, fade.alpha(.1f), 0f)
+        assertEquals(0f, fade.alpha(0f), 0f)
+        assertEquals(.5f, fade.alpha(.25f), .00001f)
+    }
+
     @Test fun dimIsALightVeilOverTheBlurredField() {
         // Struck by hand against the Duo (27.b.8.7.74): a tenth over the blur, where a .55 dim
         // used to stand — lighter now than the generic overlay scrim it once out-dimmed.

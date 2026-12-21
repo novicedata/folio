@@ -487,25 +487,8 @@ class MainActivity : ComponentActivity() {
                 val homeDrag = androidx.compose.runtime.remember { HomeDragState() }
                 val homeOverlays = rememberHomeOverlays()
                 val homeEditMode = androidx.compose.runtime.remember { HomeEditMode() }
-                // Whether Home's own folder's blurred copy stands whole over the sharp Home
-                // (27.b.8.10.17): the copy standing under exactly the guards its own stand
-                // below keeps, a panel's share not standing, and the folder's level at or
-                // past the head of the copy's opening ramp (HomeFolderFieldFade.RAMP_FULL)
-                // — the level from which the fade drive's product stands whole in either
-                // direction: the ramp climbed and the close's fade not yet begun on the
-                // way down, its span's head still below. There the copy's alpha is exactly
-                // one and the sharp Home under it shows nothing at all; below it, on the
-                // rise, the sharp Home is the copy's own mixture and must be drawn for
-                // the blur to sink into, and on the way down the sharp Home is drawn
-                // again from there, ahead of the fade's first thinning at its own head —
-                // early, never late. A derived word, so the draw below wakes only on the
-                // span's two crossings and never on the travel's frames between them. A
-                // carry out of the folder is outside the span by the folder's own hand:
-                // its registered level is the panel's growth times its carry fade, which
-                // falls to nothing as the carry starts, so the level leaves the span and
-                // Home stands sharp again before the copy has thinned — the carried app
-                // rides Home's own tree, over the sharp Home, exactly as it did while
-                // the sharp Home was drawn on every frame.
+                // Hide sharp Home only once its blurred copy is opaque. Restore it before
+                // the close fade starts, including when carrying an app out of the folder.
                 val homeFieldCoversHome = androidx.compose.runtime.remember {
                     androidx.compose.runtime.derivedStateOf {
                         overlayProgress <= .02f && SettingsPeek.value == null &&
@@ -519,6 +502,10 @@ class MainActivity : ComponentActivity() {
                 // Spotlight stands outside the share since 27.b.8.9.0 (see blurOpen above).
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()
                     .graphicsLayer {
+                    // Switch the existing outer layer at the ramp crossing. Reading this
+                    // in drawWithContent forced a full Home recording mid-grow and mid-close.
+                    // Keep homeLayer itself opaque since it also feeds the blurred copy.
+                    alpha = if (backdropBlurPx >= 2f && homeFieldCoversHome.value) 0f else 1f
                     val p = overlayProgress
                     // Fixed radius while any overlay is showing: a constant blur is cached by the RenderThread,
                     // whereas animating the radius re-blurred the whole Home every frame (~14ms of GPU per
@@ -567,24 +554,7 @@ class MainActivity : ComponentActivity() {
                     .then(if (backdropBlurPx >= 2f) androidx.compose.ui.Modifier.drawWithContent {
                         PerfCounters.noteHomeRecord()
                         homeLayer.record { this@drawWithContent.drawContent() }
-                        // An open folder's blur is the shared overlay blur on the layer outside (27.b.8.7.73): until this
-                        // build a second copy of Home was recorded and blurred here on every draw the folder's opening
-                        // moved, at its own level — the recording never cached, and the folder's window above cost a
-                        // second surface besides. The picture is drawn plain now; the effect above does the work.
-                        // While the folder's blurred copy stands whole over Home (see
-                        // homeFieldCoversHome above), the sharp picture under it is not
-                        // drawn at all (27.b.8.10.17): it is composited on every frame of
-                        // the travel under a copy that hides it whole, a full-screen
-                        // texture spent on nothing the eye can reach. The record above
-                        // still runs — the copy strikes from this layer, and its strikes
-                        // over the covered span must hold the Home the fade is about to
-                        // uncover — and the word is derived, so this draw wakes only as
-                        // the level crosses the ramp's head in either direction: on the
-                        // way down the sharp Home is drawn again from there, ahead of
-                        // the fade's first thinning, recorded fresh in the same pass, so
-                        // no frame of the leave shows the copy thinning over nothing,
-                        // and none shows it whole over a Home that arrives late.
-                        if (!homeFieldCoversHome.value) drawLayer(homeLayer)
+                        drawLayer(homeLayer)
                     } else androidx.compose.ui.Modifier)) {
                 LauncherScreen(state, model, widgets, homeRequests.intValue, homeFromFront = homeFromFront.value,
                     onLaunch = { launchApp(it) }, onMakeDefault = ::makeDefault, onAppInfo = ::appInfo,

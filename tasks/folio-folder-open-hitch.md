@@ -1,6 +1,6 @@
 ---
 id: folio-folder-open-hitch
-status: open
+status: done
 created: 2026-12-21
 branch: liquid-floating-rail
 ---

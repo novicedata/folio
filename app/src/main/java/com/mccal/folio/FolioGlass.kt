@@ -387,7 +387,7 @@ internal class HomeFolderFieldFade {
         if (now >= FADE_FULL) armed = true
         if (now >= RAMP_FULL) risen = true
         val ramp = if (risen) 1f else now / RAMP_FULL
-        if (!armed) return ramp
+        if (!armed || now >= FADE_FULL) return ramp
         if (now <= FADE_GONE) return 0f
         val share = (now - FADE_GONE) / (FADE_FULL - FADE_GONE)
         return ramp * share * share
