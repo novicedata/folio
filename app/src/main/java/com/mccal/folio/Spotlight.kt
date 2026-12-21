@@ -87,6 +87,12 @@ internal enum class SpotlightSection(@androidx.annotation.StringRes val title: I
 /** How many of Folio's own settings Spotlight lists; the rest are counted, not listed. */
 private const val FOLIO_SETTING_ROWS = 3
 
+// Fractions of the distance from the round droplet to the landed field. In the Duo
+// clip (~0.64 s) the field is already full height at two thirds of its final width.
+// Let each axis settle independently on the existing spring, without resizing the glass.
+internal fun spotlightWidthGrowth(fall: Float) = minOf(1.15f * fall, 1f + .2f * (1f - fall))
+internal fun spotlightHeightGrowth(fall: Float) = minOf(2f * fall, 1f + .30f * (1f - fall))
+
 /** Below this much room above the keyboard Spotlight uses its compact chrome so the first result shows whole. */
 private val SPOTLIGHT_TIGHT_ABOVE_KEYBOARD = 320.dp
 
@@ -387,6 +393,12 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             // right while nothing is typed and the clear button there once it is — no result rides
             // in the capsule (27.b.8.9.1); every result stands in the panel below it.
             val fieldScope = rememberCoroutineScope()
+            // At 720 px across, the cover recording gives 1.51 px/dp (88 dp spans
+            // 133 px). Duo spans x=35..581 and is 138 px tall. Keep the rail edge,
+            // camera clearance and panel bounds, taking the extra height from the gap.
+            val pillInset = if (cover) 11.dp else 0.dp
+            val pillHeight = if (cover) 92.dp else 88.dp
+            val panelGap = 102.dp - pillHeight
             val pillShape = RoundedCornerShape(50)
             // The capsule's glass (27.b.8.9.2, the owner's read of the Duo): the shared chain over
             // the ground, wearing the tint the Duo's capsule wears — black at its head, thinning
@@ -399,7 +411,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     highlight = { rimHighlight }, shadow = null,
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
-            else Modifier.background(Color.Black.copy(alpha = .9f)).border(FolioGlass.edge, pillShape)
+            else Modifier.background(Color.Black.copy(alpha = .9f), pillShape).border(FolioGlass.edge, pillShape)
             // Move the capsule and rim together. The shared spring keeps their fall
             // and landing synchronized with the search window.
             // The haptic stays out (27.b.8.12.9, the owner's word): the owner had it
@@ -412,24 +424,24 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             // per-frame opacity work, and the landed capsule has no rim. The rim
             // no longer fades smoothly; it is at a fixed .65 until .75, then gone.
             val showRim by remember { derivedStateOf { !still && progress() < .75f } }
-            Box(Modifier.fillMaxWidth().height(88.dp)
+            Box(Modifier.fillMaxWidth().padding(start = pillInset).height(pillHeight)
                 .graphicsLayer {
                     if (still) return@graphicsLayer
                     val fallFrac = ((progress() - .5f) / .5f).coerceIn(0f, 1f)
-                    // Start stretching during the fall, with slower growth near detachment.
-                    val growFrac = fallFrac * (.5f + .5f * fallFrac)
                     val dotPx = 24.dp.toPx()
                     val dotScaleX = (dotPx / size.width).coerceAtMost(1f)
                     val dotScaleY = (dotPx / size.height).coerceAtMost(1f)
-                    translationY = -pillTop.toPx() * (1f - fallFrac)
-                    scaleX = dotScaleX + (1f - dotScaleX) * growFrac
-                    scaleY = dotScaleY + (1f - dotScaleY) * growFrac
+                    // Keep the expanding head above the edge until the pill pulls free.
+                    translationY = -(pillTop.toPx() + size.height * 2.35f * fallFrac) * (1f - fallFrac)
+                    scaleX = dotScaleX + (1f - dotScaleX) * spotlightWidthGrowth(fallFrac)
+                    scaleY = dotScaleY + (1f - dotScaleY) * spotlightHeightGrowth(fallFrac)
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
                 }) {
             Row(Modifier.fillMaxSize().then(pillSurface).clip(pillShape)
                 // The whole capsule is the tap target, not just the text line.
                 .clickable(remember { MutableInteractionSource() }, null) { fieldScope.launch { raiseKeyboard() } }
-                .padding(start = FolioSpace.XXL.dp, end = FolioSpace.SMALL.dp),
+                .padding(start = if (cover) 34.dp else FolioSpace.XXL.dp,
+                    end = if (cover) 22.dp else FolioSpace.SMALL.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) Text(stringResource(R.string.search), color = Color.White.copy(alpha = .55f), fontSize = 20.sp)
@@ -490,12 +502,12 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
             val showPanel = if (q.isEmpty()) shows(SpotlightSection.SUGGESTIONS) && recent.isNotEmpty() &&
                 suggestionsShape(aboveKeyboard.value) != SuggestionsShape.NONE else !noPanelRoom
             if (showPanel) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(panelGap))
                 // The cap is the room above the keys less the capsule's head, the capsule and the
                 // gap under the panel; the sheen rides matchParentSize, because as a filling child
                 // it stretched the first build's panel to the keyboard whatever the content — the
                 // tall empty sheet the empty search stood on, with Home's grid showing through it.
-                val panelMaxHeight = (aboveKeyboard - pillTop - 88.dp - 14.dp - 12.dp).coerceAtLeast(0.dp)
+                val panelMaxHeight = (aboveKeyboard - pillTop - pillHeight - panelGap - 12.dp).coerceAtLeast(0.dp)
                 // The panel's glass (27.b.8.9.2): the capsule's own road — the shared chain over
                 // the ground, with one even murky grey laid flat over it (see spotlightPanelTint;
                 // the fall it wore at first is gone since 27.b.8.9.4) — in place of the folder

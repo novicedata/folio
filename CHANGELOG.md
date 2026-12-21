@@ -6,6 +6,11 @@ they follow and the work they carry, and this file follows [Keep a Changelog](ht
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
 Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [27.b.8.13] - Unreleased
+
+### Changed
+- **Spotlight:** (27.b.8.13.0) The search droplet fills out at the top edge, stretches sideways and settles into the field. On the cover screen the field is slightly taller and narrower, with more room around the text and microphone. <!-- beta 0 -->
+
 ## [27.b.8.12] - Unreleased
 
 ### Added
