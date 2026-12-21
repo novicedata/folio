@@ -535,13 +535,12 @@ class MainActivity : ComponentActivity() {
                 // in this stack since 27.b.8.10.0, in its own window over it before — and it takes no touches: the
                 // panel keeps the finger, above all while an app is carried out onto Home, whose drag runs on the
                 // shared state the folder feeds it.
-                // Blur and dim track the same level as the panel, including interrupted
-                // closes and carries. No visibility switch or separate late fade on close.
-                if (FolderBlur.isOpen(this@MainActivity) && FolderBlur.isHome(this@MainActivity) && backdropBlurPx >= 2f &&
+                // Only the fixed Home copy leads the panel. Keep the dim on the raw progress.
+                if (!solidGlass && FolderBlur.isHome(this@MainActivity) && backdropBlurPx >= 2f &&
                     !LauncherPages.isOpen(this@MainActivity) && SettingsPeek.value == null && (!panelSession || panelSnapshotFailed))
                     HomeFolderFieldCopy(homeLayer, homeFolderBackdropBlur,
                         alpha = { if (overlayProgress > .02f) 0f
-                            else FolderBlur.level(this@MainActivity) })
+                            else FolderBlur.homeAlpha(this@MainActivity, solidGlass) })
                 if (FolderBlur.isOpen(this@MainActivity)) androidx.compose.foundation.layout.Box(
                     androidx.compose.ui.Modifier.fillMaxSize()
                         .graphicsLayer {

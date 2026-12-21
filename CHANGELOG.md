@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Folders:** (27.b.8.12.93) Blur Home earlier as a folder opens and bring it back into focus smoothly on the way to the tile. <!-- beta 93 -->
 - **Folders:** (27.b.8.12.92) Reduce stutter when folders open and close. Home comes back into focus as the folder shrinks into its tile. <!-- beta 92 -->
 - **Folders:** (27.b.8.12.91) Smooth out the brief pause halfway through opening and closing a folder. <!-- beta 91 -->
 - **Folders:** (27.b.8.12.90) Folder tiles dim on touch and grow visibly into the open panel from their own position. <!-- beta 90 -->

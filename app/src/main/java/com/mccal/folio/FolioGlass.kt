@@ -188,13 +188,12 @@ internal object FolderBackdrop {
     const val HOME_FIELD_SHARE = .85f
     /** The radius Home's own folder's field blurs at, in pixels: its struck field radius at [HOME_FIELD_SHARE]. */
     fun homeFieldBlurPx(sharedPx: Float): Float = fieldBlurPx(sharedPx) * HOME_FIELD_SHARE
-    /**
-     * The struck curve from a folder's openness to the level its field used to be read at: fully in by [BLUR_FULL_AT],
-     * none without blur. Until 27.b.8.7.73 the folders registered this as their level and Home's window crossfaded a
-     * blurred copy of itself by it; the field's halves are split now — the shared blur is switched by the standing and
-     * the dim is faded by the raw progress — and the curve stands as the record of the struck lead, under its tests.
-     */
-    fun blurLevel(open: Float, solid: Boolean): Float = if (solid) 0f else (open / BLUR_FULL_AT).coerceIn(0f, 1f)
+    /** One reversible fade for the fixed Home blur. Ease into full coverage without a switch. */
+    fun blurLevel(open: Float, solid: Boolean): Float {
+        if (solid) return 0f
+        val t = (open / BLUR_FULL_AT).coerceIn(0f, 1f)
+        return t * (1f + t * (1f - t))
+    }
     fun cardAlpha(solid: Boolean): Float = if (solid) 1f else CARD
     fun scrim(solid: Boolean): Color = Color.Black.copy(alpha = scrimAlpha(solid))
     /** Home's folder card: the white frost over the field, or the solid card colour when there is no blur to frost. */
@@ -260,39 +259,42 @@ internal class OpenWindows {
     fun anyOpen(): Boolean = entries.isNotEmpty()
 }
 
-/**
- * How far an open folder's field stands (0 to 1), per activity: the folder hands over a function that reads its own open
- * progress — the panel's entrance, eased by the carry fade and the exit where a folder has them — and Home's window draws
- * the folder's field at it, the dim faded by this level in the frame it is read, so the field moves with the folder's card
- * instead of a frame after a state change and a spring of its own. The field stands in Home's window, not the folder's
- * (27.b.8.7.73): the folder's own window is kept out of the strips the system keeps for itself, however it is flagged,
- * while Home's window reaches them. The blur half of the field is the shared overlay blur, switched by the folder's
- * standing through this same level (see MainActivity); until this build the blur was a second copy of Home recorded and
- * blurred on every draw the folder's opening moved, and the dim stood in the folder's window.
- */
+/** Read progress in the activity's layers so both fades follow the same gesture on the same frame. */
 internal object FolderBlur {
-    private val sources = androidx.compose.runtime.mutableStateMapOf<Any, () -> Float>()
-    private val homeMarks = androidx.compose.runtime.mutableStateMapOf<Any, Boolean>()
-    fun level(owner: Any?): Float = owner?.let { sources[it] }?.invoke()?.coerceIn(0f, 1f) ?: 0f
-    /** A folder is standing over this activity's Home: read in composition, so Home mounts the folder's field with it. */
+    private class Source(val home: Boolean, val progress: () -> Float, val carryFade: () -> Float)
+    private val sources = androidx.compose.runtime.mutableStateMapOf<Any, Source>()
+
+    fun level(owner: Any?): Float {
+        val source = owner?.let { sources[it] } ?: return 0f
+        return (source.progress() * source.carryFade()).coerceIn(0f, 1f)
+    }
+
+    fun homeAlpha(owner: Any?, solid: Boolean): Float {
+        val source = owner?.let { sources[it] } ?: return 0f
+        if (!source.home) return 0f
+        // Carry fades the finished copy. Easing the product would hold the blur over the drop target.
+        return (FolderBackdrop.blurLevel(source.progress(), solid) * source.carryFade()).coerceIn(0f, 1f)
+    }
+
     fun isOpen(owner: Any?): Boolean = owner != null && sources.containsKey(owner)
-    /** The folder standing over this activity's Home is Home's own folder (27.b.8.10.6): its field stands at the
-     *  struck radius whole from the opening's first frame, where the category folder's field climbs by its level. */
-    fun isHome(owner: Any?): Boolean = owner != null && homeMarks[owner] == true
-    internal fun register(owner: Any, source: () -> Float): () -> Unit = register(owner, homeFolder = false, source = source)
-    internal fun register(owner: Any, homeFolder: Boolean, source: () -> Float): () -> Unit {
-        sources[owner] = source
-        homeMarks[owner] = homeFolder
-        return { if (sources[owner] === source) { sources.remove(owner); homeMarks.remove(owner) } }
+    fun isHome(owner: Any?): Boolean = owner != null && sources[owner]?.home == true
+
+    fun register(owner: Any, homeFolder: Boolean = false, carryFade: () -> Float = { 1f },
+        source: () -> Float): () -> Unit {
+        val entry = Source(homeFolder, source, carryFade)
+        sources[owner] = entry
+        return { if (sources[owner] === entry) sources.remove(owner) }
     }
 }
 
-/** Gives the activity showing this composition [level] as an open folder's field progress, for as long as the caller is on screen. [homeFolder] marks Home's own folder, whose field stands whole (see [FolderBlur.isHome]). */
 @androidx.compose.runtime.Composable
-internal fun RegisterFolderBlur(homeFolder: Boolean = false, level: () -> Float) {
+internal fun RegisterFolderBlur(homeFolder: Boolean = false, carryFade: () -> Float = { 1f }, level: () -> Float) {
     val owner = androidx.compose.ui.platform.LocalContext.current.asActivity() ?: return
     val latest = androidx.compose.runtime.rememberUpdatedState(level)
-    androidx.compose.runtime.DisposableEffect(owner, homeFolder) { onDispose(FolderBlur.register(owner, homeFolder) { latest.value() }) }
+    val carry = androidx.compose.runtime.rememberUpdatedState(carryFade)
+    androidx.compose.runtime.DisposableEffect(owner, homeFolder) {
+        onDispose(FolderBlur.register(owner, homeFolder, carryFade = { carry.value() }) { latest.value() })
+    }
 }
 
 /**

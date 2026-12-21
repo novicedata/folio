@@ -150,10 +150,7 @@ internal fun FolderPanel(
     // under (RegisterFolderBlur reads it the same way), so the panel finds the ground Home struck
     // under the key its field stands by.
     val glassOwner = LocalContext.current.asActivity()
-    // Home's field follows the folder's own opening (FolderBlur): Home's window draws the dim at this level and switches
-    // its shared blur by it, so the field arrives with the card rather than after it, and it fades out with the folder or
-    // while an app is carried out onto Home. Reduce Transparency has no blur: the stronger dim and a solid card do the work.
-    RegisterFolderBlur(homeFolder = true) { appear.value * carryFade }
+    RegisterFolderBlur(homeFolder = true, carryFade = { carryFade }) { appear.value }
     // Mirrors Configuration.fitsRegularHomeLayout() (SizeClass.kt): the same signal every other screen already
     // uses to tell the cover screen apart from the unfolded inner screen, so a resized folder stays hinge-safe -
     // never past the inner screen's own ceiling, and never past the cover screen's narrower one.
