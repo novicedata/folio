@@ -1,16 +1,13 @@
 ---
 id: folio-search-capsule-duo-match
-status: blocked
+status: open
 created: 2026-12-21
 branch: liquid-floating-rail
 ---
 # Search pill and search field match the Duo recording
 
-Blocked on release numbering (2026-12-21). The requested `27.b.8.12.100`
-fails the `0..99` check in `app/build.gradle.kts`. Removing that check
-would give this release the same version code (27081300) as `27.b.8.13.0`
-in both Gradle and `SoftwareUpdate.versionCodeOf`. Confirm the rollover
-or a change to the release scheme before implementing.
+Rollover confirmed by 연우 (2026-12-21): the next version is
+`27.b.8.13.0`. The patch limit is 0..99, so .12.99 rolls to .13.0.
 
 연우's direction, 2026-12-21: 듀오 영상확인하고(4초짜리) 내 꺼랑
 비교해서 검색 알약 크기, 모양, 진입 애니메이션. 검색창 크기, 모양,
@@ -38,10 +35,10 @@ item, parked by 연우: cover heat on search-open, cause unproven — do
 not assert a cause, and do not add recurring work to the search-open
 path.)
 
-Current version is `27.b.8.12.99`. Bump to `27.b.8.12.100` for the
-first landed stage (further stages bump the patch each time) and add
-CHANGELOG Unreleased lines in the existing format (`<!-- beta 100 -->`
-markers).
+Current version is `27.b.8.12.99`. Roll over to `27.b.8.13.0` for the
+first landed stage (further stages bump the patch: .13.1, .13.2, ...)
+and add CHANGELOG Unreleased lines in the existing format for the new
+series.
 
 **Push directly to `liquid-floating-rail`. Do not open a pull request**
 (연우's direction, 2026-12-19). Land in shippable stages with separate
