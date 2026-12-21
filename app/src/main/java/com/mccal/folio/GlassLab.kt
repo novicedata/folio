@@ -80,8 +80,9 @@ object GlassLab {
      *  the Duo's own 1.03, and its head (.6) reads ≈1.50 at the band's middle,
      *  the old stack's measure. The owner ran the knob again on the device and
      *  settled it at 47, so the baked stand follows his settled word again in
-     *  27.b.8.10.21; the knob and its span do not move. */
-    const val BAKED_FOLDER_PANEL_TINT_ALPHA = .47f
+     *  27.b.8.10.21. The Duo comparison backs off to .40 to let more contrast
+     *  through the grey while retaining the veil behind white labels. */
+    const val BAKED_FOLDER_PANEL_TINT_ALPHA = .40f
 
     /** The folder opening's speed, a lab word since 27.b.8.10.16: a plain multiplier
      *  on the stiffness of the panel's own springs — the opening's and the close's
@@ -135,7 +136,7 @@ object GlassLab {
      *  white veil over the low-res frost, so the frost stands as bright as the
      *  folder panel's ground — the owner read the frost on device as dark beside
      *  the panel, which opens bright: the panel's grey tint (FolioGlass.kt's
-     *  FOLDER_PANEL_TINT, 0xFF808080) at its baked .47 reads ≈1.39 of the dark
+     *  FOLDER_PANEL_TINT, 0xFF808080) at the then-baked .47 reads ≈1.39 of the dark
      *  band's ground (L 70), and white at the baked .15 reads ≈1.40 there, so
      *  the baked stand is the panel's own brightness, struck through white
      *  instead of grey. The span runs 0 to .5: 0 is the frost exactly as the

@@ -548,7 +548,7 @@ class MainActivity : ComponentActivity() {
                             compositingStrategy = CompositingStrategy.ModulateAlpha
                             alpha = FolderBlur.level(this@MainActivity)
                         }
-                        .background(FolderBackdrop.scrim(solidGlass)))
+                        .background(FolderBackdrop.scrim(solidGlass, FolderBlur.isHome(this@MainActivity))))
                 // The open folder's panel stands here (27.b.8.10.0), over the dim: in this window,
                 // in this stack, where it samples the ground Home posts itself and its glass stands
                 // from the first frame of the grow. Until this build the panel stood in its own

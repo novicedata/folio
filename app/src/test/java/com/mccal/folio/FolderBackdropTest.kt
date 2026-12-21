@@ -43,6 +43,16 @@ class FolderBackdropTest {
         assertTrue(FolderBackdrop.scrimAlpha(solid = false) < FolioGlass.scrim.alpha)
     }
 
+    @Test fun homeFolderLetsMoreContrastThroughThePanelAndDimsOnlyItsOwnBackground() {
+        val recipe = GlassRecipe(GlassLab.BAKED_BLUR_DP, GlassLab.BAKED_BAND_DP, GlassLab.BAKED_STRENGTH_DP, null)
+        assertEquals(.40f, recipe.folderPanelTintAlpha, 0f)
+        assertEquals(.16f, FolderBackdrop.scrim(solid = false, homeFolder = true).alpha, 1f / 255f)
+        assertEquals(.10f, FolderBackdrop.scrimAlpha(solid = false, homeFolder = false), 0f)
+        assertEquals(FolderBackdrop.scrim(solid = true), FolderBackdrop.scrim(solid = true, homeFolder = true))
+        assertEquals(17f, FOLDER_PANEL_BLUR_DP, 0f)
+        assertEquals(17f, FolderBackdrop.homeFieldBlurPx(32f), .001f)
+    }
+
     @Test fun withoutBlurTheDimIsStronger() {
         assertTrue(FolderBackdrop.scrimAlpha(solid = true) > FolderBackdrop.scrimAlpha(solid = false))
     }

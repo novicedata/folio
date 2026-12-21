@@ -70,6 +70,7 @@ internal object FolioGlass {
 internal object FolderBackdrop {
     /** Dim behind an open folder: a light veil over the blurred field. */
     const val SCRIM = .10f
+    private const val HOME_SCRIM = .16f
     /** Dim when there is no blur to help: Reduce Transparency, or the system has window blur off. */
     const val SCRIM_SOLID = .78f
     /** Opacity of the folder card's white frost: .27 of white over the field, the Duo's struck measure. */
@@ -168,7 +169,11 @@ internal object FolderBackdrop {
     /** The folder's field is fully in once the folder has opened this far, so it leads the card instead of arriving after it. */
     const val BLUR_FULL_AT = .6f
 
-    fun scrimAlpha(solid: Boolean): Float = if (solid) SCRIM_SOLID else SCRIM
+    fun scrimAlpha(solid: Boolean, homeFolder: Boolean = false): Float = when {
+        solid -> SCRIM_SOLID
+        homeFolder -> HOME_SCRIM
+        else -> SCRIM
+    }
     /** The radius the folder's field blurs at, in pixels, out of the shared overlay radius it is given. */
     fun fieldBlurPx(sharedPx: Float): Float = sharedPx * FIELD_BLUR_FRACTION
     /**
@@ -195,7 +200,8 @@ internal object FolderBackdrop {
         return t * (1f + t * (1f - t))
     }
     fun cardAlpha(solid: Boolean): Float = if (solid) 1f else CARD
-    fun scrim(solid: Boolean): Color = Color.Black.copy(alpha = scrimAlpha(solid))
+    fun scrim(solid: Boolean, homeFolder: Boolean = false): Color =
+        Color.Black.copy(alpha = scrimAlpha(solid, homeFolder))
     /** Home's folder card: the white frost over the field, or the solid card colour when there is no blur to frost. */
     fun card(solid: Boolean): Color =
         if (solid) FolioColors.SurfaceCard.copy(alpha = cardAlpha(solid)) else Color.White.copy(alpha = CARD)
@@ -376,8 +382,7 @@ internal const val FOLDER_PANEL_BLUR_DP = 17f
  * exactly as it stood, and no veil or second layer is laid to compensate — the word
  * itself is what changed. The alpha is the lab's folder word since 27.b.8.10.11
  * (GlassLab's BAKED_FOLDER_PANEL_TINT_ALPHA, read through the recipe): the .05 struck
- * here read too clear on the device, and the strength is the owner's to settle now,
- * at its baked .18 until the lab says otherwise.
+ * here read too clear on the device. The folder uses the baked alpha unless the lab overrides it.
  */
 internal val FOLDER_PANEL_TINT = Color(0xFF808080)
 
