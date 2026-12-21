@@ -478,7 +478,7 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                 Spacer(Modifier.matchParentSize()
                     .drawBehind {
                         if (size.minDimension <= 0f) return@drawBehind
-                        val stroke = minOf(8.dp.toPx(), size.minDimension / 2f)
+                        val stroke = minOf(2.dp.toPx(), size.minDimension / 2f)
                         val inset = stroke / 2f
                         drawRoundRect(
                             color = Color.White.copy(alpha = .65f),

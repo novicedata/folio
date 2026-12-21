@@ -1,6 +1,6 @@
 ---
 id: folio-search-capsule-rim-apply
-status: open
+status: done
 created: 2026-12-22
 branch: liquid-floating-rail
 ---
