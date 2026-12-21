@@ -35,6 +35,17 @@ class FolderOpeningTest {
         assertEquals(0f, FolderOpening.tileAlpha("f1", openId = "f1", progress = 1.04f), 0f)
     }
 
+    @Test fun `the default panel grows visibly from the tile throughout handover`() {
+        val start = GlassLab.BAKED_FOLDER_GROW_PATH_START
+        for (p in listOf(0f, .05f, .1f, .2f, .5f)) {
+            val grow = folderGrowInverse(p, start, false, tile, panel, card)!!
+            assertEquals(.2f + .8f * p, grow.scale, .001f)
+            assertEquals(-200f * (1f - p), grow.translationX, .001f)
+            assertEquals(-360f * (1f - p), grow.translationY, .001f)
+            assertEquals(1f, FolderOpening.tileAlpha("f1", "f1", p) + FolderOpening.panelAlpha(p), .001f)
+        }
+    }
+
     @Test fun `other folders' tiles stay as they are`() {
         assertEquals(1f, FolderOpening.tileAlpha("f2", openId = "f1", progress = .8f), 0f)
         assertEquals(1f, FolderOpening.tileAlpha("f2", openId = null, progress = 0f), 0f)

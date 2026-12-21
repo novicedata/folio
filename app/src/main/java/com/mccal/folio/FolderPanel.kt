@@ -325,7 +325,8 @@ internal fun FolderPanel(
                         translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - q)
                         translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - q)
                         // With the pass the tile cross-fades into the panel over the first fifth, then only the contents fade.
-                        alpha = opacity * if (pass) (p / FolderOpening.HANDOVER).coerceIn(0f, 1f) else (p * 1.8f).coerceIn(0f, 1f)
+                        alpha = if (pass) carryFade * FolderOpening.panelAlpha(p)
+                            else opacity * (p * 1.8f).coerceIn(0f, 1f)
                     }
                 }
             }) {
@@ -1030,7 +1031,10 @@ internal object FolderOpening {
 
     /** How visible the folder's tile on Home is while [folderId] opens: it hands over to the panel. */
     fun tileAlpha(folderId: String, openId: String?, progress: Float) =
-        if (folderId != openId) 1f else 1f - (progress / HANDOVER).coerceIn(0f, 1f)
+        if (folderId != openId) 1f else 1f - panelAlpha(progress)
+
+    // Complement the departing tile exactly. A second progress fade hides the start of the grow.
+    fun panelAlpha(progress: Float) = (progress / HANDOVER).coerceIn(0f, 1f)
 
     /** The panel's title and contents come in after the panel itself has mostly grown. */
     fun contentAlpha(progress: Float) = ((progress - .35f) / .5f).coerceIn(0f, 1f)

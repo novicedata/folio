@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Fixed
+- **Folders:** (27.b.8.12.90) Folder tiles dim on touch and grow visibly into the open panel from their own position. <!-- beta 90 -->
 - **Folders:** (27.b.8.12.89) Smooth the final stretch when opening folders far from the centre and reduce layout and compositing work during the animation. <!-- beta 89 -->
 - **App Library glass:** (27.b.8.12.88) Narrow the inner light bands, soften the fill and match rim highlights to the wallpaper behind each edge. <!-- beta 88 -->
 - **App Library:** (27.b.8.12.87) Match Duo’s nine categories and reading order, show four full-size apps before grouping overflow, and suggest apps from local launch history. <!-- beta 87 -->

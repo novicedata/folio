@@ -1,6 +1,6 @@
 ---
 id: folio-folder-open-feel
-status: open
+status: done
 created: 2026-12-21
 branch: liquid-floating-rail
 ---

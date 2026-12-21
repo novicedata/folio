@@ -347,6 +347,8 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
     // The whole cell takes the drop, not just the icon, so an app held near a folder's label still goes in.
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    // Observe down before the pager delays clickable feedback. Only clickable opens the folder.
+    val touch = remember(folder.id) { IconTouch() }
     var opening by remember { mutableStateOf(false) }
     LaunchedEffect(opening) { if (opening) { delay(PressFeedback.HOLD_MS / 2); opening = false } }
     val lifted = LocalOpenMenuId.current == folder.id
@@ -379,7 +381,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
     val removedIcons = LocalRemovedIcons.current
     val tint = LocalFolderColors.current[folder.id]?.let { Color(it) }
     val bounds = remember { android.graphics.Rect() }
-    Column(modifier.then(swipeModifier).clickable(interactionSource = interaction, indication = null, onClick = { if (FolioMotion.v2) opening = true; onClick() }).dropRegion(drag, DropTarget.Folder(folder.id), page = page, folderId = folder.id)
+    Column(modifier.then(swipeModifier).iconTouch(touch).clickable(interactionSource = interaction, indication = null, onClick = { if (FolioMotion.v2) opening = true; onClick() }).dropRegion(drag, DropTarget.Folder(folder.id), page = page, folderId = folder.id)
         .semantics(mergeDescendants = true) {
             contentDescription = folderLabel
             if (onRemove != null) customActions = listOf(CustomAccessibilityAction(remove) {
@@ -398,7 +400,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
         Box(Modifier.size(size.dp).graphicsLayer { scaleX = lift; scaleY = lift
                 if (FolioMotion.v2) alpha = FolderOpening.tileAlpha(folder.id, FolderOpening.id, FolderOpening.progress) }
             .onGloballyPositioned { bounds.set(it.boundsInWindow().toAndroidBounds()); IconBounds.update(folder.id, bounds) }
-            .jiggle(folder.id).foldMotionIcon().pressFeedback(pressed, lifted, launching = opening, cornerShape = TileIconShape, kind = PressFeedback.Kind.FOLDER)) {
+            .jiggle(folder.id).foldMotionIcon().pressFeedback(pressed, lifted, launching = opening, touch = touch, cornerShape = TileIconShape, kind = PressFeedback.Kind.FOLDER)) {
             // Like iOS: a folder's badge is the total of its apps' badges (each app counted once).
             val look = LocalIconLook.current
             val counts = LocalBadgeCounts.current

@@ -59,23 +59,9 @@ object GlassLab {
     const val BAKED_PANEL_TOP_LIGHT = .35f
     const val BAKED_PANEL_GLOW_STRENGTH = 1.5f
 
-    /** The folder grow's path start, struck in 27.b.8.10.8: the share of the grow's own
-     *  road the panel has already walked when it appears. The grow is one road — the scale
-     *  runs from the tile's own share of the panel to the whole while the centre rides
-     *  from the tile's centre to the panel's seat, both on the one measure — and this
-     *  word only says where along it the panel steps in: nothing (0) stands it on its
-     *  tile for the whole grow, the whole (1) stands it at its seat with no travel at
-     *  all. The slider drives the real panel's opening, not a bench stand-in, so the
-     *  step-in is settled on the device the way the panels' light was. Until this build
-     *  the knob named the grow's starting scale itself (27.b.8.10.7), which mixed the
-     *  two motions the road keeps apart: a deep setting stood a near-whole panel on its
-     *  tile and let it slide, and at an edge tile the panel began past the screen's
-     *  edge, as the owner saw it on device. The step-in stands at 97 in 27.b.8.10.11,
-     *  the owner's own device pick: below it the grow reads as a struck picture
-     *  swelling — the plate is one recorded frame, and a long travel stretches it —
-     *  where at 97 the panel steps in near whole and only settles the road's last
-     *  stretch. */
-    const val BAKED_FOLDER_GROW_PATH_START = .97f
+    /** Start at the tile's centre and size. The old .97 default skipped nearly
+     *  the entire grow. An explicit lab setting can still shorten the path. */
+    const val BAKED_FOLDER_GROW_PATH_START = 0f
 
     /** The folder panel's own tint strength, a lab word since 27.b.8.10.11 (the colour
      *  it lays is [FOLDER_PANEL_TINT] in FolioGlass.kt): the panel's tint has been its
