@@ -1,6 +1,6 @@
 ---
 id: folio-library-category-balance-apply
-status: open
+status: done
 created: 2026-12-21
 branch: liquid-floating-rail
 ---

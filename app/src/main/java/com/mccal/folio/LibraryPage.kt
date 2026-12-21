@@ -205,9 +205,32 @@ private fun libraryCategoryFor(pkg: String, androidCategory: Int): LibraryCatego
     }
 }
 
+// Only resolve entries left in Other by the system, package and Android rules.
+// Review these Play IDs quarterly for retired, merged or repurposed apps.
+private fun libraryFallback(pkg: String, tag: Int?): LibraryCategory {
+    if (tag == ApplicationInfo.CATEGORY_MAPS) return LibraryCategory.UTILITIES
+    return when (pkg) {
+        "com.nhn.android.nmap", "net.daum.android.map", "com.skt.tmap.ku",
+        "com.locnall.KimGiSa", "com.google.android.apps.maps", "com.kakao.taxi",
+        "com.naver.labs.translator" -> LibraryCategory.UTILITIES
+        "com.kakao.talk", "com.kakao.story", "jp.naver.line.android", "com.nhn.android.band",
+        "com.instagram.android", "com.facebook.katana", "com.facebook.orca",
+        "org.telegram.messenger", "com.whatsapp", "com.discord" -> LibraryCategory.SOCIAL
+        "viva.republica.toss", "com.kakaobank.channel", "com.kakaopay.app", "com.kbstar.kbbank",
+        "com.shinhan.sbanking", "com.wooribank.smart.npib", "com.samsung.android.spay",
+        "com.nhn.android.mail", "com.nhn.android.calendar" -> LibraryCategory.PRODUCTIVITY_FINANCE
+        "com.google.android.youtube", "com.iloen.melon", "com.ktmusic.geniemusic",
+        "com.naver.vibe" -> LibraryCategory.ENTERTAINMENT
+        "com.nhn.android.webtoon", "com.kakao.page", "com.initialcoms.ridi",
+        "com.nhn.android.nbooks" -> LibraryCategory.INFO_BOOKS
+        else -> LibraryCategory.OTHER
+    }
+}
+
 /** Counts are local to this install snapshot. Count launcher entries, including
  * multiple activities or profiles sharing the same package lookup. */
 internal data class LibraryDistribution(
+    val beforeFallback: Map<LibraryCategory, Int>,
     val counts: Map<LibraryCategory, Int>,
     val undefinedOther: Int,
     val failedOther: Int,
@@ -230,25 +253,28 @@ internal fun loadLibraryAppData(
     installedAt: (String) -> Long,
 ): LibraryAppData {
     val entries = apps.groupingBy { it.packageName }.eachCount()
+    val before = mutableMapOf<LibraryCategory, Int>()
     val counts = mutableMapOf<LibraryCategory, Int>()
     var undefined = 0
     var failed = 0
     var unsupported = 0
     val categories = entries.mapValues { (pkg, count) ->
         val tag = androidCategory(pkg)
-        val category = libraryCategoryFor(pkg, tag ?: ApplicationInfo.CATEGORY_UNDEFINED)
-        counts[category] = counts.getOrDefault(category, 0) + count
-        if (category == LibraryCategory.OTHER) {
+        val original = libraryCategoryFor(pkg, tag ?: ApplicationInfo.CATEGORY_UNDEFINED)
+        before[original] = before.getOrDefault(original, 0) + count
+        val category = if (original == LibraryCategory.OTHER) {
             when (tag) {
                 null -> failed += count
                 ApplicationInfo.CATEGORY_UNDEFINED -> undefined += count
                 else -> unsupported += count
             }
-        }
+            libraryFallback(pkg, tag)
+        } else original
+        counts[category] = counts.getOrDefault(category, 0) + count
         category
     }
     return LibraryAppData(categories, entries.keys.associateWith(installedAt),
-        LibraryDistribution(counts, undefined, failed, unsupported))
+        LibraryDistribution(before, counts, undefined, failed, unsupported))
 }
 
 /** In-memory cache for the Library's classified packages and install times, keyed on the

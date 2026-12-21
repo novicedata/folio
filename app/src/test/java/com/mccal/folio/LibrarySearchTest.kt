@@ -76,6 +76,34 @@ class LibrarySearchTest {
             loadLibraryAppData(emptyList(), { null }, { 0L }).visibleCategories)
     }
 
+    @Test fun fallbackReducesOtherAndPreservesEarlierDecisions() {
+        val icon = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        val packages = (1..20).map { "unknown$it" } + (1..3).map { "map$it" } +
+            listOf("com.kakao.talk", "com.kakao.story", "com.nhn.android.band", "com.instagram.android",
+                "viva.republica.toss", "com.kakaobank.channel", "com.kakaopay.app", "com.kbstar.kbbank",
+                "com.shinhan.sbanking", "com.google.android.youtube", "com.android.settings")
+        val apps = packages.map { AppEntry("$it/.Main", it, icon) }
+        val data = loadLibraryAppData(apps, { pkg ->
+            when {
+                pkg.startsWith("map") -> ApplicationInfo.CATEGORY_MAPS
+                pkg == "com.google.android.youtube" -> ApplicationInfo.CATEGORY_VIDEO
+                pkg == "com.android.settings" -> ApplicationInfo.CATEGORY_SOCIAL
+                else -> ApplicationInfo.CATEGORY_UNDEFINED
+            }
+        }, { 0L })
+        val distribution = data.distribution
+        assertEquals(29, distribution.undefinedOther)
+        assertEquals(3, distribution.unsupportedOther)
+        assertEquals(32, distribution.beforeFallback.values.maxOrNull())
+        assertEquals(20, distribution.counts.values.maxOrNull())
+        assertEquals(20, distribution.counts[LibraryCategory.OTHER])
+        assertEquals(4, distribution.counts[LibraryCategory.UTILITIES])
+        assertEquals(4, distribution.counts[LibraryCategory.SOCIAL])
+        assertEquals(5, distribution.counts[LibraryCategory.PRODUCTIVITY_FINANCE])
+        assertEquals(LibraryCategory.CREATIVITY, data.categories["com.google.android.youtube"])
+        assertEquals(apps.size, distribution.counts.values.sum())
+    }
+
     @Test fun duoCategoryOrderAndLastRow() {
         setLibraryContent {
             LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, remember { gridApps() }, {}, true)
