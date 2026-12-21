@@ -2,6 +2,7 @@ package com.mccal.folio
 
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.runtime.mutableFloatStateOf
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -26,6 +27,55 @@ class FolderOpeningTest {
             val jump = (1f - last) * 1500f
             assertTrue("speed=$speed jump=$jump", jump in 0f..1f)
         }
+    }
+
+    @Test fun `close has one speed peak and no long tail during handoff`() {
+        val zero = AnimationVector1D(0f)
+        for (start in listOf(1f, .65f, .15f)) {
+            val from = AnimationVector1D(start)
+            var previousDuration = Long.MAX_VALUE
+            for (speed in listOf(.5f, 1f, 2f)) {
+                val close = folderCloseSpec(speed, start).vectorize(Float.VectorConverter)
+                val end = close.getDurationNanos(from, zero, zero)
+                assertTrue(end in 1 until previousDuration)
+                previousDuration = end
+                fun at(time: Long) = close.getValueFromNanos(time, from, zero, zero).value
+                assertEquals(start, at(0), 0f)
+                assertEquals(0f, at(end), 0f)
+                if (start == 1f) {
+                    assertTrue(at(end * 2 / 3) > FolderOpening.HANDOVER)
+                    assertTrue(at(end * 3 / 4) < FolderOpening.HANDOVER)
+                }
+                var previous = start
+                var lastStep = 0f
+                for (time in 1_000_000L..end step 1_000_000L) {
+                    val p = at(time)
+                    val step = previous - p
+                    assertTrue(step > 0f)
+                    if (time <= end / 2) assertTrue(step >= lastStep - .000001f)
+                    if (time > end / 2 + 1_000_000L) assertTrue(step <= lastStep + .000001f)
+                    previous = p
+                    lastStep = step
+                }
+            }
+        }
+    }
+
+    @Test fun `Home reads the active handoff immediately and stops at the hidden tile`() {
+        val appear = mutableFloatStateOf(0f)
+        val release = FolderOpening.register("f1", appear)
+        try {
+            for (p in listOf(0f, .05f, .2f, .7f, 1f, .4f, .2f, .08f, 0f)) {
+                appear.floatValue = p
+                assertEquals(p.coerceAtMost(FolderOpening.HANDOVER), FolderOpening.progress, 0f)
+                val tile = FolderOpening.tileAlpha("f1", FolderOpening.id, FolderOpening.progress)
+                assertEquals(1f, tile + FolderOpening.panelAlpha(p), .00001f)
+            }
+        } finally {
+            release()
+        }
+        assertEquals(null, FolderOpening.id)
+        assertEquals(0f, FolderOpening.progress, 0f)
     }
 
     @Test fun `the folder's tile hands over to the panel in the first fifth of the growth`() {

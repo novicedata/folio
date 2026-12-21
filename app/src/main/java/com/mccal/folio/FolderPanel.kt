@@ -1,10 +1,13 @@
 package com.mccal.folio
 
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FloatAnimationSpec
 import androidx.compose.animation.core.FloatSpringSpec
+import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -55,7 +58,9 @@ import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.TransformOrigin
+import kotlin.math.E
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.drawBackdrop
@@ -89,15 +94,12 @@ internal fun FolderPanel(
     // Zoom in from the folder's tile on Home and back into it on close, like iPhone folders.
     val appear = remember(folder.id) { androidx.compose.animation.core.Animatable(0f) }
     val scope = rememberCoroutineScope()
-    // How many of the panel's own springs are rolling the appear value right now — its opening,
-    // its closing, its spring back from a cancelled swipe. The glass gate at the plate reads it:
-    // while a spring rolls, the panel's lens is re-struck only every other frame. A finger's own
-    // word never raises it — the predictive swipe drives the value by snaps, not by this road —
-    // so the swipe's frames all stand live (27.b.8.10.4).
-    val springRuns = remember(folder.id) { mutableIntStateOf(0) }
+    // Gate only the lens while an animation drives the panel. Predictive back
+    // uses snapTo, so its frames still sample the live backdrop.
+    val animationRuns = remember(folder.id) { mutableIntStateOf(0) }
     suspend fun runAppear(target: Float, spec: androidx.compose.animation.core.AnimationSpec<Float>) {
-        springRuns.intValue++
-        try { appear.animateTo(target, spec) } finally { springRuns.intValue-- }
+        animationRuns.intValue++
+        try { appear.animateTo(target, spec) } finally { animationRuns.intValue-- }
     }
     // The plate the gate replays (27.b.8.10.4): the last struck frame of the panel's glass,
     // recorded whole, and the book its parity is read from.
@@ -118,16 +120,12 @@ internal fun FolderPanel(
     // slider's new word the next time it stands — and its baked measure otherwise,
     // the road's head, where the grow stands on its tile whole.
     val growPathStart = rememberGlassRecipe().folderGrowPathStart
-    // The opening's speed (27.b.8.10.16): the lab's multiplier on the stiffness of
-    // the panel's own two springs — the opening's below and the close's here — read
-    // in composition like the grow's word, so a slider's new word is taken the next
-    // time the panel stands. The house's own measure (MotionSpeed's): stiffness
-    // scaled by the factor, the damping whole. The predictive swipe's spring back
-    // takes no part — its frames are the finger's.
+    // The lab speed applies to opening and closing, leaving predictive back alone.
     val folderSpeed = rememberGlassRecipe().folderSpeed
     val close: () -> Unit = {
         if (!closing) { closing = true; scope.launch {
-            runAppear(0f, FolioMotion.spring(FolioMotion.Firm.first to FolioMotion.Firm.second * folderSpeed)); onDismiss()
+            runAppear(0f, folderCloseSpec(folderSpeed, appear.value))
+            onDismiss()
         } }
     }
     val tile = remember(folder.id) { IconBounds.of(folder.id) }
@@ -143,12 +141,9 @@ internal fun FolderPanel(
     LaunchedEffect(folder.id) {
         runAppear(1f, FolderOpenSpec(folderSpeed))
     }
-    // Home reads how far this folder has opened: its tile hands over to the panel (FolderOpening).
     DisposableEffect(folder.id) {
-        FolderOpening.id = folder.id
-        onDispose { if (FolderOpening.id == folder.id) { FolderOpening.id = null; FolderOpening.progress = 0f } }
+        onDispose(FolderOpening.register(folder.id, appear.asState()))
     }
-    LaunchedEffect(folder.id) { snapshotFlow { appear.value }.collect { FolderOpening.progress = it } }
     val folderLook = LocalFolderLook.current
     val solidGlass = LocalSolidGlass.current
     // The activity the posted ground is keyed by: the same owner the folder's field is registered
@@ -511,7 +506,7 @@ internal fun FolderPanel(
                     // The glass gate (27.b.8.10.4): the movement is never gated — this column's
                     // layer reads the live progress every frame and the panel glides at the
                     // screen's full rate — but the lens pass under it is struck once in
-                    // every few frames while one of the panel's own springs rolls the
+                    // every few frames while an animation drives the
                     // travel: the cadence is the lab's strike interval word since
                     // 27.b.8.10.20, standing at two — every other frame, the stand the
                     // gate was struck at — where one strikes every frame, the sample
@@ -523,7 +518,7 @@ internal fun FolderPanel(
                     // stale — and at a frost 17 deep a frame's worth of travel does not read
                     // in it. A finger's
                     // frames never raise the gate (the predictive swipe drives the value by
-                    // snaps, no spring running), and the spring's end lowers it, so the plate
+                    // snaps), and the animation's end lowers it, so the plate
                     // is struck once more live at the very seat it came to rest in.
                     val lensStrikeInterval = panelRecipe.folderLensStrikeInterval
                     // The sample's seat against the grow (27.b.8.10.18): the lens reads the
@@ -583,8 +578,8 @@ internal fun FolderPanel(
                             }
                             .drawWithContent {
                                 // Switching back to live glass is a draw change, not a
-                                // reason to recompose the grid on the final spring frame.
-                                if (springRuns.intValue == 0) { plateBook.recorded = false; drawContent() }
+                                // reason to recompose the grid on the final animation frame.
+                                if (animationRuns.intValue == 0) { plateBook.recorded = false; drawContent() }
                                 else {
                                     // This scope's own size, named outright: the bare word in this
                                     // lambda binds to the panel's folder size, not the draw scope's.
@@ -603,7 +598,7 @@ internal fun FolderPanel(
                         ) {
                             Box(Modifier
                                 // The inverse moves a card-sized sample. Read progress in
-                                // placement so each spring tick can reuse the measurement.
+                                // placement so each animation tick can reuse the measurement.
                                 .fillMaxSize()
                                 .layout { measurable, constraints ->
                                     val sample = measurable.measure(constraints)
@@ -958,11 +953,22 @@ internal object FolderBadge {
 }
 
 /**
+ * A critically damped close spent over half its duration in the last fifth,
+ * making the tile handoff look like a second animation. One cubic comes to rest
+ * at the tile. Match the old peak speed (sqrt(stiffness) / e) to the cubic's
+ * 1.5 / duration, shortening partial closes for the distance left after a swipe.
+ */
+internal fun folderCloseSpec(speed: Float, remaining: Float): TweenSpec<Float> {
+    val stiffness = FolioMotion.Firm.second * speed * MotionSpeed.current.factor
+    val duration = 1500 * E * sqrt(remaining.coerceIn(0f, 1f) / stiffness)
+    return tween(durationMillis = duration.roundToInt(), easing = Easing { t -> t * t * (3f - 2f * t) })
+}
+
+/**
  * The initial 0 → 1 grow only. Compose ends the Float spring with about 1%
  * left to travel, a visible step from a distant tile. Keep its duration and
  * speed settings, easing the last tenth into that cutoff. The cubic matches
- * the incoming velocity at .90 and reaches zero velocity at .99. Report its
- * derivative too, so an interrupted opening hands the right speed to close.
+ * the incoming velocity at .90 and reaches zero velocity at .99.
  */
 internal class FolderOpenSpec(speed: Float) : FloatAnimationSpec {
     private val motion = FolioMotion.spring<Float>(1f to 400f * speed, visibilityThreshold = .01f)
@@ -996,16 +1002,27 @@ private class PlateBook {
     var frames = 0
 }
 
-/**
- * Which folder is open and how far its panel has grown, 0 to 1, for the 0.6.9 motion pass (MO5): Home's tile for that folder
- * fades out as the panel fades in over the first [HANDOVER] of the growth. The apps inside arrive together, on the panel's
- * own content measure — the staggered settle the pass first struck is gone (27.b.8.7.71). Starting values from the Lab,
- * to tune on the phone.
- */
+/** Home needs only the first fifth of the panel's motion, in either direction. */
 internal object FolderOpening {
-    var id by mutableStateOf<String?>(null)
-    var progress by mutableFloatStateOf(0f)
     const val HANDOVER = .2f
+    var id by mutableStateOf<String?>(null)
+        private set
+    private var handover by mutableStateOf<State<Float>?>(null)
+    val progress: Float get() = handover?.value ?: 0f
+
+    // Read the animation directly on the same frame as the panel. Once the tile
+    // is hidden, changes to panel scale no longer invalidate Home's layers.
+    fun register(folderId: String, appear: State<Float>): () -> Unit {
+        val source = derivedStateOf(structuralEqualityPolicy()) { appear.value.coerceIn(0f, HANDOVER) }
+        id = folderId
+        handover = source
+        return {
+            if (handover === source) {
+                handover = null
+                id = null
+            }
+        }
+    }
 
     /**
      * Home's current page and whether its workspace stands expanded, published by the screen that

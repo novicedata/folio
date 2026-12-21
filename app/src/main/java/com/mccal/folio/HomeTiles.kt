@@ -396,9 +396,18 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
         val hovered = drag.moved && drag.source?.appId?.let { !isFolderId(it) } == true &&
             drag.destination(drag.pointer, if (page != null) setOf(page) else emptySet())?.target == DropTarget.Folder(folder.id)
         val lift by animateFloatAsState(if (hovered) 1.12f else 1f, FolioMotion.spring(FolioMotion.Quick), label = "folder hover")
-        // With the motion pass, the tile hands over to the open folder's panel (FolderOpening).
+        // Only the active tile observes the handoff. Other folders and their
+        // badges keep their recorded glass throughout the animation.
+        val tileAlpha by remember(folder.id) {
+            derivedStateOf {
+                val openId = FolderOpening.id
+                if (FolioMotion.v2 && openId == folder.id)
+                    FolderOpening.tileAlpha(folder.id, openId, FolderOpening.progress)
+                else 1f
+            }
+        }
         Box(Modifier.size(size.dp).graphicsLayer { scaleX = lift; scaleY = lift
-                if (FolioMotion.v2) alpha = FolderOpening.tileAlpha(folder.id, FolderOpening.id, FolderOpening.progress) }
+                alpha = tileAlpha }
             .onGloballyPositioned { bounds.set(it.boundsInWindow().toAndroidBounds()); IconBounds.update(folder.id, bounds) }
             .jiggle(folder.id).foldMotionIcon().pressFeedback(pressed, lifted, launching = opening, touch = touch, cornerShape = TileIconShape, kind = PressFeedback.Kind.FOLDER)) {
             // Like iOS: a folder's badge is the total of its apps' badges (each app counted once).
@@ -472,7 +481,7 @@ internal fun FolderTile(folder: FolderEntry, apps: Map<String, AppEntry>, size: 
             // tile's own layer reads, so the badge leaves with the tile and returns with it, on the same
             // frame. With the motion pass off the tile never fades, so the badge stays as it stood.
             if (total > 0) Box(Modifier.matchParentSize().drawWithContent {
-                if (!(FolioMotion.v2 && FolderOpening.tileAlpha(folder.id, FolderOpening.id, FolderOpening.progress) < 1f)) drawContent()
+                if (tileAlpha == 1f) drawContent()
             }) {
                 IconBadge(total, folderBadge, look.badgeColor.fixed?.let { Color(it) } ?: BadgeRed, look.badgeLook, look.badgeSize.scale, pop = pop)
             }

@@ -6,17 +6,24 @@ import org.junit.Test
 
 /** What sits behind an open folder: a light veil over the blurred field, and a glass card the field shows through. */
 class FolderBackdropTest {
-    @Test fun sharpHomeCanHideOnlyUnderTheFullyOpaqueCopy() {
-        val fade = HomeFolderFieldFade()
-        for (step in 0..100) {
-            val level = step / 100f
-            assertEquals((level / HomeFolderFieldFade.RAMP_FULL).coerceAtMost(1f), fade.alpha(level), .00001f)
+    @Test fun homeFieldTracksThePanelThroughReversalsAndCarry() {
+        val owner = Any()
+        var progress = 0f
+        var carry = 1f
+        val release = FolderBlur.register(owner, homeFolder = true) { progress * carry }
+        try {
+            assertTrue(FolderBlur.isHome(owner))
+            for (level in listOf(0f, .1f, .2f, .5f, 1f, .65f, 1f, .5f, .3f, .2f, .1f, 0f)) {
+                progress = level
+                assertEquals(level, FolderBlur.level(owner), 0f)
+            }
+            progress = 1f
+            carry = .25f
+            assertEquals(.25f, FolderBlur.level(owner), 0f)
+        } finally {
+            release()
         }
-        for (step in 100 downTo 30) assertEquals(1f, fade.alpha(step / 100f), 0f)
-        assertEquals(.25f, fade.alpha(.2f), .00001f)
-        assertEquals(0f, fade.alpha(.1f), 0f)
-        assertEquals(0f, fade.alpha(0f), 0f)
-        assertEquals(.5f, fade.alpha(.25f), .00001f)
+        assertEquals(0f, FolderBlur.level(owner), 0f)
     }
 
     @Test fun dimIsALightVeilOverTheBlurredField() {

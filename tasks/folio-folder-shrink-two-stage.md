@@ -1,6 +1,6 @@
 ---
 id: folio-folder-shrink-two-stage
-status: open
+status: done
 created: 2026-12-21
 branch: liquid-floating-rail
 ---
