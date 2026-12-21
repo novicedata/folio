@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,11 +39,15 @@ import org.robolectric.annotation.GraphicsMode
 class SpotlightSettingsWindowTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test @Config(qualifiers = "w475dp-h800dp")
-    fun coverPillAndPanelShareBothEdgesBeforeAndAfterTyping() {
+    private fun withSuggestions(): LauncherState {
         val artwork = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
         val apps = List(4) { AppEntry("example.app$it/.Main", "Test $it", artwork) }
-        val state = LauncherState(apps = apps, dock = apps.map { it.id })
+        return LauncherState(apps = apps, dock = apps.map { it.id })
+    }
+
+    @Test @Config(qualifiers = "w475dp-h800dp")
+    fun coverPillAndPanelShareBothEdgesBeforeAndAfterTyping() {
+        val state = withSuggestions()
         compose.setContent { SpotlightOverlay(true, { 1f }, state, {}, {}, {}) }
 
         fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
@@ -63,6 +68,32 @@ class SpotlightSettingsWindowTest {
         assertEquals(28f, (icon.top - bounds("spotlight-panel").top).value, 1f)
         compose.onNodeWithTag("spotlight-field").performTextInput("Test")
         checkPanel()
+    }
+
+    @Test @Config(qualifiers = "w475dp-h800dp")
+    fun pillAndPanelKeepTheirGapThroughTheDropAndRebound() {
+        val state = withSuggestions()
+        val progress = mutableStateOf(1f)
+        val still = mutableStateOf(false)
+        compose.setContent {
+            CompositionLocalProvider(LocalReduceMotion provides still.value) {
+                SpotlightOverlay(true, { progress.value }, state, {}, {}, {})
+            }
+        }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val pill = bounds("spotlight-pill")
+        val panel = bounds("spotlight-panel")
+        for (p in listOf(.23f, .58f, .9f, 1.02f)) {
+            compose.runOnIdle { progress.value = p }
+            val movingPill = bounds("spotlight-pill")
+            val movingPanel = bounds("spotlight-panel")
+            assertEquals("gap at $p", panel.top - pill.bottom, movingPanel.top - movingPill.bottom, 1f)
+            assertTrue("pill at $p", (movingPill.width - pill.width) * (p - 1f) > 0f)
+            assertTrue("panel at $p", (movingPanel.width - panel.width) * (p - 1f) > 0f)
+        }
+        compose.runOnIdle { still.value = true; progress.value = .5f }
+        assertEquals(pill, bounds("spotlight-pill"))
+        assertEquals(panel, bounds("spotlight-panel"))
     }
 
     @Test fun interruptedSpotlightFadeCannotCoverHomeOnReturn() {

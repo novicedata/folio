@@ -263,13 +263,9 @@ class MainActivity : ComponentActivity() {
             }
             // Spotlight no longer stands in the blur's share (27.b.8.9.0): the Duo's search stands on
             // the sharp Home, its panel frosting the scene for itself, so only the panels and the
-            // sheets raise the shared blur now. Spotlight keeps a clock of its own on the same spring
-            // for its fade and its back-swipe preview; everything else that reads overlayOpen — the
-            // covered-Home reckoning, the setup card's wait — keeps counting Spotlight as it did.
+            // sheets raise the shared blur now. Spotlight has its own spring below.
             val blurOpen = topPanel.value != null || LauncherSheets.isOpen(this@MainActivity)
             val overlayProgress by rememberSettlingProgress(if (blurOpen) 1f else 0f,
-                MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
-            val spotlightProgress by rememberSettlingProgress(if (spotlightVisible.value) 1f else 0f,
                 MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
             // A back swipe that closed Spotlight or a panel keeps its preview until the close ends; the next one starts clean (MO7).
             val overlayShowing = topPanel.value != null || spotlightVisible.value
@@ -426,6 +422,10 @@ class MainActivity : ComponentActivity() {
             androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { reduceMotionState.value = reduceMotionEnabled(this@MainActivity); onPauseOrDispose { } }
             // Folio's own Reduce Motion, or Android's Remove animations: the same flag to every screen.
             val reduceMotion = reduceMotionState.value || state.reduceMotion
+            // Keep the existing close and Reduce Motion fade timing.
+            val spotlightProgress by rememberSettlingProgress(if (spotlightVisible.value) 1f else 0f,
+                if (spotlightVisible.value && !reduceMotion) spotlightOpenSpring()
+                else MotionSpeed.spring(.86f, androidx.compose.animation.core.Spring.StiffnessMediumLow))
             val iconTint = if (state.iconTintFromWallpaper) wallpaperIconTint(wallpaperTone)?.toLong()?.and(0xFFFFFFFFL) ?: state.iconTint else state.iconTint
             val librarySearch = androidx.compose.runtime.remember(homeRequests.intValue) { LibrarySearchLayer() }
             androidx.compose.runtime.CompositionLocalProvider(

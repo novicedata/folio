@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.13] - Unreleased
 
 ### Changed
+- **Spotlight:** (27.b.8.13.2) The droplet stretches from the top centre as the suggestions panel drops with it. The two keep their gap and settle together after a slight bounce. <!-- beta 2 -->
 - **Spotlight:** (27.b.8.13.1) Align both edges of the search pill and results panel on the cover screen. The panel has rounder corners and shows suggestions at Home icon size. <!-- beta 1 -->
 - **Spotlight:** (27.b.8.13.0) The search droplet fills out at the top edge, stretches sideways and settles into the field. On the cover screen the field is slightly taller and narrower, with more room around the text and microphone. <!-- beta 0 -->
 

@@ -55,6 +55,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -87,11 +88,21 @@ internal enum class SpotlightSection(@androidx.annotation.StringRes val title: I
 /** How many of Folio's own settings Spotlight lists; the rest are counted, not listed. */
 private const val FOLIO_SETTING_ROWS = 3
 
-// Fractions of the distance from the round droplet to the landed field. In the Duo
-// clip (~0.64 s) the field is already full height at two thirds of its final width.
-// Let each axis settle independently on the existing spring, without resizing the glass.
-internal fun spotlightWidthGrowth(fall: Float) = minOf(1.15f * fall, 1f + .2f * (1f - fall))
-internal fun spotlightHeightGrowth(fall: Float) = minOf(2f * fall, 1f + .30f * (1f - fall))
+// Duo reaches the column in ~230 ms, expands another 2% and settles by
+// ~450 ms. A .002 threshold leaves about a pixel at the end of the clip.
+internal fun spotlightOpenSpring() = MotionSpeed.spring(.77f, 280f, visibilityThreshold = .002f)
+
+// Duo 0.60 / 0.65 / 0.70 s: the pill's foot is at y ≈ 47 / 121 / 158
+// on its way to 176. The panel's head follows it about 17 px below. Scale
+// away from those two edges and give them exactly the same displacement.
+// Keep the spring's small overshoot so both surfaces also return together.
+internal fun spotlightOffsetY(p: Float, travel: Float) = -travel * (1f - p) * (1f - .3f * p)
+internal fun spotlightPanelScale(p: Float) = 1f - .33f * (1f - p)
+
+// At the same frames the pill spans 212 / 363 / 464 px of its final 544.
+// It fills vertically while still attached to the edge, then flattens out.
+internal fun spotlightWidthGrowth(p: Float) = p + .42f * kotlin.math.sqrt(p) * (1f - p) * (1f - p)
+internal fun spotlightHeightGrowth(p: Float) = p * (3f - 2f * p)
 
 /** Below this much room above the keyboard Spotlight uses its compact chrome so the first result shows whole. */
 private val SPOTLIGHT_TIGHT_ABOVE_KEYBOARD = 320.dp
@@ -185,21 +196,10 @@ internal fun SpotlightOverlay(visible: Boolean, progress: () -> Float, state: La
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
         composed = false
     }
-    val lift = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
-    // Reduce Motion: the card only fades (the Lab's "Spotlight summon"), no lift and no scale; the back swipe does not preview either.
-    val still = LocalReduceMotion.current
-    // No scrim and no blur of Home behind (27.b.8.9.0): the Duo's search stands on the sharp Home, its
-    // panel a frosted card of its own, so this layer only takes the tap that closes and the fade.
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress() }
-        .then(if (visible) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onClose) else Modifier))
-    Box(Modifier.fillMaxSize().graphicsLayer {
-        val p = progress()
-        // Moves with the back swipe's preview, fades only as it closes (OverlayBack).
-        alpha = OverlayBack.unpreviewed(p)
-        if (still) return@graphicsLayer
-        translationY = -lift * (1f - p); scaleX = .96f + .04f * p; scaleY = scaleX
-        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
-    }) { SpotlightContent(state, active = visible, progress, onClose, onLaunch, onAddToHome, onOpenFolioSetting) }
+    // Only the two search surfaces move and fade. Home stays sharp and the
+    // transparent dismissal target stays put without a full-screen layer.
+    if (visible) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = onClose))
+    SpotlightContent(state, active = visible, progress, onClose, onLaunch, onAddToHome, onOpenFolioSetting)
 }
 
 @Composable
@@ -348,12 +348,15 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     // re-layout a single time instead of on each frame of the keyboard sliding in.
     // Half folded, Spotlight moves off the hinge like iPhone Duo's system panels.
     FoldAvoidingBox(contentAlignment = Alignment.TopCenter) {
-    // In the 720 px Duo clip (1.34 s), BOTH surfaces span x ≈ 36..580. On the
+    // In the 720 px Duo clip (1.34 s), both surfaces span x ≈ 36..580. On the
     // recorded cover (1.51 px/dp) that leaves 24 dp at the start and the same
     // 92 dp rail clearance. Keep the inner screens' centred 470 dp column.
     val cover = !configuration.fitsRegularHomeLayout()
     val coverStart = 24.dp
     val coverEnd = 92.dp
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val leftInset = if (rtl) coverEnd else coverStart
+    val rightInset = if (rtl) coverStart else coverEnd
     val solidGlass = LocalSolidGlass.current
     // The search's own glass (27.b.8.9.2): the capsule and the panel stand in this window, over the
     // ground Home records — the one ground the library stands on, posted by the screen that strikes
@@ -370,12 +373,12 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
     // The inner screens keep their 14 untouched: their cameras stand clear of the column.
     val pillTop = if (cover) {
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val cutoutFloor = remember(view, configuration) {
+        val cutoutFloor = remember(view, configuration, rtl) {
             val rects = runCatching { androidx.core.view.ViewCompat.getRootWindowInsets(view)?.displayCutout?.boundingRects }
                 .getOrNull().orEmpty()
             with(density) {
-                val columnStart = coverStart.roundToPx()
-                val columnEnd = configuration.screenWidthDp.dp.roundToPx() - coverEnd.roundToPx()
+                val columnStart = leftInset.roundToPx()
+                val columnEnd = configuration.screenWidthDp.dp.roundToPx() - rightInset.roundToPx()
                 rects.filter { it.right > columnStart && it.left < columnEnd }.maxOfOrNull { it.bottom }?.toDp() ?: 0.dp
             }
         }
@@ -407,30 +410,33 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     onDrawSurface = { drawRect(spotlightPillTint()) })
                 .folioGlassTrim(pillShape)
             else Modifier.background(Color.Black.copy(alpha = .9f), pillShape).border(FolioGlass.edge, pillShape)
-            // Move the capsule and rim together. The shared spring keeps their fall
-            // and landing synchronized with the search window.
-            // The haptic stays out (27.b.8.12.9, the owner's word): the owner had it
-            // removed to test whether the buzz was behind the cover heat, and this
-            // restore of the droplet and the static rim leaves it out.
+            // The drop starts at screen centre (x ≈ 360) and moves over the
+            // column (x ≈ 308) as it stretches. The inner column is centred.
+            val startOffset = if (cover) (rightInset - leftInset) / 2 else 0.dp
+            val travel = with(androidx.compose.ui.platform.LocalDensity.current) { (pillTop + pillHeight).toPx() }
             val still = LocalReduceMotion.current
             // The rim is one static image inside the capsule (27.b.8.12.7, heat on
             // cover): derivedStateOf flips only once, when the overlay passes .75,
             // so the rim is recorded once with the capsule and removed once — no
             // per-frame opacity work, and the landed capsule has no rim. The rim
             // no longer fades smoothly; it is at a fixed .65 until .75, then gone.
-            val showRim by remember { derivedStateOf { !still && progress() < .75f } }
+            val showRim by remember(still) { derivedStateOf { !still && progress() < .75f } }
             Box(Modifier.fillMaxWidth().height(pillHeight)
                 .graphicsLayer {
+                    val p = progress().coerceAtLeast(0f)
+                    val fade = OverlayBack.unpreviewed(p)
+                    // The dark edge is already visible as the panel begins to fade in.
+                    alpha = if (still) fade else (fade * 12f).coerceAtMost(1f)
                     if (still) return@graphicsLayer
-                    val fallFrac = ((progress() - .5f) / .5f).coerceIn(0f, 1f)
+                    val growth = spotlightWidthGrowth(p)
                     val dotPx = 24.dp.toPx()
                     val dotScaleX = (dotPx / size.width).coerceAtMost(1f)
                     val dotScaleY = (dotPx / size.height).coerceAtMost(1f)
-                    // Keep the expanding head above the edge until the pill pulls free.
-                    translationY = -(pillTop.toPx() + size.height * 2.35f * fallFrac) * (1f - fallFrac)
-                    scaleX = dotScaleX + (1f - dotScaleX) * spotlightWidthGrowth(fallFrac)
-                    scaleY = dotScaleY + (1f - dotScaleY) * spotlightHeightGrowth(fallFrac)
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
+                    transformOrigin = TransformOrigin(.5f, 1f)
+                    translationX = startOffset.toPx() * (1f - growth)
+                    translationY = spotlightOffsetY(p, travel)
+                    scaleX = dotScaleX + (1f - dotScaleX) * growth
+                    scaleY = dotScaleY + (1f - dotScaleY) * spotlightHeightGrowth(p)
                 }) {
             Row(Modifier.fillMaxSize().testTag("spotlight-pill").then(pillSurface).clip(pillShape)
                 // The whole capsule is the tap target, not just the text line.
@@ -514,6 +520,16 @@ private fun SpotlightContent(state: LauncherState, active: Boolean, progress: ()
                     .folioGlassTrim(panelShape)
                 else Modifier.background(FolderBackdrop.cardBrush(solidGlass), panelShape).border(FolioGlass.edge, panelShape)
                 Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = panelMaxHeight)
+                    .graphicsLayer {
+                        val p = progress().coerceAtLeast(0f)
+                        val fade = OverlayBack.unpreviewed(p)
+                        alpha = if (still) fade else ((fade - .05f) / .78f).coerceIn(0f, 1f)
+                        if (still) return@graphicsLayer
+                        transformOrigin = TransformOrigin(.5f, 0f)
+                        translationY = spotlightOffsetY(p, travel)
+                        scaleX = spotlightPanelScale(p)
+                        scaleY = scaleX
+                    }
                     .testTag("spotlight-panel").then(panelSurface).clip(panelShape)) {
                     if (!glassOk && !solidGlass) Box(Modifier.matchParentSize().background(FolderBackdrop.cardSheen()))
                     val resultsState = androidx.compose.foundation.lazy.rememberLazyListState()
