@@ -1,5 +1,6 @@
 package com.mccal.folio
 
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -51,9 +52,33 @@ class LibrarySearchTest {
         AppEntry(it, it, Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888))
     }
 
+    private fun gridApps(): List<AppEntry> {
+        val icon = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        return listOf("com.android.settings", "com.google.android.dialer", "com.sec.android.app.music",
+            "com.sec.android.app.camera", "com.google.android.gm", "com.google.android.apps.books",
+            "unknown").map { AppEntry("$it/.Main", it, icon) }
+    }
+
+    @Test fun hideOnlyLoadedEmptyCategoriesAndCountEntriesOncePerPackage() {
+        val apps = gridApps()
+        val unknown = apps.last()
+        val subset = listOf(apps[1], unknown, unknown.copy(id = "profile2"), apps[3])
+        var reads = 0
+        val data = loadLibraryAppData(subset, { reads++; null }, { 0L })
+        fun order(snapshot: LibraryAppData?) = buildLibraryBoxes(subset, snapshot,
+            java.text.Collator.getInstance(), emptyMap()).map { it.category }
+        assertEquals(LibraryCategory.entries, order(null))
+        assertEquals(listOf(LibraryCategory.SUGGESTIONS, LibraryCategory.RECENT,
+            LibraryCategory.SOCIAL, LibraryCategory.CREATIVITY, LibraryCategory.OTHER), order(data))
+        assertEquals(2, data.distribution.failedOther)
+        assertEquals(3, reads)
+        assertEquals(listOf(LibraryCategory.SUGGESTIONS, LibraryCategory.RECENT),
+            loadLibraryAppData(emptyList(), { null }, { 0L }).visibleCategories)
+    }
+
     @Test fun duoCategoryOrderAndLastRow() {
         setLibraryContent {
-            LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, emptyList(), {}, true)
+            LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, remember { gridApps() }, {}, true)
         }
         val titles = listOf("제안", "최근 추가된 항목", "유틸리티", "소셜 미디어",
             "엔터테인먼트", "창의력", "생산성 및 금융", "정보 및 도서", "기타")
@@ -73,10 +98,13 @@ class LibrarySearchTest {
         val icon = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
         val apps = (1..9).map { AppEntry("photo$it/.Main", "Photo $it", icon) }
         val calc = AppEntry("com.sec.android.app.popupcalculator/.Main", "Calculator", icon)
-        val data = LibraryAppData(apps.associate { it.packageName to android.content.pm.ApplicationInfo.CATEGORY_IMAGE },
-            mapOf(calc.packageName to 42L))
-        fun boxes(count: Int) = buildLibraryBoxes(apps.take(count) + calc, data, java.text.Collator.getInstance(),
-            mapOf(apps[2].id to 2.0)).associateBy { it.category }
+        fun boxes(count: Int): Map<LibraryCategory, LibraryBoxData> {
+            val subset = apps.take(count) + calc
+            val data = loadLibraryAppData(subset, { ApplicationInfo.CATEGORY_IMAGE },
+                { if (it == calc.packageName) 42L else 0L })
+            return buildLibraryBoxes(subset, data, java.text.Collator.getInstance(),
+                mapOf(apps[2].id to 2.0)).associateBy { it.category }
+        }
         val four = boxes(4)
         assertEquals(apps[2], four.getValue(LibraryCategory.SUGGESTIONS).singles.first())
         assertEquals(calc, four.getValue(LibraryCategory.RECENT).singles.first())
@@ -95,7 +123,7 @@ class LibrarySearchTest {
         val apps = (1..9).map { AppEntry("other$it/.Main", "Other $it", icon) }
         var launched: AppEntry? = null
         setLibraryContent {
-            LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, apps, { launched = it }, true)
+            LibraryPage(LayoutScreen.COVER, 195.dp, 420.dp, 5.dp, null, remember { gridApps().dropLast(1) + apps }, { launched = it }, true)
         }
         compose.waitUntil(10000) {
             compose.onAllNodes(hasText("기타") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
@@ -312,7 +340,7 @@ class LibrarySearchTest {
 
     private fun checkScroll(screen: LayoutScreen, cx: Float, cy: Float, width: Float, dx: Float, dy: Float) {
         setLibraryContent {
-            LibraryPage(screen, (cx + libraryGridDx(screen)).dp, cy.dp, 5.dp, null, emptyList(), {}, true)
+            LibraryPage(screen, (cx + libraryGridDx(screen)).dp, cy.dp, 5.dp, null, remember { gridApps() }, {}, true)
         }
         val pill = compose.onNodeWithTag("library-search-pill")
         val start = pill.getUnclippedBoundsInRoot()

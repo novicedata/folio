@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.12] - Unreleased
 
 ### Added
+- **App Library:** (27.b.8.12.98) Hide empty categories once apps have loaded, keeping Suggestions and Recently Added first. <!-- beta 98 -->
 - **App Library:** (27.b.8.12.97) Tap a group of small icons to open the whole category, launch an app, or tap the background to return to the same spot. <!-- beta 97 -->
 
 ### Fixed

@@ -205,17 +205,57 @@ private fun libraryCategoryFor(pkg: String, androidCategory: Int): LibraryCatego
     }
 }
 
-/** Per-app tags and install times, read off the main thread (Spotlight.kt:281 pattern). */
-internal data class LibraryAppData(
-    val categories: Map<String, Int>,
-    val installTimes: Map<String, Long>,
+/** Counts are local to this install snapshot. Count launcher entries, including
+ * multiple activities or profiles sharing the same package lookup. */
+internal data class LibraryDistribution(
+    val counts: Map<LibraryCategory, Int>,
+    val undefinedOther: Int,
+    val failedOther: Int,
+    val unsupportedOther: Int,
 )
 
-/** In-memory cache for the Library's per-app tags and install times, keyed on the
+internal data class LibraryAppData(
+    val categories: Map<String, LibraryCategory>,
+    val installTimes: Map<String, Long>,
+    val distribution: LibraryDistribution,
+) {
+    val visibleCategories = LibraryCategory.entries.filter {
+        it == LibraryCategory.SUGGESTIONS || it == LibraryCategory.RECENT || it in distribution.counts
+    }
+}
+
+internal fun loadLibraryAppData(
+    apps: List<AppEntry>,
+    androidCategory: (String) -> Int?,
+    installedAt: (String) -> Long,
+): LibraryAppData {
+    val entries = apps.groupingBy { it.packageName }.eachCount()
+    val counts = mutableMapOf<LibraryCategory, Int>()
+    var undefined = 0
+    var failed = 0
+    var unsupported = 0
+    val categories = entries.mapValues { (pkg, count) ->
+        val tag = androidCategory(pkg)
+        val category = libraryCategoryFor(pkg, tag ?: ApplicationInfo.CATEGORY_UNDEFINED)
+        counts[category] = counts.getOrDefault(category, 0) + count
+        if (category == LibraryCategory.OTHER) {
+            when (tag) {
+                null -> failed += count
+                ApplicationInfo.CATEGORY_UNDEFINED -> undefined += count
+                else -> unsupported += count
+            }
+        }
+        category
+    }
+    return LibraryAppData(categories, entries.keys.associateWith(installedAt),
+        LibraryDistribution(counts, undefined, failed, unsupported))
+}
+
+/** In-memory cache for the Library's classified packages and install times, keyed on the
  *  install state (the sorted distinct package names). It lives outside any
  *  composition, so a LibraryPage dispose/recompose never reloads the data — only an
  *  install/uninstall (a new key) does. All access is on the main thread: the
- *  produceState producer reads and writes it outside its IO block. */
+ *  LaunchedEffect reads and writes it outside its IO block. */
 private object LibraryAppDataCache {
     private var key: String? = null
     private var data: LibraryAppData? = null
@@ -243,9 +283,9 @@ internal fun buildLibraryBoxes(
     else emptyList()
     val suggested = if (scores.isEmpty()) apps.take(4) else apps.sortedByDescending { scores[it.id] ?: 0.0 }.take(4)
     val grouped = if (data == null) emptyMap() else apps.groupBy {
-        libraryCategoryFor(it.packageName, data.categories[it.packageName] ?: ApplicationInfo.CATEGORY_UNDEFINED)
+        data.categories.getValue(it.packageName)
     }
-    return LibraryCategory.entries.map { category ->
+    return (data?.visibleCategories ?: LibraryCategory.entries).map { category ->
         val list = when (category) {
             LibraryCategory.SUGGESTIONS -> suggested
             LibraryCategory.RECENT -> recent
@@ -499,25 +539,21 @@ internal fun LibraryPage(
     // the IO. While the page is cold the producer does nothing, so no
     // PackageManager call and no completion recomposition reach the home scroll.
     val showCategories = visible || LocalPrepareCoverLibrary.current
-    val appData by produceState<LibraryAppData?>(LibraryAppDataCache.get(installKey), showCategories, installKey) {
+    var appData by remember(installKey) { mutableStateOf(LibraryAppDataCache.get(installKey)) }
+    LaunchedEffect(showCategories, installKey) {
         if (showCategories) {
             val cached = LibraryAppDataCache.get(installKey)
             if (cached != null) {
-                value = cached
+                appData = cached
             } else {
                 val loaded = withContext(Dispatchers.IO) {
                     val pm = context.packageManager
-                    val packages = apps.map { it.packageName }.distinct()
-                    LibraryAppData(
-                        categories = packages.associateWith { pkg ->
-                            runCatching { pm.getApplicationInfo(pkg, 0).category }.getOrDefault(ApplicationInfo.CATEGORY_UNDEFINED)
-                        },
-                        installTimes = packages.associateWith { pkg ->
-                            runCatching { pm.getPackageInfo(pkg, 0).firstInstallTime }.getOrDefault(0L)
-                        })
+                    loadLibraryAppData(apps,
+                        androidCategory = { pkg -> runCatching { pm.getApplicationInfo(pkg, 0).category }.getOrNull() },
+                        installedAt = { pkg -> runCatching { pm.getPackageInfo(pkg, 0).firstInstallTime }.getOrDefault(0L) })
                 }
                 LibraryAppDataCache.put(installKey, loaded)
-                value = loaded
+                appData = loaded
             }
         }
     }
@@ -570,8 +606,8 @@ internal fun LibraryPage(
                 .then(if (passing != null) Modifier.layerBackdrop(passing) else Modifier)
                 .verticalScroll(scrollState).offset(x = gridOffsetX).padding(top = topPadding),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                // Five rows; each row's box centres sit exactly one row pitch apart, so the
-                // label's height never moves a box. The last row holds a single box in the
+                // Each row's box centres sit exactly one row pitch apart, so the
+                // label's height never moves a box. An odd last box sits in the
                 // left column, a spacer keeping the row's width (and the box's seat).
                 rows.forEachIndexed { rowIndex, row ->
                     val isLastRow = rowIndex == rows.size - 1
