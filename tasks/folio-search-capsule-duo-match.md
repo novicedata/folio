@@ -1,10 +1,16 @@
 ---
 id: folio-search-capsule-duo-match
-status: open
+status: blocked
 created: 2026-12-21
 branch: liquid-floating-rail
 ---
 # Search pill and search field match the Duo recording
+
+Blocked on release numbering (2026-12-21). The requested `27.b.8.12.100`
+fails the `0..99` check in `app/build.gradle.kts`. Removing that check
+would give this release the same version code (27081300) as `27.b.8.13.0`
+in both Gradle and `SoftwareUpdate.versionCodeOf`. Confirm the rollover
+or a change to the release scheme before implementing.
 
 연우's direction, 2026-12-21: 듀오 영상확인하고(4초짜리) 내 꺼랑
 비교해서 검색 알약 크기, 모양, 진입 애니메이션. 검색창 크기, 모양,
