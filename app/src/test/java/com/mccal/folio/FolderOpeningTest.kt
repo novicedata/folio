@@ -1,9 +1,33 @@
 package com.mccal.folio
 
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.VectorConverter
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FolderOpeningTest {
+    @Test fun `last 120Hz opening frame travels less than one pixel even from the bottom row`() {
+        val zero = AnimationVector1D(0f)
+        val one = AnimationVector1D(1f)
+        for (speed in listOf(.5f, 1f, 2f)) {
+            val spring = FolderOpenSpec(speed).vectorize(Float.VectorConverter)
+            val original = FolioMotion.spring<Float>(1f to 400f * speed).vectorize(Float.VectorConverter)
+            val end = spring.getDurationNanos(zero, one, zero)
+            assertEquals(original.getDurationNanos(zero, one, zero), end)
+            var previous = 0f
+            for (time in 0L until end step 1_000_000L) {
+                val p = spring.getValueFromNanos(time, zero, one, zero).value
+                assertTrue(p in previous..1f)
+                if (p < .90f) assertEquals(original.getValueFromNanos(time, zero, one, zero).value, p, .00001f)
+                previous = p
+            }
+            val last = spring.getValueFromNanos(end - 8_333_333L, zero, one, zero).value
+            val jump = (1f - last) * 1500f
+            assertTrue("speed=$speed jump=$jump", jump in 0f..1f)
+        }
+    }
+
     @Test fun `the folder's tile hands over to the panel in the first fifth of the growth`() {
         assertEquals(1f, FolderOpening.tileAlpha("f1", openId = "f1", progress = 0f), 0f)
         assertEquals(.5f, FolderOpening.tileAlpha("f1", openId = "f1", progress = .1f), .001f)

@@ -1,5 +1,7 @@
 package com.mccal.folio
 
+import androidx.compose.animation.core.FloatAnimationSpec
+import androidx.compose.animation.core.FloatSpringSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.snap
@@ -53,7 +55,6 @@ import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
@@ -139,7 +140,9 @@ internal fun FolderPanel(
     // The folder's own opening runs at full damping (27.b.8.8.3, the owner's word): the shared
     // Appear token's .78 overshot the panel's standing size by a percent or two at the end of
     // the grow, so the panel swelled once more before it settled. Appear's stiffness, no bounce.
-    LaunchedEffect(folder.id) { runAppear(1f, FolioMotion.spring(1f to 400f * folderSpeed)) }
+    LaunchedEffect(folder.id) {
+        runAppear(1f, FolderOpenSpec(folderSpeed))
+    }
     // Home reads how far this folder has opened: its tile hands over to the panel (FolderOpening).
     DisposableEffect(folder.id) {
         FolderOpening.id = folder.id
@@ -192,7 +195,8 @@ internal fun FolderPanel(
         onBack = { close() })
     // No dim is drawn here any more (27.b.8.7.73): the dim stands in Home's window, which reaches the strips this
     // window is kept out of; this box keeps the taps that close the folder and the ground the panel centres on.
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) * carryFade }
+    // Keep the full-window hit target, but composite only the moving column.
+    Box(Modifier.fillMaxSize()
         .clickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
@@ -289,9 +293,11 @@ internal fun FolderPanel(
             .onGloballyPositioned { panelBounds = it.boundsInWindow() }
             .graphicsLayer {
                 val p = appear.value
+                val opacity = p.coerceIn(0f, 1f) * carryFade
+                alpha = opacity
                 if (still) {
                     // Reduce Motion with the pass: the folder fades in where it opens; nothing scales or moves.
-                    alpha = p.coerceIn(0f, 1f)
+                    alpha = opacity * p.coerceIn(0f, 1f)
                 } else {
                     // The grow is one road (27.b.8.10.8): the scale runs from the tile's
                     // own share of the panel to the whole while the centre rides from
@@ -319,7 +325,7 @@ internal fun FolderPanel(
                         translationX = (tile.exactCenterX() - panelBounds.center.x) * (1f - q)
                         translationY = (tile.exactCenterY() - panelBounds.center.y) * (1f - q)
                         // With the pass the tile cross-fades into the panel over the first fifth, then only the contents fade.
-                        alpha = if (pass) (p / FolderOpening.HANDOVER).coerceIn(0f, 1f) else (p * 1.8f).coerceIn(0f, 1f)
+                        alpha = opacity * if (pass) (p / FolderOpening.HANDOVER).coerceIn(0f, 1f) else (p * 1.8f).coerceIn(0f, 1f)
                     }
                 }
             }) {
@@ -518,7 +524,6 @@ internal fun FolderPanel(
                     // frames never raise the gate (the predictive swipe drives the value by
                     // snaps, no spring running), and the spring's end lowers it, so the plate
                     // is struck once more live at the very seat it came to rest in.
-                    val glassGate = springRuns.intValue > 0
                     val lensStrikeInterval = panelRecipe.folderLensStrikeInterval
                     // The sample's seat against the grow (27.b.8.10.18): the lens reads the
                     // posted ground by layout place — the seat the panel settles in — and
@@ -576,7 +581,9 @@ internal fun FolderPanel(
                                 }
                             }
                             .drawWithContent {
-                                if (!glassGate) { plateBook.recorded = false; drawContent() }
+                                // Switching back to live glass is a draw change, not a
+                                // reason to recompose the grid on the final spring frame.
+                                if (springRuns.intValue == 0) { plateBook.recorded = false; drawContent() }
                                 else {
                                     // This scope's own size, named outright: the bare word in this
                                     // lambda binds to the panel's folder size, not the draw scope's.
@@ -594,24 +601,16 @@ internal fun FolderPanel(
                             }
                         ) {
                             Box(Modifier
+                                // The inverse moves a card-sized sample. Read progress in
+                                // placement so each spring tick can reuse the measurement.
+                                .fillMaxSize()
                                 .layout { measurable, constraints ->
-                                    val inverse = folderGrowInverse(appear.value, growPathStart, still,
-                                        tileBounds, panelBounds, cardBounds)
-                                    if (inverse == null) {
-                                        val placeable = measurable.measure(Constraints.fixed(
-                                            constraints.maxWidth, constraints.maxHeight))
-                                        layout(constraints.maxWidth, constraints.maxHeight) {
-                                            placeable.place(androidx.compose.ui.unit.IntOffset(0, 0))
-                                        }
-                                    } else {
-                                        val placeable = measurable.measure(Constraints.fixed(
-                                            inverse.sampleWidth.roundToInt().coerceAtLeast(1),
-                                            inverse.sampleHeight.roundToInt().coerceAtLeast(1)))
-                                        layout(constraints.maxWidth, constraints.maxHeight) {
-                                            placeable.place(androidx.compose.ui.unit.IntOffset(
-                                                inverse.offsetX.roundToInt(),
-                                                inverse.offsetY.roundToInt()))
-                                        }
+                                    val sample = measurable.measure(constraints)
+                                    layout(sample.width, sample.height) {
+                                        val inverse = folderGrowInverse(appear.value, growPathStart, still,
+                                            tileBounds, panelBounds, cardBounds)
+                                        sample.place(inverse?.offsetX?.roundToInt() ?: 0,
+                                            inverse?.offsetY?.roundToInt() ?: 0)
                                     }
                                 }
                                 .drawBackdrop(groundBackdrop, shape = {
@@ -955,6 +954,36 @@ internal object FolderBadge {
 
     /** The badge's placement for a cell [cellWidth] dp wide, its icon [icon] dp wide. */
     fun placement(cellWidth: Float, icon: Float, corner: BadgeCorner = CORNER) = BadgePlacement(corner, endLimit(cellWidth, icon), startLimit(cellWidth, icon))
+}
+
+/**
+ * The initial 0 → 1 grow only. Compose ends the Float spring with about 1%
+ * left to travel, a visible step from a distant tile. Keep its duration and
+ * speed settings, easing the last tenth into that cutoff. The cubic matches
+ * the incoming velocity at .90 and reaches zero velocity at .99. Report its
+ * derivative too, so an interrupted opening hands the right speed to close.
+ */
+internal class FolderOpenSpec(speed: Float) : FloatAnimationSpec {
+    private val motion = FolioMotion.spring<Float>(1f to 400f * speed, visibilityThreshold = .01f)
+    private val base = FloatSpringSpec(motion.dampingRatio, motion.stiffness, checkNotNull(motion.visibilityThreshold))
+
+    override fun getDurationNanos(initialValue: Float, targetValue: Float, initialVelocity: Float) =
+        base.getDurationNanos(initialValue, targetValue, initialVelocity)
+
+    override fun getValueFromNanos(playTimeNanos: Long, initialValue: Float, targetValue: Float, initialVelocity: Float): Float {
+        val p = base.getValueFromNanos(playTimeNanos, initialValue, targetValue, initialVelocity)
+        if (p <= .90f) return p
+        val t = ((.99f - p) / .09f).coerceAtLeast(0f)
+        return 1f - .1f * t * t * (2.1f - 1.1f * t)
+    }
+
+    override fun getVelocityFromNanos(playTimeNanos: Long, initialValue: Float, targetValue: Float, initialVelocity: Float): Float {
+        val v = base.getVelocityFromNanos(playTimeNanos, initialValue, targetValue, initialVelocity)
+        val p = base.getValueFromNanos(playTimeNanos, initialValue, targetValue, initialVelocity)
+        if (p <= .90f) return v
+        val t = ((.99f - p) / .09f).coerceAtLeast(0f)
+        return v * t * (4.2f - 3.3f * t) / .9f
+    }
 }
 
 /** The folder plate's replay book (27.b.8.10.4): whether the plate's layer holds a struck frame,
