@@ -993,17 +993,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     Text(stringResource(R.string.market_page_intro),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = FolioSpace.TINY.dp))
                     SheetGroup { IosActionRow(stringResource(R.string.open_the_market), onClick = onOpenMarket) }
-                    SheetGroupLabel(stringResource(R.string.featured_style))
-                    val marketPrefs = remember(sheetContext) { rememberedMarketPrefs(sheetContext) }
-                    var featuredStyle by remember { mutableStateOf(marketPrefs.featuredStyle) }
-                    IosSegmented(
-                        options = com.mccal.folio.market.FeaturedStyle.entries.map { it to stringResource(it.label) },
-                        selected = featuredStyle,
-                        onSelect = { chosen -> featuredStyle = chosen; marketPrefs.featuredStyle = chosen },
-                        tag = "market-featured-style",
-                    )
-                    Text(stringResource(featuredStyle.description),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = FolioSpace.TINY.dp))
                     SheetGroup {
                         IosActionRow(stringResource(R.string.show_the_introduction_again)) { marketPrefs.introductionSeen = false }
                     }

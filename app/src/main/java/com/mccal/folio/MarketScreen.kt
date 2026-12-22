@@ -44,8 +44,6 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Settings
@@ -98,7 +96,6 @@ import com.mccal.folio.market.IndexPackage
 import com.mccal.folio.market.InstallResult
 import com.mccal.folio.market.stopsGet
 import com.mccal.folio.market.InstalledPackage
-import com.mccal.folio.market.FeaturedStyle
 import com.mccal.folio.market.PackageManifest
 import com.mccal.folio.market.PackagePermission
 import com.mccal.folio.market.PackageSafety
@@ -111,7 +108,6 @@ import com.mccal.folio.market.Section
 /** The Market's tabs. Adding a source over the network comes in Phase 6; Sources shows what Folio has today. */
 internal enum class MarketTab(@androidx.annotation.StringRes val label: Int, val icon: ImageVector, val outline: ImageVector) {
     // Filled when selected, outlined when not, the way Sileo's tab bar reads.
-    FEATURED(R.string.featured, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome),
     SOURCES(R.string.sources, Icons.Rounded.Public, Icons.Outlined.Public),
     PACKAGES(R.string.packages, Icons.Rounded.Storefront, Icons.Outlined.Storefront),
     INSTALLED(R.string.installed, Icons.Rounded.Download, Icons.Outlined.Download),
@@ -145,12 +141,11 @@ internal fun MarketScreen(
     }
 
     // Saveable, so folding, rotating or leaving and coming back keeps the tab and the package that was open.
-    var tab by rememberSaveable { mutableStateOf(MarketTab.FEATURED) }
+    var tab by rememberSaveable { mutableStateOf(MarketTab.PACKAGES) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     /** The source whose page is open, by address. Folio's own uses [BUILT_IN_SOURCE_URL]. */
     var openSourceUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var introducing by rememberSaveable { mutableStateOf(!session.prefs.introductionSeen) }
-    var style by rememberSaveable { mutableStateOf(session.prefs.featuredStyle) }
     // The one question about keeping packages up to date, asked once after the welcome (see MarketPrefs.updatesQuestionSeen).
     var askingUpdates by rememberSaveable { mutableStateOf(!session.prefs.updatesQuestionSeen) }
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
@@ -426,8 +421,6 @@ internal fun MarketScreen(
 
     if (introducing) {
         MarketIntroduction(
-            style = style,
-            onStyle = { chosen -> style = chosen; session.prefs.featuredStyle = chosen },
             onDone = { session.prefs.introductionSeen = true; introducing = false },
         )
         return
@@ -529,8 +522,6 @@ internal fun MarketScreen(
                             installed = installed,
                             openId = openId,
                             busyId = busyId,
-                            style = style,
-                            onStyle = { chosen -> style = chosen; session.prefs.featuredStyle = chosen },
                             onIntroduce = { session.prefs.introductionSeen = false; introducing = true },
                             onOpen = { openId = it },
                             onGet = { onExternalOrConfirm(it) },
@@ -1065,8 +1056,6 @@ private fun MarketList(
     installed: Map<String, InstalledPackage>,
     openId: String?,
     busyId: String?,
-    style: FeaturedStyle,
-    onStyle: (FeaturedStyle) -> Unit,
     onIntroduce: () -> Unit,
     onOpen: (String) -> Unit,
     onGet: (MarketEntry) -> Unit,
@@ -1089,7 +1078,6 @@ private fun MarketList(
     // Browse (Packages) can be searched; the other tabs show what they always did.
     var query by rememberSaveable { mutableStateOf("") }
     val shown = when (tab) {
-        MarketTab.FEATURED -> entries
         MarketTab.PACKAGES -> entries.filter { marketMatches(it.name, it.id, it.entry.manifest?.author?.name?.english, it.entry.manifest?.section?.id, query) }
         MarketTab.INSTALLED -> entries.filter { it.id in installed } - updates.toSet()
         MarketTab.SOURCES, MarketTab.SETTINGS -> emptyList()
@@ -1101,7 +1089,6 @@ private fun MarketList(
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = FolioSpace.LARGE.dp), state = state, verticalArrangement = Arrangement.spacedBy(FolioSpace.HAIR.dp)) {
         item {
             Column(Modifier.padding(top = FolioSpace.MEDIUM.dp, bottom = FolioSpace.TINY.dp)) {
-                if (tab == MarketTab.FEATURED) Text(stringResource(R.string.welcome_to_folio), color = Color.White.copy(alpha = .55f), fontSize = FolioType.FOOTNOTE.sp)
                 Text(stringResource(tab.label), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -1111,19 +1098,6 @@ private fun MarketList(
         if (tab == MarketTab.PACKAGES && shown.isEmpty() && entries.isNotEmpty()) item(key = "no-match") {
             Text(stringResource(R.string.market_no_packages_match), color = FolioGlass.secondary, fontSize = FolioType.FOOTNOTE.sp,
                 modifier = Modifier.padding(vertical = FolioSpace.LARGE.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
-        }
-        if (tab == MarketTab.FEATURED && index != null) {
-            item(key = "featured") {
-                MarketFeatured(
-                    featured = index.featured,
-                    // Folio's own packages only. The banners come from Folio's index, so what they point at has to
-                    // come from there too, or a source could put itself in Folio's window by reusing an id.
-                    packages = index.packages,
-                    calm = style == FeaturedStyle.CALM,
-                    onOpen = onOpen,
-                    picture = { path, modifier -> MarketImage(session, session.builtIn, path, modifier, framed = false) },
-                )
-            }
         }
         if (tab == MarketTab.SOURCES) {
             item(key = "sources") {
@@ -1141,7 +1115,7 @@ private fun MarketList(
             }
         }
         if (tab == MarketTab.SETTINGS) {
-            item(key = "settings") { MarketOwnSettings(style = style, onStyle = onStyle, onIntroduce = onIntroduce) }
+            item(key = "settings") { MarketOwnSettings(onIntroduce = onIntroduce) }
         }
         if (tab == MarketTab.INSTALLED && updates.isNotEmpty()) {
             item(key = "updates-label") { MarketSectionLabel("Updates") }
@@ -1426,20 +1400,8 @@ internal val LocalAppsChanged = androidx.compose.runtime.compositionLocalOf { 0 
  * place the store stands alone). Inside Folio, the Settings tab shows Folio's real Settings instead.
  */
 @Composable
-private fun MarketOwnSettings(style: FeaturedStyle, onStyle: (FeaturedStyle) -> Unit, onIntroduce: () -> Unit) {
+private fun MarketOwnSettings(onIntroduce: () -> Unit) {
     Column {
-        SheetGroupLabel(stringResource(R.string.featured_style))
-        IosSegmented(
-            options = FeaturedStyle.entries.map { it to stringResource(it.label) },
-            selected = style,
-            onSelect = onStyle,
-            modifier = Modifier.padding(vertical = FolioSpace.SMALL.dp),
-            tag = "market-featured-style",
-        )
-        Text(
-            stringResource(style.description),
-            color = Color.White.copy(alpha = .55f), fontSize = FolioType.FOOTNOTE.sp, modifier = Modifier.padding(bottom = FolioSpace.MEDIUM.dp),
-        )
         SheetGroup(Modifier.padding(bottom = FolioSpace.COMPACT.dp)) {
             IosActionRow(stringResource(R.string.show_the_introduction_again), onClick = onIntroduce)
         }

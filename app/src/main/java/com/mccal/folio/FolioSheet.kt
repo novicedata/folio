@@ -206,9 +206,15 @@ private fun FullScreenPage(onDismissRequest: () -> Unit, content: @Composable Co
             (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
                 w.setDimAmount(0f)
                 w.setWindowAnimations(0)
+                // Edge to edge, into the camera cutout and over the swipe bar: without this the
+                // dialog stops short of both and Home shows as strips above and below the page.
+                w.attributes = w.attributes.apply {
+                    layoutInDisplayCutoutMode =
+                        android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
                 androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply {
                     systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+                    hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
                 }
             }
         }
