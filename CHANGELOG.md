@@ -8,6 +8,9 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ## [27.b.8.13] - Unreleased
 
+### Removed
+- **Market:** (27.b.8.13.6) The Sources, Packages and Installed tabs are gone, and with them the whole package download feature: no connecting sources, no browsing or installing packages, no package links or files. The app icon opens Settings. <!-- beta 6 -->
+
 ### Changed
 - **Market:** (27.b.8.13.5) The Market page now fills the whole screen, into the camera cutout and over the swipe bar. The Featured tab is gone; the Market opens on Packages. <!-- beta 5 -->
 - **Spotlight:** (27.b.8.13.4) Remove the white band around the search pill as it opens and closes, like the Duo. <!-- beta 4 -->

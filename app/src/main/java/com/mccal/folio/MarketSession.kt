@@ -407,74 +407,21 @@ internal fun isFirstParty(url: String, pinned: SourceKey?, signedWith: String?):
 }
 
 /**
- * Whether this phone sees the Market: Folio Dev or a supporter's code. Everything the Market hands out is also in
- * Settings, so a stable-release user isn't missing a feature — only the store that lists them.
+ * Whether this phone sees the Market: it doesn't (27.b.8.13.6). The store's tabs and the package download
+ * feature are gone, so nothing opens it, no source is offered or added, and the background refresh stays off.
+ * The symbols stay because LauncherScreen and the supporter flow still name them.
  */
 internal object MarketAccess {
-    /**
-     * A supporter's code opens the Market through the same scope that opens every other early feature, and through
-     * the same beta switch: one code, one page to redeem it on, one switch to step back off the betas.
-     *
-     * Beta Updates on its own no longer opens it. That switch is about which builds you get, and the store is what
-     * a supporter gets for supporting.
-     */
-    fun isOpen(context: Context): Boolean = FeatureGate.MARKET.isOpen(context)
+    fun isOpen(context: Context): Boolean = false
 
-    /**
-     * Adds the supporter source, once, when a code is redeemed. Nothing happens without a key built in, and
-     * nothing happens twice: a source already in the list is left exactly as it is, name and all.
-     *
-     * The reading happens in the background and its failure doesn't matter here - the source is in the list
-     * either way, and the store refreshes it the next time it's opened.
-     */
-    fun addSupporterSource(context: Context): Boolean {
-        val key = SourceKey.parse(SUPPORTER_SOURCE_KEY) ?: return false
-        val app = context.applicationContext
-        MarketWork.background {
-            val session = MarketSession(app, ReadOnlyMarketLauncher)
-            if (!session.sources.has(SUPPORTER_SOURCE)) {
-                session.sources.trust(SUPPORTER_SOURCE, key, Source.Kind.SUPPORTER)
-            }
-        }
-        return true
-    }
+    /** Redeeming a code no longer adds a source: there is nowhere for its packages to be listed. */
+    fun addSupporterSource(context: Context): Boolean = false
 
-    /**
-     * Offers Keyd's source to someone with the Market open and no code, once, so the keyboard is listed for the public
-     * as well as for supporters. The key is the one that ships in the app, so nothing needs confirming and a host
-     * answering with another key fails the signature as it would for a supporter.
-     *
-     * It is a one-time offer: [MarketPrefs.keydSourceOffered] is set whether or not the source was added here, so a
-     * person who forgets it from Sources does not see it come back. A source already in the list, a supporter's
-     * included, is left exactly as it is.
-     *
-     * Returns true when it added the source. Needs the network only to read the list afterwards, and the source is in
-     * the list either way.
-     */
-    suspend fun offerKeydSource(sources: MarketSources, prefs: MarketPrefs): Boolean {
-        if (prefs.keydSourceOffered) return false
-        val key = SourceKey.parse(SUPPORTER_SOURCE_KEY) ?: return false
-        val added = !sources.has(SUPPORTER_SOURCE)
-        if (added) sources.trust(SUPPORTER_SOURCE, key, Source.Kind.RECOMMENDED)
-        prefs.keydSourceOffered = true
-        return added
-    }
+    /** Keyd's source is no longer offered. */
+    suspend fun offerKeydSource(sources: MarketSources, prefs: MarketPrefs): Boolean = false
 
-    /**
-     * Removing the code removes the source with it, when the code is what added it. What it listed and installed
-     * stays; only the list goes. Once the Market is open to everyone the source is Keyd's for all of them, and a
-     * supporter who steps back keeps it like anyone else; the one that went in by [offerKeydSource] never goes.
-     */
-    fun forgetSupporterSource(context: Context) {
-        if (SUPPORTER_SOURCE_KEY.isEmpty() || MarketFeature.RELEASED) return
-        val app = context.applicationContext
-        MarketWork.background {
-            val sources = MarketSession(app, ReadOnlyMarketLauncher).sources
-            if (sources.cached().none { it.source.url == normalizeSourceUrl(SUPPORTER_SOURCE) && it.source.kind == Source.Kind.RECOMMENDED }) {
-                sources.forget(SUPPORTER_SOURCE)
-            }
-        }
-    }
+    /** Removing a code forgets nothing; sources already on the phone are left exactly as they are. */
+    fun forgetSupporterSource(context: Context) = Unit
 }
 
 /** Adding or forgetting a source changes no setting and applies no package, and with this it can't. */

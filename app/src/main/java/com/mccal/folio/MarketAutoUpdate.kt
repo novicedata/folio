@@ -132,7 +132,6 @@ internal object MarketAutoUpdate {
             })
     }
 
-    /** Whether this phone does automatic package updates at all: the gate, and the person's switch. */
-    fun enabled(context: Context): Boolean =
-        FeatureGate.MARKET_AUTO_UPDATE.isOpen(context) && rememberedMarketPrefs(context).autoUpdatePackages
+    /** Whether this phone does automatic package updates at all: it doesn't (27.b.8.13.6). */
+    fun enabled(context: Context): Boolean = false
 }

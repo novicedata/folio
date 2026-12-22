@@ -1,9 +1,6 @@
 package com.mccal.folio
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.mccal.folio.market.CompatCheck
@@ -28,7 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** What the Compatibility card and the list rows say, from the checks the installer refuses on. */
+/** What the Compatibility lines say, from the checks the installer refuses on. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp")
 class MarketCompatTest {
@@ -154,30 +151,4 @@ class MarketCompatTest {
         assertEquals(CompatVerdict.Works, PackageCompatibility.verdict(listOf(CompatCheck.Release(FolioVersion(0, 6, 6), have))))
     }
 
-    private fun cabinet() = run {
-        val root = generateSequence(java.io.File("").absoluteFile) { it.parentFile }.first { java.io.File(it, "CHANGELOG.md").exists() }
-        (com.mccal.folio.market.PackageManifest.parse(java.io.File(root, "docs/sdk/source/packages/cabinet/manifest.json").readText())
-            as com.mccal.folio.market.ParseResult.Ok).value
-    }
-
-    @Test fun `the install sheet turns Get off and says why when the installer would refuse`() {
-        compose.setContent { MarketInstallSheet(cabinet(), InstallOrigin("From a source"), onGet = {}, onCancel = {},
-            checks = listOf(CompatCheck.Release(FolioVersion(0, 8, 0), have))) }
-        compose.onNodeWithTag("market-install-confirm").assertIsNotEnabled()
-        compose.onNodeWithText("Needs Folio 0.8.0").assertIsDisplayed()
-    }
-
-    @Test fun `the install sheet leaves Get on, with the limit said, when it works with a limit`() {
-        compose.setContent { MarketInstallSheet(cabinet(), InstallOrigin("From a source"), onGet = {}, onCancel = {},
-            checks = listOf(CompatCheck.Screens(setOf(Screen.INNER), setOf(Screen.COVER, Screen.INNER)))) }
-        compose.onNodeWithTag("market-install-confirm").assertIsEnabled()
-        compose.onNodeWithText("Inner screen only").assertIsDisplayed()
-    }
-
-    @Test fun `the install sheet says nothing extra when it simply works`() {
-        compose.setContent { MarketInstallSheet(cabinet(), InstallOrigin("From a source"), onGet = {}, onCancel = {},
-            checks = listOf(CompatCheck.Release(FolioVersion(0, 6, 6), have))) }
-        compose.onNodeWithTag("market-install-confirm").assertIsEnabled()
-        compose.onNodeWithTag("install-compat").assertDoesNotExist()
-    }
 }

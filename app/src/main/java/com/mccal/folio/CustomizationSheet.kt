@@ -106,7 +106,7 @@ internal class SettingsScroll(private var page: CustomizationPage, offset: Int) 
     }
 }
 
-internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS, GESTURES, FOLD, BACKUP, HELP, SIDE_KEY, CREDITS, TWEAKS, TWEAK, MARKET, ADVANCED, NOTIFICATIONS, SEARCH, TODAY, PERMISSIONS, FOCUS, FOCUS_MODE, THEMES, COMING_SOON, TWEAK_LIBRARY, SOFTWARE_UPDATE, LIBRARY_TWEAK, SUPPORTER, SUPPORTERS, GENERAL, SUPPORT, FOLD_TWEAK, ACCESSIBILITY, SYSTEM_BRIDGE, WHAT_TO_TEST, DEVELOPER, SCREENSHOT_SWAP, STORAGE, ICON_ACTIONS, TIPS;
+internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS, GESTURES, FOLD, BACKUP, HELP, SIDE_KEY, CREDITS, TWEAKS, TWEAK, ADVANCED, NOTIFICATIONS, SEARCH, TODAY, PERMISSIONS, FOCUS, FOCUS_MODE, THEMES, COMING_SOON, TWEAK_LIBRARY, SOFTWARE_UPDATE, LIBRARY_TWEAK, SUPPORTER, SUPPORTERS, GENERAL, SUPPORT, FOLD_TWEAK, ACCESSIBILITY, SYSTEM_BRIDGE, WHAT_TO_TEST, DEVELOPER, SCREENSHOT_SWAP, STORAGE, ICON_ACTIONS, TIPS;
 
     /** The page Back returns to: the nav bar button and the system Back gesture both use it. */
     val parent: CustomizationPage get() = when (this) {
@@ -121,7 +121,6 @@ internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS
         WHAT_TO_TEST -> HELP
         ICON_ACTIONS -> GESTURES
         DEVELOPER -> ADVANCED
-        MARKET -> TWEAKS // where tweaks come from
         THEMES -> WALLPAPER // a theme is a look: wallpaper, accent and icons together
         else -> OVERVIEW
     }
@@ -146,7 +145,6 @@ internal enum class CustomizationPage { OVERVIEW, SETUP, WALLPAPER, HOME, STATUS
         CREDITS -> R.string.credits
         SUPPORTERS -> R.string.supporters
         TWEAKS -> R.string.tweaks
-        MARKET -> R.string.market
         FOCUS, FOCUS_MODE -> R.string.focus
         THEMES -> R.string.themes
         TWEAK, LIBRARY_TWEAK, FOLD_TWEAK -> R.string.tweak
@@ -203,7 +201,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
     onAppearanceManual: (String, Double, Double) -> Unit, onAppearanceDeviceLocation: () -> Unit,
     onAppearanceClear: () -> Unit, homePage: Int = 0,
     onShadeSetup: () -> Unit = {},
-    onOpenMarket: () -> Unit = {},
     onShowWelcome: () -> Unit = {},
     onShowWhatsNew: () -> Unit = {},
     onEditControlCenter: () -> Unit = {},
@@ -785,14 +782,9 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         MenuDivider()
                         IosActionRow(stringResource(R.string.restore_from_backup), "layout-import", onClick = onImportLayout)
                     }
-                    // A backup carries Market packages too, but only a phone that has the Market is told so: the row
-                    // that leads to it is hidden here as well, and naming a store the reader can't open explains
-                    // nothing. What the backup actually saves doesn't change either way.
                     CardNote(
-                        stringResource(
-                            if (MarketAccess.isOpen(sheetContext)) R.string.save_the_current_home_layout_folders_wid_2
-                            else R.string.save_the_current_home_layout_folders_wid,
-                        ) + stringResource(R.string.restore_shows_a_review_before_changing_h),
+                        stringResource(R.string.save_the_current_home_layout_folders_wid) +
+                            stringResource(R.string.restore_shows_a_review_before_changing_h),
                         Modifier.padding(horizontal = FolioSpace.TINY.dp),
                     )
                     LayoutHistoryCard(state, model, onClose)
@@ -989,77 +981,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     CrashReportsCard()
                     PerformanceCard()
                 }
-                CustomizationPage.MARKET -> {
-                    Text(stringResource(R.string.market_page_intro),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = FolioSpace.TINY.dp))
-                    SheetGroup { IosActionRow(stringResource(R.string.open_the_market), onClick = onOpenMarket) }
-                    val marketPrefs = remember(sheetContext) { rememberedMarketPrefs(sheetContext) }
-                    SheetGroup {
-                        IosActionRow(stringResource(R.string.show_the_introduction_again)) { marketPrefs.introductionSeen = false }
-                    }
-                    // A code is redeemed in one place, Settings > Supporter, and this points at it rather than
-                    // offering a second box that would take the same code for one feature only.
-                    SheetGroupLabel(stringResource(R.string.early_access))
-                    SheetGroup {
-                        IosActionRow(stringResource(R.string.supporter)) { onPage(CustomizationPage.SUPPORTER) }
-                    }
-                    CardNote(stringResource(R.string.the_market_is_here_early_for_supporters))
-                    SheetGroupLabel(stringResource(R.string.installing_apps))
-                    var installApps by remember { mutableStateOf(marketPrefs.installApps) }
-                    SheetGroup {
-                        SwitchRow(
-                            stringResource(R.string.installing_apps),
-                            stringResource(if (installApps) R.string.folio_downloads_and_installs else R.string.open_play_f_droid_or_obtainium_instead),
-                            installApps,
-                        ) { installApps = it; marketPrefs.installApps = it }
-                    }
-                    CardNote(stringResource(R.string.some_listings_are_apps_of_their_own))
-                    // The warning belongs on the switch, not buried in a sheet nobody reads twice.
-                    if (installApps) CardNote(stringResource(R.string.turn_it_on_only_for_sources_you_would))
-                    SheetGroupLabel(stringResource(R.string.market_refreshing_section))
-                    var background by remember { mutableStateOf(marketPrefs.backgroundRefresh) }
-                    var wifiOnly by remember { mutableStateOf(marketPrefs.refreshOnWifiOnly) }
-                    var notifyUpdates by remember { mutableStateOf(marketPrefs.notifyUpdates) }
-                    var autoUpdate by remember { mutableStateOf(marketPrefs.autoUpdatePackages) }
-                    var notifyRefused by remember { mutableStateOf(false) }
-                    val marketNotifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
-                        // Android said no: the switch goes back off instead of staying on and never showing anything.
-                        if (!granted) { notifyUpdates = false; marketPrefs.notifyUpdates = false; notifyRefused = true }
-                    }
-                    SheetGroup {
-                        SwitchRow(stringResource(R.string.refresh_in_the_background), stringResource(if (background) R.string.once_a_day else R.string.off), background) {
-                            background = it
-                            marketPrefs.backgroundRefresh = it
-                            MarketRefreshJob.schedule(sheetContext)
-                        }
-                        if (background) {
-                            MenuDivider()
-                            if (FeatureGate.MARKET_AUTO_UPDATE.isOpen(sheetContext)) {
-                                SwitchRow(stringResource(R.string.update_packages_in_background), stringResource(R.string.update_packages_in_background_detail), autoUpdate) {
-                                    autoUpdate = it
-                                    marketPrefs.autoUpdatePackages = it
-                                }
-                                MenuDivider()
-                            }
-                            SwitchRow(stringResource(R.string.tell_me_about_updates), stringResource(R.string.market_updates_notice_detail), notifyUpdates) {
-                                notifyUpdates = it
-                                marketPrefs.notifyUpdates = it
-                                notifyRefused = false
-                                if (it && !SoftwareUpdate.canPostNotifications(sheetContext)) marketNotifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                            MenuDivider()
-                            SwitchRow(stringResource(R.string.only_on_wifi), stringResource(if (wifiOnly) R.string.never_uses_mobile_data else R.string.any_network), wifiOnly) {
-                                wifiOnly = it
-                                marketPrefs.refreshOnWifiOnly = it
-                                MarketRefreshJob.schedule(sheetContext)
-                            }
-                        }
-                    }
-                    Text(stringResource(R.string.with_this_off_folio_only_goes_online),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = FolioSpace.TINY.dp))
-                    if (notifyRefused) Text(stringResource(R.string.updates_notice_refused),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = FolioSpace.TINY.dp, vertical = FolioSpace.TINY.dp))
-                }
                 CustomizationPage.TWEAKS -> {
                     CardNote(stringResource(R.string.features_inspired_by_ios_jailbreak_tweak), Modifier.padding(horizontal = FolioSpace.TINY.dp))
                     val tweaksContext = androidx.compose.ui.platform.LocalContext.current
@@ -1074,11 +995,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         }
                     }
                     SheetGroup {
-                        // The Market is where tweaks come from, so it opens from here (McCal, 28 Sep 2026).
-                        if (MarketAccess.isOpen(tweaksContext)) {
-                            TweakRow(Icons.Rounded.Storefront, FolioColors.Value.Blue, stringResource(R.string.market), "customization-market") { onPage(CustomizationPage.MARKET) }
-                            MenuDivider()
-                        }
                         TweakRow(Icons.Rounded.Extension, FolioColors.Value.Purple, stringResource(R.string.tweak_library), "tweak-library",
                             (offered.size - installed.size).let { pluralStringResource(R.plurals.count_available, it, it) }) { onPage(CustomizationPage.TWEAK_LIBRARY) }
                     }
@@ -1631,8 +1547,6 @@ internal val SettingsRows: List<Pair<Int, CustomizationPage>> = listOf(
     R.string.rollback_try_again to CustomizationPage.SOFTWARE_UPDATE,
     R.string.import_theme to CustomizationPage.THEMES,
     R.string.save_current_look_as_theme to CustomizationPage.THEMES,
-    R.string.market to CustomizationPage.TWEAKS,
-    R.string.open_the_market to CustomizationPage.TWEAKS,
     R.string.put_the_buttons_back_at_the_bottom to CustomizationPage.ACCESSIBILITY,
     R.string.refresh_icons to CustomizationPage.STATUS,
     R.string.reset_fold_timing to CustomizationPage.FOLD,

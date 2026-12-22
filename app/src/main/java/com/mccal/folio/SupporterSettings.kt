@@ -123,8 +123,6 @@ internal fun SupporterPage(onSoftwareUpdate: () -> Unit = {}) {
             (standing as? SupporterState.Expired)?.let { SupporterExpiredNote(it) }
             CardAction(stringResource(R.string.redeem_a_code), onClick = { problem = null; redeeming = true })
             CardNote(stringResource(R.string.codes_come_with_a_ko_fi_thank_you_folio))
-            // What a code opens today, on the page where someone would go looking for it.
-            if (!MarketAccess.isOpen(context)) CardNote(stringResource(MARKET_NOT_YET))
         } else {
             InfoRow(stringResource(R.string.code), shortCode(stored.orEmpty()))
             InfoRow(stringResource(R.string.unlocks), unlocksText(context, current.scopes))

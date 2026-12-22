@@ -137,14 +137,6 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- folio://package/<id> and folio://source/<url>: a shared link opens it in the Market. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="folio" android:host="package" />
-                <data android:scheme="folio" android:host="source" />
-            </intent-filter>
             <!-- Settings › Apps › Default apps › Home app (gear) and App info › Additional settings open Folio's settings. -->
             <intent-filter>
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
@@ -202,22 +194,6 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/json" />
-            </intent-filter>
-        </activity>
-        <!-- A .foliopkg file opened or shared with Folio. It's unsigned, so the Market says so before anything runs. -->
-        <activity android:name=".PackageImportActivity" android:exported="true" android:excludeFromRecents="true"
-            android:theme="@style/Theme.Folio.FoldBridge" android:taskAffinity="com.mccal.folio.package"
-            android:noHistory="true" android:label="@string/label_package_import">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="content" android:mimeType="application/octet-stream" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
         <service android:name=".MarketRefreshJob" android:exported="false"

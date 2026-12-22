@@ -42,7 +42,6 @@ class SnapLoaderTest {
 
     @Test fun `one loop is two seconds and the spinners it replaces are gone`() {
         assertEquals(2000, SNAP_LOOP_MS)
-        assertTrue("SnapLoader(size = 26.dp)" in source("MarketScreen.kt"))
         val picker = source("WidgetPicker.kt")
         assertTrue("SnapLoader(size = 26.dp, color = Color.White)" in picker)
         val home = source("HomeWorkspace.kt")

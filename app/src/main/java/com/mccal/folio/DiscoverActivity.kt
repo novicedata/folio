@@ -84,7 +84,7 @@ class DuoApplication : Application() {
         DiscoverEmbedding.initialize(this)
         DiscoverBounds.initialize(this)
         FolioMotion.initialize(this)
-        // Matches the Market's background-refresh setting to reality, so turning it off really stops it.
+        // The Market's background refresh is gone (27.b.8.13.6); this cancels any job an older build scheduled.
         MarketRefreshJob.schedule(this)
     }
 

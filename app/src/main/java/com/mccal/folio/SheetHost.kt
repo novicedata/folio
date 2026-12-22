@@ -135,12 +135,11 @@ internal fun SheetHost(
                     onAppearanceClear = onAppearanceClear,
                     onShadeSetup = { onSheetChange(""); onShadeSetup() },
                     onShowWhatsNew = { onSheetChange(""); onShowWhatsNew() },
-                    onOpenMarket = { onCustomizationPageChange(CustomizationPage.OVERVIEW); onSheetChange("market") },
                     homePage = pager.currentPage.coerceIn(0, homePages - 1))
                     }
                   }
                   if (sheet == "market") {
-                      // The Market lives here, so its Settings tab is Folio's own Settings rather than a jump.
+                      // The old Market sheet holds Settings now, and only Settings (27.b.8.13.6).
                       MarketScreen(marketSession, state.installedTweaks, onClose = { sheetExit.closeWithExit { onSheetChange("") } },
                           settingsContent = { settingsSheet("market") })
                   } else {
