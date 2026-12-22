@@ -90,5 +90,3 @@ private fun FeatureRow(icon: androidx.compose.ui.graphics.vector.ImageVector, @a
 private fun Title(text: String) {
     Text(text, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = FolioSpace.COMPACT.dp))
 }
-
-@Composable

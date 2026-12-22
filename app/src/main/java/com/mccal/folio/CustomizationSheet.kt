@@ -993,6 +993,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                     Text(stringResource(R.string.market_page_intro),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = FolioSpace.TINY.dp))
                     SheetGroup { IosActionRow(stringResource(R.string.open_the_market), onClick = onOpenMarket) }
+                    val marketPrefs = remember(sheetContext) { rememberedMarketPrefs(sheetContext) }
                     SheetGroup {
                         IosActionRow(stringResource(R.string.show_the_introduction_again)) { marketPrefs.introductionSeen = false }
                     }
