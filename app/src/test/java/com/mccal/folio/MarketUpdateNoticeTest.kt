@@ -33,8 +33,8 @@ class MarketUpdateNoticeTest {
         assertEquals("P1 1, P2 1, P3 1, and 2 more", MarketUpdateNotice.names(five) { "and $it more" })
     }
 
-    @Test fun `the update link parses and nothing else under market does`() {
-        assertEquals(MarketLink.Updates, MarketLink.parse("folio://market/updates"))
+    @Test fun `no market link parses any more`() {
+        assertEquals(null, MarketLink.parse("folio://market/updates"))
         assertEquals(null, MarketLink.parse("folio://market/other"))
         assertEquals(null, MarketLink.parse("folio://market"))
     }
