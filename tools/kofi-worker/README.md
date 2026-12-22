@@ -54,8 +54,8 @@ The least work for the most cover: a shop item anyone can buy, with no membershi
 Codes are one month from the day they're **redeemed**, not from the day they're minted, so an item can sit in the shop
 for months and the code a buyer gets is still a full month. Nothing has to be re-uploaded.
 
-Say so in the item's description: what it opens (the Market, Keyd, Beta Features), that it lasts a month, that Folio
-is free and open source either way, and that the code arrives by email straight after paying.
+Explain that the code opens Beta Features for a month and arrives by email straight after payment.
+Folio is free and open source either way.
 
 ## Setting it up
 

@@ -44,6 +44,16 @@ class LayoutBackupTest {
         return (0 until apps.length()).mapTo(mutableSetOf()) { apps.getJSONObject(it).getString("id") }
     }
 
+    @Test fun `an older backup with extra data restores the same layout and settings`() {
+        val raw = encodeLayoutBackup(state, emptyList(), "this-phone")
+        assertEquals(LAYOUT_BACKUP_VERSION, JSONObject(raw).getInt("version"))
+        val older = JSONObject(raw).put("packages", JSONObject("""
+            {"format":1,"packages":[{"id":"old.theme","version":"1.0","name":"Sunset","enabled":true}],"changes":{}}
+        """))
+        val expected = decodeLayoutBackup(raw, state.apps, emptyList(), "this-phone")
+        assertEquals(expected, decodeLayoutBackup(older.toString(), state.apps, emptyList(), "this-phone"))
+    }
+
     @Test fun `a backup lists only the apps the layout names`() {
         val raw = encodeLayoutBackup(state, emptyList(), "this-phone")
         assertEquals(setOf(home.id, docked.id, inFolderA.id, inFolderB.id, renamed.id), savedIds(raw))

@@ -43,10 +43,6 @@
         <package android:name="com.openai.chatgpt" />
         <!-- Good Lock's RegiStar, which can take over the side key (mentioned on the Side Key page). -->
         <package android:name="com.samsung.android.app.galaxyregistry" />
-        <!-- Keyd, Folio's own keyboard, listed in the Market as an app of its own. A keyboard has no launcher
-             icon, so the MAIN/LAUNCHER query below never finds one, and Android would keep answering "not
-             installed" even for a copy Folio installed itself. Naming it is the only way to be told. -->
-        <package android:name="com.mccal.keyd" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -180,9 +176,6 @@
         </activity-alias>
         <receiver android:name=".FocusScheduleReceiver" android:exported="false" />
         <receiver android:name=".SoftwareUpdateReceiver" android:exported="false" />
-        <!-- Android's answer when the Market hands it an app to install. Never exported: only the
-             installer session Folio created can reach it. -->
-        <receiver android:name=".MarketInstallReceiver" android:exported="false" />
         <service android:name=".SoftwareUpdateJob" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Share a theme file to Folio: it's validated here, then Home asks before applying it. SEND only, so Folio
@@ -196,8 +189,6 @@
                 <data android:mimeType="application/json" />
             </intent-filter>
         </activity>
-        <service android:name=".MarketRefreshJob" android:exported="false"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- folio://redeem?c=… (and the older folio://early?c=…) from a supporter email: the code is checked on the phone, so a bad link is simply refused. -->
         <activity android:name=".RedeemActivity" android:exported="true" android:excludeFromRecents="true"
             android:theme="@style/Theme.Folio.FoldBridge" android:taskAffinity="com.mccal.folio.redeem" android:noHistory="true"

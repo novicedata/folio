@@ -102,6 +102,26 @@ class LayoutLoadTest {
         assertEquals(10, stateSchemaFor(state))
     }
 
+    @Test fun `an upgrade keeps enabled tweaks and falls back to the last built-in effect`() {
+        val saved = currentSave(STATE_SCHEMA)
+            .put("installedTweaks", JSONArray().put("dockMagnify").put("pageEffects"))
+            .put("dockMagnify", true)
+            .put("tweakOptions", JSONObject("""{"dockMagnify":{"amount":"strong"}}"""))
+            .put("featureScopes", JSONObject("""{"dockMagnify":{"COVER":"OFF"}}"""))
+            .put("pageEffect", "CAROUSEL")
+            .put("lastPageEffect", "CAROUSEL")
+            .put("packagedEffects", JSONArray("""[{"id":"old.tilt","name":"Tilt","maxRotation":18,"pivot":"CENTER","shrink":0.08,"cameraWidths":3.5}]"""))
+            .put("packagedEffectId", "old.tilt")
+        val state = decodeLauncherState(saved.toString(), legacyRaw = null)
+        assertTrue("dockMagnify" in state.installedTweaks && "pageEffects" in state.installedTweaks)
+        assertTrue(state.dockMagnify)
+        assertEquals("strong", TweakOptions.value(state.tweakOptions, "dockMagnify", "amount"))
+        assertEquals(ScopeValue.OFF, FeatureScopes.value(state.featureScopes, "dockMagnify", FolioScreen.COVER))
+        assertEquals(PageEffect.CAROUSEL, state.pageEffect)
+        assertEquals(PageEffect.CAROUSEL, state.withPageEffectOn(false).withPageEffectOn(true).pageEffect)
+        assertEquals("com.a/.A", state.homeSlots[homeCellIndex(0, 8)])
+    }
+
     @Test fun `an empty first launch gives a clean default Home`() {
         val state = decodeLauncherState("{}", legacyRaw = null)
         assertTrue(state.homeSlots.all { it == null })

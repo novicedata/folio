@@ -2,7 +2,6 @@ package com.mccal.folio
 
 import com.mccal.folio.duet.DuetOptions
 import com.mccal.folio.duet.DuetStyles
-import com.mccal.folio.market.TweakOptions
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,16 +60,6 @@ class DuetTest {
         assertEquals(DuetOptions(style = "clip", frost = 2f, darkening = 1f, perspective = 0f), damaged)
     }
 
-    @Test fun `the Market, the picker and the renderer list the same styles`() {
-        val market = (TweakOptions.DUET.getValue("style") as TweakOptions.Choice).values
-        assertEquals(DuetStyles.all.map { it.id }, market)
-        for ((key, app) in mapOf("frost" to DuetOptions.FROST, "darkening" to DuetOptions.DARKENING, "perspective" to DuetOptions.PERSPECTIVE)) {
-            val range = (TweakOptions.DUET.getValue(key) as TweakOptions.Number).range
-            assertEquals(key, range.start, app.start.toDouble(), 1e-6)
-            assertEquals(key, range.endInclusive, app.endInclusive.toDouble(), 1e-6)
-        }
-    }
-
     @Test fun `Duet is a tweak, and a save from before it keeps the animation exactly as it was`() {
         val duet = TweakFeatures.single { it.id == DUET_ID }
         assertTrue(duet.default)
@@ -100,8 +89,6 @@ class DuetTest {
         val mine = DuetOptions(direction = "closing")
         assertEquals(mine, DuetOptions.fromJson(mine.toJson()))
         assertEquals("both", DuetOptions.fromJson(JSONObject("""{"direction":"sideways"}""")).direction)
-        val market = (TweakOptions.DUET.getValue("direction") as TweakOptions.Choice).values
-        assertEquals(com.mccal.folio.duet.DuetDirection.entries.map { it.id }, market)
     }
 
     @Test fun `the Crackgate switches start off and on, survive a save, and an old save without the keys gets the same`() {

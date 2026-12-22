@@ -94,7 +94,7 @@ $sections = $notes.Substring($start, $end - $start).TrimEnd() -replace "## What'
 $body = @"
 **Folio $base beta $number, for supporters**
 
-Version ``$version``, versionCode $versionCode, so it installs cleanly over every earlier Folio, and stable $base will install over it. Supporters get it through Market › Sources › Folio Beta.
+Version ``$version``, versionCode $versionCode, so it installs cleanly over every earlier Folio, and stable $base will install over it. Supporters get it through Settings › Software Update › Beta Updates.
 
 $intro
 

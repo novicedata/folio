@@ -15,8 +15,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.mccal.folio.market.InstallResult
-import com.mccal.folio.market.PackageInstaller
 
 /**
  * What happened before a problem, kept only on the phone (shared only if you choose to): Android's own record of why
@@ -51,11 +49,6 @@ internal object Diagnostics {
         trail.addLast("${LocalDateTime.now().format(time)}  $what")
         while (trail.size > TRAIL_SIZE) trail.removeFirst()
     }
-
-    /** The automatic package updates (M1), in the trail so Recent Activity can say what happened in the background. */
-    fun autoUpdated(id: String, version: Any) = event("Updated $id to $version in the background")
-    fun autoUpdateStale(id: String) = event("A staged update for $id was no longer valid")
-    fun autoUpdateFailed(id: String, what: String) = event("The update for $id failed: $what")
 
     @Synchronized fun trailText(): String = trail.joinToString("\n")
 
@@ -323,7 +316,7 @@ internal object Diagnostics {
         appendLine()
         appendLine(widgetReport())
         appendLine()
-        appendLine(homeReport(context))
+        appendLine(homeReport())
         appendLine()
         appendLine(hingeReport(context))
         appendLine()
@@ -382,15 +375,7 @@ internal object Diagnostics {
     /** Where Home is, one line (null-safe: a read that fails leaves the line saying it is not known). */
     fun homeLine(): String = HomeStateReport.line(runCatching { homeStatus?.invoke() }.getOrNull())
 
-    /** Home's state and the installed Market packages, for the full report. Reads a small file, so call it off the main thread. */
-    fun homeReport(context: Context): String {
-        val state = HomeStateReport.text(runCatching { homeStatus?.invoke() }.getOrNull())
-        val packages = runCatching {
-            com.mccal.folio.market.InstalledStore(com.mccal.folio.market.FileStore(File(context.applicationContext.filesDir, "market"))).installed()
-                .map { HomeStateReport.PackageLine(it.id, it.version.text, it.enabled, it.origin.id) }
-        }.getOrNull()
-        return state + "\n" + (packages?.let { HomeStateReport.packages(it) } ?: "Market packages: not read")
-    }
+    private fun homeReport(): String = HomeStateReport.text(runCatching { homeStatus?.invoke() }.getOrNull())
 
     /** What Android knows about this process and what it was doing: lets a report say whether it was short of memory or had run a long time. */
     fun processReport(): String {
@@ -495,36 +480,6 @@ internal object Diagnostics {
     /** Asked about [report], whatever the answer: it is never offered again. */
     fun markAsked(context: Context, report: File) {
         context.getSharedPreferences(PREFS, 0).edit().putString(ASKED, report.name).apply()
-    }
-
-    // The Market and the background, in the trail. The words are here, in the one file McCal reads rather than people,
-    // so callers hand over facts and a bug report reads the same in every language. Ids, versions and sizes only:
-    // never a picture, a path, or what a package contains.
-
-    /** A package fetched and applied, or why not. [id] is null for a file that didn't install, whose id is not known. */
-    fun marketGot(id: String?, result: InstallResult) = event("Market get ${id ?: "from a file"}: ${describe(result)}")
-
-    fun marketRemoved(id: String, ok: Boolean) = event("Market remove $id: ${if (ok) "removed" else "nothing changed"}")
-
-    fun marketUndone(id: String, ok: Boolean) = event("Market undo $id: ${if (ok) "put back" else "couldn't put back"}")
-
-    fun marketTurnedOff(id: String, ok: Boolean, bySafeMode: Boolean) =
-        event("Market ${if (bySafeMode) "Safe Mode turned off" else "turn off"} $id: ${if (ok) "off" else "nothing changed"}")
-
-    fun marketTurnedOn(id: String, ok: Boolean) = event("Market Try Again $id: ${if (ok) "on" else "still off"}")
-
-    fun marketRestored(restore: PackageInstaller.Restore?) = event(
-        if (restore == null) "Market backup: no packages"
-        else "Market backup: ${restore.on.size} on, ${restore.off.size} off, ${restore.failed.size} failed" +
-            restore.failed.joinToString(prefix = " (", postfix = ")") { it.id }.takeIf { restore.failed.isNotEmpty() }.orEmpty(),
-    )
-
-    private fun describe(result: InstallResult) = when (result) {
-        is InstallResult.Installed -> "installed ${result.installed.version.text}" +
-            (result.replaced?.let { " over ${it.version.text}" } ?: "")
-        is InstallResult.NeedsNewerFolio -> "needs a newer Folio (${result.missing.joinToString()})"
-        is InstallResult.NeedsHost -> "needs its tweak first (${result.tweaks.joinToString()})"
-        is InstallResult.Failed -> "failed, ${result.reason.name}: ${result.message}"
     }
 
     /** A pin request turned away. [why] is one of [PinTrust]'s reasons; the package is the one the request named. */

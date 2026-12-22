@@ -1,7 +1,11 @@
 package com.mccal.folio
 
-import com.mccal.folio.market.SourceKey
+import java.security.KeyFactory
+import java.security.Signature
+import java.security.interfaces.ECPublicKey
+import java.security.spec.X509EncodedKeySpec
 import java.time.LocalDate
+import java.util.Base64
 
 /**
  * Supporter codes. A code is a short signed ticket: Folio checks it against a public key built into the app, so
@@ -16,9 +20,7 @@ internal object BetaCodes {
     const val SCOPE_BETA = "beta"    // new features a release or two early
     const val SCOPE_LOOK = "look"    // personalization extras
     const val SCOPE_POWER = "power"  // power-user automation
-    // Keyd, the keyboard. The name stays "keys": it is the label for bit 3, its position is what a code actually
-    // carries, and it has to match scripts/beta-code.py's SCOPES list exactly. Renaming it buys nothing and a
-    // mismatch would read every code's scopes wrong, silently.
+    // Keep bit 3 in sync with scripts/beta-code.py so existing codes retain their scope assignments.
     const val SCOPE_KEYS = "keys"
     const val SCOPE_DEV = "dev"      // the developer's own switches, and only in a development build
     /** A thank-you that outlives the code: $15 or more earns the lasting Supporter badge (McCal, 22 Sep 2026). */
@@ -100,13 +102,19 @@ internal object BetaCodes {
         }
     }
 
-    /**
-     * The same reader the Market uses for a source's key, rather than a second one: ECDSA P-256 with SHA-256,
-     * an SPKI key in base64, and a signature in base64. That one is fuzzed and checked against openssl, and a
-     * supporter code is not the place to keep a private copy of the same few lines.
-     */
-    private fun verifyWith(key: String, payload: ByteArray, signature: ByteArray): Boolean =
-        SourceKey.parse(key)?.verifies(payload, java.util.Base64.getEncoder().encodeToString(signature)) == true
+    /** Verify the DER signature against one of the built-in base64 SPKI public keys. */
+    private fun verifyWith(key: String, payload: ByteArray, signature: ByteArray): Boolean {
+        val encoded = key.trim()
+        if (encoded.length !in 1..512) return false
+        val spki = X509EncodedKeySpec(Base64.getDecoder().decode(encoded))
+        val publicKey = KeyFactory.getInstance("EC").generatePublic(spki) as? ECPublicKey ?: return false
+        if (publicKey.params.curve.field.fieldSize != 256) return false
+        return Signature.getInstance("SHA256withECDSA").run {
+            initVerify(publicKey)
+            update(payload)
+            verify(signature)
+        }
+    }
 
     /** Groups, spaces and lower case are all fine: people copy codes out of email. */
     internal fun decode(text: String): ByteArray? {

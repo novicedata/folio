@@ -6,7 +6,7 @@
 
 <!-- Phone and screens you tried: folded, unfolded, half folded, a regular phone or tablet. -->
 
-- [ ] `./gradlew :app:testDebugUnitTest :market:testDebugUnitTest :app:lintDebug :market:lintDebug :app:assembleDebug` passes
+- [ ] `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` passes
 - [ ] If it touches `tools/`: `node --test tools/*.test.mjs tools/folio-bot/*.test.mjs tools/kofi-worker/*.test.mjs` and `python3 -m unittest discover -s tools -p 'test_*.py'` pass
 - [ ] Screenshots don't show personal info (notifications, accounts, contacts, work data)
 - [ ] New themes in `themes/` pass `CommunityThemesTest` and have `"iconPack": null`
@@ -16,7 +16,7 @@
 
 <!--
 CI runs a `release-rules` job on every pull request, from docs/standards/releases.md:
-  REL-7   a change under app/src/main or market/src/main adds a line to the Unreleased notes.
+  REL-7   a change under app/src/main adds a line to the Unreleased notes.
           Label the pull request `no-changelog` when nobody will see a difference.
   REL-13  a folioVersion bump comes on its own, with nothing but the notes, the roadmap and its release doc.
           Label it `release-exception` if a release and a change really do belong together.

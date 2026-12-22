@@ -92,7 +92,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -115,8 +114,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -128,7 +125,7 @@ internal val Glass: Color
 @Composable
 fun DuoTheme(dark: Boolean = false, accent: AccentChoice = DuoAppearanceRuntime.accent, content: @Composable () -> Unit) {
     val palette = if (dark) DarkDuoPalette else LightDuoPalette
-    // Every Folio surface reads its accent from here, so Settings › Accent reaches Home, the sheets and the Market
+    // Every Folio surface reads its accent from here, so Settings › Accent reaches Home and the sheets
     // in one place rather than each screen naming a color.
     // The app's face stands at the same root (27.b.8.11.22): the typography carries it for every call that
     // names a style, and the default text style carries it for every call that names none, so the two agree.
@@ -236,27 +233,6 @@ internal fun LauncherScreen(
         if (copyInHand && launcherActivity.showsWallpaper) launcherActivity.hideWallpaperForCopy()
     }
     val launcherRootView = LocalView.current.rootView
-    val marketSession = remember(model) { MarketSession(launcherActivity, ModelLauncher(model)) }
-    // Package recovery, as Home starts. First, an install the last process died in the middle of is put back. Then
-    // Package Safe Mode: a package that was applied just before Folio crashed twice is turned off, so a bad one cannot
-    // keep Home from opening. It counts only when the last run really crashed, never for a fold or an unfold. Last, a
-    // package whose source has pulled the version on the phone is turned off, its settings kept.
-    val recoveryContext = LocalContext.current
-    LaunchedEffect(marketSession) {
-        var pulled = emptyList<com.mccal.folio.market.InstalledPackage>()
-        val interrupted = withContext(Dispatchers.IO) {
-            marketSession.recoverInterrupted().also {
-                if (SafeMode.takeCrashedLastRun()) marketSession.noteCrash()
-                pulled = marketSession.turnOffPulled()
-            }
-        }
-        interrupted?.let { FolioNotice.show(recoveryContext, recoveryContext.getString(R.string.market_install_put_back, it.name)) }
-        pulled.forEach { FolioNotice.show(recoveryContext, recoveryContext.getString(R.string.text_1_s_was_pulled_so_it_s_off, it.name)) }
-    }
-    // Keyd's source, offered once to anyone with the Market open. Apart from recovery above so Home never waits on the network.
-    LaunchedEffect(marketSession) {
-        if (MarketAccess.isOpen(recoveryContext)) withContext(Dispatchers.IO) { MarketAccess.offerKeydSource(marketSession.sources, marketSession.prefs) }
-    }
     DisposableEffect(sheet == "widgets") {
         val active = sheet == "widgets"
         if (active) LiveDiscover.setExternalResultPending(launcherActivity, "main", "widget-picker", true)
@@ -396,7 +372,7 @@ internal fun LauncherScreen(
     // layer transform would move the coordinates under the finger.
     val pageEffectsOpen = rememberGateOpen(FeatureGate.PAGE_EFFECTS)
     val pageEffect = if (pageEffectsOpen && !LocalReduceMotion.current && !drag.active && !resize.active && widgetSession == null)
-        state.pageEffectSpec() else PageEffect.NONE.spec
+        state.pageEffect.spec else PageEffect.NONE.spec
     var nativeMotion by remember { mutableStateOf(false) }
     DisposableEffect(nativePager) {
         val callback: (Float) -> Unit = { progress ->
@@ -518,18 +494,9 @@ internal fun LauncherScreen(
     LaunchedEffect(settingsRequests) { if (launcherActivity.settingsRequestsSeen.take(settingsRequests)) {
         drag.clear(); widgetSession = null; resize.stop(); overlays.menu = null; homeEdit.stop()
         if (SoftwareUpdate.openRequested) { SoftwareUpdate.openRequested = false; customizationPage = CustomizationPage.SOFTWARE_UPDATE }
-        val linked = SettingsLink.page?.also { customizationPage = it; SettingsLink.page = null }
-        sheet = if (MarketLink.pending != null || MarketImport.pending != null) "market"
-            else sheetForAppIcon(linked, customizationPage, MarketAccess.isOpen(launcherActivity))
+        SettingsLink.page?.let { customizationPage = it; SettingsLink.page = null }
+        sheet = "settings"
     } }
-    // An opened .foliopkg waits in MarketImport.pending until it's installed or cancelled (MarketScreen). Leaving the
-    // Market is cancelling it, so it can't come back the next time Settings opens. Only a move away from the Market
-    // counts: on a cold start the import itself is what opens Folio, and the first sheet value must not clear it.
-    var sheetBefore by remember { mutableStateOf(sheet) }
-    LaunchedEffect(sheet) {
-        if (sheetBefore == "market" && sheet != "market") MarketImport.pending = null
-        sheetBefore = sheet
-    }
     // Saved layout damaged, or apps failed to load: say so instead of quietly showing an empty Home.
     var problemDismissed by rememberSaveable(state.error) { mutableStateOf(false) }
     state.error?.takeIf { !problemDismissed && sheet.isEmpty() }?.let {
@@ -1116,7 +1083,7 @@ internal fun LauncherScreen(
                 onAppearanceAccent = onAppearanceAccent, onAppearanceManual = onAppearanceManual,
                 onAppearanceDeviceLocation = onAppearanceDeviceLocation, onAppearanceClear = onAppearanceClear,
                 onShadeSetup = onShadeSetup, onShowWhatsNew = onShowWhatsNew, onMakeDefault = onMakeDefault,
-                marketSession = marketSession, widgets = widgets, launcherActivity = launcherActivity)
+                widgets = widgets, launcherActivity = launcherActivity)
             // The widget's hold menu: a popover beside the widget, not a sheet (WidgetContextMenu).
             if (sheet == "widgetActions") OwnMethod {
                 WidgetActions(model = model, picker = picker, geometry = geometry, pageRows = ::pageRows, visibleRows = visibleRows,

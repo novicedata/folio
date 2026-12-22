@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 
 /**
@@ -90,75 +89,12 @@ internal fun keyboardDpOverSheet(): Float = with(LocalDensity.current) {
 internal fun safeDrawingWithoutIme(): WindowInsets =
     WindowInsets.safeDrawing.exclude(WindowInsets.ime.exclude(WindowInsets.navigationBars))
 
-/**
- * Whether Settings keeps its list beside the page rather than pushing pages over it, given the columns the host
- * allows it ([maxColumns], one pane inside the Market). The keyboard is measured out, as in [settingsColumns].
- */
-internal fun settingsSplits(widthDp: Float, heightDp: Float, classScale: Float = 1f, keyboardDp: Float = 0f, maxColumns: Int = 3): Boolean =
-    maxColumns >= 2 && fitsRegularHomeLayout(widthDp, sizeClassHeightDp(heightDp, keyboardDp), classScale)
+/** Whether Settings keeps its list beside the page, measured with the keyboard out. */
+internal fun settingsSplits(widthDp: Float, heightDp: Float, classScale: Float = 1f, keyboardDp: Float = 0f): Boolean =
+    fitsRegularHomeLayout(widthDp, sizeClassHeightDp(heightDp, keyboardDp), classScale)
 
 /**
  * The narrowest window that shows three panes at once: a sidebar, a list and the page opened from it. Material's
  * "large" width class. Below it, what you open replaces the list, with Back to return, so the page gets the room.
  */
 internal const val THREE_PANES_DP = 1200f
-
-/**
- * Whether the Market keeps its list beside an open package or source, in a window wide enough to split at all.
- * With the tabs in a sidebar the sidebar is already one pane, so the list and the page only fit side by side from
- * [THREE_PANES_DP]; with the tabs along the bottom (unfolded portrait) they're the two panes.
- */
-internal fun marketListBeside(widthDp: Float, sidebar: Boolean): Boolean = !sidebar || widthDp >= THREE_PANES_DP
-
-/** Where the Market's tabs sit: a bar under the content, a rail along the long edge, or a sidebar beside it. */
-internal enum class TabPlacement { BOTTOM, RAIL, SIDEBAR }
-
-/**
- * Whether the Market splits its window into panes at all: a regular window with room for two readable columns. The
- * keyboard is measured out, as in [settingsSplits], so typing a source's address, or searching the Settings tab
- * inside the Market, can't turn the unfolded screen into a phone-sized one for as long as the keyboard is up (#117).
- */
-internal fun marketSplits(widthDp: Float, heightDp: Float, classScale: Float = 1f, keyboardDp: Float = 0f): Boolean =
-    fitsRegularHomeLayout(widthDp, sizeClassHeightDp(heightDp, keyboardDp), classScale) && widthDp >= 700f
-
-/**
- * Where the Market puts its tabs, the same rule the Mockup Lab draws: a sidebar once the window is as wide as the
- * Fold8 inner screen (iPad), a rail on the long edge when the window is too short for a bar under it (the cover
- * screen rotated), and the bar itself everywhere else. The keyboard is measured out of both questions: judged on
- * what's left to draw in, a portrait window would read as a landscape one the moment a field took focus, and the
- * tabs would leave the bottom for the rail until the keyboard went away.
- */
-internal fun marketTabs(widthDp: Float, heightDp: Float, classScale: Float = 1f, keyboardDp: Float = 0f): TabPlacement {
-    val height = sizeClassHeightDp(heightDp, keyboardDp)
-    val regular = fitsRegularHomeLayout(widthDp, height, classScale)
-    return when {
-        !regular && widthDp > height -> TabPlacement.RAIL
-        regular && widthDp >= 920f -> TabPlacement.SIDEBAR
-        else -> TabPlacement.BOTTOM
-    }
-}
-
-/** The Market sidebar's width at the default text size, in dp. */
-internal const val MARKET_SIDEBAR_DP = 180f
-
-/**
- * The Market sidebar's width at [fontScale]: [MARKET_SIDEBAR_DP] up to the default size, then growing with the text up to
- * [CHROME_TEXT_CAP] (234 dp), where its labels stop growing (A11Y-13). The labels are single words that must not break
- * inside, so the room they need grows with them; past the cap the labels stay put and so does the sidebar. A font scale that
- * is not a number leaves it alone.
- */
-internal fun marketSidebarWidthDp(fontScale: Float): Float =
-    MARKET_SIDEBAR_DP * (if (fontScale.isNaN()) 1f else fontScale.coerceIn(1f, CHROME_TEXT_CAP))
-
-/**
- * How many columns Settings may use where something else already takes part of the window: the Market's sidebar,
- * when Settings is its Settings tab. Settings measures only its own box, so without this it would add its list and
- * page beside the Market's sidebar and make three panes on a window that has room for two.
- */
-internal val LocalSettingsMaxColumns = staticCompositionLocalOf { 3 }
-
-/** Settings' share of a window whose sidebar is already one pane: one below [THREE_PANES_DP], two from it. */
-internal fun settingsColumnsBesideSidebar(windowWidthDp: Float): Int = if (windowWidthDp >= THREE_PANES_DP) 2 else 1
-
-/** How many columns the Market's rows use when the list has the pane to itself: two once each gets about 320 dp. */
-internal fun marketListColumns(paneWidthDp: Float): Int = if (paneWidthDp >= 640f) 2 else 1

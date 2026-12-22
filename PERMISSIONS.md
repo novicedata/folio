@@ -7,8 +7,8 @@ say no. You can check this list against `app/src/main/AndroidManifest.xml`; noth
 
 | Permission | What it's for | If you don't grant it |
 |---|---|---|
-| `INTERNET`, `ACCESS_NETWORK_STATE` | Checking for Folio updates, the roadmap, the Supporters list, and the Market sources you add. `ACCESS_NETWORK_STATE` also tells the status area and Control Center whether Wi-Fi is connected, and lets the update and Market refresh jobs wait for a network (`SoftwareUpdate.kt`, `MarketRefreshJob.kt`, `DeviceStatus.kt`) | Nothing to grant: Android gives both with the app, no prompt. With Software Update on Manual and no Market sources, Folio goes online only when you open Software Update, the Roadmap or the Supporters list |
-| `POST_NOTIFICATIONS` | Telling you a Folio update is ready, and that Market packages you installed have updates, if you turn those notices on (`SoftwareUpdate.kt`, `MarketUpdateNotice.kt`) | No update notices |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Checking for Folio updates, the roadmap and the Supporters list. `ACCESS_NETWORK_STATE` also tells the status area and Control Center whether Wi-Fi is connected, and lets the update job wait for a network (`SoftwareUpdate.kt`, `DeviceStatus.kt`) | Nothing to grant: Android gives both with the app, no prompt. With Software Update on Manual, Folio goes online only when you open Software Update, the Roadmap or the Supporters list |
+| `POST_NOTIFICATIONS` | Telling you a Folio update is ready if you turn those notices on (`SoftwareUpdate.kt`) | No update notices |
 | `PACKAGE_USAGE_STATS` | App suggestions, and how often you open apps, for sorting (`Suggestions.kt`, `LayoutHistory.kt`). You grant it on a separate system screen | Suggestions are off; nothing else changes |
 | `MANAGE_EXTERNAL_STORAGE` | Only Duet's Wallpaper blur (Duet settings, with Duo Clip and Android's wallpaper): Android lets an app read the phone's wallpaper image only with All files access, and Folio reads nothing else with it. It reads the wallpaper to blur it with the fold, keeps nothing and sends nothing (`PhoneWallpaperCopy.kt`). You grant it on a separate system screen | Duo Clip still darkens the wallpaper but cannot blur it; choosing Folio background in Wallpaper blurs without it |
 | `READ_CONTACTS` | People in Spotlight search (`Spotlight.kt`) | Search covers apps and settings only |
@@ -21,7 +21,7 @@ say no. You can check this list against `app/src/main/AndroidManifest.xml`; noth
 | `USE_BIOMETRIC` | Unlocking Hidden Apps with your fingerprint or face, or your screen lock (`CustomizationSheet.kt`). On a phone with no screen lock there is nothing to ask, so Hidden Apps opens straight away | Nothing to grant: Android gives it with the app, no prompt |
 | `DETECT_SCREEN_RECORDING` | Knowing, on Android 15 and later, when Folio's own windows are in a screen recording or share, so Private While Recording (Settings › General › Advanced, off until you turn it on) can swap the apps you chose in Swap Apps and hide notification text, badge numbers and Hidden Apps until the recording stops (`MainActivity.kt`, `PrivateRecording.kt`). Android says only whether Folio's windows are in a recording, not what is recorded or by which app, and Folio stores and sends nothing about it | Nothing to grant: Android gives it with the app, no prompt. Below Android 15 the switch is not shown |
 | `REQUEST_DELETE_PACKAGES` | Delete App (an app's menu › Remove App, or Delete App in the App Library) asks Android to uninstall that app (`AppRemoval.kt`). Android shows its own "uninstall?" confirmation every time, and nothing is deleted without it. Granted with the app, no prompt | Nothing to grant: without it, delete apps from Android's Settings |
-| `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Installing a Folio update you asked for (`SoftwareUpdate.kt`), and an app from a Market source if you turn that on (`MarketApkInstall.kt`) | Update the APK yourself, and Market apps can't be installed |
+| `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Installing a Folio update you asked for (`SoftwareUpdate.kt`) | Update the APK yourself |
 | `BIND_APPWIDGET` | Declared the way launchers do. Android never grants it to an app like Folio: adding a widget still asks you each time (`WidgetController.kt`) | No difference |
 | `com.sec.android.provider.badge.permission.READ` | Reading Samsung's badge warehouse — the per-app unread total the app itself writes there, the number One UI draws on its icon — so a badge can say what the app says instead of what is still sitting in the notification shade (`SamsungBadges.kt`). Only the count is read, never a notification's content, and nothing is written | Badges fall back to the shade's tally exactly as before |
 
@@ -70,15 +70,9 @@ Android Settings › Accessibility is safe: Folio keeps working, and you can tur
 - **No ads, no analytics, no tracking, no accounts.** Nothing about you leaves the phone.
 - **Network only for what you can see and switch off.** Software Update checks GitHub once a day by default
   (Automatic); set it to Notify Me to only be told, or Manual to check only when you ask. Beyond that, the roadmap and
-  Supporters pages when you open them, and the sources you add, nothing else. Requests carry a plain `User-Agent: Folio`
+  Supporters pages when you open them. Requests carry a plain `User-Agent: Folio`
   and no identifiers (a supporter's beta check also sends their code, see [PRIVACY.md](PRIVACY.md)), and everything is HTTPS ([`network_security_config.xml`](app/src/main/res/xml/network_security_config.xml)).
 - **Contacts, calendar and notifications stay on the phone.** They're read to draw a screen and never uploaded.
-- **Market packages get no Android permissions.** A package is data: it configures things Folio already does, and its
-  page lists exactly what it may change. Folio never runs code from a source
-  ([ADR 0004](docs/adr/0004-declarative-first.md)).
-- **An app from a source is Android's to install.** Some listings are apps of their own, like a keyboard. Folio only
-  downloads one if you turn on Settings › Market › Installing apps, checks it against the checksum the source
-  signed, and then hands it to Android, which asks you before installing it and names the app.
 
 ## Checking a build yourself
 

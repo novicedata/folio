@@ -3,7 +3,7 @@
  * somebody something the app does not do.
  *
  * Nothing is written down twice: the changelog is the app's CHANGELOG.md, the roadmap is the file Settings › Help ›
- * Roadmap reads, the tweaks are the source index the Market reads, the screens are what ScreenMatrixTest runs.
+ * Roadmap reads, the tweaks come from the SDK examples, the screens are what ScreenMatrixTest runs.
  */
 const REPO = 'McCal-Codes/folio'
 const RAW = `https://raw.githubusercontent.com/${REPO}/main`

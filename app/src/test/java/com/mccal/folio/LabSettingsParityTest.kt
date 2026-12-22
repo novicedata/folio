@@ -121,18 +121,5 @@ class LabSettingsParityTest {
         assertEquals(appPerms, perms)
     }
 
-    @Test fun `the scene and the app say the same thing about refreshing`() {
-        assumeTrue(MockupLab.MISSING, data.isFile)
-        val scene = MockupLab.file("scenes/settings.js")
-        assumeTrue(scene.isFile)
-        val text = scene.readText()
-        // Wording that appears in both places, so a change in one shows up as a failure rather than a surprise.
-        for (line in listOf("Refresh in the background", "Only on Wi-Fi", "Once a day", "Never uses mobile data")) {
-            assertTrue("the scene is missing \"$line\"", line in text)
-            // The Market's settings moved into strings.xml, so the app's side is the resource, wherever it is drawn.
-            assertTrue("Settings is missing \"$line\"", ">$line<" in File(root, "app/src/main/res/values/strings.xml").readText())
-        }
-    }
-
     private fun JSONArray.titles() = (0 until length()).map { getJSONObject(it).getString("title") }
 }

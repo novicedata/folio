@@ -26,14 +26,6 @@
       ]
     },
     {
-      "id": "market-compat",
-      "title": "Compatibility before Get",
-      "where": "Market",
-      "steps": [
-        "Open a package. Get should say if it works on your phone."
-      ]
-    },
-    {
       "id": "spotlight-phone-settings",
       "title": "Phone settings in Spotlight",
       "where": "Home > Search",

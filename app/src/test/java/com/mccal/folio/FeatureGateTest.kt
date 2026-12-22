@@ -85,12 +85,4 @@ class FeatureGateTest {
         assertEquals("0.6.9", FeatureGate.CRACKGATE.opensIn)
         assertTrue("it is not the reorder gate", FeatureGate.CRACKGATE != FeatureGate.CC_REORDER)
     }
-
-    @Test fun `the Market is the gate it used to be`() {
-        // The behaviour this replaced: released, or a .dev build, or a supporter code with the beta scope.
-        val market = FeatureGate.MARKET
-        assertEquals("the gate reads MarketFeature for whether it has shipped", com.mccal.folio.market.MarketFeature.RELEASED, market.open)
-        assertTrue("Folio Dev sees it", com.mccal.folio.market.MarketFeature.isDevBuild("com.mccal.folio.dev"))
-        assertTrue("a plain build does not, on its own", !com.mccal.folio.market.MarketFeature.isDevBuild("com.mccal.folio"))
-    }
 }

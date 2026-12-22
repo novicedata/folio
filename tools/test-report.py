@@ -6,8 +6,7 @@ nobody measured is worth nothing. This reads the results Gradle just wrote (TEST
 is a measurement and not a sentence.
 
     python3 tools/test-report.py --version 0.6.8 --commit <sha> \\
-        --module app=app/build/test-results/testDebugUnitTest \\
-        --module market=market/build/test-results/testDebugUnitTest --out test-report.json
+        --module app=app/build/test-results/testDebugUnitTest --out test-report.json
 
 Point each module at ONE variant's results. It counts everything under the directory it is given, so passing the parent
 (`app/build/test-results`) would count the debug and fast variants both and report each test twice.

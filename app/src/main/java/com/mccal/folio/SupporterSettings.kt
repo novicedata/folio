@@ -168,14 +168,6 @@ internal fun SupporterPage(onSoftwareUpdate: () -> Unit = {}) {
         CardNote(stringResource(R.string.your_code_also_switched_on_beta_updates))
     }
 
-    // "keys" is the scope a code carries for Keyd (the scope kept the old name; see BetaCodes). Keyd itself is in the
-    // supporter source, which redeeming adds to the Market, so the card says where to find it.
-    if (code?.scopes?.contains(BetaCodes.SCOPE_KEYS) == true) SettingsCard("KEYD") {
-        InfoRow(stringResource(R.string.status), stringResource(R.string.keyd_in_the_market))
-        InfoRow(stringResource(R.string.keyd_what_it_does), stringResource(R.string.keyd_features))
-        CardNote(stringResource(R.string.keyd_where_to_get_it))
-    }
-
     SettingsCard("SUPPORT") {
         CardNote(stringResource(R.string.folio_s_core_is_free_and_stays_free_home))
     }
@@ -202,7 +194,7 @@ private fun shortCode(code: String): String =
 
 private fun unlocksText(context: android.content.Context, scopes: Set<String>): String = listOf(
     BetaCodes.SCOPE_BETA to context.getString(R.string.beta_features_2), BetaCodes.SCOPE_LOOK to context.getString(R.string.personalization),
-    BetaCodes.SCOPE_POWER to context.getString(R.string.automation), BetaCodes.SCOPE_KEYS to context.getString(R.string.keyboard_extras),
+    BetaCodes.SCOPE_POWER to context.getString(R.string.automation),
     BetaCodes.SCOPE_THANKS to context.getString(R.string.supporter_badge))
     .filter { it.first in scopes }.joinToString(", ") { it.second }.ifEmpty { context.getString(R.string.nothing_yet) }
 

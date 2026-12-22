@@ -1,7 +1,6 @@
 package com.mccal.folio
 
 import android.content.Context
-import com.mccal.folio.market.MarketFeature
 
 /**
  * A feature that is built, shipped in every APK, and not open to everyone yet.
@@ -14,8 +13,7 @@ import com.mccal.folio.market.MarketFeature
  * A gate is not a secret. Folio is open source, so anyone can build the app and see everything; this only decides
  * what the official build shows.
  *
- * **Gate at the entry point, not only in the UI.** Hidden work that still polls a sensor or refreshes a source costs
- * every phone battery to do nothing. Ask [isOpen] where the work starts.
+ * Ask [isOpen] before starting work such as polling a sensor, even when the UI is hidden.
  *
  * Adding one: a key, the day it was gated, the release it should open in, and where "open to everyone" is decided.
  * `FeatureGateTest` fails once that release arrives and the gate is still closed, so a finished feature cannot sit
@@ -29,13 +27,6 @@ internal enum class FeatureGate(
     val opensIn: String,
     private val openToEveryone: () -> Boolean,
 ) {
-    /**
-     * The Market. Supporters and Folio Dev have had it since 0.6.6; everyone gets it in 0.7.0, when
-     * [MarketFeature.RELEASED] becomes true. Every theme and tweak it hands out is already in Settings, so nobody on
-     * the stable release is missing a feature while this is shut.
-     */
-    MARKET("market", closedSince = "2026-09-19", opensIn = "0.7.0", { MarketFeature.RELEASED }),
-
     /**
      * Clearing an app's badge when you open it. Built for 0.6.7 so supporters can say whether it reads as helpful or
      * as Folio hiding something; everyone gets it in 0.6.8. Flip [OPEN_IN_0_6_8] to true to open it.
@@ -63,14 +54,6 @@ internal enum class FeatureGate(
      * [OPEN_IN_0_6_9] to true in the 0.6.9 release.
      */
     FOCUS_TRIGGERS("focusTriggers", closedSince = "2026-10-04", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
-
-
-    /**
-     * Packages from a source update by themselves in the background (M1): the daily refresh stages a checked update
-     * and it goes in through the running app. Supporters and Folio Dev first, because it changes what is on Home
-     * without the person tapping anything.
-     */
-    MARKET_AUTO_UPDATE("marketAutoUpdate", closedSince = "2026-10-04", opensIn = "0.6.9", { OPEN_IN_0_6_9 }),
 
     /**
      * Nothing as a choice for the strip above the dock, beside the Search button and the page dots. It changes what
@@ -230,7 +213,7 @@ internal enum class FeatureGate(
      */
     fun isOpen(context: Context): Boolean =
         open ||
-            MarketFeature.isDevBuild(context.packageName) ||
+            DevBuild.isDevApp(context) ||
             runCatching { Supporter.has(context, BetaCodes.SCOPE_BETA) }.getOrDefault(false)
 
     companion object {

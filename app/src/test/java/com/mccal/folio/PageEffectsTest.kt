@@ -36,7 +36,9 @@ class PageEffectsTest {
 
     @Test fun `a chosen effect survives a restart`() {
         assertEquals(PageEffect.CUBE, decode(saved("pageEffect" to "CUBE").toString()).pageEffect)
-        assertEquals(PageEffect.CAROUSEL, decode(saved("pageEffect" to "CAROUSEL").toString()).pageEffect)
+        val state = decode(saved("pageEffect" to "CAROUSEL", "installedTweaks" to JSONArray().put("pageEffects")).toString())
+        assertTrue("pageEffects" in state.installedTweaks)
+        assertEquals(PageEffect.CAROUSEL, state.pageEffect)
         assertTrue("the choice has to be written back out too", "\"pageEffect\", s.pageEffect.name" in source("LauncherModel.kt"))
     }
 
@@ -148,14 +150,6 @@ class PageEffectsTest {
         assertTrue(PageEffect.CUBE.cameraWidths < PageEffect.CAROUSEL.cameraWidths)
     }
 
-    @Test fun `Safe Mode swipes flat, whatever was chosen`() {
-        val chosen = LauncherState(pageEffect = PageEffect.CUBE)
-        assertEquals("Safe Mode is off: the choice stands", PageEffect.CUBE, SafeMode.effective(chosen).pageEffect)
-        // Safe Mode only turns itself on after two quick crashes, so what it does is read from the copy it makes:
-        // a phone that Folio has just crashed on twice should not be turning pages in 3D while you fix it.
-        assertTrue("Safe Mode should turn Page Effects off", "pageEffect = PageEffect.NONE" in source("CrashLog.kt"))
-    }
-
     @Test fun `Home asks the gate and Reduce Motion before any of this runs`() {
         val screen = source("LauncherScreen.kt") + source("PagerSection.kt")
         // REL-4a: the gate is asked where the work starts, not only where the setting is drawn.
@@ -169,7 +163,7 @@ class PageEffectsTest {
 
         // Turning it off is not a hidden identity transform: with None there is no layer and no pager read at all.
         val effects = source("PageEffects.kt")
-        // None has no spec, and no spec means no layer (the same rule for packaged effects).
+        // None has no spec, and no spec means no layer.
         assertTrue("None should add no layer", "if (effect == null) this else graphicsLayer" in effects)
         assertTrue("None has no spec", "PageEffect.NONE -> null" in effects)
         // PRF-7 / DYN-16: the pager is read in the layer block, so a swipe recomposes nothing.

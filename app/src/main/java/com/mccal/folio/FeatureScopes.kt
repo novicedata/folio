@@ -51,15 +51,7 @@ internal data class TweakFeature(
     @androidx.annotation.StringRes val credit: Int? = null,
 )
 
-/**
- * The tweaks to offer on this build.
- *
- * [TweakFeatures] is the whole table, and stays that way: a tweak a package already turned on has to keep resolving
- * by id even if this build would not offer it, or removing that package could not find what to put back. This is the
- * list a person is shown, which is the table minus anything whose gate is still shut. Without it a gated tweak would
- * sit in the Tweak Library with a switch that does nothing, because the gate is checked again where the effect is
- * actually drawn.
- */
+/** Show only tweaks whose gate is open, since the same gate controls whether the effect runs. */
 internal fun visibleTweaks(context: android.content.Context): List<TweakFeature> =
     TweakFeatures.filter { it.gate == null || it.gate.isOpen(context) }
 
@@ -79,9 +71,7 @@ internal val TweakFeatures = listOf(
     TweakFeature("tintMedia", "Afterglow", "ColorFlow by David Goldman", // english-only
         R.string.tweak_colored_albums_detail,
         androidx.compose.material.icons.Icons.Rounded.MusicNote, FolioColors.Value.Pink, { it.tintMedia }, { m, v -> m.setTintMedia(v) }, true, keywords = R.string.settings_keywords_afterglow),
-    // The switch is on or off, and which effect it is lives on Flipbook's own page, beside the effects packages add
-    // (Flipbook is their host, as Cylinder is for its scripts). Turning it on brings back the last one chosen; the
-    // cube the first time, since that is the one Barrel was known for.
+    // Flipbook's switch brings back the last chosen effect, or Cube the first time.
     TweakFeature("pageEffects", "Flipbook", "Barrel by Aaron Ash, Cylinder by Reed Weichler", // english-only
         R.string.tweak_flipbook_detail,
         androidx.compose.material.icons.Icons.Rounded.AutoStories, FolioColors.Value.Teal,

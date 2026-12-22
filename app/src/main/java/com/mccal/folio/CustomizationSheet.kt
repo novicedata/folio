@@ -180,12 +180,7 @@ internal fun settingsBackLabel(page: CustomizationPage, columns: Int): Int? = wh
     else -> page.parent.title
 }
 
-/**
- * Back goes up a page, as the nav bar's Back does, wherever Settings is open: its own sheet or the Market's Settings
- * tab. Settings answers it here rather than leaving it to its host, because the Market's sheet only knew how to
- * close, so Back from any page there closed everything (beta.4 smoke test, 1 Oct 2026). On the top page the host
- * closes the sheet.
- */
+/** Back goes up a page until the top level, where the sheet handles it. */
 @Composable
 internal fun SettingsPageBack(page: CustomizationPage, onBack: () -> Unit) =
     ModalDialogBackHandler(enabled = page != CustomizationPage.OVERVIEW, onBack = onBack)
@@ -272,7 +267,6 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
                         TweakRow(Icons.Rounded.Gesture, FolioColors.Value.Teal, stringResource(R.string.gestures_actions), "customization-gestures", selected = pick(CustomizationPage.GESTURES), chevron = !sidebar) { onPage(CustomizationPage.GESTURES) }
                     }
                     SheetGroupLabel(stringResource(R.string.settings_group_extensions))
-                    // The Market sits inside Tweaks, where tweaks come from (McCal, 28 Sep 2026).
                     SheetGroup {
                         TweakRow(Icons.Rounded.Notifications, FolioColors.Value.RedLight, stringResource(R.string.notifications_control_center), "customization-notifications", selected = pick(CustomizationPage.NOTIFICATIONS), chevron = !sidebar) { onPage(CustomizationPage.NOTIFICATIONS) }
                         MenuDivider()
@@ -312,10 +306,8 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
     // tapping the search field can't turn the unfolded screen into a phone-sized one for as long as the keyboard is
     // up, take the sidebar away with it, and take the field you just tapped with the sidebar (#117).
     val keyboardDp = keyboardDpOverSheet()
-    // With only one pane to spare (inside the Market beside its sidebar), Settings is the iPhone's: the list, and a
-    // page pushed over it with Back.
     val split = settingsSplits(maxWidth.value, maxHeight.value, androidx.compose.ui.platform.LocalConfiguration.current.classScale,
-        keyboardDp, LocalSettingsMaxColumns.current)
+        keyboardDp)
     val shortWindow = maxHeight.value * androidx.compose.ui.platform.LocalConfiguration.current.classScale < TIER_A_MIN_HEIGHT
     // Takes the page to draw rather than reading the open one, so the split view can show a list and the thing you
     // picked from it side by side. Inside, `page` means "the page this column is drawing".
@@ -1033,7 +1025,7 @@ internal fun CustomizationSheet(state: LauncherState, initiallyWide: Boolean, mo
             nested = page.parent != CustomizationPage.OVERVIEW,
             onFold = onFold != null,
             keyboardDp = keyboardDp,
-        ).coerceAtMost(LocalSettingsMaxColumns.current)
+        )
         val tiled = columns >= 2
         val threeColumns = columns == 3
         // Tiled it shares the width; as an overlay it can be a little wider so rows don't wrap. With three, the list
@@ -1783,7 +1775,7 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
  */
 @Composable private fun TweakPage(tweak: TweakFeature, state: LauncherState, model: LauncherModel) {
     TweakPageHeader(tweak)
-    // Not installed yet: just what it does and Get, like a package page. Its settings appear once it's installed.
+    // Not installed yet: just what it does and Get. Its settings appear once it's installed.
     if (tweak.id !in state.installedTweaks) {
         SettingsCard(stringResource(R.string.about)) {
             CardNote(stringResource(tweak.description))
@@ -1798,7 +1790,7 @@ internal fun searchableTweaks(context: android.content.Context): List<Pair<Tweak
         SettingsSwitch(stringResource(R.string.enabled), on, { tweak.set(model, it) }, "tweak-enabled-${tweak.id}")
         CardNote(stringResource(tweak.description))
     }
-    if (tweak.id == "pageEffects") FlipbookEffects(state, model::setPageEffect, model::setPackagedEffect)
+    if (tweak.id == "pageEffects") FlipbookEffects(state, model::setPageEffect)
     // Duet's look, only while it's on, like the fold settings always were.
     if (tweak.id == DUET_ID && on) DuetSettings(state, model)
     TweakOptionsCard(tweak, state, model, on)

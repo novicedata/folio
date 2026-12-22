@@ -37,7 +37,7 @@ val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { c
     }
 }
 
-val folioVersion = "27.b.8.13.6"
+val folioVersion = "27.b.8.13.7"
 
 // Bundle the changelog so Folio can show What's New after an update.
 val bundleChangelog = tasks.register<Copy>("bundleChangelog") {
@@ -45,34 +45,6 @@ val bundleChangelog = tasks.register<Copy>("bundleChangelog") {
     into(layout.buildDirectory.dir("generated/changelog"))
 }
 tasks.named("preBuild") { dependsOn(bundleChangelog) }
-
-// Bundle Folio's own source (docs/sdk/source) so the built-in themes and tweaks are real packages, read from the same
-// files the SDK documents and the tests check. One copy, not two.
-// Sync, not Copy: a file removed from the source (or newly excluded) has to leave the APK as well.
-val bundleFolioSource = tasks.register<Sync>("bundleFolioSource") {
-    from(rootProject.file("docs/sdk/source")) {
-        // The drawings and the script that rasterises them are build sources, not something the phone reads.
-        exclude("README.md", "**/*.svg", "**/generate.py")
-    }
-    into(layout.buildDirectory.dir("generated/market/market/source"))
-}
-// Write the list of files beside them: an APK's assets can't be listed reliably (and Robolectric can't at all), so the
-// source says what it contains instead of Folio guessing from folder names.
-val indexFolioSource = tasks.register("indexFolioSource") {
-    dependsOn(bundleFolioSource)
-    val sourceDir = layout.buildDirectory.dir("generated/market/market/source")
-    // Without this the task is "up to date" after a file is added to the source, and files.json quietly stops
-    // listing everything that's actually there.
-    inputs.dir(rootProject.file("docs/sdk/source")).withPathSensitivity(PathSensitivity.RELATIVE)
-    outputs.dir(sourceDir)
-    doLast {
-        val root = sourceDir.get().asFile
-        val paths = root.walkTopDown().filter { it.isFile && it.name != "files.json" }
-            .map { it.relativeTo(root).invariantSeparatorsPath }.sorted().toList()
-        File(root, "files.json").writeText(paths.joinToString(",", "[", "]") { "\"" + it + "\"" })
-    }
-}
-tasks.named("preBuild") { dependsOn(indexFolioSource) }
 
 // Decode the launcher icon foreground (a raster render) from its base64 text source.
 // The GitHub connector only pushes text, so the PNG lives as .b64 in src/main/icon-src and is decoded
@@ -238,7 +210,6 @@ android {
         getByName("debug") { res.directories.add("src/dev/res") }
         getByName("main") {
             assets.srcDir(layout.buildDirectory.dir("generated/changelog").get().asFile)
-            assets.srcDir(layout.buildDirectory.dir("generated/market").get().asFile)
             res.srcDir(layout.buildDirectory.dir("generated/icon-res").get().asFile)
         }
     }
@@ -257,7 +228,6 @@ android {
     }
 }
 dependencies {
-    implementation(project(":market"))
     baselineProfile(project(":baselineprofile"))
     implementation("androidx.window:window:1.5.1")
     // Installs the baseline profiles that Compose and AndroidX ship, so hot paths are compiled ahead of time.
@@ -272,9 +242,6 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    // Images from sources the user added (Apache-2.0). Only coil3 core and the Compose binding: the bytes come from
-    // Folio's own HTTPS client, so there is no second network stack in the APK and no second set of rules.
-    implementation("io.coil-kt.coil3:coil-compose:3.2.0")
     // Liquid glass effects (blur + lens refraction over a recorded backdrop) for the floating rail/dock work.
     // Pinned: 2.0.x declares minCompileSdk 37, which this project already targets; 2.0.1 is the latest published.
     implementation("io.github.kyant0:backdrop:2.0.1")
@@ -283,7 +250,6 @@ dependencies {
     testImplementation("org.json:json:20260814") // real org.json for StatusStyle round-trip tests
     // Renders Compose on the JVM, so a screen can be checked without a phone attached.
     testImplementation("org.robolectric:robolectric:4.17")
-    // runTest, so the Market's network calls can be tested without a real dispatcher.
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.compose.ui:ui-test-manifest")

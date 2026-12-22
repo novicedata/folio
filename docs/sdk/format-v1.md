@@ -1,9 +1,8 @@
 # Folio Package Format v1
 
-Status: **draft**, first shipped in Folio 0.6.6. Fields marked *(0.7.x)* are reserved: parsers accept them, but Folio doesn't act on them yet. Kinds marked *(reserved)* are read but refused: the Market shows a package of one as needing a newer Folio and won't install it.
-
-This page is the reference for packages and sources. The machine-readable versions are the JSON Schemas in
-[`schema/v1/`](schema/v1/). Folio's parser and the `folio-pkg` tool are both tested against these schemas.
+This draft describes the former Market, first shipped in Folio 0.6.6. Fields marked *(0.7.x)* were reserved
+and did not affect the app. Kinds marked *(reserved)* required a newer version of Folio.
+The standalone validator uses the [JSON Schemas](schema/v1/).
 
 ## Principles
 
@@ -587,5 +586,4 @@ New permissions come with a new format version.
   - An unknown **kind, permission, section, screen or capability**, or a higher `format`, means the package needs a newer
     Folio. Folio won't install it rather than guess: those values decide what a package may change.
 - **Breaking changes** use `format: 2`, with a new schema folder. Folio keeps reading v1.
-- **Compatibility:** every v1 package in `market/src/test/resources/corpus/v1/` must keep installing in every future Folio version. They're real packed `.foliopkg` files, and `CompatibilityCorpusTest` installs, applies and removes each one on every run. Entries are added, never changed.
-- **Folio's own source** (`source/`) is part of the test suite: its files are checked against these schemas and read by the parsers on every run.
+- CI checks the [example source](source/) against these schemas using the standalone validator.

@@ -121,7 +121,7 @@ private fun TipHero(tip: Tip, caption: String, onClick: () -> Unit) {
             Text(caption.uppercase(), color = Color.White.copy(alpha = .8f), fontSize = FolioType.GROUP_LABEL.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .6.sp)
             Text(tip.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp * 1.15f)
             // No line limit: the hero grows, so a long title or large text is read in full instead of cut at "...".
-            Text(MarketText.inline(WhatsNew.firstSentence(tip.note.detail), Color.White), color = Color.White.copy(alpha = .92f), fontSize = FolioType.SUBHEAD.sp)
+            Text(NoteText.inline(WhatsNew.firstSentence(tip.note.detail), Color.White), color = Color.White.copy(alpha = .92f), fontSize = FolioType.SUBHEAD.sp)
         }
     }
 }
@@ -137,7 +137,7 @@ private fun TipCard(tip: Tip, onClick: () -> Unit) {
         Column(Modifier.padding(FolioSpace.LARGE.dp), verticalArrangement = Arrangement.spacedBy(FolioSpace.TINY.dp)) {
             Text(tip.title, color = Color.White, fontSize = FolioType.BODY.sp, fontWeight = FontWeight.SemiBold, maxLines = if (tip.note.title == null) 4 else 2, overflow = TextOverflow.Ellipsis)
             // An older entry has no bold title, so its title is already its first sentence: the line under it would say the same thing twice.
-            if (tip.note.title != null) Text(MarketText.inline(WhatsNew.firstSentence(tip.note.detail), LocalAccent.current.ink), color = Color.White.copy(alpha = .78f), fontSize = FolioType.SUBHEAD.sp,
+            if (tip.note.title != null) Text(NoteText.inline(WhatsNew.firstSentence(tip.note.detail), LocalAccent.current.ink), color = Color.White.copy(alpha = .78f), fontSize = FolioType.SUBHEAD.sp,
                 maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -156,7 +156,7 @@ private fun TipSheet(tip: Tip, onDismiss: () -> Unit) {
             }
             Text(tip.title, color = Color.White, fontSize = FolioType.TITLE.sp, fontWeight = FontWeight.Bold)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                Text(MarketText.inline(tip.note.detail, LocalAccent.current.ink), color = Color.White.copy(alpha = .85f), fontSize = FolioType.CALLOUT.sp, lineHeight = 22.sp)
+                Text(NoteText.inline(tip.note.detail, LocalAccent.current.ink), color = Color.White.copy(alpha = .85f), fontSize = FolioType.CALLOUT.sp, lineHeight = 22.sp)
             }
             FolioButton(stringResource(R.string.done), onDismiss, modifier = Modifier.fillMaxWidth().testTag("tips-done"))
         }

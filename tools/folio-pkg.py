@@ -63,7 +63,7 @@ ACCESS = _load_access()
 PACKAGE_SUFFIXES = {".json", ".png", ".webp", ".jpg", ".jpeg", ".js"}
 SOURCE_SUFFIXES = PACKAGE_SUFFIXES | {".sig", ".pub", ".foliopkg"}
 PICTURE_SUFFIXES = {".png", ".webp", ".jpg", ".jpeg"}
-# Read but refused (format-v1): no Folio installs a package of one. The app's list is PackageKind.reserved.
+# The v1 format reserves these kinds for future use.
 RESERVED_KINDS = ("settingsSchema", "script")
 
 MAX_ZIP_COMPRESSED = 20 * 1024 * 1024
@@ -355,7 +355,7 @@ def check_picture(root: pathlib.Path, named: str, where: str, report: Report) ->
         report.warn(f"{where}: {named} is {size // 1024} KB; it is downloaded just to show the package")
 
 
-# What Folio clamps each channel's values to (PageEffectChannels.Channel), and what channels need from the manifest.
+# Allowed channel ranges and their manifest requirements in the v1 format.
 EFFECT_CHANNELS = {
     "rotationY": (-90, 90), "rotationZ": (-45, 45), "translateX": (-1, 1), "translateY": (0, 0.25), "scale": (0.6, 1),
 }
@@ -739,7 +739,6 @@ def check_foliopkg(path: pathlib.Path, schemas: SchemaSet, report: Report, stand
     for info in archive.infolist():
         total += info.file_size
         name = info.filename
-        # The phone's own rule (PackageArchive.NAME), so a package this passes is one the phone opens.
         if not PACKAGE_NAME_RE.fullmatch(name.rstrip("/")) or len(name) > 200:
             report.error(f"{name}: a package may not contain a path like this")
         if name in seen:

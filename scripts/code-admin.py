@@ -282,8 +282,7 @@ def message(entry):
         f"Or tap this on your phone: {redeem_link(entry)}",
         "It's checked on your phone against a key inside Folio, so it works offline and tells me nothing about who "
         f"redeemed it. {lasts}",
-        "What it opens right now: the Market (themes, tweaks and sources, before it opens to everyone in 0.7.0), "
-        "Keyd, the keyboard, from the Market, and Beta Features, which arrive a release or two early with more bugs "
+        "Your code opens Beta Features, which arrive a release or two early with more bugs "
         "than usual. You can turn Beta Features off in Settings › Supporter whenever you like.",
         "<one line of your own>",
         "McCal",
@@ -778,7 +777,7 @@ input.field { font: inherit; font-size: 15px; width: 100%; border: 0; background
       <button class="tinted" id="makePool">Make</button>
     </div>
   </div>
-  <div class="footer">Every code opens the Market, Keyd and Beta Features, for its months counted from the day it's redeemed.</div>
+  <div class="footer">Access to Beta Features starts the day the code is redeemed.</div>
 </main>
 
 <dialog id="sheet">

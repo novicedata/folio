@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 /**
  * One look for Duet, as numbers over the one fold shader ([DuetShader]). A new look is one entry in [DuetStyles]:
- * the picker, the renderer and the package validator all read that list, so they can't disagree about what exists
+ * the picker and renderer share that list
  * (the catalog idea is from FoldFX by Gary Keeler, MIT; see third_party/duet/PROVENANCE.md).
  */
 data class DuetStyle(
@@ -199,7 +199,7 @@ enum class DuetDirection(val id: String, @androidx.annotation.StringRes val labe
 }
 
 /**
- * What a person (or a package) has chosen for Duet. The sliders are multipliers on the style's own numbers, so 1 is
+ * The settings chosen for Duet. The sliders are multipliers on the style's own numbers, so 1 is
  * "as the style comes" and switching style keeps a person's adjustment. Intensity and the snapshot style stay where
  * they always were (`foldIntensity`, `foldSnapshot`) so older backups keep working.
  */

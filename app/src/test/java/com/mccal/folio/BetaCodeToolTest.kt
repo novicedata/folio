@@ -14,8 +14,6 @@ import java.util.concurrent.TimeUnit
  * byte order, the epoch and the shape of the signature all live twice, once here and once in
  * `scripts/beta-code.py`. A change to either that the other didn't follow would leave every code McCal has handed
  * out unreadable, and no test would say so. So this one runs the script.
- *
- * The same idea as `OpensslInteropTest` in `:market`, and for the same reason: the signing side isn't Java.
  */
 class BetaCodeToolTest {
     private val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "CHANGELOG.md").exists() }

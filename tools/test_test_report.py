@@ -25,8 +25,8 @@ class TestReport(unittest.TestCase):
     def test_counts_every_suite_in_every_module(self):
         write_suite(self.tmp / "app", "A", 10)
         write_suite(self.tmp / "app" / "nested", "B", 5, skipped=1)
-        write_suite(self.tmp / "market", "C", 3)
-        report = test_report.build("0.6.8", "abc", {"app": self.tmp / "app", "market": self.tmp / "market"})
+        write_suite(self.tmp / "library", "C", 3)
+        report = test_report.build("0.6.8", "abc", {"app": self.tmp / "app", "library": self.tmp / "library"})
         self.assertEqual(report["modules"]["app"]["tests"], 15)
         self.assertEqual(report["modules"]["app"]["suites"], 2)
         self.assertEqual(report["totals"]["tests"], 18)

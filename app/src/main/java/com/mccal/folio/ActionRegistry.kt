@@ -61,7 +61,7 @@ internal sealed interface ActionVerdict {
     data class NeedsAndroid(val sdk: Int) : ActionVerdict
     /** Safe Mode is on, so only the ordinary built-in behavior runs. */
     data object SafeMode : ActionVerdict
-    /** Folio has no action with this id (a newer backup, or a package that is gone). */
+    /** Folio has no action with this id (for example, a newer backup). */
     data object Unknown : ActionVerdict
 
     val allowed get() = this == Allowed

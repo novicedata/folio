@@ -1,5 +1,7 @@
 # Market standard (`MKT`)
 
+> This document records the former Market's design rules. The fork removed the feature in 27.b.8.13.7.
+
 The Market lists software Folio didn't write, from places Folio doesn't control. This standard is about saying so
 honestly: what Folio checked, what it can't check, and who is vouching for what.
 
@@ -62,7 +64,7 @@ A story is Folio's own writing about packages: a collection, an interview, a wha
 - **MKT-18 MUST** correct in place: a story that turns out to be wrong is edited with a note saying what changed, not
   quietly rewritten.
 
-## Where Folio is today
+## Before removal
 
 - Folio's own sources are signed, their key is pinned on first use, and a changed key stops updates until the user
   agrees ([ADR 0001](../adr/0001-repo-format.md), [0002](../adr/0002-signing.md)). MKT-4 extends that shape to a

@@ -1,3 +1,9 @@
+---
+id: folio-remove-market-code
+status: done
+created: 2026-12-22
+branch: liquid-floating-rail
+---
 # Remove the Market/package feature from the code entirely
 
 ## User's words (verbatim)

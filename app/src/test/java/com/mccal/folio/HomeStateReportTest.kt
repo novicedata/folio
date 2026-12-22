@@ -43,17 +43,4 @@ class HomeStateReportTest {
     @Test fun `no page count means no hidden pages in the line`() {
         assertTrue("pages 5;" in HomeStateReport.line(info.copy(hidden = emptySet())))
     }
-
-    @Test fun `packages are listed by id with their version and state, and a long list is capped`() {
-        val list = listOf(
-            HomeStateReport.PackageLine("tweak.b", "1.0", false, "folio-source"),
-            HomeStateReport.PackageLine("tweak.a", "2.1", true, "file"),
-        )
-        assertEquals("Market packages:\n  tweak.a 2.1 (on, file)\n  tweak.b 1.0 (off, folio-source)", HomeStateReport.packages(list))
-        assertEquals("Market packages: none", HomeStateReport.packages(emptyList()))
-        val many = (1..35).map { HomeStateReport.PackageLine("p%02d".format(it), "1", true, "file") }
-        val text = HomeStateReport.packages(many)
-        assertTrue(text, text.endsWith("and 5 more"))
-        assertEquals(32, text.lines().size)
-    }
 }

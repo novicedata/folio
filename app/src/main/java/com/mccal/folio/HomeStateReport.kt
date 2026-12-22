@@ -54,15 +54,4 @@ internal object HomeStateReport {
     /** The same facts on one line, for the short summary that goes in a link. */
     fun line(info: HomeStateInfo?): String = if (info == null) "Home: not read yet" else
         "Home: ${info.screen.name.lowercase()}, ${showing(info)}; pages ${pages(info)}; rested ${rested(info)}; Focus ${focus(info)}; profile ${info.profile}"
-
-    /** One installed Market package, as much as a report needs: no description, no author, no source address. */
-    data class PackageLine(val id: String, val version: String, val enabled: Boolean, val origin: String)
-
-    /** The packages Folio has installed, so a report can say what is changing Home. Capped, since a long list is no more use. */
-    fun packages(list: List<PackageLine>, limit: Int = 30): String = buildString {
-        append("Market packages:")
-        if (list.isEmpty()) { append(" none"); return@buildString }
-        list.sortedBy { it.id }.take(limit).forEach { append("\n  ${it.id} ${it.version} (${if (it.enabled) "on" else "off"}, ${it.origin})") }
-        if (list.size > limit) append("\n  and ${list.size - limit} more")
-    }
 }

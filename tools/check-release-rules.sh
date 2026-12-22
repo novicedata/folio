@@ -105,9 +105,9 @@ version_changed=no
 
 # REL-7: what ships gets a line. The roadmap is a list of plans rather than a change to what Folio does, and it is
 # edited whenever a plan moves, so it does not count as shipping something; REL-14 is what governs it.
-ships=$(echo "$changed" | grep -E '^(app|market)/src/main/' | grep -v '^app/src/main/assets/roadmap\.json$' || true)
+ships=$(echo "$changed" | grep -E '^app/src/main/' | grep -v '^app/src/main/assets/roadmap\.json$' || true)
 if [[ -z "$ships" ]]; then
-    skip "REL-7  nothing under app/src/main or market/src/main changed"
+    skip "REL-7  nothing under app/src/main changed"
 elif has_label no-changelog; then
     skip "REL-7  waived by the no-changelog label"
 elif [[ "$version_changed" == yes ]]; then
@@ -174,7 +174,7 @@ $(echo "$still_open" | head -6 | sed 's/^/          /')
 fi
 
 # REL-4b: a stable ships the same app as the last beta of its version. Only what is built into the APK is compared:
-# the code and resources under app/ and market/, the Market's built-in source and the Gradle setup. The version, the roadmap and the notes move in
+# the code and resources under app/ and the Gradle setup. The version, the roadmap and the notes move in
 # the bump itself (REL-13); docs, tools and tests may change after the beta, since nobody installs them.
 if [[ "$version_changed" != yes || "$new_version" == *-* ]]; then
     skip "REL-4b not a stable release"
@@ -186,8 +186,7 @@ else
     elif has_label release-exception; then
         skip "REL-4b waived by the release-exception label"
     else
-        # docs/sdk/source is in the list because the APK bundles it: it is the Market's built-in source.
-        app_paths=(app/src/main app/src/release market/src/main docs/sdk/source app/build.gradle.kts market/build.gradle.kts
+        app_paths=(app/src/main app/src/release app/build.gradle.kts
             build.gradle.kts settings.gradle.kts gradle.properties gradle app/proguard-rules.pro)
         moved=$(git diff --name-only "$last_beta" HEAD -- "${app_paths[@]}" \
             | grep -vE '^(app/build\.gradle\.kts|app/src/main/assets/roadmap\.json)$' || true)

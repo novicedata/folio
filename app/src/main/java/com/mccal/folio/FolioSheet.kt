@@ -181,9 +181,7 @@ internal fun ModalBottomSheet(
  * A Compose Dialog that keeps what its content saved (rememberSaveable) when Compose builds its window again.
  *
  * Compose throws a Dialog's window away and makes a new one when the density changes, which is what Display size in
- * Android's settings does, and everything remembered inside it goes with the old window. The Market and Settings live in
- * a dialog, so they came back on the Market's Featured tab with the page gone. Their saved state is held here, above the
- * window, and handed to the new one.
+ * Android's settings does. Holding the saved state above the window keeps Settings on the same page.
  */
 @Composable
 internal fun FolioDialog(onDismissRequest: () -> Unit, properties: androidx.compose.ui.window.DialogProperties = androidx.compose.ui.window.DialogProperties(),

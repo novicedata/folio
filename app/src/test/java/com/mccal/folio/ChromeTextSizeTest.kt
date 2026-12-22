@@ -3,7 +3,7 @@ package com.mccal.folio
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** BI-3: chrome text (A11Y-13) stops growing at a cap, so the Market's tab labels fit at 200% font scale instead of ending in "Featur...". */
+/** Chrome text stops growing at a cap so labels still fit at 200% font scale. */
 class ChromeTextSizeTest {
     @Test fun `text up to the cap scales as the system says`() {
         assertEquals(11f, cappedTextSize(11f, fontScale = 1f, cap = 1.3f), 0.001f)

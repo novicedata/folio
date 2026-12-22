@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 
 /**
- * Folio's shared colors: Apple's dark-appearance system colors, named once so screens, themes and Market packages all
+ * Folio's shared colors: Apple's dark-appearance system colors, named once so screens and themes
  * point at the same values. Use these instead of writing hex colors in a screen.
  */
 internal object FolioColors {
@@ -90,7 +90,7 @@ internal object FolioColors {
     val StandByPurple = Color(0xFFBF5AF2)
     val StandByCrimson = Color(0xFF8B0000)
     val StandBySunrise = Color(0xFFFFB03A)
-    /** A softer red, for a state that is wrong rather than destructive: a source that failed, a paused profile. */
+    /** A softer red, for a state that is wrong rather than destructive: a paused profile. */
     val RedSoft = Color(Value.RedSoft)
     val Green = Color(Value.Green)
     /** The light-appearance green (iOS systemGreen): switch tracks and confirmations on light surfaces. */
@@ -107,8 +107,7 @@ internal object FolioColors {
     val Teal = Color(Value.Teal)
     val Gray = Color(Value.Gray)
     /**
-     * Amber for something that needs attention but isn't destructive: a package Safe Mode turned off, an unsigned
-     * file, a setting that is about to change. Status colors never follow the accent (see [LocalAccent]).
+     * Amber for something that needs attention. Status colors never follow the accent (see [LocalAccent]).
      */
     val Warning = Color(Value.Warning)
     /** Grouped background and cards in dark appearance. */

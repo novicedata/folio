@@ -41,7 +41,7 @@ data class NoteItem(val title: String?, val detail: String)
 internal object WhatsNew {
     /**
      * "**Title:** detail" → title and detail; other lines keep their text, markers and all, because What's New
-     * renders them with [MarketText] now rather than showing them as typed.
+     * renders them with [NoteText] now rather than showing them as typed.
      */
     fun split(item: String): NoteItem {
         val m = Regex("""^\*\*(.+?):?\*\*:?\s*(.*)$""").find(item.trim())
@@ -272,7 +272,7 @@ internal fun WhatsNewSheet(onWhatToTest: (() -> Unit)? = null, onDismiss: () -> 
                         DisclosureRow(stringResource(R.string.fixes_and_improvements), open = fixesOpen, count = others.size, tag = "whats-new-fixes") { fixesOpen = !fixesOpen }
                         if (fixesOpen) others.forEach { note ->
                             MenuDivider()
-                            androidx.compose.material3.Text(MarketText.inline(note.title?.let { "**$it:** ${note.detail}" } ?: note.detail, LocalAccent.current.ink),
+                            androidx.compose.material3.Text(NoteText.inline(note.title?.let { "**$it:** ${note.detail}" } ?: note.detail, LocalAccent.current.ink),
                                 color = androidx.compose.ui.graphics.Color.White.copy(alpha = .85f), fontSize = FolioType.SUBHEAD.sp,
                                 modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(horizontal = FolioSpace.LARGE.dp, vertical = FolioSpace.COMPACT.dp))
                         }
@@ -298,7 +298,7 @@ internal fun WhatsNewSheet(onWhatToTest: (() -> Unit)? = null, onDismiss: () -> 
                                 if (heading.isNotEmpty()) androidx.compose.material3.Text(heading.uppercase(), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .5f),
                                     fontSize = FolioType.GROUP_LABEL.sp, modifier = androidx.compose.ui.Modifier.padding(start = FolioSpace.LARGE.dp, top = FolioSpace.COMPACT.dp))
                                 items.forEach { text ->
-                                    androidx.compose.material3.Text(MarketText.inline("• $text", LocalAccent.current.ink), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .85f), fontSize = FolioType.SUBHEAD.sp,
+                                    androidx.compose.material3.Text(NoteText.inline("• $text", LocalAccent.current.ink), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .85f), fontSize = FolioType.SUBHEAD.sp,
                                         modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(horizontal = FolioSpace.LARGE.dp, vertical = FolioSpace.SNUG.dp))
                                 }
                             }
@@ -340,7 +340,7 @@ internal fun FeatureRow(note: NoteItem, modifier: androidx.compose.ui.Modifier =
                 )
             }
             androidx.compose.material3.Text(
-                MarketText.inline(WhatsNew.firstSentence(note.detail), LocalAccent.current.ink),
+                NoteText.inline(WhatsNew.firstSentence(note.detail), LocalAccent.current.ink),
                 color = androidx.compose.ui.graphics.Color.White.copy(alpha = .78f),
                 fontSize = FolioType.SUBHEAD.sp,
                 maxLines = 2,

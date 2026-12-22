@@ -46,10 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Home's sheet host, cut out of LauncherScreen's one large composition (section split S7): the modal sheet
-// that carries the dock's app chooser, the pin chooser, Settings and the Market. The sheet's name and the
-// Settings page are the caller's state, arrived as a value and a change callback; the Market rides along
-// inside, hosted here as it was — it leaves with the Market itself in the cleanup, not with this cut.
+// LauncherScreen owns the sheet name and the current Settings page.
 @Composable
 internal fun SheetHost(
     sheet: String,
@@ -78,7 +75,6 @@ internal fun SheetHost(
     onShadeSetup: () -> Unit,
     onShowWhatsNew: () -> Unit,
     onMakeDefault: () -> Unit,
-    marketSession: MarketSession,
     widgets: WidgetController,
     launcherActivity: MainActivity
 ) {
@@ -88,9 +84,8 @@ internal fun SheetHost(
             onSheetChange(""); picker.packageName = null; picker.exactTarget = false
         }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
-            containerColor = MaterialTheme.colorScheme.surface, fullScreen = sheet.startsWith("settings") || sheet == "market") {
-            // Settings answers Back first while it's past its top page, here and in the Market's Settings tab
-            // (CustomizationSheet); whatever reaches the sheet closes it.
+            containerColor = MaterialTheme.colorScheme.surface, fullScreen = sheet != "dock" && sheet != "pins") {
+            // Settings handles Back on nested pages. At the top level Back closes the sheet.
             // With New motion, closing with Back or Done plays the page's or sheet's exit first.
             val sheetExit = LocalOverlayExit.current
             ModalDialogBackHandler {
@@ -115,36 +110,28 @@ internal fun SheetHost(
                         onActions = { overlays.menu = it.id; onSheetChange("") },
                         onTurnOnWork = { model.turnOnWork(it) }, modifier = Modifier.weight(1f).fillMaxWidth())
                 }
-                "settings", "settings:wallpaper", "market" -> {
-                  val settingsSheet: @Composable (String) -> Unit = { host ->
+                // A saved sheet name from an older build should also reopen Settings, never an empty dialog.
+                else -> {
                     CompositionLocalProvider(LocalPreviewPage provides pager.currentPage.coerceIn(0, homePages - 1)) {
-                    CustomizationSheet(state, wide, model, initiallyUpright = layoutScreen == LayoutScreen.INNER_UPRIGHT, isDefaultHome = isDefaultHome,
-                    page = activeCustomizationPage, onPage = { onCustomizationPageChange(it); onSheetChange(host) },
-                    onMakeDefault = { onSheetChange(""); onMakeDefault() },
-                    onClose = { sheetExit.closeWithExit { onSheetChange("") } }, onEditPins = { onSheetChange("pins") },
-                    // Settings > Control Center > Edit controls: Settings closes and Control Center opens in edit mode.
-                    onEditControlCenter = { onSheetChange(""); CcEditRequest.request(); launcherActivity.openSystemShade(ShadePanel.QUICK_SETTINGS) },
-                    onWidget = { picker.slot = it; picker.anyApp(); onSheetChange("widgets") },
-                    onAddWidget = { page -> picker.slot = model.nextWidgetSlot(); picker.targetIndex = page * HOME_CELLS; picker.anyApp(); onSheetChange("widgets") },
-                    onRemoveWidget = widgets::remove,
-                    onExportLayout = { onSheetChange(""); launcherActivity.backups.startExport() },
-                    onSaveLayoutToFolder = { launcherActivity.backups.saveToFolioFolder(it) },
-                    onImportLayout = { onSheetChange(""); launcherActivity.backups.startImport() },
-                    appearance = appearance, onAppearanceMode = onAppearanceMode, onAppearanceAccent = onAppearanceAccent,
-                    onAppearanceManual = onAppearanceManual, onAppearanceDeviceLocation = onAppearanceDeviceLocation,
-                    onAppearanceClear = onAppearanceClear,
-                    onShadeSetup = { onSheetChange(""); onShadeSetup() },
-                    onShowWhatsNew = { onSheetChange(""); onShowWhatsNew() },
-                    homePage = pager.currentPage.coerceIn(0, homePages - 1))
+                        CustomizationSheet(state, wide, model, initiallyUpright = layoutScreen == LayoutScreen.INNER_UPRIGHT, isDefaultHome = isDefaultHome,
+                            page = activeCustomizationPage, onPage = { onCustomizationPageChange(it); onSheetChange("settings") },
+                            onMakeDefault = { onSheetChange(""); onMakeDefault() },
+                            onClose = { sheetExit.closeWithExit { onSheetChange("") } }, onEditPins = { onSheetChange("pins") },
+                            // Settings > Control Center > Edit controls: Settings closes and Control Center opens in edit mode.
+                            onEditControlCenter = { onSheetChange(""); CcEditRequest.request(); launcherActivity.openSystemShade(ShadePanel.QUICK_SETTINGS) },
+                            onWidget = { picker.slot = it; picker.anyApp(); onSheetChange("widgets") },
+                            onAddWidget = { page -> picker.slot = model.nextWidgetSlot(); picker.targetIndex = page * HOME_CELLS; picker.anyApp(); onSheetChange("widgets") },
+                            onRemoveWidget = widgets::remove,
+                            onExportLayout = { onSheetChange(""); launcherActivity.backups.startExport() },
+                            onSaveLayoutToFolder = { launcherActivity.backups.saveToFolioFolder(it) },
+                            onImportLayout = { onSheetChange(""); launcherActivity.backups.startImport() },
+                            appearance = appearance, onAppearanceMode = onAppearanceMode, onAppearanceAccent = onAppearanceAccent,
+                            onAppearanceManual = onAppearanceManual, onAppearanceDeviceLocation = onAppearanceDeviceLocation,
+                            onAppearanceClear = onAppearanceClear,
+                            onShadeSetup = { onSheetChange(""); onShadeSetup() },
+                            onShowWhatsNew = { onSheetChange(""); onShowWhatsNew() },
+                            homePage = pager.currentPage.coerceIn(0, homePages - 1))
                     }
-                  }
-                  if (sheet == "market") {
-                      // The old Market sheet holds Settings now, and only Settings (27.b.8.13.6).
-                      MarketScreen(marketSession, state.installedTweaks, onClose = { sheetExit.closeWithExit { onSheetChange("") } },
-                          settingsContent = { settingsSheet("market") })
-                  } else {
-                      settingsSheet("settings")
-                  }
                 }
             }
         }

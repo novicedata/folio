@@ -59,7 +59,7 @@ class SupporterBadgeTest {
     }
 
     private fun redeem(code: String, day: LocalDate) =
-        Supporter.redeem(context, code, today = day, keys = keys, onBetaChannel = {}, onSupporterSource = {})
+        Supporter.redeem(context, code, today = day, keys = keys, onBetaChannel = {})
 
     @Test fun `a code without the thanks scope earns no badge`() {
         assertTrue(redeem(mint(beta), LocalDate.of(2026, 9, 22)) is BetaCodes.Result.Valid)

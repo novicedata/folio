@@ -28,7 +28,7 @@ if [ -n "${FOLIO_PREPUSH_LINT:-}" ]; then
     echo "pre-push: lint"
     # shellcheck disable=SC1091
     . tools/dev-env.sh
-    ./gradlew --console=plain :app:lintDebug :market:lintDebug || bad=1
+    ./gradlew --console=plain :app:lintDebug || bad=1
 fi
 if [ "$bad" != 0 ]; then
     echo

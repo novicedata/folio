@@ -742,7 +742,6 @@ internal fun simpleFeedback(context: Context): Boolean {
  */
 internal fun openAllSettings(context: Context) {
     SimpleQuiet.allSettings.value = true
-    // Settings' own first page, never the Market (which Folio's icon opens when the Market is on).
     SettingsLink.page = CustomizationPage.OVERVIEW
     runCatching {
         context.startActivity(Intent(Intent.ACTION_APPLICATION_PREFERENCES).setClass(context, MainActivity::class.java)

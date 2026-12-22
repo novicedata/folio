@@ -44,10 +44,9 @@ class CaughtFailuresTest {
         caught("Test: a coroutine being stopped") { throw CancellationException("stopped") }
     }
 
-    // MarketWork's scope is never cancelled, so there a cancellation is a failure the user must still hear about.
     @Test fun `a caller that owns an uncancelled scope can treat cancellation as a failure`() {
-        val result = caught("Test: market work", rethrowCancellation = false) { throw CancellationException("inside the work") }
+        val result = caught("Test: background work", rethrowCancellation = false) { throw CancellationException("inside the work") }
         assertTrue(result.isFailure)
-        assertTrue(lastLine(), lastLine().endsWith("Test: market work failed: CancellationException"))
+        assertTrue(lastLine(), lastLine().endsWith("Test: background work failed: CancellationException"))
     }
 }

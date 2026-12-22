@@ -9,7 +9,7 @@ split and says what "done" means.
         real devices         (fold, hinge timing, 120 Hz frames, vendor quirks)
       emulator integration   (app/src/androidTest: widgets, profiles, Discover, shade, Back)
     Compose UI and render    (Robolectric + compose test rule, screenshots)
-  JVM rules                  (app/src/test, market tests: layout, gestures, sizing, migrations, parsing)
+  JVM rules                  (app/src/test covers layout, gestures, sizing, migrations and parsing)
 ```
 
 Push each check as low as it can go. A placement rule belongs in a JVM test, not an emulator test.
@@ -45,7 +45,7 @@ Push each check as low as it can go. A placement rule belongs in a JVM test, not
 
 A change is done when all of these hold, and the PR shows the evidence:
 
-1. `./gradlew :app:testDebugUnitTest :market:testDebugUnitTest :app:lintDebug :market:lintDebug :app:assembleDebug`
+1. `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`
    passes (the CI command).
 2. New behaviour has a test at the lowest level that can hold it.
 3. UI changes were shown as a Mockup Lab scene or screenshots before commit, on cover and inner windows.
@@ -56,12 +56,10 @@ A change is done when all of these hold, and the PR shows the evidence:
 
 Good:
 
-- 89 JVM test files (~476 tests), Robolectric in 10, Compose render tests in 3; `:market` has 144 tests with JUnit 5
-  and Jazzer fuzzing.
+- JVM tests include Robolectric and Compose render tests.
 - 41 `androidTest` files (~120 tests): Home drag, pager gestures, widgets (picker, move, resize, process death),
   layout backup, work profiles, Discover, the shade, folders, setup.
-- CI on every PR and push: secrets check, unit tests and lint for both modules, a debug build; a weekly fuzz job;
-  SHA-pinned actions.
+- CI checks for secrets, runs app unit tests and lint, builds the debug APK and compiles instrumented tests.
 - Coverage tests over thousands of windows.
 
 Not yet:
@@ -69,7 +67,6 @@ Not yet:
 - No screenshot tests; no accessibility checks in UI tests.
 - Instrumented tests don't run in CI.
 - No lint baseline or config; 148 warnings, most `UseKtx`.
-- CONTRIBUTING.md's command omits the `:market` tasks that CI runs.
 
 ## Gaps
 

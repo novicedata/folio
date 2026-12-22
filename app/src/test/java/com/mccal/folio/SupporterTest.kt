@@ -20,8 +20,7 @@ import java.util.Base64
 /**
  * What a redeemed code opens, and the cost of asking.
  *
- * Checking a code is an ECDSA verification, about a millisecond, and Settings asks on every redraw whether to show
- * the Market row, twice over in the split view. So the answer is remembered for the day, and these check that
+ * Settings uses the cached result of signature verification during redraws. These checks make sure
  * remembering it doesn't make it wrong: a removed code stops opening things at once, and a new day is judged afresh,
  * for a fixed last day and for a months window alike.
  */
@@ -66,7 +65,7 @@ class SupporterTest {
     private val beta = 1 shl 0
     private val keysScope = 1 shl 3
 
-    @Test fun `a beta code opens the Market and the keyboard scope doesn't`() {
+    @Test fun `a beta code grants only its own scope`() {
         assertTrue(Supporter.redeem(context, mint(beta), keys = keys) is BetaCodes.Result.Valid)
         Supporter.setBetaOn(context, true)
         assertTrue(Supporter.has(context, BetaCodes.SCOPE_BETA, keys))
@@ -78,31 +77,10 @@ class SupporterTest {
         assertFalse("nothing is on before the code", Supporter.betaOn(context))
         Supporter.redeem(context, mint(beta), keys = keys, onBetaChannel = { channel = it })
 
-        // Without this a supporter redeems a code and sees nothing: the switch defaults off, and since Beta Updates
-        // stopped opening the Market the code is the only way in.
         assertTrue("beta features", Supporter.betaOn(context))
-        assertTrue("the Market", Supporter.has(context, BetaCodes.SCOPE_BETA, keys))
+        assertTrue(Supporter.has(context, BetaCodes.SCOPE_BETA, keys))
         // And the builds those features arrive in, because that is what supporting buys.
         assertEquals(true, channel)
-    }
-
-    @Test fun `redeeming adds the supporter source, and removing the code takes it away`() {
-        val asked = mutableListOf<Boolean>()
-        Supporter.redeem(context, mint(beta), keys = keys, onBetaChannel = {}, onSupporterSource = { asked += it })
-        assertEquals("added on the way in", listOf(true), asked)
-
-        // Redeeming the same code again doesn't add it twice - it isn't the first time any more.
-        Supporter.redeem(context, mint(beta), keys = keys, onBetaChannel = {}, onSupporterSource = { asked += it })
-        assertEquals(listOf(true), asked)
-
-        Supporter.remove(context) { asked += it }
-        assertEquals("and goes when the code does", listOf(true, false), asked)
-    }
-
-    @Test fun `a code with no beta scope still brings the source, because it still came from supporting`() {
-        val asked = mutableListOf<Boolean>()
-        Supporter.redeem(context, mint(keysScope), keys = keys, onBetaChannel = {}, onSupporterSource = { asked += it })
-        assertEquals(listOf(true), asked)
     }
 
     @Test fun `a code without the beta scope leaves both switches alone`() {
@@ -185,11 +163,5 @@ class SupporterTest {
             "a hundred repeats took ${remembered / 1000}us; a hundred real checks take ${checking / 1000}us",
             remembered < checking,
         )
-    }
-
-    @Test fun `the supporter source's key is a key Folio can use`() {
-        // A typo here doesn't fail loudly: SourceKey.parse returns null, addSupporterSource quietly does nothing, and
-        // every supporter redeems a code and gets no source.
-        org.junit.Assert.assertNotNull(com.mccal.folio.market.SourceKey.parse(SUPPORTER_SOURCE_KEY))
     }
 }

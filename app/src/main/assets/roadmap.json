@@ -31,7 +31,7 @@
           "icon": "pages",
           "color": "#32ADE6",
           "title": "Flipbook",
-          "detail": "Home pages turn in 3D as you swipe, inspired by Barrel. Supporters have it in the Market now, and everyone gets it in 0.6.8.",
+          "detail": "Home pages turn in 3D as you swipe, inspired by Barrel.",
           "status": "done"
         },
         {
@@ -96,17 +96,10 @@
           "status": "done"
         },
         {
-          "icon": "update",
-          "color": "#FF9F0A",
-          "title": "Folio Beta in the Market",
-          "detail": "Supporters update Folio to the newest beta from the Market, checked against Folio's signing key.",
-          "status": "done"
-        },
-        {
           "icon": "grid",
           "color": "#0A84FF",
           "title": "Panes that fit the screen",
-          "detail": "The Market and Settings use two panes on a Fold's inner screen, like iPad, and never leave one empty.",
+          "detail": "Settings uses two panes on a Fold's inner screen, like iPad, and never leaves one empty.",
           "status": "done"
         },
         {
@@ -148,7 +141,7 @@
           "icon": "brush",
           "color": "#BF5AF2",
           "title": "Real art behind Home",
-          "detail": "Two Hiroshige prints ship with Folio, and Wallpaper & Appearance is one grid of your photo, Folio's art and the art you install, each with its artist and license.",
+          "detail": "Two Hiroshige prints ship with Folio, and Wallpaper & Appearance is one grid of your photo and Folio's art, each with its artist and license.",
           "status": "done"
         },
         {
@@ -171,34 +164,6 @@
       "release": "0.6.6",
       "items": [
         {
-          "icon": "store",
-          "color": "#0A84FF",
-          "title": "Folio Market",
-          "detail": "A Sileo-style store for themes, tweaks and layouts, with Featured, Sources, Packages, Installed and Settings.",
-          "status": "done"
-        },
-        {
-          "icon": "palette",
-          "color": "#FF375F",
-          "title": "Community sources",
-          "detail": "Add sources from GitHub. Every source is signed, and nothing is downloaded unless you add it.",
-          "status": "done"
-        },
-        {
-          "icon": "lock",
-          "color": "#30D158",
-          "title": "Privacy labels",
-          "detail": "See what a package can use before you get it.",
-          "status": "done"
-        },
-        {
-          "icon": "extension",
-          "color": "#BF5AF2",
-          "title": "Make your own tweaks",
-          "detail": "A package format, sample and tools so anyone can publish themes and tweaks.",
-          "status": "done"
-        },
-        {
           "icon": "language",
           "color": "#0A84FF",
           "title": "Your language",
@@ -209,7 +174,7 @@
           "icon": "language",
           "color": "#FF3B30",
           "title": "Simplified Chinese",
-          "detail": "Folio in 简体中文, from setup to the Market, with Traditional Chinese to follow.",
+          "detail": "Folio in 简体中文, from setup to Settings, with Traditional Chinese to follow.",
           "status": "done"
         },
         {
@@ -474,24 +439,10 @@
           "status": "done"
         },
         {
-          "icon": "notifications",
-          "color": "#0A84FF",
-          "title": "Notices with Undo",
-          "detail": "Notices that fit their text and stay clear of the camera and fold, and Undo from the update notice.",
-          "status": "done"
-        },
-        {
           "icon": "speed",
           "color": "#32ADE6",
           "title": "Smoother swiping",
           "detail": "Less redrawing while apps install and when offline; the swipe itself comes next, measured on the Fold8.",
-          "status": "done"
-        },
-        {
-          "icon": "store",
-          "color": "#FF375F",
-          "title": "The Market keeps itself current",
-          "detail": "Add a source from a GitHub address, and refresh, notices and automatic updates, all off until you turn them on, with Undo and an Updated recently list.",
           "status": "done"
         },
         {
@@ -575,7 +526,6 @@
     },
     {
       "release": "0.7.0",
-      "subtitle": "The Market for everyone",
       "items": [
         {
           "icon": "tap",
@@ -584,34 +534,6 @@
           "detail": "Tap, long press, double tap and swipes on a Home icon, each set to an action you choose.",
           "status": "building",
           "beta": true
-        },
-        {
-          "icon": "store",
-          "color": "#0A84FF",
-          "title": "The Market for everyone",
-          "detail": "Packages say what they may change, and anything unknown is held back until you allow it.",
-          "status": "planned"
-        },
-        {
-          "icon": "bug",
-          "color": "#8E8E93",
-          "title": "A record of what packages did",
-          "detail": "An audit list on your phone, with package health and a quarantine for ones that misbehave.",
-          "status": "planned"
-        },
-        {
-          "icon": "pages",
-          "color": "#32ADE6",
-          "title": "Page effects from the Market",
-          "detail": "New Flipbook effects arrive as packages.",
-          "status": "planned"
-        },
-        {
-          "icon": "extension",
-          "color": "#BF5AF2",
-          "title": "Community Tweaks built in",
-          "detail": "Folio's own tweaks come from the Market too, so they update like any package.",
-          "status": "planned"
         },
         {
           "icon": "clock",
@@ -726,7 +648,7 @@
           "icon": "extension",
           "color": "#FF9F0A",
           "title": "Root tools and a clearer System Bridge",
-          "detail": "Root, Shizuku and System integration get one clearer page that says what each needs. Root tools become an optional Market package.",
+          "detail": "Root, Shizuku and System integration get one clearer page that says what each needs.",
           "status": "planned"
         },
         {
@@ -869,7 +791,7 @@
           "icon": "globe",
           "color": "#32ADE6",
           "title": "Folio website",
-          "detail": "Downloads, docs, the Market and the roadmap on the web.",
+          "detail": "Downloads, docs and the roadmap on the web.",
           "status": "planned"
         },
         {
@@ -877,20 +799,6 @@
           "color": "#8E8E93",
           "title": "Folio account",
           "detail": "Optional, never required: sign in to keep supporter perks, Discord and Google in one place.",
-          "status": "planned"
-        },
-        {
-          "icon": "store",
-          "color": "#30D158",
-          "title": "Apps in the Market",
-          "detail": "Icon packs and themes from Play Store, F-Droid and Obtainium, plus layouts from other launchers, all from the Folio Market.",
-          "status": "planned"
-        },
-        {
-          "icon": "store",
-          "color": "#0A84FF",
-          "title": "The Folio app",
-          "detail": "A Sileo-style app for tweaks, themes and updates, with Settings as one tab. The Tweak Library is the first piece.",
           "status": "planned"
         },
         {
@@ -931,7 +839,7 @@
           "icon": "keyboard",
           "color": "#8E8E93",
           "title": "Keyd",
-          "detail": "A keyboard that reads the window: it splits around the crease of a fold, every key can answer a swipe, and it asks for no internet permission. Supporters with a keyboard code see it first.",
+          "detail": "A keyboard that reads the window: it splits around the crease of a fold, every key can answer a swipe, and it asks for no internet permission.",
           "status": "exploring"
         },
         {

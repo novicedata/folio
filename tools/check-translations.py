@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-MODULES = ("app/src/main/res", "market/src/main/res")
+MODULES = ("app/src/main/res",)
 # values-ko, values-pt-rBR, values-b+zh+Hans: a language folder. values-night, values-v31, values-sw600dp are not.
 LOCALE_DIR = re.compile(r"^values-(?:[a-z]{2,3}(?:-r[A-Z]{2})?|b\+[A-Za-z]{2,3}(?:\+[A-Za-z0-9]+)*)$")
 NAME_TAG = re.compile(r"<(string|plurals|string-array)\b([^>]*)>")

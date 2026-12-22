@@ -35,22 +35,19 @@ Put the answers in the PR and in PERMISSIONS.md before it ships:
 
 - **PRV-7 MUST** keep user data on the phone. No analytics, no ads, no tracking, no accounts, no automatic crash
   upload.
-- **PRV-8 MUST** only contact the network for something the user turned on or asked for (updates, the roadmap, Market
-  sources, search), with a plain `User-Agent: Folio`, limited frequency and caching (ETags). Background refresh is off
-  by default.
+- **PRV-8 MUST** only contact the network for something the user turned on or asked for (updates, the roadmap,
+  the Supporters list, search), with a plain `User-Agent: Folio`, limited frequency and caching (ETags).
 - **PRV-9 MUST** list every host Folio contacts in PRIVACY.md.
 - **PRV-10 MUST NOT** persist notification content; hold it in memory only.
-- **PRV-11 MUST** keep cleartext traffic blocked (`networkSecurityConfig`); only the dev variant may reach localhost.
+- **PRV-11 MUST** keep cleartext traffic blocked (`networkSecurityConfig`) in all variants.
 - **PRV-12 MUST** let the user see and share diagnostics themselves; nothing is sent for them.
 
-### Packages and code
+### Imports and code
 
 - **PRV-13 MUST NOT** download or run executable code: no DEX, JAR or native libraries ([ADR 0004](../adr/0004-declarative-first.md)).
-  Market packages are data applied through Folio's own APIs.
-- **PRV-14 MUST** verify Market sources by signature and pinned key ([ADR 0001](../adr/0001-repo-format.md),
+- **PRV-14** retired with the Market source reader ([ADR 0001](../adr/0001-repo-format.md),
   [0002](../adr/0002-signing.md)).
-- **PRV-15 MUST** treat imported files (themes, layouts, packages) as untrusted input: validate, bound sizes, and fuzz
-  the parser.
+- **PRV-15 MUST** validate imported themes and layouts, bound file sizes and fuzz the parsers.
 - **PRV-16 MUST** accept widget pin and other system requests only from the system.
 
 ### Tiers
@@ -68,8 +65,7 @@ Good:
 - Runtime requests use `ActivityResultContracts.RequestPermission` from the screen that needs them; special access
   opens the matching Settings page; Settings lists each permission's purpose (`CustomizationSheet.kt:1136`).
 - No analytics or crash SDKs; `CrashLog` is local (last 5 reports) and shared by hand.
-- Network only for updates (checked daily by default, with the supporter worker for supporters' betas, and for a new code when the supporter has turned on Renew automatically), the roadmap, the Supporters list and added Market sources; cleartext blocked; `allowBackup="false"`.
-- Market packages are declarative, signed and pinned; `:market` has Jazzer fuzz targets and a weekly fuzz job.
+- Network access covers software updates, automatic supporter renewals when enabled, the roadmap and the Supporters list. Cleartext is blocked and `allowBackup="false"`.
 
 ## Gaps
 

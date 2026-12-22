@@ -144,11 +144,6 @@ class MainActivity : ComponentActivity() {
                 if (listening) focusSignals(this@MainActivity).collect { model.onFocusSignals(it) }
             }
         }
-        // Updates staged by the daily refresh while Folio was not running go in a little after start, once Home is up.
-        if (MarketAutoUpdate.enabled(this)) lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            kotlinx.coroutines.delay(20_000)
-            runCatching { MarketAutoUpdate.applyStaged(applicationContext, MarketSession(applicationContext, ModelLauncher(model))) }
-        }
         // USER_PRESENT is a protected system broadcast delivered to runtime receivers.
         showFirstRun.value = setupExperience.entryDecision(SetupExperience.hadLauncherState(this)) ==
             SetupEntryDecision.SHOW
@@ -177,12 +172,10 @@ class MainActivity : ComponentActivity() {
         }
         updateDefaultHome()
         if (savedInstanceState == null && intent.getStringExtra("duo_destination") == "search") searchRequests.intValue++
-        if (savedInstanceState == null && opensSettings(intent)) {
+        if (savedInstanceState == null && opensSettings(intent, defaultHome.value)) {
             SoftwareUpdate.openRequested = intent.getBooleanExtra(SoftwareUpdate.EXTRA_OPEN_UPDATE, false)
-            linkForSettingsRequest(intent.action, MarketAccess.isOpen(this))?.let { MarketLink.pending = it }
             settingsRequests.intValue++
         }
-        if (savedInstanceState == null && takeMarketLink(intent)) settingsRequests.intValue++
         intent.removeExtra("duo_destination")
         // A recreated activity (rotation, fold, process restart) keeps the pending alert; the launch intent is used once.
         if (savedInstanceState == null) { takeSharedTheme(intent) }
@@ -854,25 +847,6 @@ class MainActivity : ComponentActivity() {
         sharedTheme.value?.let { outState.putString(PENDING_THEME, it.toJson().toString()) }
         super.onSaveInstanceState(outState)
     }
-    /** Android's "Home app settings" gear, or Folio's own app icon (the FolioSettingsApp alias). Until Folio is the
-     * Home app, its icon opens Home instead, as a preview you can leave with Back or the Home gesture. */
-    /**
-     * A `folio://package/…` or `folio://source/…` link someone shared. Folio remembers what to open and asks for the
-     * Market; a link it doesn't understand is ignored rather than guessed at.
-     */
-    private fun takeMarketLink(intent: Intent): Boolean {
-        if (intent.action != Intent.ACTION_VIEW) return false
-        val link = MarketLink.parse(intent.data?.toString()) ?: return false
-        intent.data = null
-        // A supporter's code arrives as folio://redeem, which RedeemActivity handles and Settings answers.
-        if (!MarketAccess.isOpen(this)) return false
-        MarketLink.pending = link
-        return true
-    }
-
-    private fun opensSettings(intent: Intent) = intent.action == Intent.ACTION_APPLICATION_PREFERENCES ||
-        (fromAppIcon(intent) && defaultHome.value)
-    private fun fromAppIcon(intent: Intent) = intent.component?.className?.startsWith("$FOLIO_CLASSES.${AppIconChoice.ALIAS_PREFIX}") == true
 
     /** Any app can start Home with this extra, so it's parsed again and only ever applied after the user taps Apply. */
     private fun takeSharedTheme(intent: Intent?) {
@@ -894,12 +868,10 @@ class MainActivity : ComponentActivity() {
         // From the Notification shade shortcut when the gestures service is off: explain how to turn it on.
         if (intent.getStringExtra("duo_destination") == "shade_setup") showShadeSetup()
         // One chain: tapping Folio's icon opens Settings *or* goes Home, never both.
-        if (opensSettings(intent)) {
+        if (opensSettings(intent, defaultHome.value)) {
             SoftwareUpdate.openRequested = intent.getBooleanExtra(SoftwareUpdate.EXTRA_OPEN_UPDATE, false)
-            linkForSettingsRequest(intent.action, MarketAccess.isOpen(this))?.let { MarketLink.pending = it }
             settingsRequests.intValue++
         }
-        else if (takeMarketLink(intent)) settingsRequests.intValue++
         else if (intent.hasCategory(Intent.CATEGORY_HOME) || fromAppIcon(intent) || intent.getStringExtra("duo_destination") == "home") {
             // Pressing the Home button on Home goes to the first page; from an app (stopped, so true here) it keeps the page you left.
             val overlayOpen = spotlightVisible.value || topPanel.value != null || showFirstRun.value
@@ -1125,6 +1097,13 @@ class MainActivity : ComponentActivity() {
         const val PENDING_THEME = "folio.theme.pending"
     }
 }
+
+/** Android's gear always opens Settings. The app icon previews Home until Folio is the default launcher. */
+internal fun opensSettings(intent: Intent, defaultHome: Boolean) =
+    intent.action == Intent.ACTION_APPLICATION_PREFERENCES || (defaultHome && fromAppIcon(intent))
+
+private fun fromAppIcon(intent: Intent) =
+    intent.component?.className?.startsWith("$FOLIO_CLASSES.${AppIconChoice.ALIAS_PREFIX}") == true
 
 /**
  * Turns a count of requests into events: [take] is true once for each new request. Home is drawn again after Simple
