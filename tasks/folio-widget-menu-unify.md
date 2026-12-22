@@ -1,3 +1,9 @@
+---
+id: folio-widget-menu-unify
+status: done
+created: 2026-12-22
+branch: liquid-floating-rail
+---
 # Widget context menu: unify home menu to the widget-page menu
 
 Reference video: `tasks/reference/widget-edit-home-vs-widgetpage.mp4.b64`

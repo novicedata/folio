@@ -111,7 +111,7 @@ internal fun MovableWidget(id: Int, slot: Int, controller: WidgetController, dra
         // On screen, not in the window: the menu's dialog measures itself on screen, and the two differ in split screen.
         .onGloballyPositioned {
             val toScreen = it.positionOnScreen() - it.positionInWindow()
-            WidgetBounds.update(slot, it.boundsInWindow().translate(toScreen).toAndroidBounds())
+            WidgetBounds.update(slot, it.boundsInWindow().translate(toScreen))
         }
         .then(if (id != EMPTY_WIDGET && !drag.active) Modifier.jiggle("widget-$slot", amount = .4f) else Modifier)
         .graphicsLayer { scaleX = targetScale; scaleY = targetScale }) {

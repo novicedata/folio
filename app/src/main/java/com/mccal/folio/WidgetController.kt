@@ -150,12 +150,14 @@ class WidgetController(
     }
 
     fun canReconfigure(id: Int): Boolean {
+        val state = model.state.value
+        if (id < 0 || (state.widgetPlacements.none { it.id == id } && state.todayWidgets.none { it.id == id })) return false
         val info = manager.getAppWidgetInfo(id) ?: return false
-        return id >= 0 && model.state.value.widgetPlacements.any { it.id == id } && info.configure != null &&
+        return info.configure != null &&
             info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0
     }
 
-    /** Opens configuration for an existing binding without changing its ID or Home layout. */
+    /** Opens configuration for an existing Home or Today binding without replacing it. */
     fun reconfigure(id: Int): Boolean {
         if (pendingPlacement != null || reconfigureWidgetId != null || !canReconfigure(id)) return false
         reconfigureWidgetId = id

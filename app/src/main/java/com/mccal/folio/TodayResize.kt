@@ -87,14 +87,21 @@ internal fun BoxScope.TodayGrip(widget: TodayWidget, limits: WidgetSpanConstrain
     }
 }
 
-@Composable
-internal fun TodaySizeRow(current: WidgetSpan, limits: WidgetSpanConstraints?, onSize: (WidgetSpan) -> Unit) {
+/** Home also checks the available grid space, after narrowing the list to the provider's menu sizes. */
+internal fun widgetMenuSizes(current: WidgetSpan, limits: WidgetSpanConstraints?,
+    fits: (WidgetSpan) -> Boolean = { true }): List<WidgetSpan> {
     val spans = todaySpans(current, limits)
-    if (spans.isEmpty()) return
+    if (spans.isEmpty()) return emptyList()
     val named = todaySizeChoices(current, true) { w, h -> WidgetSpan(w, h) in spans }
         .filter { it.enabled }.map { WidgetSpan(it.width, it.height) }
-    val choices = (named + widgetSizeOptions(limits, current)).distinct()
-        .filter { it in spans }.sortedBy { it.width * it.height }
+    return (named + widgetSizeOptions(limits, current)).distinct()
+        .filter { it in spans && (it == current || fits(it)) }.sortedBy { it.width * it.height }
+        .takeIf { choices -> choices.any { it != current } }.orEmpty()
+}
+
+@Composable
+internal fun TodaySizeRow(current: WidgetSpan, choices: List<WidgetSpan>, onSize: (WidgetSpan) -> Unit) {
+    if (choices.isEmpty()) return
     MenuDivider()
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.Center) {

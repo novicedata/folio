@@ -19,8 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -197,7 +195,7 @@ private val TODAY_PANE_MARGIN = 16.dp
  * whole height — the scroll runs from the screen's top edge to its bottom edge, and what has not been
  * scrolled to simply continues from what has. Search, the date and the suggestions row stood here
  * once; they are gone (27.b.8.11.0). Editing is reached by holding: empty ground starts it, a widget
- * opens its own small menu (Edit, or Remove), and the Add / Done bar stands only while editing lasts.
+ * opens the shared widget menu, and the Add / Done bar stands only while editing lasts.
  */
 @Composable
 internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier: Modifier = Modifier,
@@ -515,18 +513,16 @@ internal fun TodayView(state: LauncherState, widgets: WidgetController, modifier
             val held = menuFor?.let { id -> state.todayWidgets.firstOrNull { it.id == id } }
             if (held != null) {
                 val info = rememberWidgetInfo(widgets.manager, held.id)
-                val limits = info?.let { widgets.sizing(it, todayGridSizing) }
-                TodayMenu(tileBounds[held.id], onClose = { menuFor = null }) {
-                    MenuRow(stringResource(R.string.remove_widget_2), Icons.Rounded.RemoveCircleOutline,
-                        destructive = true, tag = "today-widget-menu-remove") { menuFor = null; removing = held.id }
-                    MenuDivider()
-                    MenuRow(stringResource(R.string.edit_home_screen), Icons.Rounded.Edit, maxLines = Int.MAX_VALUE,
-                        tag = "today-widget-menu-edit") { menuFor = null; homeEdit.todayEditing = true }
-                    TodaySizeRow(held.span, limits) {
-                        menuFor = null
-                        widgets.resizeTodayWidget(held.id, it)
-                    }
+                val sizes = remember(held.span, info, todayGridSizing) {
+                    widgetMenuSizes(held.span, info?.let { widgets.sizing(it, todayGridSizing) })
                 }
+                val canEdit = remember(held.id, info) { widgets.canReconfigure(held.id) }
+                WidgetContextMenu(tileBounds[held.id], held.span, sizes,
+                    onClose = { menuFor = null },
+                    onConfigure = if (canEdit) ({ widgets.reconfigure(held.id) }) else null,
+                    onRemove = { menuFor = null; removing = held.id },
+                    onEditHome = { homeEdit.todayEditing = true },
+                    onResize = { widgets.resizeTodayWidget(held.id, it) })
             }
         }
     }
@@ -631,7 +627,7 @@ internal enum class TodayAction(val label: Int) {
 }
 
 @Composable
-private fun TodayMenu(bounds: Rect?, onClose: () -> Unit, editMenu: Boolean = false, content: @Composable () -> Unit) {
+internal fun TodayMenu(bounds: Rect?, onClose: () -> Unit, editMenu: Boolean = false, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     Dialog(onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {

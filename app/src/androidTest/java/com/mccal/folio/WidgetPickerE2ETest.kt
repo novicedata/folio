@@ -224,6 +224,26 @@ class WidgetPickerE2ETest {
         } finally { cleanup(before, idsBefore) }
     }
 
+    @Test fun todayWidgetReopensItsProviderEditorWithoutChangingHomeOrReplacingTheBinding() {
+        ready()
+        val before = model().state.value
+        val fixture = provider("OptionalConfigWidgetProvider")
+        try {
+            compose.runOnIdle { controller().addToToday(fixture, WidgetSpan(2, 2)) }
+            compose.waitUntil(10_000) { model().state.value.todayWidgets.size > before.todayWidgets.size }
+            val placed = model().state.value.todayWidgets.last()
+            assertEquals(fixture.provider, controller().manager.getAppWidgetInfo(placed.id)?.provider)
+            compose.runOnIdle { assertTrue(controller().reconfigure(placed.id)) }
+            clickExternalActivity("Use configured widget")
+            compose.waitUntil(5_000) { controller().reconfigureWidgetId == null }
+            assertEquals(before.todayWidgets + placed, model().state.value.todayWidgets)
+            assertEquals(before.widgetPlacements, model().state.value.widgetPlacements)
+            assertTrue(placed.id in controller().host.appWidgetIds)
+        } finally {
+            compose.runOnIdle { model().setTodayWidgets(before.todayWidgets) }
+        }
+    }
+
     @Test fun cancelingPlacementOnTemporaryPageReturnsToLastPersistedHome() {
         ready()
         val before = model().state.value.layout

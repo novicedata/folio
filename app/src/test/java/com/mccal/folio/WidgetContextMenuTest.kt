@@ -1,38 +1,73 @@
 package com.mccal.folio
 
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-/** The widget hold menu's rows: what the first level lists, what waits behind More, and which size carries the checkmark. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "ko-rKR-w375dp-h667dp")
 class WidgetContextMenuTest {
-    @Test fun `the first level lists the six everyday rows with Remove last`() {
-        assertEquals(
-            listOf(WidgetMenuAction.EDIT_WIDGET, WidgetMenuAction.SIZE, WidgetMenuAction.REPLACE, WidgetMenuAction.STACK,
-                WidgetMenuAction.EDIT_HOME, WidgetMenuAction.MORE, WidgetMenuAction.REMOVE),
-            widgetMenuActions(canEdit = true))
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun sharedMenuOpensEditWidgetAndKeepsTodaysRowsAndInlineSizes() {
+        val events = mutableListOf<String>()
+        val small = WidgetSpan(2, 2)
+        val medium = WidgetSpan(4, 2)
+        compose.setContent {
+            WidgetContextMenu(null, small, listOf(small, medium),
+                onClose = { events.add("close") }, onConfigure = { events.add("configure") },
+                onRemove = { events.add("remove") }, onEditHome = { events.add("home") },
+                onResize = { events.add("resize ${it.width}x${it.height}") })
+        }
+        val edit = compose.onNodeWithTag("widget-menu-edit").assertTextEquals("위젯 편집")
+        val remove = compose.onNodeWithTag("widget-menu-remove").assertTextEquals("위젯 제거")
+        val home = compose.onNodeWithTag("widget-menu-edit-home").assertTextEquals("홈 화면 편집")
+        val current = compose.onNodeWithContentDescription("2 × 2").assertIsSelected()
+        val next = compose.onNodeWithContentDescription("4 × 2").assertIsNotSelected()
+        val tops = listOf(edit, remove, home, current).map { it.getUnclippedBoundsInRoot().top }
+        assertTrue(tops.zipWithNext().all { (a, b) -> a < b })
+        for (old in listOf("크기", "위젯 교체", "스택 만들기", "더 보기")) {
+            compose.onNodeWithText(old).assertDoesNotExist()
+        }
+        edit.performClick()
+        remove.performClick()
+        home.performClick()
+        next.performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("close", "configure", "remove", "close", "home", "close", "resize 4x2"), events)
+        }
     }
 
-    @Test fun `a widget with nothing to edit has no Edit Widget row`() {
-        val actions = widgetMenuActions(canEdit = false)
-        assertFalse(WidgetMenuAction.EDIT_WIDGET in actions)
-        assertEquals(WidgetMenuAction.REMOVE, actions.last())
-        assertEquals(WidgetMenuAction.SIZE, actions.first())
+    @Test fun fixedWidgetWithoutAnEditorKeepsRemoveAndEditHome() {
+        compose.setContent {
+            WidgetContextMenu(null, WidgetSpan(2, 2), emptyList(), onClose = {}, onConfigure = null,
+                onRemove = {}, onEditHome = {}, onResize = {})
+        }
+        compose.onNodeWithTag("widget-menu-edit").assertDoesNotExist()
+        compose.onNodeWithTag("widget-menu-remove").assertIsDisplayed()
+        compose.onNodeWithTag("widget-menu-edit-home").assertIsDisplayed()
+        compose.onNodeWithContentDescription("2 × 2").assertDoesNotExist()
     }
+}
 
-    @Test fun `custom size is always behind More and the rest appear only where they apply`() {
-        assertEquals(listOf(WidgetMoreEntry.CUSTOM_SIZE),
-            widgetMoreEntries(homePages = 1, stacked = false))
-        assertEquals(
-            listOf(WidgetMoreEntry.CUSTOM_SIZE, WidgetMoreEntry.MOVE_TO_PAGE, WidgetMoreEntry.EDIT_STACK),
-            widgetMoreEntries(homePages = 3, stacked = true))
-    }
-
-    @Test fun `pages appear only when Home has more than one`() {
-        assertFalse(WidgetMoreEntry.MOVE_TO_PAGE in widgetMoreEntries(1, true))
-        assertTrue(WidgetMoreEntry.MOVE_TO_PAGE in widgetMoreEntries(2, false))
+class WidgetMenuSizesTest {
+    @Test fun onlySizesThatFitTheProviderAndPageAreOffered() {
+        val small = WidgetSpan(2, 2)
+        val medium = WidgetSpan(4, 2)
+        val large = WidgetSpan(4, 4)
+        val limits = WidgetSpanConstraints(small, small, large, true, true)
+        assertEquals(listOf(small, medium, large), widgetMenuSizes(small, limits))
+        assertEquals(listOf(small, medium), widgetMenuSizes(small, limits) { it == medium })
+        assertTrue(widgetMenuSizes(small, limits) { false }.isEmpty())
+        assertTrue(widgetMenuSizes(small, null).isEmpty())
     }
 
     private val everything: (Int, Int) -> Boolean = { _, _ -> true }
