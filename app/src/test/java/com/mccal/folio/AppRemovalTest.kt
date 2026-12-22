@@ -123,12 +123,24 @@ class AppRemovalTest {
     }
 
     private fun menu(onHome: Boolean, app: AppEntry = spotify, onRemoveApp: (() -> Unit)? = null, onDeleteApp: (() -> Unit)? = null,
-        onAddOrRemove: () -> Unit = {}) {
+        onAddOrRemove: () -> Unit = {}, onEditIcon: (() -> Unit)? = null) {
         compose.setContent {
             AppContextMenu(app, onHome = onHome, hidden = false, onDismiss = {}, onMove = {}, onAddOrRemove = onAddOrRemove,
                 onCreateFolder = {}, onWidgets = null, onToggleHidden = {}, onInfo = {}, onRename = {},
-                onRemoveApp = onRemoveApp, onDeleteApp = onDeleteApp)
+                onEditIcon = onEditIcon, onRemoveApp = onRemoveApp, onDeleteApp = onDeleteApp)
         }
+    }
+
+    @Test fun `the menu offers Edit Icon when the app has an icon to edit, and not otherwise`() {
+        var edited = 0
+        menu(onHome = true, onEditIcon = { edited++ })
+        compose.onNodeWithText(text(R.string.edit_icon)).performClick()
+        assertEquals(1, edited)
+    }
+
+    @Test fun `without an icon editor the menu has no Edit Icon row`() {
+        menu(onHome = true)
+        compose.onNodeWithTag("menu-edit-icon").assertDoesNotExist()
     }
 
     @Test fun `on Home the menu says Remove App and opens the choice instead of removing at once`() {

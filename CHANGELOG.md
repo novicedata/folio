@@ -8,6 +8,9 @@ Folio shows the newest section on the phone after an update, and every version u
 
 ## [27.b.8.13] - Unreleased
 
+### Added
+- **Icons:** (27.b.8.13.8) Pressing and holding an app offers Edit Icon again, opening that app's own icon editor. <!-- beta 8 -->
+
 ### Removed
 - **Market** (27.b.8.13.7) Folio no longer processes package sources, installations or updates. Layout backups omit packages and older backups still restore Home. Built-in tweaks keep their settings. If a custom Flipbook effect was active, the last built-in effect takes its place. <!-- beta 7 -->
 - **Market:** (27.b.8.13.6) The Sources, Packages and Installed tabs are gone, and with them the whole package download feature: no connecting sources, no browsing or installing packages, no package links or files. The app icon opens Settings. <!-- beta 6 -->

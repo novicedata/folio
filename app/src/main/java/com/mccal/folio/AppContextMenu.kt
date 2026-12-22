@@ -233,6 +233,7 @@ internal fun AppContextMenu(
             val extraRows = if (folderActions != null) 1
             else (if (onWidgets != null) 1 else 0) + 1
             val folioRows = 2 + iconActions.size + (if (openPanel != null) 1 else 0) +
+                (if (onEditIcon != null && lockedBy == null) 1 else 0) +
                 (if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF && lockedBy == null) 1 else 0) + extraRows
             val estimatedH = with(density) { (43.dp * folioRows + 22.5.dp).toPx() }
             // Prefer below (like iOS) when it fits; otherwise whichever side has more room, scrolling if needed.
@@ -315,6 +316,9 @@ internal fun AppContextMenu(
                         modifier = Modifier.padding(horizontal = FolioSpace.LARGE.dp, vertical = FolioSpace.MEDIUM.dp))
                 } else {
                 MenuRow(stringResource(R.string.edit_home_screen), Icons.Rounded.AppRegistration, minHeight = 42.dp, verticalPadding = 9.dp) { onMove() }
+                onEditIcon?.let { editIcon ->
+                    MenuRow(stringResource(R.string.edit_icon), Icons.Rounded.Palette, tag = "menu-edit-icon", minHeight = 42.dp, verticalPadding = 9.dp) { editIcon() }
+                }
                 if ((LocalBadgeCounts.current[BadgeKey.of(app)] ?: 0) > 0 && LocalIconLook.current.badges != BadgeStyle.OFF) {
                     val activity = androidx.activity.compose.LocalActivity.current as? MainActivity
                     MenuRow(stringResource(R.string.clear_badge), Icons.Rounded.NotificationsOff, minHeight = 42.dp, verticalPadding = 9.dp) {
