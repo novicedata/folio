@@ -13,14 +13,18 @@ User correction verbatim:
 
 > 그게아니라 위젯페이지 편집창을 기준으로 똑같이 하라고.. 그게 ios니까..
 
+User clarification verbatim:
+
+> 애초에 보이는거만 같은게 아니라 위젯페이지 위젯편집창 시스템을 홈페이지 위젯에 넣으면대 기존건 없애고 대신 거기다 위젯페이지, 홈페이지 모두 위젯 편집 목록도 추가해서
+
 ## Goal
 
 The widget long-press menu on the home page and the widget long-press menu
-on the widget page (Today view) currently differ. Make the home-page widget
-menu match the widget-page widget menu — same design (shape, material,
-spacing, icons) and same row composition — because the widget-page menu is
-the iOS-style one. The unified menu's contents are the existing widget-page
-menu rows plus a "위젯 편집" (Edit Widget) row.
+on the widget page (Today view) currently differ. This is not about making
+them merely look the same: put the widget-page widget menu system itself
+onto home-page widgets and remove the existing home widget menu system.
+The widget-page menu is the iOS-style one. Add a "위젯 편집" (Edit Widget)
+row to that system so it appears on both the widget page and the home page.
 
 In the reference video, the home menu shows a "위젯 편집" row at the top
 that the widget-page menu lacks; the widget-page menu rows are
