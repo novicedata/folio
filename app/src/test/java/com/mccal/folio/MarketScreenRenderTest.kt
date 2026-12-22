@@ -298,16 +298,14 @@ class MarketScreenRenderTest {
         assertEquals("and the tweak is on again", setOf("appPanels"), launcher.state.installedTweaks)
     }
 
-    @Test fun `every tab opens, and the Market's settings offer both Featured styles`() {
+    @Test fun `every tab opens, and the Market's settings offer a way back to Folio's settings`() {
         val session = session()
         session.prefs.introductionSeen = true
         compose.setContent { MarketScreen(session, emptySet(), onClose = {}) }
         for (tab in MarketTab.entries) {
             compose.onNodeWithTag("market-tab-${tab.name.lowercase()}").performClick()
         }
-        // Settings is the last tab; it offers the style choice and a way back to Folio's own settings.
-        compose.onNodeWithText("Carousel").assertIsDisplayed()
-        compose.onNodeWithText("Calm").assertIsDisplayed()
+        // Settings is the last tab; it offers a way back to Folio's own settings.
         compose.onNodeWithText("Open Folio Settings").assertIsDisplayed()
     }
 
