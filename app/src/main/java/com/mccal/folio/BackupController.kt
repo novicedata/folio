@@ -2,7 +2,9 @@ package com.mccal.folio
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Process
 import android.os.UserManager
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -113,11 +115,32 @@ class BackupController(
             } }
             result.rethrowCancellation()
             if (token != generation || operation != OP_PREVIEW) return@launch
-            result.onSuccess { imported ->
-                val changed = model.applyImportedLayout(imported)
+            val imported = result.getOrElse {
+                errorMessage = failureMessage(it, R.string.this_layout_backup_is_no_longer_valid); return@launch
+            }
+            val changed = model.applyImportedLayout(imported)
+            // A full backup's settings go over the just-restored layout, then the process restarts so every
+            // store is re-read from disk; without the restart the in-memory state would save itself back over
+            // the restored values. A layout-only backup restores exactly as it always did.
+            val full = runCatching { fullSettingsOf(raw) }.getOrElse {
+                errorMessage = failureMessage(it, R.string.full_settings_could_not_be_restored)
+                clearTransaction(clearMessages = false); return@launch
+            }
+            if (full == null) {
                 successMessage = activity.getString(if (changed) R.string.layout_restored_widgets_are_ready_to_rec else R.string.this_layout_is_already_active)
                 clearTransaction(clearMessages = false)
-            }.onFailure { errorMessage = failureMessage(it, R.string.this_layout_backup_is_no_longer_valid) }
+                return@launch
+            }
+            val restored = runCatching { withContext(Dispatchers.IO) { restoreFullSettings(activity, full) } }
+            restored.rethrowCancellation()
+            restored.onSuccess {
+                clearTransaction(clearMessages = false)
+                restartAfterFullRestore()
+            }.onFailure {
+                // The layout is already restored; say plainly that the settings half was not.
+                errorMessage = failureMessage(it, R.string.full_settings_could_not_be_restored)
+                clearTransaction(clearMessages = false)
+            }
         }
         return true
     }
@@ -132,11 +155,27 @@ class BackupController(
     }
 
     private fun encodeBackup(state: LauncherState): String {
+        // Any setting changed a moment ago may still be waiting out its save delay; write it before reading
+        // the stores back, or the backup would carry the value from before the change.
+        model.flushPending()
         val all = widgetDescriptors(state)
         val (portable, skipped) = withoutUnportableWidgets(state, all)
         skippedWidgets = skipped
         val descriptors = all.filter { d -> portable.widgetPlacements.any { it.slot == d.slot } }
-        return encodeLayoutBackup(portable, descriptors, scope)
+        // One file: the layout backup, with every setting and value beside it under `settings`
+        // (SettingsBackup.kt lists what travels and what stays with this install).
+        val root = org.json.JSONObject(encodeLayoutBackup(portable, descriptors, scope))
+        root.put("settings", encodeFullSettings(activity))
+        val text = root.toString(2)
+        require(text.toByteArray(Charsets.UTF_8).size <= MAX_LAYOUT_BACKUP_BYTES) { BACKUP_TOO_LARGE }
+        return text
+    }
+
+    /** Relaunches Folio and ends this process, so a full restore is read back from disk whole. */
+    private fun restartAfterFullRestore() {
+        val intent = Intent.makeRestartActivityTask(activity.componentName)
+        activity.startActivity(intent)
+        Process.killProcess(Process.myPid())
     }
 
     /**

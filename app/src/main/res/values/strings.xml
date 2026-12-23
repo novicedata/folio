@@ -181,7 +181,7 @@
     <string name="closing_from_home">Closing from Home</string>
     <string name="stay_awake_on_the_cover_screen">Stay awake on the cover screen</string>
     <string name="samsung_locks_the_phone_when_you_fold_on">Samsung locks the phone when you fold on any home screen. Folio briefly steps aside while you close it so the cover screen stays on. Needs Settings › Display › Continue apps on cover screen › Always.</string>
-    <string name="save_the_current_home_layout_folders_wid">Save the current Home layout, folders, widgets, and layout settings.\u0020</string>
+    <string name="save_the_current_home_layout_folders_wid">Save the current Home layout, folders, widgets, and every setting and value.\u0020</string>
     <string name="restore">Restore</string>
     <string name="restore_shows_a_review_before_changing_h">Restore shows a review before changing Home.</string>
     <string name="lock_cover">Lock Cover</string>
@@ -283,6 +283,8 @@
     <string name="review_restored_layout">Review restored layout</string>
     <string name="includes_your_unfolded_only_page">Includes your unfolded-only page.</string>
     <string name="this_also_restores_icon_layout_labels_se">This also restores icon layout, labels, search, and status settings.</string>
+    <string name="this_backup_also_carries_every_setting">This backup also carries every setting and value. Restoring replaces this phone\'s settings, then Folio restarts.</string>
+    <string name="full_settings_could_not_be_restored">The layout was restored, but the settings in this backup could not be. Your current settings were left as they are where the restore had not reached.</string>
     <string name="your_selected_launcher_background_photo">Your selected launcher background photo is not included in layout backups.</string>
     <string name="profile_attention">Profile attention</string>
     <string name="nothing_changes_until_you_choose_restore">Nothing changes until you choose Restore.</string>
@@ -1336,7 +1338,7 @@
     <string name="settings_keywords_safe_mode_crash_reports">safe mode crash report bug</string>
     <string name="settings_keywords_screenshot_mode">screenshot 9:41 demo clean share setup hide notifications privacy</string>
     <string name="settings_backup_restore">Backup &amp; restore</string>
-    <string name="settings_keywords_backup_restore">backup restore export import layout</string>
+    <string name="settings_keywords_backup_restore">backup restore export import layout settings values</string>
     <string name="settings_supporter_code">Supporter code</string>
     <string name="settings_keywords_supporter_code">code redeem supporter ko-fi beta early access unlock</string>
     <string name="settings_keywords_roadmap">roadmap coming soon planned future features next later lock designer keyboard</string>
@@ -2300,7 +2302,7 @@
         <item quantity="one">%d widget was left out because its app is missing.</item>
         <item quantity="other">%d widgets were left out because their apps are missing.</item>
     </plurals>
-    <string name="layout_backup_is_too_large">That layout backup is larger than 2 MB, so Folio can\'t read it.</string>
+    <string name="layout_backup_is_too_large">That backup is larger than 32 MB, so Folio can\'t read it.</string>
     <string name="layout_backup_is_from_a_newer_folio">That layout backup is from a newer version of Folio. Update Folio to restore it.</string>
     <string name="document_picker_unavailable">The file picker isn\'t available right now.</string>
     <string name="folio_was_updated_to_1_s">Folio was updated to %1$s</string>

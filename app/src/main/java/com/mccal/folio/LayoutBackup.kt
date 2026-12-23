@@ -7,7 +7,8 @@ import org.json.JSONObject
 
 /** 3: 36-cell Home pages (More rows); versions 1–2 had 24-cell pages and are moved on import. */
 const val LAYOUT_BACKUP_VERSION = 3
-const val MAX_LAYOUT_BACKUP_BYTES = 2 * 1024 * 1024
+/** A full backup also carries every setting and the custom icon pictures, so the cap is roomier than layout alone needs. */
+const val MAX_LAYOUT_BACKUP_BYTES = 32 * 1024 * 1024
 private const val MAX_BACKUP_PAGES = 100
 
 data class BackupWidgetDescriptor(
@@ -41,6 +42,8 @@ data class LayoutImportPreview(
     val iconActions: Map<String, IconActions> = emptyMap(),
     /** Widgets of a kind this Folio does not have (from a newer build): left out, and the rest restored. */
     val skippedWidgets: Int = 0,
+    /** This backup also carries every setting (see SettingsBackup.kt); restoring replaces this phone's and restarts. */
+    val hasFullSettings: Boolean = false,
 )
 
 fun layoutBackupScope(context: Context): String {
@@ -129,7 +132,7 @@ internal fun withoutUnportableWidgets(state: LauncherState, descriptors: List<Ba
     return state.copy(widgetPlacements = kept) to (state.widgetPlacements.size - kept.size)
 }
 
-internal const val BACKUP_TOO_LARGE = "Layout backup is larger than 2 MB"
+internal const val BACKUP_TOO_LARGE = "Layout backup is larger than 32 MB"
 internal const val BACKUP_NEWER_VERSION = "Unsupported layout backup version"
 
 /** The few backup failures a person can act on; everything else gets the plain "could not be read" sentence. */
@@ -147,6 +150,10 @@ fun decodeLayoutBackup(raw: String, currentApps: List<AppEntry>, currentProfiles
     val root = JSONObject(raw)
     val version = root.strictInt("version")
     require(version in 1..LAYOUT_BACKUP_VERSION) { BACKUP_NEWER_VERSION }
+    // A full backup from a newer Folio says so at review time, not after its layout has already been restored.
+    root.optJSONObject("settings")?.let {
+        require(it.optInt("format", -1) == SETTINGS_BACKUP_FORMAT) { BACKUP_NEWER_VERSION }
+    }
     val sourceScope = root.getString("sourceScope").also { require(it.isNotBlank()) }
     val sameScope = sourceScope == currentScope
     val appMetadata = root.getJSONArray("apps").let { array -> List(array.length()) { index ->
@@ -292,7 +299,8 @@ fun decodeLayoutBackup(raw: String, currentApps: List<AppEntry>, currentProfiles
         folderCount = folders.size, widgetCount = layout.widgetPlacements.size,
         compact = compact, expanded = expanded, portrait = portrait, labels = labels, googleSearch = googleSearch, verticalStatus = verticalStatus,
         appNames = appNames, appIconStyles = appIconStylesFromJson(root.optJSONObject("appIconStyles")),
-        iconActions = iconActionsFromJson(root.optJSONObject("iconActions")), skippedWidgets = skippedWidgets)
+        iconActions = iconActionsFromJson(root.optJSONObject("iconActions")), skippedWidgets = skippedWidgets,
+        hasFullSettings = root.has("settings"))
 }
 
 internal fun validBackupPlacement(value: WidgetPlacement): Boolean {

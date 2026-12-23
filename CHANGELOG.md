@@ -9,6 +9,7 @@ Folio shows the newest section on the phone after an update, and every version u
 ## [27.b.8.13] - Unreleased
 
 ### Added
+- **Backup:** (27.b.8.13.10) A backup now carries every setting and value beside the Home layout — appearance, Glass Lab values, Focus, tweaks, custom icon pictures — so one file moves the whole launcher to a new install. Restoring a full backup replaces this phone's settings and restarts Folio; older layout-only backups restore as before. <!-- beta 10 -->
 - **Icons:** (27.b.8.13.8) Pressing and holding an app offers Edit Icon again, opening that app's own icon editor. <!-- beta 8 -->
 
 ### Removed

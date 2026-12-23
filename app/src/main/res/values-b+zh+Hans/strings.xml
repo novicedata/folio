@@ -188,7 +188,7 @@
     <string name="closing_from_home">在主屏幕上合上时</string>
     <string name="stay_awake_on_the_cover_screen">保持外屏常亮</string>
     <string name="samsung_locks_the_phone_when_you_fold_on">三星会在你于任何主屏幕上合上手机时锁定手机。合上时 Folio 会短暂让开，使外屏保持亮起。需要在“设置 › 显示 › 外屏上继续使用应用”中选择“始终”。</string>
-    <string name="save_the_current_home_layout_folders_wid">保存当前的主屏幕布局、文件夹、小组件和布局设置。</string>
+    <string name="save_the_current_home_layout_folders_wid">保存当前的主屏幕布局、文件夹、小组件以及所有设置和数值。</string>
     <string name="restore">恢复</string>
     <string name="restore_shows_a_review_before_changing_h">恢复前会先显示预览，然后才更改主屏幕。</string>
     <string name="lock_cover">锁定封面</string>
@@ -289,6 +289,8 @@
     <string name="review_restored_layout">查看恢复的布局</string>
     <string name="includes_your_unfolded_only_page">包含仅在展开时显示的页面。</string>
     <string name="this_also_restores_icon_layout_labels_se">这也会恢复图标布局、标签、搜索和状态设置。</string>
+    <string name="this_backup_also_carries_every_setting">此备份还包含所有设置和数值。恢复将替换这部手机的设置，然后 Folio 会重新启动。</string>
+    <string name="full_settings_could_not_be_restored">布局已恢复，但此备份中的设置未能恢复。恢复未触及的当前设置保持不变。</string>
     <string name="your_selected_launcher_background_photo">你选择的启动器背景照片不包含在布局备份中。</string>
     <string name="profile_attention">用户资料需要注意</string>
     <string name="nothing_changes_until_you_choose_restore">在你选择“恢复”之前，一切都不会改变。</string>
@@ -1284,7 +1286,7 @@
     <string name="settings_keywords_safe_mode_crash_reports">安全模式 崩溃 报告 错误 safe mode crash report bug</string>
     <string name="settings_keywords_screenshot_mode">截图 演示 干净 分享 隐藏 通知 隐私 screenshot 9:41 demo clean share setup hide notifications privacy</string>
     <string name="settings_backup_restore">备份与恢复</string>
-    <string name="settings_keywords_backup_restore">备份 恢复 导出 导入 布局 backup restore export import layout</string>
+    <string name="settings_keywords_backup_restore">备份 恢复 导出 导入 布局 设置 数值 backup restore export import layout settings values</string>
     <string name="settings_supporter_code">支持者代码</string>
     <string name="settings_keywords_supporter_code">代码 兑换 支持者 测试版 抢先体验 解锁 code redeem supporter ko-fi beta early access unlock</string>
     <string name="settings_keywords_roadmap">路线图 即将推出 计划 未来 功能 键盘 roadmap coming soon planned future features next later lock designer keyboard</string>
@@ -2239,7 +2241,7 @@
     <plurals name="backup_widgets_left_out">
         <item quantity="other">有 %d 个小组件因其应用缺失而未包含。</item>
     </plurals>
-    <string name="layout_backup_is_too_large">该布局备份超过 2 MB，Folio 无法读取。</string>
+    <string name="layout_backup_is_too_large">该备份超过 32 MB，Folio 无法读取。</string>
     <string name="layout_backup_is_from_a_newer_folio">该布局备份来自更新版本的 Folio。请先更新 Folio 再恢复。</string>
     <string name="document_picker_unavailable">文件选择器目前不可用。</string>
     <string name="folio_was_updated_to_1_s">Folio 已更新到 %1$s</string>
