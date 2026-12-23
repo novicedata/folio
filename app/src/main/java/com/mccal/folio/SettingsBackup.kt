@@ -159,9 +159,7 @@ internal fun restoreFullSettings(context: Context, settings: JSONObject) {
         for (key in saved.keys()) {
             if (key !in SETTINGS_OVERLAY_SKIPPED_STATE_KEYS) current.put(key, saved.get(key))
         }
-        check(launcherPrefs.edit().putString(SettingKeys.STATE, current.toString()).commit()) {
-            "Launcher settings could not be written"
-        }
+        check(launcherPrefs.edit().putString(SettingKeys.STATE, current.toString()).commit()) { "Launcher settings could not be written" }
     }
     settings.optJSONObject("iconPictures")?.let { pictures ->
         val dir = File(context.filesDir, "app-icons").apply { mkdirs() }
