@@ -171,7 +171,7 @@ class SettingsBackupTest {
         val state = JSONObject(prefs("launcher").getString("state", "{}"))
         assertEquals(false, state.getBoolean("twinPanels"))
         assertFalse(state.has("folioPanels"))
-        assertEquals("com.novicedata.twin.dev/com.novicedata.twin.TwinSettingsApp",
-            state.getJSONArray("pinned").getString(0))
+        // `pinned` is a layout key: the layout half restores it, so the settings overlay leaves it alone.
+        assertFalse(state.has("pinned"))
     }
 }
