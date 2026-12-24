@@ -221,7 +221,7 @@ class LayoutBackupTest {
             .replace("com.novicedata.twin.TwinSettingsApp", "com.mccal.folio.FolioSettingsApp")
             .replace("com.novicedata.twin.dev", "com.mccal.folio.dev")
         val preview = decodeLayoutBackup(legacy, placed.apps, emptyList(), "this-phone")
-        assertEquals(twin.id, preview.layout.homeSlots[0])
+        assertEquals(twin.id, preview.layout.slots[0])
         assertTrue(preview.missingApps.isEmpty())
     }
 }

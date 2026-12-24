@@ -9,6 +9,7 @@ Twin shows the newest section on the phone after an update, and every version un
 ## [27.b.8.14] - Unreleased
 
 ### Changed
+- **Twin:** (27.b.8.14.1) The rename builds clean again; a backup test named a layout field that does not exist. <!-- beta 1 -->
 - **Twin:** (27.b.8.14.0) Twin is its own launcher now, separate from Folio: new app identity (com.novicedata.twin), and every Folio name in the code, settings and files is Twin. It installs beside the old app; restore a full backup from the old app to carry the layout, settings and every value over, then set Twin as the home app. Backups written by Folio still restore, including its old store names and its own app entry. <!-- beta 0 -->
 
 ## [27.b.8.13] - Unreleased
