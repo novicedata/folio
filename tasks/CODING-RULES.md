@@ -1,4 +1,4 @@
-# CODING-RULES.md — Folio (novicedata/folio, branch liquid-floating-rail)
+# CODING-RULES.md — Folio (novicedata/twin, branch liquid-floating-rail)
 
 Coding-agent rules for this repo. Read this file before writing any code.
 Task specs live in `tasks/`; the task file is the single source of truth for

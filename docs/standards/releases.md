@@ -77,7 +77,11 @@ what they were testing. Every rule below is aimed at that shape of mistake.
   with REL-12's formula. Every new code must be larger than the last, whatever the formula was when the last one
   shipped.
 - **REL-12** A fix on top of a release is a four-part version, `x.y.z.n`, and `versionCode` leaves eight slots per
-  release for them (digit 9 is a rollback build's, REL-34): `(MAJOR * 10000 + MINOR * 100 + PATCH) * 10 + HOTFIX` ([ADR 0007](../adr/0007-release-trains.md)).
+  release for them (digit 9 is a rollback build's, REL-34). Twin versions itself from 1.0.0 (2026-12-24):
+  PATCH for fixes, MINOR for features, MAJOR for a new era, and
+  `versionCode = 28000000 + MAJOR * 100000 + MINOR * 1000 + PATCH * 10 + HOTFIX`, which starts above the last
+  27.b code (27.b.8.14.2 was 27081402; 1.0.0 is 28100000). The inherited 0.x formula was
+  `(MAJOR * 10000 + MINOR * 100 + PATCH) * 10 + HOTFIX` ([ADR 0007](../adr/0007-release-trains.md)).
   A fix release never has to consume the number a feature release wanted, which is what went wrong on 23 Sep 2026.
 - **REL-13 MUST** make the version bump its own commit, the last one before the tag, touching only the version, the
   changelog date, the roadmap's statuses for that release and its release doc.

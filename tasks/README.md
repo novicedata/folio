@@ -16,8 +16,8 @@ vault and the repo are the same folder.
 5. Muse verifies the change (separate verification pass) and reports to 연우.
 
 ## One-liners (paste as-is)
-- **Codex (GPT):** `Read tasks/folio-<slug>.md in novicedata/folio (branch liquid-floating-rail) and implement it exactly. Follow tasks/CODING-RULES.md. Commit and push to the same branch.`
-- **Claude Code:** `In your checkout of novicedata/folio on branch liquid-floating-rail, read tasks/folio-<slug>.md and implement it exactly. Follow tasks/CODING-RULES.md. Commit and push.`
+- **Codex (GPT):** `Read tasks/folio-<slug>.md in novicedata/twin (branch liquid-floating-rail) and implement it exactly. Follow tasks/CODING-RULES.md. Commit and push to the same branch.`
+- **Claude Code:** `In your checkout of novicedata/twin on branch liquid-floating-rail, read tasks/folio-<slug>.md and implement it exactly. Follow tasks/CODING-RULES.md. Commit and push.`
 
 ## Lifecycle
 - `status: todo` — spec written, not started.

@@ -1,10 +1,18 @@
 # Changelog
 
-All notable changes to Twin (Folio before 27.b.8.14.0). Versions up to 0.7.0 followed [Semantic Versioning](https://semver.org)
-(MAJOR.MINOR.PATCH); from 27.b.1.4.3 this fork numbers its builds IOS.b.MAJOR.MINOR.BUILD for the iOS release
-they follow and the work they carry, and this file follows [Keep a Changelog](https://keepachangelog.com). The app's
-`versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
+All notable changes to Twin (Folio before 27.b.8.14.0). Twin versions itself from 1.0.0, following
+[Semantic Versioning](https://semver.org) (MAJOR.MINOR.PATCH, with an optional fourth hotfix digit): PATCH for
+fixes, MINOR for features, MAJOR for a new era. Before that, versions up to 0.7.0 were inherited semver and
+from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file follows
+[Keep a Changelog](https://keepachangelog.com). The app's `versionCode` is derived from the version name
+(28000000 + MAJOR × 100000 + MINOR × 1000 + PATCH × 10 + HOTFIX from 1.0.0, above every 27.b code), so every
+release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
+
+## [1.0.0] - 2026-12-24
+
+### Added
+- **Twin 1.0.0:** Twin starts its own version line at 1.0.0, separate from Folio and from the 27.b builds before it. Updates now come from the renamed novicedata/twin repository, and this build installs over 27.b.8.14.2. <!-- beta 0 -->
 
 ## [27.b.8.14] - Unreleased
 

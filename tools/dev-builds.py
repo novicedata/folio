@@ -108,8 +108,15 @@ def build_name(branch: str, sha: str, dirty: bool = False) -> str:
 
 
 def version_code(version: str) -> int:
-    """Android's versionCode for a versionName, by the same rule as app/build.gradle.kts: 0.6.9-beta.2 is 6090."""
-    parts = [int(p) for p in version.split("-")[0].split(".")]
+    """Android's versionCode for a versionName, by the same rule as app/build.gradle.kts: 0.6.9-beta.2 is 6090,
+    27.b.8.14.2 is 27081402 and 1.0.0 is 28100000."""
+    segments = version.split("-")[0].split(".")
+    if len(segments) == 5 and segments[1] == "b":
+        nums = [int(segments[i]) for i in (0, 2, 3, 4)]
+        return nums[0] * 1000000 + nums[1] * 10000 + nums[2] * 100 + nums[3]
+    parts = [int(p) for p in segments]
+    if parts[0] >= 1:
+        return 28000000 + parts[0] * 100000 + parts[1] * 1000 + parts[2] * 10 + (parts[3] if len(parts) > 3 else 0)
     return (parts[0] * 10000 + parts[1] * 100 + parts[2]) * 10 + (parts[3] if len(parts) > 3 else 0)
 
 

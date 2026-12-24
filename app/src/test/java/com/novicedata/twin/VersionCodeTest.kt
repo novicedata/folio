@@ -33,6 +33,7 @@ class VersionCodeTest {
         }
         val parts = segments.map(String::toInt)
         val hotfix = parts.getOrElse(3) { 0 }
+        if (parts[0] >= 1) return (28000000 + parts[0] * 100000 + parts[1] * 1000 + parts[2] * 10 + hotfix).toLong()
         return ((parts[0] * 10000 + parts[1] * 100 + parts[2]) * 10 + hotfix).toLong()
     }
 
@@ -59,7 +60,13 @@ class VersionCodeTest {
     @Test fun `every code Twin has published is below this build's`() {
         // 0.6.5, 0.6.6 and 0.6.7-beta.2 went out under the older formula, without the trailing digit. Nothing
         // installs over a larger code, so adopting the new formula must not produce a smaller number than those.
-        val published = listOf(605L, 606L, 607L)
+        // The 27.b line's last build, 27.b.8.14.2, carried 27081402; 1.0.0 starts above it at 28100000.
+        assertEquals(27081402L, expected("27.b.8.14.2"))
+        assertEquals(28100000L, expected("1.0.0"))
+        assertTrue(expected("1.0.1") > expected("1.0.0"))
+        assertTrue(expected("1.1.0") > expected("1.0.99"))
+        assertTrue(expected("2.0.0") > expected("1.99.99"))
+        val published = listOf(605L, 606L, 607L, 27081402L)
         for (old in published) {
             assertTrue("$old should be below ${info.longVersionCode}", info.longVersionCode > old)
         }

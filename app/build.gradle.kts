@@ -37,7 +37,7 @@ val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { c
     }
 }
 
-val twinVersion = "27.b.8.14.2"
+val twinVersion = "1.0.0"
 
 // Bundle the changelog so Twin can show What's New after an update.
 val bundleChangelog = tasks.register<Copy>("bundleChangelog") {
@@ -150,18 +150,20 @@ android {
         applicationId = "com.novicedata.twin"
         minSdk = 31
         targetSdk = 36
-        // This fork numbers its builds IOS.b.MAJOR.MINOR.BUILD: 27.b.1.4.3 is the third build of the fourth
-        // pass of the first work item, following iOS 27. The versionCode packs the same numbers:
-        //   versionCode = IOS * 1000000 + MAJOR * 10000 + MINOR * 100 + BUILD
-        // The inherited 0.7.0 betas all shared code 7000, far below anything this formula makes, and codes
-        // only ever rise; SoftwareUpdate.isNewer orders installs by the version name, and its versionCodeOf
-        // mirrors both formulas for the rollback checks (REL-34).
+        // Twin versions itself from 1.0.0 (2026-12-24): plain semver, MAJOR.MINOR.PATCH with an optional
+        // fourth hotfix digit. Bump PATCH for fixes (1.0.1), MINOR for features (1.1.0), MAJOR for a new era.
+        // Before that this fork shipped 27.b.8.14.2 and its kin (IOS.b.MAJOR.MINOR.BUILD), whose last code was
+        // 27 * 1000000 + 8 * 10000 + 14 * 100 + 2 = 27081402, so the new formula starts above every code the
+        // old one could make for the 27 line and only ever rises:
+        //   versionCode = 28000000 + MAJOR * 100000 + MINOR * 1000 + PATCH * 10 + HOTFIX
+        // 1.0.0 is 28100000. SoftwareUpdate.isNewer orders installs by the version name across both eras, and
+        // its versionCodeOf mirrors every formula for the rollback checks (REL-34).
         versionName = twinVersion
-        versionCode = twinVersion.split('.').let { parts ->
-            require(parts.size == 5 && parts[1] == "b") { "twinVersion needs IOS.b.MAJOR.MINOR.BUILD in this fork: was $twinVersion" }
-            val nums = listOf(parts[0], parts[2], parts[3], parts[4]).map(String::toInt)
-            require(nums.drop(1).all { it in 0..99 }) { "the work numbers run 0 to 99: was $twinVersion" }
-            nums[0] * 1000000 + nums[1] * 10000 + nums[2] * 100 + nums[3]
+        versionCode = twinVersion.substringBefore('-').split('.').let { parts ->
+            require(parts.size in 3..4) { "twinVersion needs MAJOR.MINOR.PATCH[.HOTFIX]: was $twinVersion" }
+            val nums = parts.map(String::toInt)
+            require(nums[0] >= 1 && nums.drop(1).all { it in 0..99 }) { "the version numbers run 0 to 99 past the major: was $twinVersion" }
+            28000000 + nums[0] * 100000 + nums[1] * 1000 + nums[2] * 10 + nums.getOrElse(3) { 0 }
         }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

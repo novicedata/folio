@@ -228,9 +228,9 @@ internal enum class FeatureGate(
 
         /**
          * The features built during 0.7.0 for supporters to try first, which open together in the 0.7.0 release.
-         * This fork numbers its builds 27.b... and never ships upstream's 0.x line, so a gate waiting on a 0.x
-         * release is never overdue here (FeatureGateTest only holds a gate to a release on its own train); the
-         * gates still shut stay shut until someone opens one in this fork on purpose.
+         * This fork numbered its builds 27.b... and Twin versions itself from 1.0.0, so a gate waiting on an
+         * upstream 0.x release is never overdue here (FeatureGateTest only holds a gate to a release on its
+         * own train); the gates still shut stay shut until someone opens one in Twin on purpose.
          */
         private const val OPEN_IN_0_7_0 = false
 

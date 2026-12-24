@@ -110,6 +110,21 @@ class SoftwareUpdateTest {
         assertFalse(SoftwareUpdate.isNewer("0.4.9", "0.5.0"))
     }
 
+    @Test fun `Twin's own 1-0-0 starts a new era above the 27-b builds`() {
+        assertTrue(SoftwareUpdate.isNewer("1.0.0", "27.b.8.14.2"))
+        assertTrue(SoftwareUpdate.isNewer("v1.0.0", "27.b.8.14.2"))
+        assertFalse(SoftwareUpdate.isNewer("27.b.8.14.2", "1.0.0"))
+        assertFalse(SoftwareUpdate.isNewer("27.b.9.0.0", "1.0.0"))
+        assertTrue(SoftwareUpdate.isNewer("1.0.1", "1.0.0"))
+        assertTrue(SoftwareUpdate.isNewer("1.1.0", "1.0.99"))
+        assertFalse(SoftwareUpdate.isNewer("1.0.0", "1.0.0"))
+        assertTrue(SoftwareUpdate.isNewer("27.b.8.14.2", "0.7.0"))
+        // A release list still holding the old builds picks 1.0.0, whichever order it arrives in.
+        val list = listOf(release("v27.b.8.14.2", "twin-beta.apk"), release("v1.0.0", "twin-beta.apk"))
+        assertEquals("1.0.0", SoftwareUpdate.newestOf(list)!!.version)
+        assertEquals("1.0.0", SoftwareUpdate.newestOf(list.reversed())!!.version)
+    }
+
     @Test fun `a beta comes before its release and after the one before`() {
         assertTrue(SoftwareUpdate.isNewer("0.7.0-beta.1", "0.6.0"))
         assertTrue(SoftwareUpdate.isNewer("0.7.0", "0.7.0-beta.3"))

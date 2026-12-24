@@ -950,6 +950,19 @@
           "status": "planned"
         }
       ]
+    },
+    {
+      "release": "1.0.0",
+      "subtitle": "Twin on its own",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Twin 1.0.0",
+          "detail": "Twin starts its own version line at 1.0.0, with its own repository and updates that install over the 27.b builds.",
+          "status": "done"
+        }
+      ]
     }
   ]
 }

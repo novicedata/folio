@@ -16,8 +16,13 @@ class FeatureGateTest {
     private val version = Regex("""^val twinVersion = "([^"]+)"""", RegexOption.MULTILINE)
         .find(File(root, "app/build.gradle.kts").readText())!!.groupValues[1]
 
-    /** Whether [opensIn] names a release on this build's own train: this fork ships 27.b..., upstream shipped 0.x, and a gate can only be overdue for a release its own train will actually reach. */
-    private fun onThisTrain(opensIn: String): Boolean = opensIn.contains(".b.") == version.contains(".b.")
+    /** Whether [opensIn] names a release on this build's own train: upstream shipped 0.x, this fork then shipped 27.b..., and Twin versions itself from 1.0.0. A gate can only be overdue for a release its own train will actually reach, so the inherited 0.x gates are never overdue on the 1.x train. */
+    private fun trainOf(v: String): Int = when {
+        v.contains(".b.") -> 1
+        (v.substringBefore('.').toIntOrNull() ?: 0) >= 1 -> 2
+        else -> 0
+    }
+    private fun onThisTrain(opensIn: String): Boolean = trainOf(opensIn) == trainOf(version)
 
     @Test fun `no gate is still shut in the release it was meant to open in`() {
         for (gate in FeatureGate.closed()) {

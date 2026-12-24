@@ -43,6 +43,9 @@ class RollbackTest {
         assertEquals(6091, SoftwareUpdate.versionCodeOf("0.6.9.1"))
         assertEquals(7010, SoftwareUpdate.versionCodeOf("0.7.1"))
         assertEquals(6091, SoftwareUpdate.versionCodeOf("0.6.9.1-rollback.1"))
+        assertEquals(27081402, SoftwareUpdate.versionCodeOf("27.b.8.14.2"))
+        assertEquals(28100000, SoftwareUpdate.versionCodeOf("1.0.0"))
+        assertEquals(28100000, SoftwareUpdate.versionCodeOf("v1.0.0"))
         assertNull(SoftwareUpdate.versionCodeOf("nightly"))
     }
 

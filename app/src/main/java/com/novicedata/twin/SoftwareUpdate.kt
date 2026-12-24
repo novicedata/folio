@@ -34,8 +34,8 @@ internal object SoftwareUpdate {
      * so the one list serves both channels; the "latest" endpoint the stable channel used could only ever
      * answer 404 here.
      */
-    private const val RELEASES_FEED = "https://github.com/novicedata/folio/releases.atom"
-    private const val RELEASES = "https://github.com/novicedata/folio/releases"
+    private const val RELEASES_FEED = "https://github.com/novicedata/twin/releases.atom"
+    private const val RELEASES = "https://github.com/novicedata/twin/releases"
 
     /*
      * Where betas come from: McCal-Codes/folio-beta, a repository of releases and no code, kept private (McCal's
@@ -291,6 +291,18 @@ internal object SoftwareUpdate {
      * (0.7.0-beta.1 < 0.7.0-beta.2 < 0.7.0).
      */
     fun isNewer(candidate: String, installed: String): Boolean {
+        // Three eras, oldest first: the inherited 0.x line, this fork's 27.b... builds, and Twin's own
+        // semver from 1.0.0. A later era is newer whatever its numbers say, so 1.0.0 beats 27.b.8.14.2 and
+        // no 27.b build is ever offered to a phone already on 1.0.0.
+        fun era(v: String): Int {
+            val core = v.removePrefix("v").substringBefore('-').split('.')
+            return when {
+                core.size == 5 && core[1] == "b" -> 1
+                (core.firstOrNull()?.toIntOrNull() ?: 0) >= 1 -> 2
+                else -> 0
+            }
+        }
+        if (era(candidate) != era(installed)) return era(candidate) > era(installed)
         fun split(v: String) = v.removePrefix("v").split('-', limit = 2).let { it[0].split('.').map { n -> n.toIntOrNull() ?: 0 } to it.getOrNull(1) }
         val (coreA, preA) = split(candidate); val (coreB, preB) = split(installed)
         for (i in 0 until maxOf(coreA.size, coreB.size)) {
@@ -389,7 +401,7 @@ internal object SoftwareUpdate {
             .sortedWith { a, b -> if (isNewer(rollbackBase(a.version), rollbackBase(b.version))) -1 else 1 }
     }
 
-    /** The versionCode the build gives a version name (see app/build.gradle.kts), or null when the name is neither this fork's IOS.b.MAJOR.MINOR.BUILD nor the inherited MAJOR.MINOR.PATCH[.HOTFIX]. */
+    /** The versionCode the build gives a version name (see app/build.gradle.kts), or null when the name is none of Twin's own MAJOR.MINOR.PATCH[.HOTFIX] from 1.0.0, this fork's older IOS.b.MAJOR.MINOR.BUILD, or the inherited 0.x MAJOR.MINOR.PATCH[.HOTFIX]. */
     internal fun versionCodeOf(version: String): Int? {
         val segments = rollbackBase(version).substringBefore('-').split('.')
         if (segments.size == 5 && segments[1] == "b") {
@@ -398,6 +410,8 @@ internal object SoftwareUpdate {
         }
         val parts = segments.map { it.toIntOrNull() ?: return null }
         if (parts.size !in 3..4) return null
+        // Twin's own semver from 1.0.0 sits above every 27.b code; the inherited 0.x line keeps its old codes.
+        if (parts[0] >= 1) return 28000000 + parts[0] * 100000 + parts[1] * 1000 + parts[2] * 10 + parts.getOrElse(3) { 0 }
         return (parts[0] * 10000 + parts[1] * 100 + parts[2]) * 10 + parts.getOrElse(3) { 0 }
     }
 
@@ -617,11 +631,11 @@ internal object SoftwareUpdate {
      */
     suspend fun betaTeaser(context: Context): BetaTeaser? = withContext(Dispatchers.IO) {
         runCatching {
-            val tags = org.json.JSONArray(get("https://api.github.com/repos/novicedata/folio/tags?per_page=30"))
+            val tags = org.json.JSONArray(get("https://api.github.com/repos/novicedata/twin/tags?per_page=30"))
             val newest = (0 until tags.length()).map { tags.getJSONObject(it).getString("name").removePrefix("v") }
                 .filter { "-beta." in it }.reduceOrNull { a, b -> if (isNewer(b, a)) b else a }
             if (newest == null || !isNewer(newest, installedVersion(context))) return@runCatching null
-            val (shown, more) = betaHighlights(get("https://raw.githubusercontent.com/novicedata/folio/main/docs/releases/$newest.md"))
+            val (shown, more) = betaHighlights(get("https://raw.githubusercontent.com/novicedata/twin/main/docs/releases/$newest.md"))
             if (shown.isEmpty()) null else BetaTeaser(newest, shown, more)
         }.getOrNull()
     }

@@ -21,7 +21,7 @@ class DevBuildsTest(unittest.TestCase):
         self.assertEqual(db.slug("///"), "build")
 
     def test_reads_this_checkouts_version(self):
-        self.assertRegex(db.twin_version(), r"^\d+\.b\.\d{1,2}\.\d{1,2}\.\d{1,2}$")
+        self.assertRegex(db.twin_version(), r"^\d+\.\d{1,2}\.\d{1,2}$")
 
     def test_phones_are_read_from_adb_mdns(self):
         out = ("List of discovered mdns services\n"
@@ -98,6 +98,9 @@ class DriveTest(unittest.TestCase):
         self.assertEqual(db.version_code("0.6.9-beta.2"), 6090)
         self.assertEqual(db.version_code("0.6.7.1"), 6071)
         self.assertEqual(db.version_code("0.7.0"), 7000)
+        self.assertEqual(db.version_code("27.b.8.14.2"), 27081402)
+        self.assertEqual(db.version_code("1.0.0"), 28100000)
+        self.assertGreater(db.version_code("1.0.0"), db.version_code("27.b.8.14.2"))
         self.assertEqual(db.version_line("0.6.9-beta.2"), "0.6.9")
         self.assertEqual(db.version_line("0.6.9.1"), "0.6.9")
 

@@ -120,6 +120,7 @@ class WhatsNewTest {
         assertEquals(null, WhatsNew.betaNumber("27.b.1.4"))
         assertEquals(12, WhatsNew.betaNumber("0.7.0-beta.12"))
         assertEquals(null, WhatsNew.betaNumber("0.7.0"))
+        assertEquals(null, WhatsNew.betaNumber("1.0.0"))
         assertEquals(null, WhatsNew.betaNumber("0.7.0-dev"))
         assertEquals(null, WhatsNew.betaNumber(""))
     }
@@ -155,7 +156,8 @@ class WhatsNewTest {
         val untagged = lines.filter { it !in newest.betaOf }
         assertTrue("Add <!-- beta N --> to the end of: ${untagged.take(3)}", untagged.isEmpty())
         // A line may name the beta being written (N + 1) but not a beta that never existed.
-        val tooNew = newest.betaOf.filterValues { it > shipped + 1 }
+        val limit = if (shipped == Int.MAX_VALUE) Int.MAX_VALUE else shipped + 1
+        val tooNew = newest.betaOf.filterValues { it > limit }
         assertTrue("Tagged for a beta further ahead than the next one: ${tooNew.keys.take(3)}", tooNew.isEmpty())
     }
 }
