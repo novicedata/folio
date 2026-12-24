@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Publishes a built Folio beta to McCal-Codes/folio-beta from the release notes, then checks what was uploaded.
+  Publishes a built Twin beta to McCal-Codes/folio-beta from the release notes, then checks what was uploaded.
 
 .DESCRIPTION
   Run it from the release checkout (a worktree at the tag) after scripts/release-signed.ps1 has built the APK:
@@ -47,8 +47,8 @@ $top = (git rev-parse --show-toplevel 2>$null)
 if (-not $top -or ((Resolve-Path $top).Path -ne (Resolve-Path $repository).Path)) {
     Stop-Publish "git does not treat $repository as a checkout of its own (top is '$top')."
 }
-$versionLine = Select-String -Path 'app/build.gradle.kts' -Pattern '^val folioVersion = "(.*)"$'
-if (-not $versionLine) { Stop-Publish 'Could not read folioVersion from app/build.gradle.kts.' }
+$versionLine = Select-String -Path 'app/build.gradle.kts' -Pattern '^val twinVersion = "(.*)"$'
+if (-not $versionLine) { Stop-Publish 'Could not read twinVersion from app/build.gradle.kts.' }
 $version = $versionLine.Matches[0].Groups[1].Value
 if ($version -notmatch '^(\d+\.\d+\.\d+)-beta\.(\d+)$') { Stop-Publish "$version is not a beta; this script publishes betas only." }
 $base = $Matches[1]; $number = $Matches[2]
@@ -57,8 +57,8 @@ if ($tag -ne "v$version") { Stop-Publish "HEAD is at '$tag', not v$version." }
 if (git status --short) { Stop-Publish 'There are uncommitted changes.' }
 
 # 2. The build: APK, hash list and certificate, all agreeing.
-$output = Join-Path $repository "dist/Folio-$version"
-$apkName = "Folio-$version.apk"
+$output = Join-Path $repository "dist/Twin-$version"
+$apkName = "Twin-$version.apk"
 $apk = Join-Path $output $apkName
 $sums = Join-Path $output 'SHA256SUMS.txt'
 foreach ($file in @($apk, $sums, (Join-Path $output 'signing-certificate.txt'))) {
@@ -76,7 +76,7 @@ $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALA
 $aapt = Get-ChildItem (Join-Path $sdk 'build-tools') -Directory | Sort-Object { [version]($_.Name -replace '[^\d.].*$', '') } | Select-Object -Last 1 |
     ForEach-Object { Join-Path $_.FullName 'aapt2.exe' }
 $badging = & $aapt dump badging $apk
-if ($badging -join ' ' -notmatch "package: name='com.mccal.folio' versionCode='(\d+)' versionName='$([regex]::Escape($version))'") {
+if ($badging -join ' ' -notmatch "package: name='com.novicedata.twin' versionCode='(\d+)' versionName='$([regex]::Escape($version))'") {
     Stop-Publish "The APK's package, versionName or versionCode is not what $version should be."
 }
 $versionCode = $Matches[1]
@@ -92,9 +92,9 @@ $end = $notes.IndexOf('## Verify it')
 if ($start -lt 0 -or $end -lt $start) { Stop-Publish "$notesPath needs a ""## What's new"" section before ""## Verify it""." }
 $sections = $notes.Substring($start, $end - $start).TrimEnd() -replace "## What's new", "## What's new since beta $($number - 1)"
 $body = @"
-**Folio $base beta $number, for supporters**
+**Twin $base beta $number, for supporters**
 
-Version ``$version``, versionCode $versionCode, so it installs cleanly over every earlier Folio, and stable $base will install over it. Supporters get it through Settings › Software Update › Beta Updates.
+Version ``$version``, versionCode $versionCode, so it installs cleanly over every earlier Twin, and stable $base will install over it. Supporters get it through Settings › Software Update › Beta Updates.
 
 $intro
 
@@ -119,7 +119,7 @@ if (-not $Publish) {
 if ($exists) { Stop-Publish "v$version already exists on $BetaRepository. A version means one build." }
 $answer = Read-Host "Publish v$version to $BetaRepository as a pre-release? Type publish"
 if ($answer -ne 'publish') { Stop-Publish 'Not confirmed.' }
-gh release create "v$version" $apk $sums -R $BetaRepository --prerelease --title "Folio $base beta $number" --notes-file $bodyPath
+gh release create "v$version" $apk $sums -R $BetaRepository --prerelease --title "Twin $base beta $number" --notes-file $bodyPath
 if ($LASTEXITCODE -ne 0) { Stop-Publish 'gh release create failed.' }
 
 # 5. What was uploaded is the build: download the APK back and compare.

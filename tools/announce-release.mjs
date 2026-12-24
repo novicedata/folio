@@ -9,7 +9,7 @@
  * download link. No embed cards, so this does not either.
  *
  * Environment:
- *   DISCORD_WEBHOOK_URL   required to actually send. One webhook, or several separated by commas: Folio's own
+ *   DISCORD_WEBHOOK_URL   required to actually send. One webhook, or several separated by commas: Twin's own
  *                         server should not hear about a release after everyone else. Without it this prints and
  *                         exits 0, so a fork never fails.
  *   DISCORD_ROLE_ID       optional. The role to ping on the first line, one per webhook in the same order, since a
@@ -39,7 +39,7 @@ const MAX_BULLETS = 5
 const TARGET = 1200
 
 /**
- * What kind of release this is, from what is in it rather than from the numbers. Folio is 0.x, where a patch bump
+ * What kind of release this is, from what is in it rather than from the numbers. Twin is 0.x, where a patch bump
  * carried the whole Market: semver would have called that a minor update in a channel full of launcher updates.
  */
 export function kindOf(body = '') {
@@ -93,9 +93,9 @@ export function firstSentence(text, limit = TAGLINE_LIMIT) {
  * wraps across lines in the file, so it is joined first; cutting at the first physical line left sentences hanging.
  */
 export function tagline(body = '') {
-  // A release that heads its list with a bold "Folio 0.6.8: Your language, your Home, and Smooth" has already said it in
+  // A release that heads its list with a bold "Twin 0.6.8: Your language, your Home, and Smooth" has already said it in
   // one line; that beats a personal opening paragraph, which is a greeting rather than a summary.
-  const headline = /^\*\*Folio [^:*\n]+:\s*([^*\n]+?)\*\*[ \t]*$/m.exec(body.replace(/\r/g, ''))
+  const headline = /^\*\*Twin [^:*\n]+:\s*([^*\n]+?)\*\*[ \t]*$/m.exec(body.replace(/\r/g, ''))
   if (headline) return firstSentence(stripPrivateLinks(headline[1].trim()))
   const afterTitle = body.replace(/\r/g, '').replace(/^\s*#\s+[^\n]*\n+/, '')
   const paragraph = afterTitle.split(/\n\s*\n/).find((block) => block.trim())
@@ -194,7 +194,7 @@ export function buildMessage({ release, roleId, site = SITE }) {
   const head = [
     roleId ? `<@&${roleId}>` : '',
     // The version links to the release, the way the channel's other posts link their version line.
-    `**[Folio Launcher ${version}](${beta ? `${site}/download/` : release.html_url})**${kind ? ` · ${kind}` : ''}`,
+    `**[Twin Launcher ${version}](${beta ? `${site}/download/` : release.html_url})**${kind ? ` · ${kind}` : ''}`,
     tagline(release.body),
   ].filter(Boolean)
 
@@ -259,7 +259,7 @@ export function wallOf(release) {
 }
 
 /**
- * One webhook or a comma-separated list of them, so a release can reach Folio's own server and MMD's channel in the
+ * One webhook or a comma-separated list of them, so a release can reach Twin's own server and MMD's channel in the
  * same job. Blanks and stray whitespace are dropped, because a list edited in a settings box usually has both.
  */
 export function splitWebhooks(value = '') {

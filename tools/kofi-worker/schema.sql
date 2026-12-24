@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS handled (
   type       TEXT NOT NULL DEFAULT '',       -- Tip, Donation, Subscription, Shop Order, or "By hand"
   amount     TEXT NOT NULL DEFAULT '',
   currency   TEXT NOT NULL DEFAULT '',
-  by_hand    INTEGER NOT NULL DEFAULT 0,     -- 1 when handed out from Folio Dev or the Mac, not by a payment
+  by_hand    INTEGER NOT NULL DEFAULT 0,     -- 1 when handed out from Twin Dev or the Mac, not by a payment
   -- Added with membership renewal (17 Nov 2026): a keyed hash of the payer's email on membership payments, so a phone
   -- can ask for the member's newest code. Not an address, and can't be turned back into one without the worker's
   -- PAYER_SECRET. A database made before this needs, once (the worker copes without it, it just can't renew):
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS checks (
   at    TEXT NOT NULL
 );
 
--- Unused since 2 Oct 2026. Mr Folio's /redeem used to hand out supporter roles in Discord and record them here, one code to
+-- Unused since 2 Oct 2026. Mr Twin's /redeem used to hand out supporter roles in Discord and record them here, one code to
 -- one person, with a daily cron taking the role back after ends_on. /redeem was removed (Ko-fi's own bot manages those
 -- roles), so nothing reads or writes this table now. It is kept, not dropped, in case a row is ever worth a look.
 CREATE TABLE IF NOT EXISTS discord_roles (

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Folio is derived from [Duo Launcher](https://github.com/jakesgoodapps/DuoLauncher) by [jakesgoodapps](https://github.com/jakesgoodapps) (MIT, commit `f1bc0f1`) and uses the MIT license in LICENSE. Dependencies retain their own licenses. The app includes this notice and the Apache 2.0 license text under `assets/licenses/`.
+Twin is derived from [Duo Launcher](https://github.com/jakesgoodapps/DuoLauncher) by [jakesgoodapps](https://github.com/jakesgoodapps) (MIT, commit `f1bc0f1`) and uses the MIT license in LICENSE. Dependencies retain their own licenses. The app includes this notice and the Apache 2.0 license text under `assets/licenses/`.
 
 | Component family | Source | License |
 | --- | --- | --- |
@@ -21,9 +21,9 @@ Private design-study images, copied reference files, device captures, and probe 
 
 ## Code included in Duet, the fold animation
 
-Duet's styles carry renderer math from these MIT projects. Each file keeps its upstream notice in `third_party/duet/`, and `third_party/duet/PROVENANCE.md` pins the commit, says what was taken and what Folio changed.
+Duet's styles carry renderer math from these MIT projects. Each file keeps its upstream notice in `third_party/duet/`, and `third_party/duet/PROVENANCE.md` pins the commit, says what was taken and what Twin changed.
 
-| Project | Author | License | What Folio took |
+| Project | Author | License | What Twin took |
 | --- | --- | --- | --- |
 | [duo-fold-live](https://github.com/joeconsorti/duo-fold-live) | joeconsorti and contributors | MIT | Classic Glass projection, the inner blur, the Fold-Only and Unfold-Only idea |
 | [iphone-duo](https://github.com/chuspeeism/iphone-duo) | jadon7 (chuspeeism) | MIT | The projection and shade model Classic Glass and the iPhone Duo style are adapted from, by way of duo-fold-live |
@@ -34,7 +34,7 @@ Duet's styles carry renderer math from these MIT projects. Each file keeps its u
 
 ## Inspiration (no code included)
 
-| Project | Author | License | What inspired Folio |
+| Project | Author | License | What inspired Twin |
 | --- | --- | --- | --- |
 | Galaxy Z Fold 8 iPhone Duo animation demo (r/GalaxyFold) | u/moomanjohnny | — (no code released) | Screenshot + shader + hinge-sensor approach behind the screenshot-morph fold style |
 | [QuickLaunch](https://github.com/AhmedTheGeek/QuickLaunch) | AhmedTheGeek | GPL-3.0 | Spotlight ideas: keyboard after first frame, frecency ranking (7-day half-life), drag to split screen. Independently re-implemented; no source copied |

@@ -1,6 +1,6 @@
 {
   "roadmap": 1,
-  "note": "Where Folio is headed. Plans can change with feedback, and Android doesn't allow everything iOS does.",
+  "note": "Where Twin is headed. Plans can change with feedback, and Android doesn't allow everything iOS does.",
   "sections": [
     {
       "release": "0.6.8",
@@ -52,14 +52,14 @@
           "icon": "language",
           "color": "#0A84FF",
           "title": "Language in Settings",
-          "detail": "Choose Folio's language in Settings › General, with more of Folio in Korean and Chinese.",
+          "detail": "Choose Twin's language in Settings › General, with more of Twin in Korean and Chinese.",
           "status": "done"
         },
         {
           "icon": "tune",
           "color": "#8E8E93",
           "title": "A shorter Settings list",
-          "detail": "Ten fewer rows on the first screen: a General page for what you open once, and one Support Folio row.",
+          "detail": "Ten fewer rows on the first screen: a General page for what you open once, and one Support Twin row.",
           "status": "done"
         },
         {
@@ -72,8 +72,8 @@
         {
           "icon": "speed",
           "color": "#FF9F0A",
-          "title": "Faster Folio",
-          "detail": "Home and the App Library are ready sooner after Folio starts.",
+          "title": "Faster Twin",
+          "detail": "Home and the App Library are ready sooner after Twin starts.",
           "status": "done"
         },
         {
@@ -92,7 +92,7 @@
           "icon": "person",
           "color": "#FF375F",
           "title": "Supporters, and a badge that lasts",
-          "detail": "Back Folio with $15 or more for a Folio Supporter badge that stays, and your name in Settings › Supporters if you want it.",
+          "detail": "Back Twin with $15 or more for a Twin Supporter badge that stays, and your name in Settings › Supporters if you want it.",
           "status": "done"
         },
         {
@@ -141,13 +141,13 @@
           "icon": "brush",
           "color": "#BF5AF2",
           "title": "Real art behind Home",
-          "detail": "Two Hiroshige prints ship with Folio, and Wallpaper & Appearance is one grid of your photo and Folio's art, each with its artist and license.",
+          "detail": "Two Hiroshige prints ship with Twin, and Wallpaper & Appearance is one grid of your photo and Twin's art, each with its artist and license.",
           "status": "done"
         },
         {
           "icon": "language",
           "color": "#0A84FF",
-          "title": "Folio speaks Korean",
+          "title": "Twin speaks Korean",
           "detail": "A community translation, in beta until a native speaker reviews it.",
           "status": "done"
         },
@@ -167,14 +167,14 @@
           "icon": "language",
           "color": "#0A84FF",
           "title": "Your language",
-          "detail": "Folio follows your phone's language, and on Android 13 and later you can pick one just for Folio.",
+          "detail": "Twin follows your phone's language, and on Android 13 and later you can pick one just for Twin.",
           "status": "done"
         },
         {
           "icon": "language",
           "color": "#FF3B30",
           "title": "Simplified Chinese",
-          "detail": "Folio in 简体中文, from setup to Settings, with Traditional Chinese to follow.",
+          "detail": "Twin in 简体中文, from setup to Settings, with Traditional Chinese to follow.",
           "status": "done"
         },
         {
@@ -200,7 +200,7 @@
           "icon": "bug",
           "color": "#FF453A",
           "title": "Better bug reports",
-          "detail": "Folio notes freezes and unexpected restarts, and Report a Bug can copy diagnostics for you.",
+          "detail": "Twin notes freezes and unexpected restarts, and Report a Bug can copy diagnostics for you.",
           "status": "done"
         },
         {
@@ -255,8 +255,8 @@
         {
           "icon": "tap",
           "color": "#0A84FF",
-          "title": "Try Folio first",
-          "detail": "Open Folio from your current Home Screen to try it before making it your Home app.",
+          "title": "Try Twin first",
+          "detail": "Open Twin from your current Home Screen to try it before making it your Home app.",
           "status": "done"
         },
         {
@@ -303,7 +303,7 @@
           "icon": "update",
           "color": "#8E8E93",
           "title": "Software Update",
-          "detail": "Update Folio from GitHub, with optional notifications.",
+          "detail": "Update Twin from GitHub, with optional notifications.",
           "status": "done"
         },
         {
@@ -393,7 +393,7 @@
           "icon": "tune",
           "color": "#8E8E93",
           "title": "Settings in three groups",
-          "detail": "General and Accessibility first, then Launcher, then Extensions. Privacy & Permissions and Support Folio now live in General.",
+          "detail": "General and Accessibility first, then Launcher, then Extensions. Privacy & Permissions and Support Twin now live in General.",
           "status": "done"
         },
         {
@@ -427,7 +427,7 @@
         {
           "icon": "apps",
           "color": "#FF453A",
-          "title": "Delete apps from Folio",
+          "title": "Delete apps from Twin",
           "detail": "Remove App on Home and Delete App in the App Library, with Android's own confirmation.",
           "status": "done"
         },
@@ -448,7 +448,7 @@
         {
           "icon": "history",
           "color": "#30D158",
-          "title": "What Folio can use, and what it did",
+          "title": "What Twin can use, and what it did",
           "detail": "Capabilities and Recent Activity in Settings › General › Advanced, and Copy Diagnostics.",
           "status": "done"
         },
@@ -477,7 +477,7 @@
           "icon": "grid",
           "color": "#30D158",
           "title": "Pick your Home apps in Setup",
-          "detail": "A Setup page that asks which apps belong on Home, with Use Folio now to skip the rest.",
+          "detail": "A Setup page that asks which apps belong on Home, with Use Twin now to skip the rest.",
           "status": "done"
         },
         {
@@ -539,7 +539,7 @@
           "icon": "clock",
           "color": "#FF9F0A",
           "title": "StandBy 2",
-          "detail": "Folio's own StandBy for a phone charging on its side or half folded: a night clock, widgets, photos and Now Playing.",
+          "detail": "Twin's own StandBy for a phone charging on its side or half folded: a night clock, widgets, photos and Now Playing.",
           "status": "building",
           "beta": true
         },
@@ -612,7 +612,7 @@
           "icon": "sensor",
           "color": "#32ADE6",
           "title": "AirPods battery",
-          "detail": "Left, right and case battery for your AirPods, with Bluetooth scanning or with root. For supporters and Folio Dev first.",
+          "detail": "Left, right and case battery for your AirPods, with Bluetooth scanning or with root. For supporters and Twin Dev first.",
           "status": "planned"
         },
         {
@@ -655,7 +655,7 @@
           "icon": "apps",
           "color": "#8E8E93",
           "title": "Desktop, keyboard and mouse",
-          "detail": "Research on Folio in Samsung DeX with a keyboard and a mouse. Nothing is built yet.",
+          "detail": "Research on Twin in Samsung DeX with a keyboard and a mouse. Nothing is built yet.",
           "status": "exploring"
         }
       ]
@@ -709,7 +709,7 @@
           "icon": "accessibility",
           "color": "#0A84FF",
           "title": "Experience presets",
-          "detail": "Folio, Balanced, Android and Simple set how much of Folio you see, all on the same Home.",
+          "detail": "Twin, Balanced, Android and Simple set how much of Twin you see, all on the same Home.",
           "status": "planned"
         },
         {
@@ -728,7 +728,7 @@
           "icon": "weather",
           "color": "#32ADE6",
           "title": "Weather and Maps widgets",
-          "detail": "Folio's own glass widgets for the hourly forecast and a map. Off until you turn them on, since they need a service.",
+          "detail": "Twin's own glass widgets for the hourly forecast and a map. Off until you turn them on, since they need a service.",
           "status": "planned"
         },
         {
@@ -790,14 +790,14 @@
         {
           "icon": "globe",
           "color": "#32ADE6",
-          "title": "Folio website",
+          "title": "Twin website",
           "detail": "Downloads, docs and the roadmap on the web.",
           "status": "planned"
         },
         {
           "icon": "person",
           "color": "#8E8E93",
-          "title": "Folio account",
+          "title": "Twin account",
           "detail": "Optional, never required: sign in to keep supporter perks, Discord and Google in one place.",
           "status": "planned"
         },
@@ -846,13 +846,13 @@
           "icon": "palette",
           "color": "#FF375F",
           "title": "Community themes",
-          "detail": "Browse and add themes shared on GitHub, right from Folio.",
+          "detail": "Browse and add themes shared on GitHub, right from Twin.",
           "status": "exploring"
         },
         {
           "icon": "extension",
           "color": "#BF5AF2",
-          "title": "Folio Tweaks",
+          "title": "Twin Tweaks",
           "detail": "Tweaks made by the community, if it can be done safely.",
           "status": "exploring"
         },
@@ -860,27 +860,27 @@
           "icon": "video",
           "color": "#8E8E93",
           "title": "Apple services",
-          "detail": "Join FaceTime links and open Find Devices from Folio. Deeper options only as optional integrations.",
+          "detail": "Join FaceTime links and open Find Devices from Twin. Deeper options only as optional integrations.",
           "status": "exploring"
         },
         {
           "icon": "grid",
           "color": "#FF9F0A",
           "title": "Home Assistant in Control Center",
-          "detail": "A page in Control Center for your smart home, the way Apple's Home controls sit there: lights, switches and scenes from a Home Assistant server you run, as tiles you tap. Early thinking only. Nothing is built yet, and how Folio would sign in to your server safely is still open.",
+          "detail": "A page in Control Center for your smart home, the way Apple's Home controls sit there: lights, switches and scenes from a Home Assistant server you run, as tiles you tap. Early thinking only. Nothing is built yet, and how Twin would sign in to your server safely is still open.",
           "status": "exploring"
         },
         {
           "icon": "clock",
           "color": "#30B0C7",
           "title": "Watch support",
-          "detail": "Folio on your wrist. Apple does not support pairing an Apple Watch with an Android phone, but community projects are trying it. They are early: they need a rooted phone and work on one phone model, and calls and health data do not work. So the realistic path is a Wear OS watch, such as a Galaxy Watch, with Folio's notifications and a few Control Center toggles on it, while Apple Watch is watched from a distance. Early thinking only. Nothing is built yet, and whether it is worth a separate watch app is still open.",
+          "detail": "Twin on your wrist. Apple does not support pairing an Apple Watch with an Android phone, but community projects are trying it. They are early: they need a rooted phone and work on one phone model, and calls and health data do not work. So the realistic path is a Wear OS watch, such as a Galaxy Watch, with Twin's notifications and a few Control Center toggles on it, while Apple Watch is watched from a distance. Early thinking only. Nothing is built yet, and whether it is worth a separate watch app is still open.",
           "status": "exploring"
         },
         {
           "icon": "headphones",
           "color": "#0A84FF",
-          "title": "AirPods in Folio",
+          "title": "AirPods in Twin",
           "detail": "Battery for each AirPod and the case, read from the AirPods' own Bluetooth signal with no root, is in the beta for supporters. Noise Control is still being explored.",
           "status": "exploring"
         }

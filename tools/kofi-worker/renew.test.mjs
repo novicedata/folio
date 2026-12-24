@@ -9,7 +9,7 @@ import worker from './worker.js'
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
-async function folioKey() {
+async function twinKey() {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey))
   let binary = ''
@@ -57,7 +57,7 @@ function database(rows) {
 const asking = (code) => new Request('https://codes.example/renew', { headers: code ? { Authorization: `Bearer ${code}` } : {} })
 
 async function setup() {
-  const key = await folioKey()
+  const key = await twinKey()
   const [a, b, c, tip] = await Promise.all([mint(key, 1), mint(key, 2), mint(key, 3), mint(key, 4, { months: 1 })])
   const rows = [
     { code: a, payer: 'p1', type: 'Subscription', at: '2026-09-01T10:00:00Z' },
@@ -101,11 +101,11 @@ test('a member never receives somebody else’s code', async () => {
   assert.notEqual(await answer.text(), b)
 })
 
-test('only a genuine, unwithdrawn Folio code gets an answer', async () => {
+test('only a genuine, unwithdrawn Twin code gets an answer', async () => {
   const { a, env } = await setup()
   assert.equal((await renew(asking(''), env)).status, 400)
   assert.equal((await renew(asking('not-a-code'), env)).status, 400)
-  const stranger = await folioKey()
+  const stranger = await twinKey()
   assert.equal((await renew(asking(await mint(stranger, 9)), env)).status, 403)
   assert.equal((await renew(asking(a), { ...env, WITHDRAWN: '1' })).status, 403)
 })

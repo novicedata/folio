@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://folio.mccal.dev/schema/v1/entry.schema.json",
-  "title": "Folio source entry (signed)",
+  "title": "Twin source entry (signed)",
   "type": "object",
   "required": [
     "format",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep and switch between Folio Dev builds, one per branch, from a Mac or a Windows PC.
+"""Keep and switch between Twin Dev builds, one per branch, from a Mac or a Windows PC.
 
     tools/dev-builds.py build                  build this worktree's debug APK and keep a copy
     tools/dev-builds.py build --apk app.apk    keep an APK you already built (its dev-build.json says which branch)
@@ -15,11 +15,11 @@ You can set JAVA_HOME, ANDROID_HOME or ANDROID_SERIAL to choose others.
 
 `drive` is for when adb can't reach the phone: McCal installs from Google Drive's Dev Builds folder (its README.txt
 has the rules). It finds that folder on H: on the PC or under ~/Library/CloudStorage on a Mac (override with
-FOLIO_DRIVE_BUILDS), never overwrites a file and never deletes one.
+TWIN_DRIVE_BUILDS), never overwrites a file and never deletes one.
 
-Builds are kept in ~/.folio-dev-builds (override with FOLIO_DEV_BUILDS), outside every repository. A build is named
+Builds are kept in ~/.twin-dev-builds (override with TWIN_DEV_BUILDS), outside every repository. A build is named
 <branch>-<commit>. Every build is signed with the local debug key, so any of them installs over any other and keeps
-Folio Dev's Home and settings.
+Twin Dev's Home and settings.
 """
 
 from __future__ import annotations
@@ -38,8 +38,8 @@ import sys
 import time
 import zipfile
 
-APP_ID = "com.mccal.folio.dev"
-STORE = pathlib.Path(os.environ.get("FOLIO_DEV_BUILDS", "~/.folio-dev-builds")).expanduser()
+APP_ID = "com.novicedata.twin.dev"
+STORE = pathlib.Path(os.environ.get("TWIN_DEV_BUILDS", "~/.twin-dev-builds")).expanduser()
 KEEP = 12
 WINDOWS = os.name == "nt"
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -56,7 +56,7 @@ def is_jdk17(home: str) -> bool:
 
 
 def java_home() -> str | None:
-    """JDK 17 for Gradle. JDK 21 fails one of Folio's tests, and the PC's JAVA_HOME is 21, so a JAVA_HOME that is not 17
+    """JDK 17 for Gradle. JDK 21 fails one of Twin's tests, and the PC's JAVA_HOME is 21, so a JAVA_HOME that is not 17
     only wins when no JDK 17 is installed in the usual place."""
     current = os.environ.get("JAVA_HOME")
     if current and is_jdk17(current):
@@ -91,10 +91,10 @@ def adb_path() -> str:
     return tool("adb", *([sdk / "platform-tools"] if sdk else []))
 
 
-def folio_version(repo: pathlib.Path = REPO) -> str:
-    """The versionName every build of this checkout carries (folioVersion in app/build.gradle.kts)."""
+def twin_version(repo: pathlib.Path = REPO) -> str:
+    """The versionName every build of this checkout carries (twinVersion in app/build.gradle.kts)."""
     text = (repo / "app/build.gradle.kts").read_text(encoding="utf-8")
-    found = re.search(r'^val folioVersion = "([^"]+)"', text, re.M)
+    found = re.search(r'^val twinVersion = "([^"]+)"', text, re.M)
     return found.group(1) if found else "0.0.0"
 
 
@@ -119,8 +119,8 @@ def version_line(version: str) -> str:
 
 
 def drive_stem(build: dict, day: str) -> str:
-    """YYYY-MM-DD_Folio-Dev_<versionName>_<branch>_<commit>, as the Dev Builds README names them."""
-    return f"{day}_Folio-Dev_{build['version']}_{slug(build['branch'])}_{build['sha'][:7]}" + ("-dirty" if build.get("dirty") else "")
+    """YYYY-MM-DD_Twin-Dev_<versionName>_<branch>_<commit>, as the Dev Builds README names them."""
+    return f"{day}_Twin-Dev_{build['version']}_{slug(build['branch'])}_{build['sha'][:7]}" + ("-dirty" if build.get("dirty") else "")
 
 
 def drive_note(build: dict, by: str, test: str, pr: str | None = None, today: datetime.date | None = None) -> str:
@@ -129,14 +129,14 @@ def drive_note(build: dict, by: str, test: str, pr: str | None = None, today: da
     branch = f"Branch: {build['branch']}" + (f" (PR #{pr.lstrip('#')})" if pr else "") + f", commit {build['sha'][:7]}"
     if build.get("dirty"):
         branch += ", with uncommitted changes (not in any commit)"
-    lines = [f"Folio Dev {build['version']} (versionCode {version_code(build['version'])}), debug build, package {APP_ID}",
+    lines = [f"Twin Dev {build['version']} (versionCode {version_code(build['version'])}), debug build, package {APP_ID}",
              f"SHA-256: {build['sha256']}",
              branch]
     if build.get("subject"):
         lines.append(f"  latest commit: {build['subject']}")
     lines += [f"Built: {build.get('builtAt', '')[:16].replace('T', ' ')}",
               f"Uploaded by: {by}, {today.day} {today.strftime('%b %Y')}",
-              "Installs over the Folio Dev already on the phone; Home and settings stay. Your daily Folio is not touched.",
+              "Installs over the Twin Dev already on the phone; Home and settings stay. Your daily Twin is not touched.",
               "Check the SHA-256 before installing.",
               "",
               "What to test",
@@ -146,9 +146,9 @@ def drive_note(build: dict, by: str, test: str, pr: str | None = None, today: da
 
 def drive_root() -> pathlib.Path | None:
     """Google Drive's Dev Builds folder on this computer, if Drive for desktop is running."""
-    if os.environ.get("FOLIO_DRIVE_BUILDS"):
-        return pathlib.Path(os.environ["FOLIO_DRIVE_BUILDS"]).expanduser()
-    tail = pathlib.Path("My Drive", "07 - Programing", "Folio", "Dev Builds")
+    if os.environ.get("TWIN_DRIVE_BUILDS"):
+        return pathlib.Path(os.environ["TWIN_DRIVE_BUILDS"]).expanduser()
+    tail = pathlib.Path("My Drive", "07 - Programing", "Twin", "Dev Builds")
     if WINDOWS:
         candidates = [pathlib.Path(f"{letter}:/") / tail for letter in "HGDEFIJKLMNOPQRSTUVWXYZ"]
     else:
@@ -170,7 +170,7 @@ def read_info(apk: pathlib.Path) -> dict:
         try:
             return json.loads(z.read("assets/dev-build.json"))
         except KeyError:
-            sys.exit(f"{apk.name} has no assets/dev-build.json: it is not a Folio Dev build from this branch's build step.")
+            sys.exit(f"{apk.name} has no assets/dev-build.json: it is not a Twin Dev build from this branch's build step.")
 
 
 def load_index() -> dict:
@@ -192,7 +192,7 @@ def keep(apk: pathlib.Path) -> dict:
     shutil.copyfile(apk, target)
     subject = info["commits"][0]["subject"] if info.get("commits") else ""
     entry = {"name": name, "branch": info["branch"], "sha": info["sha"], "dirty": bool(info.get("dirty")), "builtAt": info.get("builtAt", ""),
-             "subject": subject, "version": folio_version(), "size": target.stat().st_size, "sha256": sha256_of(target)}
+             "subject": subject, "version": twin_version(), "size": target.stat().st_size, "sha256": sha256_of(target)}
     index = load_index()
     index["builds"] = [b for b in index["builds"] if b["name"] != name] + [entry]
     index["builds"].sort(key=lambda b: b["builtAt"])
@@ -232,7 +232,7 @@ def cmd_build(args) -> int:
         if sdk and not (REPO / "local.properties").exists() and not env.get("ANDROID_HOME"):
             env["ANDROID_HOME"] = str(sdk)  # a fresh worktree has no local.properties
         gradlew = [str(REPO / "gradlew.bat")] if WINDOWS else ["./gradlew"]
-        print("Building the debug APK (this is the same build Folio Dev gets)…")
+        print("Building the debug APK (this is the same build Twin Dev gets)…")
         if subprocess.run([*gradlew, ":app:assembleDebug", "-q"], cwd=REPO, env=env).returncode != 0:
             return 1
     if not apk.exists():
@@ -334,7 +334,7 @@ def cmd_install(args) -> int:
     serial = find_phone()
     before = phone_state(serial)
     started = time.time()
-    # Over Wi-Fi a 74 MB APK takes a few minutes; -r keeps Folio Dev's data, so its Home and settings survive.
+    # Over Wi-Fi a 74 MB APK takes a few minutes; -r keeps Twin Dev's data, so its Home and settings survive.
     result = adb("-s", serial, "install", "-r", str(apk), timeout=1200)
     print((result.stdout + result.stderr).strip().splitlines()[-1] if (result.stdout + result.stderr).strip() else "no output")
     if "Success" not in result.stdout:
@@ -352,7 +352,7 @@ def cmd_where(_args) -> int:
     serial = find_phone()
     state = phone_state(serial)
     installed = load_index().get("installed")
-    print(f"Folio Dev on {serial}: last updated {state['updated']}")
+    print(f"Twin Dev on {serial}: last updated {state['updated']}")
     if not installed:
         print("This script has not installed anything yet, so it cannot say which build that is.")
         return 0
@@ -380,7 +380,7 @@ def cmd_drive(args) -> int:
         sys.exit("Say what to test (--test or --test-file) and who is uploading (--by), so the build arrives with its steps.")
     root = drive_root()
     if root is None:
-        sys.exit("No Google Drive Dev Builds folder found. Start Drive for desktop, or set FOLIO_DRIVE_BUILDS to the folder.")
+        sys.exit("No Google Drive Dev Builds folder found. Start Drive for desktop, or set TWIN_DRIVE_BUILDS to the folder.")
     folder = root / version_line(build["version"])
     stem = drive_stem(build, datetime.date.today().isoformat())
     target, note = folder / f"{stem}.apk", folder / f"{stem}.txt"
@@ -404,7 +404,7 @@ def cmd_drive(args) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Keep and switch between Folio Dev builds.")
+    parser = argparse.ArgumentParser(description="Keep and switch between Twin Dev builds.")
     commands = parser.add_subparsers(dest="command", required=True)
     b = commands.add_parser("build", help="build and keep this worktree's debug APK")
     b.add_argument("--apk", help="keep an APK that is already built instead of building")

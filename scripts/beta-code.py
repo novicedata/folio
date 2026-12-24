@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Make Folio supporter codes.
+"""Make Twin supporter codes.
 
-The private key stays on this machine; Folio only ever carries the public half.
+The private key stays on this machine; Twin only ever carries the public half.
 
     ./scripts/beta-code.py newkey                      # writes supporter-key.pem, prints the public key
     ./scripts/beta-code.py newkey --passphrase         # the same, with the key encrypted on disk
@@ -9,17 +9,17 @@ The private key stays on this machine; Folio only ever carries the public half.
     ./scripts/beta-code.py mint --scopes beta,look     # one code, no expiry
     ./scripts/beta-code.py mint --scopes beta --expires 2027-01-01 --count 25
     ./scripts/beta-code.py mint --scopes beta,keys --months 1         # one month from the day it's redeemed
-    ./scripts/beta-code.py newkey --key ~/.folio/folio-dev-key.pem    # a development key, for your own phone
-    ./scripts/beta-code.py mint --key ~/.folio/folio-dev-key.pem --scopes dev,beta,look,power,keys
+    ./scripts/beta-code.py newkey --key ~/.twin/twin-dev-key.pem    # a development key, for your own phone
+    ./scripts/beta-code.py mint --key ~/.twin/twin-dev-key.pem --scopes dev,beta,look,power,keys
     ./scripts/beta-code.py pool --scopes beta --count 200 > pool.sql   # load into the Ko-fi worker
 
-Paste the printed public key into BetaKeys.SUPPORTER (app/src/main/java/com/mccal/folio/Supporter.kt).
+Paste the printed public key into BetaKeys.SUPPORTER (app/src/main/java/com/novicedata/twin/Supporter.kt).
 Codes are checked on the phone against that key, so nothing here needs a server.
 
 **Keep the key encrypted.** A file at 0600 protects it from other accounts on this Mac and from nothing else: a
 backup, a synced folder or a stolen laptop all carry it away in the clear, and whoever has it can mint codes that
-every copy of Folio accepts. With a passphrase the key is AES-256 on disk and every mint asks for it; set
-FOLIO_KEY_PASSPHRASE to avoid typing it, or leave it unset and be prompted. Keeping the passphrase in a password
+every copy of Twin accepts. With a passphrase the key is AES-256 on disk and every mint asks for it; set
+TWIN_KEY_PASSPHRASE to avoid typing it, or leave it unset and be prompted. Keeping the passphrase in a password
 manager and the encrypted key in a backup is the arrangement this is built for.
 """
 import argparse
@@ -40,7 +40,7 @@ VERSION_MONTHS = 2    # months counted from the day the code is redeemed (months
 
 # The passphrase reaches openssl through its environment, never its arguments: anything on the command line shows in
 # `ps` to every user on the Mac for as long as the command runs.
-PHRASE_VAR = "FOLIO_OPENSSL_PHRASE"
+PHRASE_VAR = "TWIN_OPENSSL_PHRASE"
 _phrase_env = {}
 
 
@@ -62,13 +62,13 @@ def passin(path):
     """How openssl should read the passphrase, or nothing when the key isn't encrypted."""
     if not encrypted(path):
         return []
-    phrase = os.environ.get("FOLIO_KEY_PASSPHRASE") or getpass.getpass(f"Passphrase for {path}: ")
+    phrase = os.environ.get("TWIN_KEY_PASSPHRASE") or getpass.getpass(f"Passphrase for {path}: ")
     _phrase_env[PHRASE_VAR] = phrase
     return ["-passin", "env:" + PHRASE_VAR]
 
 
 def ask_new_passphrase(path):
-    phrase = os.environ.get("FOLIO_KEY_PASSPHRASE")
+    phrase = os.environ.get("TWIN_KEY_PASSPHRASE")
     if not phrase:
         phrase = getpass.getpass("Passphrase for the new key: ")
         if phrase != getpass.getpass("Again: "):

@@ -1,10 +1,15 @@
 # Changelog
 
-All notable changes to Folio. Versions up to 0.7.0 followed [Semantic Versioning](https://semver.org)
+All notable changes to Twin (Folio before 27.b.8.14.0). Versions up to 0.7.0 followed [Semantic Versioning](https://semver.org)
 (MAJOR.MINOR.PATCH); from 27.b.1.4.3 this fork numbers its builds IOS.b.MAJOR.MINOR.BUILD for the iOS release
 they follow and the work they carry, and this file follows [Keep a Changelog](https://keepachangelog.com). The app's
 `versionCode` is derived from the version name (IOS × 1000000 + MAJOR × 10000 + MINOR × 100 + BUILD in the fork's scheme), so every release sorts correctly.
-Folio shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
+Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
+
+## [27.b.8.14] - Unreleased
+
+### Changed
+- **Twin:** (27.b.8.14.0) Twin is its own launcher now, separate from Folio: new app identity (com.novicedata.twin), and every Folio name in the code, settings and files is Twin. It installs beside the old app; restore a full backup from the old app to carry the layout, settings and every value over, then set Twin as the home app. Backups written by Folio still restore, including its old store names and its own app entry. <!-- beta 0 -->
 
 ## [27.b.8.13] - Unreleased
 

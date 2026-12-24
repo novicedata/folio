@@ -22,7 +22,7 @@ val releaseSigningValues = releaseSigningVariables.associateWith { name ->
 val suppliedReleaseSigningVariables = releaseSigningValues.filterValues { it != null }.keys
 check(suppliedReleaseSigningVariables.isEmpty() || suppliedReleaseSigningVariables.size == releaseSigningVariables.size) {
     val missing = releaseSigningVariables.filterNot(suppliedReleaseSigningVariables::contains)
-    "Release signing is only configured when all four FOLIO_RELEASE_* variables are set. Missing: ${missing.joinToString()}"
+    "Release signing is only configured when all four TWIN_RELEASE_* variables are set. Missing: ${missing.joinToString()}"
 }
 
 val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { configuredPath ->
@@ -37,9 +37,9 @@ val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { c
     }
 }
 
-val folioVersion = "27.b.8.13.11"
+val twinVersion = "27.b.8.14.0"
 
-// Bundle the changelog so Folio can show What's New after an update.
+// Bundle the changelog so Twin can show What's New after an update.
 val bundleChangelog = tasks.register<Copy>("bundleChangelog") {
     from(rootProject.file("CHANGELOG.md"))
     into(layout.buildDirectory.dir("generated/changelog"))
@@ -65,7 +65,7 @@ val decodeLauncherIcon = tasks.register("decodeLauncherIcon") {
 tasks.named("preBuild") { dependsOn(decodeLauncherIcon) }
 
 /**
- * Folio Dev's "welcome back" page (docs/release-0.6.9-plan.md, G4). Writes dev-build.json for the debug and fast builds only:
+ * Twin Dev's "welcome back" page (docs/release-0.6.9-plan.md, G4). Writes dev-build.json for the debug and fast builds only:
  * the branch, commit, time, the last commits and, if the branch has one, the steps in docs/dev-notes.md. A release build
  * never gets the file, so the page has nothing to show there. Always runs, so the commit and time are never stale.
  */
@@ -106,8 +106,8 @@ val generateDevBuildInfo = tasks.register<DevBuildInfoTask>("generateDevBuildInf
     outputDir.set(layout.buildDirectory.dir("generated/devbuild"))
 }
 /**
- * The profile is recorded from the "fast" build ("Folio Dev", debug-signed) because the release APK can't be
- * installed over the signed Folio on a test phone, and merged into main so the release build ships it.
+ * The profile is recorded from the "fast" build ("Twin Dev", debug-signed) because the release APK can't be
+ * installed over the signed Twin on a test phone, and merged into main so the release build ships it.
  */
 baselineProfile {
     mergeIntoMain = true
@@ -115,25 +115,25 @@ baselineProfile {
 
 /**
  * The two build types the baseline profile plugin adds get their own application id so they install beside the
- * real Folio instead of trying to replace it: the phone used for recording runs a release-signed Folio, which a
+ * real Twin instead of trying to replace it: the phone used for recording runs a release-signed Twin, which a
  * locally signed build of the same id can't update. A profile is a list of classes and methods, so recording it
  * under another id changes nothing about what ends up in the release APK.
  */
 androidComponents {
     onVariants { variant ->
-        // Only the two Folio Dev build types get dev-build.json; a release build never sees the folder. Registered through the
+        // Only the two Twin Dev build types get dev-build.json; a release build never sees the folder. Registered through the
         // variant API so everything that reads assets (merge, lint) depends on the task that writes it.
         if (variant.buildType == "debug" || variant.buildType == "fast") {
             variant.sources.assets?.addGeneratedSourceDirectory(generateDevBuildInfo, DevBuildInfoTask::outputDir)
         }
         if (variant.buildType == "nonMinifiedRelease" || variant.buildType == "benchmarkRelease") {
-            variant.applicationId.set("com.mccal.folio.profile")
+            variant.applicationId.set("com.novicedata.twin.profile")
         }
     }
 }
 
 android {
-    namespace = "com.mccal.folio"
+    namespace = "com.novicedata.twin"
     compileSdk = 37
     lint {
         // Liquid-glass branch only: Backdrop 2.0.1 pulls Compose up to 1.12, whose lint jar adds these
@@ -147,7 +147,7 @@ android {
         )
     }
     defaultConfig {
-        applicationId = "com.mccal.folio"
+        applicationId = "com.novicedata.twin"
         minSdk = 31
         targetSdk = 36
         // This fork numbers its builds IOS.b.MAJOR.MINOR.BUILD: 27.b.1.4.3 is the third build of the fourth
@@ -156,11 +156,11 @@ android {
         // The inherited 0.7.0 betas all shared code 7000, far below anything this formula makes, and codes
         // only ever rise; SoftwareUpdate.isNewer orders installs by the version name, and its versionCodeOf
         // mirrors both formulas for the rollback checks (REL-34).
-        versionName = folioVersion
-        versionCode = folioVersion.split('.').let { parts ->
-            require(parts.size == 5 && parts[1] == "b") { "folioVersion needs IOS.b.MAJOR.MINOR.BUILD in this fork: was $folioVersion" }
+        versionName = twinVersion
+        versionCode = twinVersion.split('.').let { parts ->
+            require(parts.size == 5 && parts[1] == "b") { "twinVersion needs IOS.b.MAJOR.MINOR.BUILD in this fork: was $twinVersion" }
             val nums = listOf(parts[0], parts[2], parts[3], parts[4]).map(String::toInt)
-            require(nums.drop(1).all { it in 0..99 }) { "the work numbers run 0 to 99: was $folioVersion" }
+            require(nums.drop(1).all { it in 0..99 }) { "the work numbers run 0 to 99: was $twinVersion" }
             nums[0] * 1000000 + nums[1] * 10000 + nums[2] * 100 + nums[3]
         }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -187,7 +187,7 @@ android {
             manifestPlaceholders["appLabel"] = "Twin"
         }
         // Optimized like release (R8, no debuggable JIT slowdown) but signed with the local debug key, so it
-        // installs over a debug build and keeps Folio's data. Use this to judge real smoothness on the phone.
+        // installs over a debug build and keeps Twin's data. Use this to judge real smoothness on the phone.
         create("fast") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
@@ -206,7 +206,7 @@ android {
     // "fast" uses release's no-op tracing/diagnostic sources.
     sourceSets {
         getByName("fast") { kotlin.directories.add("src/release/java"); res.directories.add("src/dev/res") }
-        // Folio Dev (debug and fast builds) gets an amber icon so it's easy to tell apart from the release.
+        // Twin Dev (debug and fast builds) gets an amber icon so it's easy to tell apart from the release.
         getByName("debug") { res.directories.add("src/dev/res") }
         getByName("main") {
             assets.srcDir(layout.buildDirectory.dir("generated/changelog").get().asFile)
@@ -217,8 +217,8 @@ android {
     // Robolectric needs the app's resources and manifest in unit tests.
     testOptions.unitTests.isIncludeAndroidResources = true
     // The Mockup Lab parity tests find the lab's own clone through this (MockupLab in the unit tests says more).
-    providers.gradleProperty("folio.labDir").orNull?.let { lab ->
-        testOptions.unitTests.all { it.systemProperty("folio.labDir", lab) }
+    providers.gradleProperty("twin.labDir").orNull?.let { lab ->
+        testOptions.unitTests.all { it.systemProperty("twin.labDir", lab) }
     }
     // Android 13's per-app language picker: AGP builds locales_config.xml from the values-* folders a translation adds.
     androidResources { generateLocaleConfig = true }
@@ -232,7 +232,7 @@ dependencies {
     implementation("androidx.window:window:1.5.1")
     // Installs the baseline profiles that Compose and AndroidX ship, so hot paths are compiled ahead of time.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    // Named trace sections (PRF-13). Other AndroidX libraries already bring it; declared because Folio calls it.
+    // Named trace sections (PRF-13). Other AndroidX libraries already bring it; declared because Twin calls it.
     implementation("androidx.tracing:tracing:1.2.0")
     implementation(platform("androidx.compose:compose-bom:2025.06.01"))
     implementation("androidx.activity:activity-compose:1.10.1")
@@ -268,7 +268,7 @@ kotlin {
 }
 
 composeCompiler {
-    // What Folio promises never changes after it's made; see the file for each type and why.
+    // What Twin promises never changes after it's made; see the file for each type and why.
     stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
 }
 

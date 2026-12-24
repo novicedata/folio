@@ -38,7 +38,7 @@ than Apple", "there should be some standards for the control center and notifica
 - **PNL-6 MUST** keep white text on the starting look at 4.5:1 or better over any wallpaper or app (WCAG 1.4.3), measured, not
   judged. Measured on the Lab's backdrop: Clear glass 3.5:1, Frosted 9.3:1 (dark tiles, no plate), Solid 10.6:1. Clear glass, the start, adapts: the dim and the tiles darken only as far as the
   backdrop's brightness needs to keep 4.5:1 (`ccClearTone`), so a dark wallpaper stays light and a bright one gets a stronger dim.
-- **PNL-7 MUST** take every color and radius from `FolioColors`, `FolioGlass` and `FolioRadius`; no new raw values.
+- **PNL-7 MUST** take every color and radius from `TwinColors`, `TwinGlass` and `TwinRadius`; no new raw values.
 
 ### Backdrop and motion
 
@@ -47,7 +47,7 @@ than Apple", "there should be some standards for the control center and notifica
   phone) the frosted stand-in shows, so the panel never waits on it.
 - **PNL-9 MUST** cover every pixel of the window with the dim, edge to edge, including under the cutout and the bars. Check it
   by measuring the dim against Home row by row (it was 0.57 at every row on the Fold 8 cover and the phone emulator).
-- **PNL-10 MUST** open and close on springs from `FolioMotion`; the blur and the dim fade in and out rather than pop;
+- **PNL-10 MUST** open and close on springs from `TwinMotion`; the blur and the dim fade in and out rather than pop;
   Reduce Motion fades instead of sliding ([DYN-6, DYN-11](dynamic-ui.md)). Nothing flashes or strobes (WCAG 2.3.1).
 - **PNL-11 SHOULD** hold the first frame back rather than show a jump: if the backdrop arrives within about a quarter of a
   second it fades in, and if not the frosted stand-in stays.
@@ -57,14 +57,14 @@ than Apple", "there should be some standards for the control center and notifica
 - **PNL-12 MUST** make the panel window touchable only while the panel is open; while it closes, taps go to the app beneath.
 - **PNL-13 MUST** cancel any request still waiting (a screenshot, a timer) when the panel is removed, so nothing adds a window
   afterwards (found in review of PR 482: Home coming to the front left an invisible window that swallowed touches).
-- **PNL-14 MUST** open through an activity of Folio's own where the phone only blurs behind a window with one in front.
+- **PNL-14 MUST** open through an activity of Twin's own where the phone only blurs behind a window with one in front.
 
 ### Truth
 
 - **PNL-15 MUST** show only the states Android gives an app without a special permission: Wi-Fi and Bluetooth on or off, the
   carrier name. The Wi-Fi network name needs the location permission, so the tile says "Connected" unless it is granted. Which
   app is using the location is not readable without a privileged permission: leave that chip out rather than fake it.
-- **PNL-16 MUST NOT** claim a switch Folio cannot flip. Where Android has no direct way, the tile opens the system's own
+- **PNL-16 MUST NOT** claim a switch Twin cannot flip. Where Android has no direct way, the tile opens the system's own
   panel for it, and the shortcut to Android's Quick Settings stays.
 - **PNL-17 MUST** list only controls the phone can run (no flashlight tile without a torch).
 
@@ -79,7 +79,7 @@ than Apple", "there should be some standards for the control center and notifica
 - **PNL-21 MUST** put a new setting for either panel in Settings with a search entry, and draw it in the Lab first.
 
 - **PNL-30 MUST** page Control Center vertically: the next page comes with a swipe down and the page strip or dots stand in a column that
-  matches, so the direction a finger moves is the direction the pages are laid out. The settle uses a [FolioMotion](../../app/src/main/java/com/mccal/folio/FolioTokens.kt)
+  matches, so the direction a finger moves is the direction the pages are laid out. The settle uses a [TwinMotion](../../app/src/main/java/com/novicedata/twin/TwinTokens.kt)
   spring (Sheet), a page fades and shrinks only a little as it leaves, and with Reduce Motion it snaps and does not shrink
   ([DYN](dynamic-ui.md)).
 - **PNL-31 MUST** let Control Center be swiped away: an upward drag on the first page (the one drag that page cannot use) pulls the
@@ -114,13 +114,13 @@ than Apple", "there should be some standards for the control center and notifica
 ### Ideas taken from tweaks
 
 - **PNL-27 SHOULD** treat a jailbreak tweak as a reference for behaviour, not code: take the idea (a per-app style with a
-  live preview, grouping, a layout of controls), write it on Folio's own model, and never copy source. Many of those tweaks
-  are closed source or under licenses Folio cannot use.
+  live preview, grouping, a layout of controls), write it on Twin's own model, and never copy source. Many of those tweaks
+  are closed source or under licenses Twin cannot use.
 - **PNL-28 MUST** apply a changed setting at once and show it in a live preview on the Settings page, with no restart.
 - **PNL-29 MUST NOT** let a Market package change either panel with code. A package names the settings it sets
   ([MKT](market.md)); the panel decides what is allowed.
 
-## Where Folio is today
+## Where Twin is today
 
 Good:
 
@@ -145,7 +145,7 @@ relying on a detail):
 - Apple's iPhone Duo and iOS 27 layout: the side-mounted controls, two Home pages, the vertical island and the corner status
   circle. Control Center's groups, resizing and navigation (Apple Support).
 - Jailbreak tweaks, as ideas only: Velvet 2 (a notification style per app, with a live preview), Grupi (grouping), Prysm
-  (organizing controls around frequent use), Axon (the row of app icons that filters notifications, already in Folio),
+  (organizing controls around frequent use), Axon (the row of app icons that filters notifications, already in Twin),
   Lunar Reborn (clock styles), Griddy and SBTweaker (finer Home placement).
 - Android: `NotificationListenerService` (dismiss and snooze), `TileService` (Android's own Quick Settings), `KeyguardManager`
   (cannot replace the secure lock screen), the accessibility screenshot (API 30), cross-window blur (only where the phone

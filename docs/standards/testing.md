@@ -1,6 +1,6 @@
 # Testing standard (`TST`)
 
-Folio already separates pure rules (JVM tests) from real Android behaviour (emulator tests). This standard keeps that
+Twin already separates pure rules (JVM tests) from real Android behaviour (emulator tests). This standard keeps that
 split and says what "done" means.
 
 ## The pyramid
@@ -34,7 +34,7 @@ Push each check as low as it can go. A placement rule belongs in a JVM test, not
 
 - **TST-8 MUST** use disposable emulators for instrumentation. Fixtures that change Home selection, profiles, widgets
   or settings restore them. Never a personal phone.
-- **TST-9 MUST** test local builds on the phone as Folio Dev (the `fast` build), never over the installed Folio, and
+- **TST-9 MUST** test local builds on the phone as Twin Dev (the `fast` build), never over the installed Twin, and
   restore any setting a test changed.
 - **TST-10 MUST** run the unit tests, not just a build. When only data files changed (`CHANGELOG.md`,
   `roadmap.json`), run with `--rerun-tasks`: those files aren't Gradle inputs, so a cached green can hide a failure.
@@ -52,7 +52,7 @@ A change is done when all of these hold, and the PR shows the evidence:
 4. It was run on a device or emulator and the affected flow was exercised, with logcat free of new errors.
 5. The checklists of the standards it touches are ticked.
 
-## Where Folio is today
+## Where Twin is today
 
 Good:
 

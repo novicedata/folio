@@ -33,13 +33,13 @@
         {
           "version": "1.0.0",
           "date": "2026-11-16",
-          "notes": "Duet becomes a package in the Folio Market. The fold animation itself has shipped with Folio since 0.6.8."
+          "notes": "Duet becomes a package in the Twin Market. The fold animation itself has shipped with Twin since 0.6.8."
         }
       ]
     },
     {
       "type": "link",
-      "title": "Folio on GitHub",
+      "title": "Twin on GitHub",
       "url": "https://github.com/McCal-Codes/folio"
     },
     {

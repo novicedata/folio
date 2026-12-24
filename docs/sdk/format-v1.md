@@ -1,19 +1,19 @@
-# Folio Package Format v1
+# Twin Package Format v1
 
-This draft describes the former Market, first shipped in Folio 0.6.6. Fields marked *(0.7.x)* were reserved
-and did not affect the app. Kinds marked *(reserved)* required a newer version of Folio.
+This draft describes the former Market, first shipped in Twin 0.6.6. Fields marked *(0.7.x)* were reserved
+and did not affect the app. Kinds marked *(reserved)* required a newer version of Twin.
 The standalone validator uses the [JSON Schemas](schema/v1/).
 
 ## Principles
 
-- **Declarative first.** A package is data: JSON and images. No package runs code: Folio never downloads or loads DEX, JAR or native code, and the `script` kind is reserved and refused. A script is code, a higher trust class than data, and would need process isolation and its own store label before it could ship. See [ADR 0004](../adr/0004-declarative-first.md).
+- **Declarative first.** A package is data: JSON and images. No package runs code: Twin never downloads or loads DEX, JAR or native code, and the `script` kind is reserved and refused. A script is code, a higher trust class than data, and would need process isolation and its own store label before it could ship. See [ADR 0004](../adr/0004-declarative-first.md).
 - **Signed sources, verified files.** A source signs its entry file, the entry file pins the index's hash, and the index pins every package's hash. See [ADR 0001](../adr/0001-repo-format.md).
-- **Permissions are the source of truth.** Everything a package can do maps to a permission it declares. Folio shows those permissions before install, builds the privacy label from them, and enforces them at runtime.
-- **Local-first.** Folio only goes online for sources the user adds.
+- **Permissions are the source of truth.** Everything a package can do maps to a permission it declares. Twin shows those permissions before install, builds the privacy label from them, and enforces them at runtime.
+- **Local-first.** Twin only goes online for sources the user adds.
 
-## Package: `.foliopkg`
+## Package: `.twinpkg`
 
-A `.foliopkg` file is a zip archive:
+A `.twinpkg` file is a zip archive:
 
 ```
 manifest.json      required
@@ -38,7 +38,7 @@ Limits:
 | `name` | text | Display name, at most 40 characters. |
 | `version` | string | dpkg ordering: `[epoch:]upstream[-revision]`; `~` sorts before release (`1.0~beta1` < `1.0`). |
 | `author` | object | `{ "name": text, "url"?: https URL }`. |
-| `minFolio` | string | Oldest Folio version it supports, e.g. `0.7.0`. |
+| `minTwin` | string | Oldest Twin version it supports, e.g. `0.7.0`. |
 | `section` | enum | `themes`, `tweaks`, `layouts`, `wallpapers`, `scripts`, `apps` *(0.7.0)*: an app of its own that the Market lists and points to a store for. |
 | `kind` | array of enum | One or more of the kinds below. |
 | `permissions` | array of enum | See [Permissions](#permissions). Empty means "appearance only". |
@@ -49,24 +49,24 @@ Limits:
 | `depiction` | path | Usually `depiction.json`. |
 | `license` | string | SPDX id, e.g. `MIT`. GPL code isn't accepted in the Community source. A license with no SPDX id takes SPDX's own `LicenseRef-` form: `LicenseRef-Unsplash`, `LicenseRef-Pexels`. Public domain is `CC0-1.0` when the holder dedicated it and `CC-PDDC` for a work whose rights have lapsed. Required on a `wallpaper` package, which must also name the artist in `author` (see Wallpapers). |
 | `description` | text | One or two sentences, shown under the name. |
-| `aiAssisted` | object | Set when something helped make the package: `{ "tools": [1 to 5 tool names, 60 characters each], "note"?: text }`. The note says what it did. Folio 0.6.6 skips it; 0.6.7 shows it on the package page and the install sheet. |
-| `provides` *(later)* | array of enum | `iconPack`, `wallpapers`, `widgets`, `folioTheme`: what an external app brings. |
+| `aiAssisted` | object | Set when something helped make the package: `{ "tools": [1 to 5 tool names, 60 characters each], "note"?: text }`. The note says what it did. Twin 0.6.6 skips it; 0.6.7 shows it on the package page and the install sheet. |
+| `provides` *(later)* | array of enum | `iconPack`, `wallpapers`, `widgets`, `twinTheme`: what an external app brings. |
 | `via` *(later)* | array of object | Required with kind `externalApp`: `{ "store": "playStore"\|"fdroid", "id": … }` or `{ "store": "obtainium", "repoUrl": … }`. |
-| `requires` | object | `{ "features": [capability ids] }`: the Folio capabilities this package configures. See [Capabilities](#capabilities). |
+| `requires` | object | `{ "features": [capability ids] }`: the Twin capabilities this package configures. See [Capabilities](#capabilities). |
 | `minSdk`, `maxSdk` *(0.7.0)* | integer | Android API levels it works on, 31 to 99. A hard limit. See [Limits and advice](#limits-and-advice). |
-| `maxFolio` *(0.7.0)* | string | The newest Folio release line its author tried, like `0.7`. Advice, never a block. |
+| `maxTwin` *(0.7.0)* | string | The newest Twin release line its author tried, like `0.7`. Advice, never a block. |
 | `slot` *(0.7.0)* | capability id | One package at a time per slot. Must be one of its own `requires.features`. |
-| `breaks` *(0.7.0)* | array of string | Installed versions it doesn't work with, in the `depends` syntax: `com.mccal.folio.harborline (<< 1.1)`. |
+| `breaks` *(0.7.0)* | array of string | Installed versions it doesn't work with, in the `depends` syntax: `com.novicedata.twin.harborline (<< 1.1)`. |
 
 **Text values:** any *text* field is either a plain string, or an object of language tags with an `en` fallback:
 `{ "en": "Sunset Icons", "es": "Iconos Atardecer" }`. Tags look like `en`, `es` or `pt-BR`, there are at most 64 of them, and
-two tags that differ only in case are refused. Folio shows the exact tag if it has it, then the bare language, then any
+two tags that differ only in case are refused. Twin shows the exact tag if it has it, then the bare language, then any
 regional variant of it, then `en`. Text is at most 400 characters, except `name` (40) and a `markdown` block (4,000).
 
-**Where Folio records the origin:** `folio-source`, `file`, `play-icon-pack` or `launcher-import` is stored with the
+**Where Twin records the origin:** `twin-source`, `file`, `play-icon-pack` or `launcher-import` is stored with the
 installed package, not in the manifest. Authors never set it, and a manifest that includes it has that field skipped.
 
-**Limits Folio enforces while reading:** `manifest.json` is at most 64 KB and `depiction.json` at most 256 KB; JSON nests
+**Limits Twin enforces while reading:** `manifest.json` is at most 64 KB and `depiction.json` at most 256 KB; JSON nests
 at most 32 levels; `depends`, `conflicts` and `breaks` list at most 32 entries each. Files must be strict JSON (RFC 8259):
 comments, unquoted keys, single quotes, trailing commas, trailing text and duplicate keys are all refused.
 
@@ -77,22 +77,22 @@ the source speaks for what is found later.
 
 - **`minSdk` and `maxSdk`** are the one hard limit. Outside them the package can't be installed, and the store leaves it
   out of the list unless the person asks to see it, because nothing on the phone can change its Android version.
-- **`maxFolio`** is advice. On a newer Folio the page says "Not tried on Folio 0.8 yet" and Get stays: most packages keep
-  working, and Package Safe Mode turns one off if it makes Folio close.
+- **`maxTwin`** is advice. On a newer Twin the page says "Not tried on Twin 0.8 yet" and Get stays: most packages keep
+  working, and Package Safe Mode turns one off if it makes Twin close.
 - **`slot`** says "one at a time". Getting a package turns off the other one in the same slot, which stays installed
   with its settings. `conflicts` keeps its meaning for the rarer "these two can never both be on".
-- **`breaks`** names installed versions this one doesn't work with. Those have to be updated first; Folio never turns a
+- **`breaks`** names installed versions this one doesn't work with. Those have to be updated first; Twin never turns a
   package off to make room for one that breaks it.
-- **A package that uses any of these needs `minFolio` 0.7.0 or later.** An older Folio skips a field it doesn't know
+- **A package that uses any of these needs `minTwin` 0.7.0 or later.** An older Twin skips a field it doesn't know
   (see [Versioning this format](#versioning-this-format)), so it would install the package while ignoring its limits.
-  `folio-pkg validate` refuses one that doesn't.
-- **The access a package needs is never declared.** Folio works it out from `requires.features`.
+  `twin-pkg validate` refuses one that doesn't.
+- **The access a package needs is never declared.** Twin works it out from `requires.features`.
 
 **Kinds:**
 
 | Kind | Payload | Applied through |
 |---|---|---|
-| `theme` | `theme.json` in the same format as `themes/*.json` (`"folioTheme": 1`) | the existing theme importer |
+| `theme` | `theme.json` in the same format as `themes/*.json` (`"twinTheme": 1`) | the existing theme importer |
 | `layoutPreset` | `layout.json`, a subset of `LayoutPreset` | the layout model, with undo |
 | `wallpaper` | images in `assets/` | the wallpaper picker |
 | `iconPackLink` | `iconpack.json`: `{ "format": 1, "package": "com.example.icons" }` | the ADW/Nova icon-pack lookup |
@@ -100,31 +100,31 @@ the source speaks for what is found later.
 | `settingsSchema` *(reserved)* | `settings.json` (see its schema) | none yet: refused |
 | `script` *(reserved)* | `script.js` | none: refused (see Declarative first) |
 | `externalApp` *(later)* | a `via` list: `playStore`, `fdroid`, `obtainium` | Get opens the store, then Apply |
-| `pageEffect` *(0.6.8)* | `effect.json`: how Home's pages turn as you swipe (see Page effects) | Folio's page-effect engine |
+| `pageEffect` *(0.6.8)* | `effect.json`: how Home's pages turn as you swipe (see Page effects) | Twin's page-effect engine |
 
 #### Page effects
 
 A page effect package describes how Home's pages turn as you swipe, as four numbers, and from 0.7.0 as curves too
-(see Channels). Folio's engine draws it, the same engine that draws the built-in Cube and Carousel, so a page effect is
+(see Channels). Twin's engine draws it, the same engine that draws the built-in Cube and Carousel, so a page effect is
 data and never code (ADR 0004, ADR 0008).
 
 A page effect is an add-on to the Flipbook tweak, the way a script is an add-on to jailbreak Cylinder: the kind says so,
-so a package doesn't list it. Folio installs one only where Flipbook is on the phone, whether it was added from the
+so a package doesn't list it. Twin installs one only where Flipbook is on the phone, whether it was added from the
 Market or from Settings › Tweaks; otherwise the Market says the effect works with Flipbook and offers Flipbook first.
 
 ```json
 { "maxRotation": 28, "pivot": "center", "shrink": 0.2, "cameraWidths": 3 }
 ```
 
-| Field | Meaning | Folio holds it to |
+| Field | Meaning | Twin holds it to |
 |---|---|---|
 | `maxRotation` | Degrees a page turns around its vertical axis at one full page out | -90 to 90 |
 | `pivot` | `seam`: the edge it shares with the next page (a box); `center`: its middle (cards) | one of the two |
 | `shrink` | How much smaller a page is at one full page out | 0 to 0.3 |
 | `cameraWidths` | How far the camera sits, in page widths; nearer is stronger perspective | 1.5 to 4 |
 
-Folio clamps every number to its range rather than trusting it: past 90 degrees a page shows its back, and a camera
-nearer than 1.5 widths tears the perspective. `folio-pkg validate` warns about a number outside its range. A settled
+Twin clamps every number to its range rather than trusting it: past 90 degrees a page shows its back, and a camera
+nearer than 1.5 widths tears the perspective. `twin-pkg validate` warns about a number outside its range. A settled
 page is always drawn as it is, and Reduce Motion and Safe Mode turn every effect off. The package needs
 `tweaks.pageEffects` in `requires.features`.
 
@@ -144,7 +144,7 @@ replaces the one thing it names; a channel left out still comes from the four nu
 }
 ```
 
-| Channel | Meaning | Mirrored on the left | Folio holds it to |
+| Channel | Meaning | Mirrored on the left | Twin holds it to |
 |---|---|---|---|
 | `rotationY` | Degrees around the vertical axis (replaces `maxRotation`) | yes | -90 to 90 |
 | `rotationZ` | Degrees in the page's own plane, clockwise for a page on the right | yes | -45 to 45 |
@@ -161,16 +161,16 @@ on both sides.
 
 - **A settled page is always at rest.** At 0 every channel is its resting value (no turn, no shift, full size),
   whatever a key there says, and a curve holds its last value past its last key and past a full page out.
-- **Clamped, not trusted.** Folio clamps every value to its range, as it does the four numbers, and bakes each curve
+- **Clamped, not trusted.** Twin clamps every value to its range, as it does the four numbers, and bakes each curve
   into 33 samples (every 1/32 of a page) when it reads the effect, so drawing a frame does no curve math. A key
   between two samples has its corner softened across 1/32 of a page.
 - **Transforms only.** No fading, clipping, shadows or blur: each one would cost an extra page-sized buffer per frame.
 - **Needs 0.7.0.** A package with `channels` lists `tweaks.pageEffects.channels` in `requires.features` and has
-  `minFolio` 0.7.0 or later, so an older Folio says it needs a newer Folio rather than drawing only the four numbers.
-  `folio-pkg validate` requires both, refuses keys out of order, and warns about values Folio will clamp.
-- **`icons` is reserved** for effects on each icon. Folio refuses a package that uses it, and `folio-pkg` reports it.
-- **Newer words.** A channel this Folio doesn't know is skipped, like any newer field; an `ease` it doesn't know means
-  the package needs a newer Folio.
+  `minTwin` 0.7.0 or later, so an older Twin says it needs a newer Twin rather than drawing only the four numbers.
+  `twin-pkg validate` requires both, refuses keys out of order, and warns about values Twin will clamp.
+- **`icons` is reserved** for effects on each icon. Twin refuses a package that uses it, and `twin-pkg` reports it.
+- **Newer words.** A channel this Twin doesn't know is skipped, like any newer field; an `ease` it doesn't know means
+  the package needs a newer Twin.
 
 `effect.schema.json` describes the whole file.
 
@@ -181,7 +181,7 @@ today:
 
 | Key | Type | Meaning |
 |---|---|---|
-| `style` | `iphone`, `duo`, `classic`, `deep`, `subtle`, `minimal` | Duet's look. `iphone` (the default) follows Apple's iPhone Duo; `duo` is Folio's earlier fold animation; `classic` is Duo Fold Live's Classic Glass. |
+| `style` | `iphone`, `duo`, `classic`, `deep`, `subtle`, `minimal` | Duet's look. `iphone` (the default) follows Apple's iPhone Duo; `duo` is Twin's earlier fold animation; `classic` is Duo Fold Live's Classic Glass. |
 | `direction` | `both`, `opening`, `closing` | Which way the animation plays. |
 | `intensity` | number, 0.3 to 1.5 | The fold's overall strength (Settings' Intensity slider). |
 | `frost`, `darkening` | number, 0 to 2 | Multipliers on the style's own blur and shade. 1 is the style as it comes. |
@@ -191,7 +191,7 @@ today:
 { "format": 1, "tweaks": [{ "id": "duet", "enabled": true, "options": { "style": "deep", "frost": 0.8 } }] }
 ```
 
-A value outside its range, or a style Folio doesn't have, is refused when the package is read. Keys this Folio doesn't
+A value outside its range, or a style Twin doesn't have, is refused when the package is read. Keys this Twin doesn't
 know are skipped and reported, so a newer package still installs; the schema is stricter and rejects them (and any
 `options` on a tweak that takes none), so a misspelled key is caught while you write the package. Only the keys a
 package sets change, and removing the package puts back the options it replaced. A package that sets `"enabled": false`
@@ -204,7 +204,7 @@ the choice is a number or a name from a fixed list, and a kind when it is a file
 
 #### Wallpapers
 
-A wallpaper package is **one piece of art**, so the fields a package already has are the credit Folio needs, and
+A wallpaper package is **one piece of art**, so the fields a package already has are the credit Twin needs, and
 nothing was added to the format for this:
 
 | Field | Carries |
@@ -215,18 +215,18 @@ nothing was added to the format for this:
 | `description` | The date and the holding collection, e.g. "1857. Brooklyn Museum." |
 | `depiction` | The full credit: artist, title, date, collection, and the URL the file came from |
 
-Folio shows the artist and the license wherever the wallpaper is offered, so a package missing either is refused
+Twin shows the artist and the license wherever the wallpaper is offered, so a package missing either is refused
 rather than listed without a credit. This is [DES-2b](../standards/design.md): credit is not a license, and an image
 with no author has no license to give. A package that gathers several pictures by different artists cannot state one
 artist or one license, so it is not a wallpaper package: ship one per artwork.
 
-The image itself goes under `assets/` with an image extension. Folio takes the largest image there that the
+The image itself goes under `assets/` with an image extension. Twin takes the largest image there that the
 depiction does not already use as its hero or a screenshot, so a package with one picture needs no naming convention,
 and a package that also carries a hero or screenshots is still read correctly.
 
 ### `depiction.json`
 
-This is the package page. It's a list of blocks, and Folio draws every block with its own components.
+This is the package page. It's a list of blocks, and Twin draws every block with its own components.
 
 ```json
 {
@@ -253,24 +253,24 @@ Block types:
   so a stray marker shows up as a marker instead of swallowing a sentence.
 - `featureList`
 - `compatibility`: `screens`, `notes`, and from 0.7.0 `testedOn` (at most 10 of
-  `{ "device": text, "android": API level, "folio": "0.7.0", "date": "2026-10-03" }`, shown as written: Folio checks the
+  `{ "device": text, "android": API level, "twin": "0.7.0", "date": "2026-10-03" }`, shown as written: Twin checks the
   shape, not the claim) and `fallback` (text: what still works without the access the package needs).
 - `changelog`
 - `link`: https only.
 - `donation`: https only.
 
-Folio adds its own rows for privacy, source, "Built from" and Report.
+Twin adds its own rows for privacy, source, "Built from" and Report.
 
 ## Installing
 
-Folio reads a package fully before anything on the Home screen changes, and applies it in one go:
+Twin reads a package fully before anything on the Home screen changes, and applies it in one go:
 
 1. **Size and checksum** against the index entry, before the file is opened.
 2. **Open** the zip in memory. Nothing is written to disk, so a name inside a package can't reach the file system;
    names must be relative with no `..`, and only `.json`, `.png`, `.webp`, `.jpg`, `.jpeg` and `.js` files are kept.
    At most 500 files, 20 MB packed and 50 MB unpacked.
 3. **Read** the manifest, the page and the payload for each kind.
-4. **Check** that the id and version match what the source listed, that Folio has every capability the package needs,
+4. **Check** that the id and version match what the source listed, that Twin has every capability the package needs,
    and that it doesn't replace something already installed.
 5. **Apply** each change, keeping what it replaced. If one fails, the ones already applied are put back, so a package is
    never half applied.
@@ -279,7 +279,7 @@ Folio reads a package fully before anything on the Home screen changes, and appl
 **Undo and Remove** walk the same list backwards, using what each change replaced. What a package changed is stored as
 data, so both still work after a restart without the package file.
 
-**If Folio crashes twice within a minute of a package being applied**, that package starts turned off, with its settings
+**If Twin crashes twice within a minute of a package being applied**, that package starts turned off, with its settings
 kept. The store offers Try Again, Remove and Details, and everything else keeps working.
 
 ## What the store shows before you get a package
@@ -288,11 +288,11 @@ All of it comes from the manifest, never from anything the author wrote:
 
 - **A one-line summary:** code (none: no package runs any), network (never), personal data
   (never), and how many things it changes.
-- **What it changes:** one line per permission, in Folio's words, from the table in [Permissions](#permissions). A
-  package with no permissions says "How Folio looks, and nothing else".
+- **What it changes:** one line per permission, in Twin's words, from the table in [Permissions](#permissions). A
+  package with no permissions says "How Twin looks, and nothing else".
 - **What it can't reach:** your apps and their data, notifications, contacts and calendar, the network, and other apps'
   settings. Not promises: a package is data, so it has no way to reach any of them.
-- **Where it came from:** built into Folio, or a source you added, with `provenance` and the checksum when the index
+- **Where it came from:** built into Twin, or a source you added, with `provenance` and the checksum when the index
   carries them.
 
 Nothing is applied until Get is pressed on that sheet.
@@ -308,7 +308,7 @@ entry.json.sig      detached signature over entry.json's exact bytes
 index.json          repo info and package list
 revoked.json        signed list of disabled packages (optional)
 revoked.json.sig
-packages/*.foliopkg
+packages/*.twinpkg
 assets/             pictures the index, the manifests and the depictions point at
 icon.png
 ```
@@ -316,16 +316,16 @@ icon.png
 ### One id, two sources
 
 A package id is its identity: settings, updates and Undo all hang off it, so the same id from two places is two
-different things wearing one name. Folio never picks between them quietly.
+different things wearing one name. Twin never picks between them quietly.
 
-- **A source using an id that belongs to a package inside Folio** is claiming to be that package. It stays listed,
+- **A source using an id that belongs to a package inside Twin** is claiming to be that package. It stays listed,
   says so on its row, and cannot be installed.
 - **Two sources the user added, using one id**, are both listed, and each says another source offers the name too.
   Which one they meant is theirs to decide.
-- **Folio's own Featured banners only ever resolve to Folio's own packages**, so a source can't put itself in
-  Folio's window by reusing an id.
-- **A Featured banner with an `image` is that picture and nothing else**: Folio draws it across the card and writes
-  no text over it, so the picture carries its own words (Folio reads the `label` and the package's name aloud for
+- **Twin's own Featured banners only ever resolve to Twin's own packages**, so a source can't put itself in
+  Twin's window by reusing an id.
+- **A Featured banner with an `image` is that picture and nothing else**: Twin draws it across the card and writes
+  no text over it, so the picture carries its own words (Twin reads the `label` and the package's name aloud for
   TalkBack). Make it about twice as wide as it is tall, 1024 x 500 for example, with what matters near the middle,
   because the card crops to the window's width. A banner without an `image` is a color card with the label, name and
   description.
@@ -341,7 +341,7 @@ An index entry may carry one:
 {
   "id": "dev.maya.sunset-icons",
   "version": "1.2.0",
-  "url": "packages/dev.maya.sunset-icons_1.2.0.foliopkg",
+  "url": "packages/dev.maya.sunset-icons_1.2.0.twinpkg",
   "sha256": "…",
   "size": 148213,
   "signedBy": {
@@ -354,16 +354,16 @@ An index entry may carry one:
 What is signed binds the package's identity to its bytes:
 
 ```
-folio-pkg:<id>:<version>:<sha256 of the .foliopkg>
+twin-pkg:<id>:<version>:<sha256 of the .twinpkg>
 ```
 
 so a signature can't be moved onto another package, another version, or altered bytes. ECDSA P-256 with SHA-256,
 base64 - the same as source signatures, and the same reader.
 
-**Folio pins the key to the package id**, the way a phone pins an app's signing key. The first signed copy of
+**Twin pins the key to the package id**, the way a phone pins an app's signing key. The first signed copy of
 `dev.maya.sunset-icons` wins that name; after that:
 
-| What arrives | What Folio does |
+| What arrives | What Twin does |
 |---|---|
 | Signed by the key it knows | Installs, and says **signed by its developer** |
 | First signed copy ever seen | Installs, and remembers the key for that id |
@@ -372,13 +372,13 @@ base64 - the same as source signatures, and the same reader.
 | Bytes don't match the signature | **Refused** - altered package, or altered listing |
 | No signature, but signed copies were seen before | **Refused** - dropping the signature is how you'd get round it |
 
-So a mirror can carry Sunset Icons and Folio still says **published by maya**; the same mirror cannot change a byte
+So a mirror can carry Sunset Icons and Twin still says **published by maya**; the same mirror cannot change a byte
 of it, and cannot publish its own package under her name. Unsigned packages stay welcome - most first packages are -
 and the store says so plainly rather than implying a guarantee it doesn't have.
 
 #### A package shared as a file
 
-A `.foliopkg` sent to someone directly has no index to carry a signature, so it carries its own, as
+A `.twinpkg` sent to someone directly has no index to carry a signature, so it carries its own, as
 `signature.json` inside the archive:
 
 ```json
@@ -393,7 +393,7 @@ It can't sign the archive it lives in, and signing the zip's bytes would be wors
 from the same files changes them. It signs the files:
 
 ```
-folio-pkg-files:<id>:<version>:<sha256 of "<name> <sha256>\n" for every other file, sorted by name>
+twin-pkg-files:<id>:<version>:<sha256 of "<name> <sha256>\n" for every other file, sorted by name>
 ```
 
 so changing any file in the package breaks it, while repacking the same files doesn't. The same pinning applies: a
@@ -403,7 +403,7 @@ sheet, and the confirm sheet says which of the two it is rather than assuming no
 Both signatures are worth having. The one in the index means the store can say who wrote a package **before**
 downloading it; the one inside the package means the file still proves itself when it arrives another way.
 
-Signing is on the publisher's side: `tools/build.py --author-keys <folder>` in `folio-packages` signs each package
+Signing is on the publisher's side: `tools/build.py --author-keys <folder>` in `twin-packages` signs each package
 with `<folder>/<package-id>.pem`, inside the archive and in the index. An author key belongs to its author and
 never goes in a repo.
 
@@ -411,20 +411,20 @@ never goes in a repo.
 
 Every picture a package names - its `icon`, and a depiction's `hero` and `screenshots` - is a **relative path on the
 source's own host**, resolved against the source's address. `assets/icons/cabinet.png` on
-`https://maya.example/folio/` is fetched from `https://maya.example/folio/assets/icons/cabinet.png`.
+`https://maya.example/twin/` is fetched from `https://maya.example/twin/assets/icons/cabinet.png`.
 
-Two reasons it works that way rather than reading them out of the `.foliopkg`:
+Two reasons it works that way rather than reading them out of the `.twinpkg`:
 
 - the store shows a package's page **before** it is installed, and downloading a 20 MB package to show a thumbnail
   would be absurd;
 - every byte then comes from the one host the user chose to trust, so listing a package can't make their phone call a
-  third party. Folio fetches pictures through the same client as everything else: https only, size-capped, no cookies,
+  third party. Twin fetches pictures through the same client as everything else: https only, size-capped, no cookies,
   and no redirect off https.
 
 A publishing tool copies these files out of the package when it packs it, so an author keeps them in one place.
-Folio's own source is inside the app, so it reads them straight from its assets and makes no request at all.
+Twin's own source is inside the app, so it reads them straight from its assets and makes no request at all.
 
-Folio's own source is in [`source/`](source/), with the app's real themes and tweaks; it's the worked example.
+Twin's own source is in [`source/`](source/), with the app's real themes and tweaks; it's the worked example.
 
 ### `entry.json`
 
@@ -445,20 +445,20 @@ The client accepts an entry only when all of these hold:
 4. The downloaded index matches `size` and `sha256`.
 
 Signatures are ECDSA P-256 with SHA-256, over the file's exact bytes, in base64 DER ([ADR 0002](../adr/0002-signing.md)).
-The key is pinned the first time the source is added, and Folio won't follow a key change without asking.
+The key is pinned the first time the source is added, and Twin won't follow a key change without asking.
 
-**How often Folio asks:** a background refresh waits at least six hours and sends `If-None-Match`, so an unchanged
-source answers 304 with no body. When the entry still pins the hash of the list Folio already has, the list isn't
+**How often Twin asks:** a background refresh waits at least six hours and sends `If-None-Match`, so an unchanged
+source answers 304 with no body. When the entry still pins the hash of the list Twin already has, the list isn't
 downloaded at all. One refresh is at most five requests: `entry.json`, its signature, the index, `revoked.json` and its
-signature. Folio never calls a repository API, which is what keeps it clear of GitHub's 60-requests-an-hour limit.
+signature. Twin never calls a repository API, which is what keeps it clear of GitHub's 60-requests-an-hour limit.
 
 ### `index.json`
 
 ```json
 {
   "format": 1,
-  "name": "Folio packages",
-  "description": "Themes and tweaks reviewed by the Folio project.",
+  "name": "Twin packages",
+  "description": "Themes and tweaks reviewed by the Twin project.",
   "icon": "icon.png",
   "issuesUrl": "https://github.com/McCal-Codes/folio-packages/issues/new",
   "featured": [{ "package": "dev.maya.sunset-icons", "label": "Theme of the week" }],
@@ -466,7 +466,7 @@ signature. Folio never calls a repository API, which is what keeps it clear of G
     {
       "id": "dev.maya.sunset-icons",
       "version": "1.2.0",
-      "url": "packages/dev.maya.sunset-icons_1.2.0.foliopkg",
+      "url": "packages/dev.maya.sunset-icons_1.2.0.twinpkg",
       "sha256": "…",
       "size": 1468211,
       "manifest": { "…": "copy of the package's manifest.json" },
@@ -476,16 +476,16 @@ signature. Folio never calls a repository API, which is what keeps it clear of G
 }
 ```
 
-- **Package URLs:** relative to the index, or absolute https (for example a GitHub Release asset URL). Folio never calls the GitHub API for each package.
-- **`url`, `sha256` and `size` come together**, or not at all. A package built into Folio has none of them, because
-  there's nothing to download; a hosted package needs all three, which `folio-pkg index` checks when it builds the list.
+- **Package URLs:** relative to the index, or absolute https (for example a GitHub Release asset URL). Twin never calls the GitHub API for each package.
+- **`url`, `sha256` and `size` come together**, or not at all. A package built into Twin has none of them, because
+  there's nothing to download; a hosted package needs all three, which `twin-pkg index` checks when it builds the list.
 - **Consistency:** the manifest copy must match the manifest inside the downloaded file, or the install fails.
-- **An app's identity:** an `externalApp` listing that Folio may install itself names `signerSha256`, the SHA-256
+- **An app's identity:** an `externalApp` listing that Twin may install itself names `signerSha256`, the SHA-256
   digests of the certificates its APK is signed with (lowercase hex, as `apksigner verify --print-certs` prints them),
-  and may name `versionCode`, the lowest the APK may have. Before Android's install screen, Folio reads the downloaded
+  and may name `versionCode`, the lowest the APK may have. Before Android's install screen, Twin reads the downloaded
   APK and refuses it unless it is a package named in `via`, at least that versionCode, and signed by a listed key. An
   APK signed with a rotated key (APK Signature Scheme v3) is accepted when its current key is listed. Without
-  `signerSha256` Folio doesn't install the app itself on first install, and offers the stores in `via` instead.
+  `signerSha256` Twin doesn't install the app itself on first install, and offers the stores in `via` instead.
 
 ### `revoked.json`
 
@@ -495,52 +495,52 @@ signature. Folio never calls a repository API, which is what keeps it clear of G
 
 It's signed the same way as `entry.json`. A revoked version can't be installed or updated to. One already on the phone is
 turned off the way Package Safe Mode does it, its settings kept, the next time Home starts or the source is refreshed by
-hand, and the user is told why; it can be removed but not tried again. Folio's own list speaks for every package, a
+hand, and the user is told why; it can be removed but not tried again. Twin's own list speaks for every package, a
 source's list for its own, and any source's for a package installed from a file. `"*"` in
 `versions` means every version. An unsigned, broken or older revocation list is ignored rather than trusted, so a host
 can't un-revoke something by serving an older list. A source can also be listed in a source the user already trusts,
-which drops it before Folio calls it at all.
+which drops it before Twin calls it at all.
 
-From 0.7.0 the list can also say a version doesn't work with some Folio releases, for breakage found after publishing:
+From 0.7.0 the list can also say a version doesn't work with some Twin releases, for breakage found after publishing:
 
 ```json
-{ "incompatible": [{ "id": "dev.example.swing", "versions": ["1.0"], "folio": "(>= 0.8)", "reason": "The fold stops halfway" }] }
+{ "incompatible": [{ "id": "dev.example.swing", "versions": ["1.0"], "twin": "(>= 0.8)", "reason": "The fold stops halfway" }] }
 ```
 
-`folio` uses the `depends` operators on a Folio release (`0.8` reads as `0.8.0`). A source lists only its own packages.
-A matching version is shown as unavailable with the reason, and Folio won't install it, as a new install, an update
+`twin` uses the `depends` operators on a Twin release (`0.8` reads as `0.8.0`). A source lists only its own packages.
+A matching version is shown as unavailable with the reason, and Twin won't install it, as a new install, an update
 (automatic or not) or a shared file. One that is already installed keeps working and can be removed; unlike a pulled one, it
 isn't turned off.
 
 ### Trust
 
-- **Official key:** the Folio source's key is built into the app.
-- **Other sources:** the key fingerprint is shown when the user adds the source, and then pinned. If a source's key changes, Folio stops trusting it until the user confirms.
+- **Official key:** the Twin source's key is built into the app.
+- **Other sources:** the key fingerprint is shown when the user adds the source, and then pinned. If a source's key changes, Twin stops trusting it until the user confirms.
 
 ## Links
 
 | Link | Opens |
 |---|---|
-| `folio://source/<url-encoded https URL>` | the Add Source sheet, pre-filled |
-| `folio://package/<id>` | the package page, if a source the user added lists it |
-| a shared `.foliopkg` | the install sheet; unsigned files say "Unknown developer" |
+| `twin://source/<url-encoded https URL>` | the Add Source sheet, pre-filled |
+| `twin://package/<id>` | the package page, if a source the user added lists it |
+| a shared `.twinpkg` | the install sheet; unsigned files say "Unknown developer" |
 
 ## Capabilities
 
-Every feature in Folio belongs to one of three classes:
-- **Core:** Folio implements it (folders, dock, status, widgets, search, Focus).
+Every feature in Twin belongs to one of three classes:
+- **Core:** Twin implements it (folders, dock, status, widgets, search, Focus).
 - **Package:** a package configures a Core capability; Cabinet and themes are examples.
-- **Integration:** it connects to something outside Folio (icon pack apps).
+- **Integration:** it connects to something outside Twin (icon pack apps).
 
-A package never adds behavior Folio doesn't already have. When you remove a package, the capability returns to its defaults.
+A package never adds behavior Twin doesn't already have. When you remove a package, the capability returns to its defaults.
 
-`requires.features` lists the capabilities a package configures. Before installing, Folio checks that it has every one. If it doesn't, it shows "Needs a newer Folio" and doesn't install the package.
+`requires.features` lists the capabilities a package configures. Before installing, Twin checks that it has every one. If it doesn't, it shows "Needs a newer Twin" and doesn't install the package.
 
-| Capability id | What Folio implements | Since |
+| Capability id | What Twin implements | Since |
 |---|---|---|
-| `theme` | Theme presets and theme files (`"folioTheme": 1`) | 0.4.0 |
+| `theme` | Theme presets and theme files (`"twinTheme": 1`) | 0.4.0 |
 | `home.layout` | Home grid, dock and layout presets | before 0.7.0 |
-| `wallpaper` | Folio's wallpaper | 0.1.0 |
+| `wallpaper` | Twin's wallpaper | 0.1.0 |
 | `icons` | Icon style, shape and tint | before 0.7.0 |
 | `icons.packs` | Icon packs found through the ADW/Nova/Lawnchair intents | by 0.4.0 |
 | `tweaks.appPanels` | Cabinet (formerly App Panels) | 0.6.0 |
@@ -555,11 +555,11 @@ A package never adds behavior Folio doesn't already have. When you remove a pack
 | `island.messages` | Messages in the Dynamic Island | 0.7.x |
 | `focus.modes` | Switching Home Modes / Focus | 0.7.x |
 | `settings.pages` | Settings pages drawn from `settings.json` | 0.7.x |
-| `scripts` | Reserved: Folio doesn't run scripts, and a `script` package is refused | Not planned |
+| `scripts` | Reserved: Twin doesn't run scripts, and a `script` package is refused | Not planned |
 
 "Since" comes from CHANGELOG.md. "Before 0.7.0" means the feature exists today but the changelog doesn't record when it arrived. The 0.1.0 entry is inherited from DuoLauncher, and 0.7.x means planned.
 
-**Packages never get Android permissions.** Folio holds its own permissions (for example Notification access). The permissions below are Folio's rules for what a package may change; they're what the privacy label lists.
+**Packages never get Android permissions.** Twin holds its own permissions (for example Notification access). The permissions below are Twin's rules for what a package may change; they're what the privacy label lists.
 
 ## Permissions
 
@@ -568,8 +568,8 @@ A package never adds behavior Folio doesn't already have. When you remove a pack
 | `home.appearance` | Colors, materials, icon style | none (appearance only) |
 | `home.layout` | Changing the Home grid and dock | Changes your Home layout |
 | `icons` | Replacing app icons | none |
-| `wallpaper` | Setting Folio's wallpaper | none |
-| `tweaks` | Turning built-in tweaks on or off | Changes Folio tweaks |
+| `wallpaper` | Setting Twin's wallpaper | none |
+| `tweaks` | Turning built-in tweaks on or off | Changes Twin tweaks |
 | `island.messages` | Showing messages in the Dynamic Island | Shows island messages |
 | `focus.switch` | Switching Home Modes / Focus | Switches Home Modes |
 | `fold.state` | Reading whether the phone is folded | Reads fold state |
@@ -580,10 +580,10 @@ New permissions come with a new format version.
 
 ## Versioning this format
 
-- **Additive changes** (new optional fields, new kinds or block types) keep `format: 1`. Older Folio versions ignore what they don't know:
+- **Additive changes** (new optional fields, new kinds or block types) keep `format: 1`. Older Twin versions ignore what they don't know:
   - An unknown **field** is skipped, and the rest of the file is used.
   - An unknown **block** in a page is skipped, so the rest of the page still shows.
   - An unknown **kind, permission, section, screen or capability**, or a higher `format`, means the package needs a newer
-    Folio. Folio won't install it rather than guess: those values decide what a package may change.
-- **Breaking changes** use `format: 2`, with a new schema folder. Folio keeps reading v1.
+    Twin. Twin won't install it rather than guess: those values decide what a package may change.
+- **Breaking changes** use `format: 2`, with a new schema folder. Twin keeps reading v1.
 - CI checks the [example source](source/) against these schemas using the standalone validator.

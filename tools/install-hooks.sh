@@ -13,10 +13,10 @@ set -euo pipefail
 top=$(git rev-parse --show-toplevel)
 common=$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)
 hook="$common/hooks/pre-push"
-marker="# folio pre-push wrapper"
+marker="# twin pre-push wrapper"
 
 if [ "${1:-}" = "--remove" ]; then
-    if [ -f "$hook" ] && grep -q "$marker" "$hook"; then rm "$hook"; echo "removed $hook"; else echo "no Folio pre-push hook installed"; fi
+    if [ -f "$hook" ] && grep -q "$marker" "$hook"; then rm "$hook"; echo "removed $hook"; else echo "no Twin pre-push hook installed"; fi
     exit 0
 fi
 if [ -e "$hook" ] && ! grep -q "$marker" "$hook" && [ "${1:-}" != "--force" ]; then
@@ -25,11 +25,11 @@ fi
 mkdir -p "$common/hooks"
 cat > "$hook" <<'EOF'
 #!/usr/bin/env bash
-# folio pre-push wrapper
+# twin pre-push wrapper
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 [ -f "$top/tools/hooks/pre-push" ] && exec bash "$top/tools/hooks/pre-push" "$@"
 exit 0
 EOF
 chmod +x "$hook"
 echo "installed $hook"
-echo "skip it once with FOLIO_SKIP_PREPUSH=1 git push; remove it with bash tools/install-hooks.sh --remove"
+echo "skip it once with TWIN_SKIP_PREPUSH=1 git push; remove it with bash tools/install-hooks.sh --remove"

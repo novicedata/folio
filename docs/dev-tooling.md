@@ -1,6 +1,6 @@
 # Developer tooling
 
-Small scripts under `tools/` for working on Folio from a shell, with several people and Claude sessions sharing one
+Small scripts under `tools/` for working on Twin from a shell, with several people and Claude sessions sharing one
 clone and one or two real phones. None of them changes the app. All are Bash (Git Bash on Windows) except the
 translation check, which is Python.
 
@@ -25,7 +25,7 @@ bash tools/device-claim.sh release RFGL63GYA9M
 ```
 
 A claim is a folder in the shared git directory, so every worktree of the clone sees it. The holder is
-`FOLIO_CLAIM_OWNER` or the name of your worktree. A claim expires after two hours (`FOLIO_CLAIM_TTL`), so a session
+`TWIN_CLAIM_OWNER` or the name of your worktree. A claim expires after two hours (`TWIN_CLAIM_TTL`), so a session
 that ended without releasing does not lock the phone. Only the holder can release; `force-release` is for the
 person at the keyboard. Emulators need no claim.
 
@@ -44,31 +44,31 @@ folds the phone, then read the summary and the screenshots.
 
 ### The foldable emulators do not fold, but they can play the effect
 
-`Folio_Fold_API_37` (and `_Break`, `_Sweep`) declare a hinge and an outer display in `config.ini`, boot with two
+`Twin_Fold_API_37` (and `_Break`, `_Sweep`) declare a hinge and an outer display in `config.ini`, boot with two
 displays (1968x2184 and 984x2184), and accept `adb emu fold`, `adb emu unfold`, `adb emu posture 1|2|3` and
 `adb emu sensor set hinge-angle0 N`. All of them return OK. The first three do nothing in the guest: `dumpsys device_state`
 stays on one state (`DEFAULT`), the focused window stays on the inner display, and the layout does not change. So a
 fold test that waits for the device state passes or fails for the wrong reason.
 
-Two things do reach Folio, and together they play the fold effect (checked 23 Nov 2026):
+Two things do reach Twin, and together they play the fold effect (checked 23 Nov 2026):
 
 - `adb emu sensor set hinge-angle0 N` is delivered to the app as the hinge sensor (the guest lists "Goldfish hinge
-  sensor0", and Folio's trace shows `raw=` following it). It drives the closing ramp.
-- `adb shell wm size 984x2184` then `wm size reset` (emulator only, never a phone) flips Folio between its cover and
-  inner layouts, because Folio decides that from the display size. That plays the half after the cut.
+  sensor0", and Twin's trace shows `raw=` following it). It drives the closing ramp.
+- `adb shell wm size 984x2184` then `wm size reset` (emulator only, never a phone) flips Twin between its cover and
+  inner layouts, because Twin decides that from the display size. That plays the half after the cut.
 
 ```bash
 bash tools/emu-fold-test.sh            # one fold and unfold, prints the effect value over time
 bash tools/emu-fold-test.sh -n 3 -r    # three, and record a video
 ```
 
-It turns on Folio's frame trace (`adb shell setprop log.tag.FolioFoldTrace DEBUG`, then restart Folio) and prints the
+It turns on Twin's frame trace (`adb shell setprop log.tag.TwinFoldTrace DEBUG`, then restart Twin) and prints the
 effect value `m` (0 clean, 1 fully folded) with how long the cover and unfold reveals take. It only runs on an
 emulator serial. Limits: each `adb emu` call takes about a second, so the hinge steps are far slower than a hand,
 and the emulator renders in software, so read the timings as shape, not speed. A size change is an instant jump,
 which is what the Fold8's 0/90/180 reports are too. The stock Home is light and empty and hides the blur, so give
-the emulator Folio's own Moon Hills once (Settings > Wallpaper & Appearance > Folio background); it lives in the AVD's
-userdata and survives reboots. The emulator image has no root and Folio Dev's fast build is not debuggable, so that
+the emulator Twin's own Moon Hills once (Settings > Wallpaper & Appearance > Twin background); it lives in the AVD's
+userdata and survives reboots. The emulator image has no root and Twin Dev's fast build is not debuggable, so that
 has to be done in Settings.
 
 What was checked, 23 Nov 2026, Emulator on API 37 (`google_apis_playstore`, revision 6):
@@ -76,7 +76,7 @@ What was checked, 23 Nov 2026, Emulator on API 37 (`google_apis_playstore`, revi
 - the guest product is `emu64xa`, and there is no device-state configuration file under `/vendor/etc/devicestate`,
   `/system/etc/devicestate` or `/data/system/devicestate`;
 - the emulator log says it configured a second display "for pixel_fold device" even though the AVD's device name is
-  `folio_fold`, and passes `androidboot.qemu.external.displays`;
+  `twin_fold`, and passes `androidboot.qemu.external.displays`;
 - Google's "emulator adaptive" post (Android Developers Blog, August 2026) documents `adb emu fold`, `unfold` and
   `posture` for foldable emulators, so the commands are the right ones.
 
@@ -96,10 +96,10 @@ bash tools/install-hooks.sh                        # run that and the release ru
 yet; it exists because pull request 662 reached CI without its Korean and Chinese strings and failed
 `MissingTranslation`. It checks that the names exist, not that the wording is right.
 
-The hook (`tools/hooks/pre-push`) runs the release rules and the translation check, and `FOLIO_PREPUSH_LINT=1` adds
+The hook (`tools/hooks/pre-push`) runs the release rules and the translation check, and `TWIN_PREPUSH_LINT=1` adds
 lint. Installing it puts a wrapper in the shared git directory, so it affects every session in the clone from the
 next push; that is why `install-hooks.sh` is a step you run, not something a build does. Skip it once with
-`FOLIO_SKIP_PREPUSH=1 git push`; remove it with `bash tools/install-hooks.sh --remove`.
+`TWIN_SKIP_PREPUSH=1 git push`; remove it with `bash tools/install-hooks.sh --remove`.
 
 ## Worktree sprawl
 

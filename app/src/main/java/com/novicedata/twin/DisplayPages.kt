@@ -1,0 +1,35 @@
+package com.novicedata.twin
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.setValue
+
+/**
+ * The Home page each screen was last resting on, so folding or unfolding goes back to where you were on that screen
+ * instead of carrying one page across. A screen that has no page yet (the other screen has not been used since Twin
+ * started) has none, and Home keeps the page it is on.
+ */
+internal data class HomePageMemory(val cover: Int = NONE, val inner: Int = NONE) {
+    fun page(screen: TwinScreen): Int? = (if (screen == TwinScreen.COVER) cover else inner).takeIf { it >= 0 }
+
+    fun with(screen: TwinScreen, page: Int): HomePageMemory =
+        if (screen == TwinScreen.COVER) copy(cover = page) else copy(inner = page)
+
+    companion object {
+        const val NONE = -1
+        val Saver = listSaver<HomePageMemory, Int>(save = { listOf(it.cover, it.inner) }, restore = { HomePageMemory(it[0], it[1]) })
+    }
+}
+
+/**
+ * Which Home page to show after the screen changed (a fold or an unfold), or null to leave Home where it is.
+ *
+ * Only a Home page is swapped for the new screen's own: the page left of Home and the temporary page a
+ * drag adds all sit at or past the Home pages (or before them) and stay put. A page
+ * that no longer exists (Home pages were removed since) is kept inside the pages there are.
+ */
+internal fun pageAfterScreenChange(settledPage: Int, homePages: Int, remembered: Int?): Int? {
+    if (homePages <= 0 || settledPage !in 0 until homePages || remembered == null) return null
+    return remembered.coerceIn(0, homePages - 1).takeIf { it != settledPage }
+}

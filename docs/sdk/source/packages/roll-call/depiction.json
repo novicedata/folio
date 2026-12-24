@@ -9,7 +9,7 @@
     },
     {
       "type": "markdown",
-      "text": "Notification Center puts a row of app icons above the list, one for every app with something waiting, and a red count on any app with more than one.\n\nTap an icon and the list narrows to that app; tap it again and everything comes back. The chosen icon lifts and the rest fade, so it is clear what you are looking at. The row only appears when two or more apps have notifications - with one there is nothing to choose between.\n\nLike every tweak it has its own page in Settings › Tweaks, with a switch for the cover screen and a switch for the inner one, so it can be on where it helps and off where it doesn't.\n\nInspired by Axon by Nepeta. Re-created from scratch for Folio; no tweak code is included."
+      "text": "Notification Center puts a row of app icons above the list, one for every app with something waiting, and a red count on any app with more than one.\n\nTap an icon and the list narrows to that app; tap it again and everything comes back. The chosen icon lifts and the rest fade, so it is clear what you are looking at. The row only appears when two or more apps have notifications - with one there is nothing to choose between.\n\nLike every tweak it has its own page in Settings › Tweaks, with a switch for the cover screen and a switch for the inner one, so it can be on where it helps and off where it doesn't.\n\nInspired by Axon by Nepeta. Re-created from scratch for Twin; no tweak code is included."
     },
     {
       "type": "featureList",
@@ -26,7 +26,7 @@
         "cover",
         "inner"
       ],
-      "fallback": "Without notification access Folio has no notifications to sort, so the row doesn't appear. Notification Center shows a button to allow access instead."
+      "fallback": "Without notification access Twin has no notifications to sort, so the row doesn't appear. Notification Center shows a button to allow access instead."
     },
     {
       "type": "changelog",
@@ -34,13 +34,13 @@
         {
           "version": "1.0.0",
           "date": "2026-09-17",
-          "notes": "Roll Call becomes a package in the Folio Market. The tweak itself has shipped with Folio since 0.6.0."
+          "notes": "Roll Call becomes a package in the Twin Market. The tweak itself has shipped with Twin since 0.6.0."
         }
       ]
     },
     {
       "type": "link",
-      "title": "Folio on GitHub",
+      "title": "Twin on GitHub",
       "url": "https://github.com/McCal-Codes/folio"
     },
     {

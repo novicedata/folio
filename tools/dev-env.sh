@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up this shell to build and test Folio: a Java 17 JAVA_HOME, ANDROID_HOME, adb and the emulator on PATH, and
+# Sets up this shell to build and test Twin: a Java 17 JAVA_HOME, ANDROID_HOME, adb and the emulator on PATH, and
 # (in Git Bash) MSYS_NO_PATHCONV so adb does not rewrite /sdcard-style paths. Nothing is installed or written.
 #
 #   source tools/dev-env.sh            # export the settings into this shell
@@ -8,15 +8,15 @@
 # An existing JAVA_HOME or ANDROID_HOME that works is kept. Otherwise it looks in the usual places, and for the SDK
 # at sdk.dir in local.properties first.
 
-_folio_is_sourced=0
-(return 0 2>/dev/null) && _folio_is_sourced=1
+_twin_is_sourced=0
+(return 0 2>/dev/null) && _twin_is_sourced=1
 
-_folio_java_major() {
+_twin_java_major() {
     "$1/bin/java" -version 2>&1 | sed -n 's/.*version "\([0-9]*\).*/\1/p' | head -1
 }
 
-_folio_find_java() {
-    if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ] && [ "$(_folio_java_major "$JAVA_HOME")" = 17 ]; then
+_twin_find_java() {
+    if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ] && [ "$(_twin_java_major "$JAVA_HOME")" = 17 ]; then
         printf '%s' "$JAVA_HOME"; return
     fi
     local dir found=""
@@ -25,14 +25,14 @@ _folio_find_java() {
     for dir in \
         "/c/Program Files/Eclipse Adoptium"/jdk-17* "/c/Program Files/Java"/jdk-17* "/c/Program Files/Microsoft"/jdk-17* \
         /usr/lib/jvm/*17* /Library/Java/JavaVirtualMachines/*17*/Contents/Home; do
-        if [ -x "$dir/bin/java" ] && [ "$(_folio_java_major "$dir")" = 17 ]; then
+        if [ -x "$dir/bin/java" ] && [ "$(_twin_java_major "$dir")" = 17 ]; then
             found=$dir
         fi
     done
     [ -n "$found" ] && printf '%s' "$found"
 }
 
-_folio_find_sdk() {
+_twin_find_sdk() {
     local top props dir
     for dir in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}"; do
         [ -n "$dir" ] && [ -d "$dir/platform-tools" ] && { printf '%s' "$dir"; return; }
@@ -49,45 +49,45 @@ _folio_find_sdk() {
     done
 }
 
-_folio_java=$(_folio_find_java)
-_folio_sdk=$(_folio_find_sdk)
+_twin_java=$(_twin_find_java)
+_twin_sdk=$(_twin_find_sdk)
 
 # In Git Bash a path has two spellings: /c/Users/me (what PATH needs) and C:/Users/me (what Gradle and the SDK
 # tools print). cygpath converts; elsewhere the path is used as is.
-_folio_unix() { if command -v cygpath >/dev/null 2>&1; then cygpath -u "$1"; else printf '%s' "$1"; fi; }
-_folio_mixed() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
+_twin_unix() { if command -v cygpath >/dev/null 2>&1; then cygpath -u "$1"; else printf '%s' "$1"; fi; }
+_twin_mixed() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 
 # Puts a directory first on PATH, even if it is already on it further down (the java of another JDK may be ahead).
-_folio_front() {
+_twin_front() {
     local d=$1 rest="" p IFS=:
     for p in $PATH; do [ "$p" = "$d" ] || rest="${rest:+$rest:}$p"; done
     PATH="$d${rest:+:$rest}"
 }
 
-if [ -n "$_folio_java" ]; then
-    export JAVA_HOME="$(_folio_mixed "$_folio_java")"
-    _folio_front "$(_folio_unix "$_folio_java")/bin"
+if [ -n "$_twin_java" ]; then
+    export JAVA_HOME="$(_twin_mixed "$_twin_java")"
+    _twin_front "$(_twin_unix "$_twin_java")/bin"
     export PATH
 fi
-if [ -n "$_folio_sdk" ]; then
-    export ANDROID_HOME="$(_folio_mixed "$_folio_sdk")" ANDROID_SDK_ROOT="$(_folio_mixed "$_folio_sdk")"
-    _folio_su=$(_folio_unix "$_folio_sdk")
-    for _folio_p in cmdline-tools/latest/bin emulator platform-tools; do
-        [ -d "$_folio_su/$_folio_p" ] && _folio_front "$_folio_su/$_folio_p"
+if [ -n "$_twin_sdk" ]; then
+    export ANDROID_HOME="$(_twin_mixed "$_twin_sdk")" ANDROID_SDK_ROOT="$(_twin_mixed "$_twin_sdk")"
+    _twin_su=$(_twin_unix "$_twin_sdk")
+    for _twin_p in cmdline-tools/latest/bin emulator platform-tools; do
+        [ -d "$_twin_su/$_twin_p" ] && _twin_front "$_twin_su/$_twin_p"
     done
     export PATH
 fi
 case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*) export MSYS_NO_PATHCONV=1 ;; esac
 
-if [ "${1:-}" = "--check" ] || [ "$_folio_is_sourced" = 0 ]; then
-    _folio_bad=0
-    if [ -n "$_folio_java" ]; then echo "JAVA_HOME    $JAVA_HOME (Java 17; java on PATH: $(java -version 2>&1 | sed -n 's/.*version "\([0-9.]*\).*/\1/p' | head -1))"; else echo "JAVA_HOME    NOT FOUND: install a Java 17 JDK (Temurin 17)"; _folio_bad=1; fi
-    if [ -n "$_folio_sdk" ]; then echo "ANDROID_HOME $ANDROID_HOME"; else echo "ANDROID_HOME NOT FOUND: set it or put sdk.dir in local.properties"; _folio_bad=1; fi
-    for _folio_t in adb emulator; do
-        if command -v "$_folio_t" >/dev/null 2>&1; then echo "$_folio_t$(printf '%*s' $((13 - ${#_folio_t})) '')$(command -v "$_folio_t")"; else echo "$_folio_t$(printf '%*s' $((13 - ${#_folio_t})) '')not on PATH (only matters if you use it)"; fi
+if [ "${1:-}" = "--check" ] || [ "$_twin_is_sourced" = 0 ]; then
+    _twin_bad=0
+    if [ -n "$_twin_java" ]; then echo "JAVA_HOME    $JAVA_HOME (Java 17; java on PATH: $(java -version 2>&1 | sed -n 's/.*version "\([0-9.]*\).*/\1/p' | head -1))"; else echo "JAVA_HOME    NOT FOUND: install a Java 17 JDK (Temurin 17)"; _twin_bad=1; fi
+    if [ -n "$_twin_sdk" ]; then echo "ANDROID_HOME $ANDROID_HOME"; else echo "ANDROID_HOME NOT FOUND: set it or put sdk.dir in local.properties"; _twin_bad=1; fi
+    for _twin_t in adb emulator; do
+        if command -v "$_twin_t" >/dev/null 2>&1; then echo "$_twin_t$(printf '%*s' $((13 - ${#_twin_t})) '')$(command -v "$_twin_t")"; else echo "$_twin_t$(printf '%*s' $((13 - ${#_twin_t})) '')not on PATH (only matters if you use it)"; fi
     done
-    [ "$_folio_is_sourced" = 0 ] && echo "(run as 'source tools/dev-env.sh' to apply this to your shell)"
-    [ "$_folio_bad" = 0 ] || { [ "$_folio_is_sourced" = 1 ] && return 1 || exit 1; }
+    [ "$_twin_is_sourced" = 0 ] && echo "(run as 'source tools/dev-env.sh' to apply this to your shell)"
+    [ "$_twin_bad" = 0 ] || { [ "$_twin_is_sourced" = 1 ] && return 1 || exit 1; }
 fi
-unset _folio_java _folio_sdk _folio_p _folio_t _folio_bad _folio_su _folio_is_sourced
-unset -f _folio_java_major _folio_find_java _folio_find_sdk _folio_unix _folio_mixed _folio_front
+unset _twin_java _twin_sdk _twin_p _twin_t _twin_bad _twin_su _twin_is_sourced
+unset -f _twin_java_major _twin_find_java _twin_find_sdk _twin_unix _twin_mixed _twin_front

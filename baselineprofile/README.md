@@ -1,7 +1,7 @@
 # Baseline profile
 
 `app/src/main/generated/baselineProfiles/baseline-prof.txt` is recorded from a real phone and packaged into
-every build, so ART compiles Folio's startup path ahead of time instead of interpreting it on the first launch
+every build, so ART compiles Twin's startup path ahead of time instead of interpreting it on the first launch
 after an install or an update.
 
 ## Regenerating
@@ -12,8 +12,8 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew :app:generateBaselineProfile
 
 Two things about this project make that command unusual, both handled in the build files:
 
-- The plugin's build types carry the application id `com.mccal.folio.profile`, because a locally signed build
-  of `com.mccal.folio` can't install over the release-signed Folio on a test phone.
+- The plugin's build types carry the application id `com.novicedata.twin.profile`, because a locally signed build
+  of `com.novicedata.twin` can't install over the release-signed Twin on a test phone.
 - `mergeIntoMain` puts the result under `src/main`, so the release build ships a profile recorded from the
   "nonMinifiedRelease" variant.
 
@@ -25,9 +25,9 @@ instrumentation directly and pull the profile by hand:
 ```bash
 adb install -r -t baselineprofile/build/outputs/apk/nonMinifiedRelease/baselineprofile-nonMinifiedRelease.apk
 adb install -r -t app/build/outputs/apk/nonMinifiedRelease/app-nonMinifiedRelease.apk
-adb shell am instrument -w -e class com.mccal.folio.baselineprofile.StartupProfile \
-  com.mccal.folio.baselineprofile/androidx.test.runner.AndroidJUnitRunner
-adb pull "/storage/emulated/0/Android/media/com.mccal.folio.baselineprofile/StartupProfile_homeAndFirstGestures-baseline-prof.txt" \
+adb shell am instrument -w -e class com.novicedata.twin.baselineprofile.StartupProfile \
+  com.novicedata.twin.baselineprofile/androidx.test.runner.AndroidJUnitRunner
+adb pull "/storage/emulated/0/Android/media/com.novicedata.twin.baselineprofile/StartupProfile_homeAndFirstGestures-baseline-prof.txt" \
   app/src/main/generated/baselineProfiles/baseline-prof.txt
 ```
 

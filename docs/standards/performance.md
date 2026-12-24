@@ -1,6 +1,6 @@
 # Performance standard (`PRF`)
 
-Folio sits under every other app. "It works" isn't enough: Home has to feel immediate every time you come back to it.
+Twin sits under every other app. "It works" isn't enough: Home has to feel immediate every time you come back to it.
 Both Fold8 screens run at 120 Hz, so a frame has 8.3 ms.
 
 ## Critical journeys
@@ -29,8 +29,8 @@ medians of 5): first frame 80 ms, fully drawn 899 ms (827 to 1,151). Uncompiled,
 run): 114 ms and 1,501 ms. Fully drawn missed the 400 ms target because it waited for the app list: one background
 thread loaded every app's icon in turn (about 250 apps and shortcuts), 587 ms compiled, mostly decoding icon images
 (224, 304 ms) and making a `Resources` for each app (253, 156 ms). Reading and decoding the saved layout takes under
-half a millisecond and a save 0.3 ms, so neither is worth moving off the main thread. Method: `atrace` with Folio's
-trace sections and Android's "Displayed" and "Fully drawn" times. An update is what restarts Folio Dev between runs,
+half a millisecond and a save 0.3 ms, so neither is worth moving off the main thread. Method: `atrace` with Twin's
+trace sections and Android's "Displayed" and "Fully drawn" times. An update is what restarts Twin Dev between runs,
 because force-stop turns its accessibility service off. After Home's own apps load first (same method, 30 Sep 2026):
 first frame 78 ms, fully drawn 157 ms (143 to 236). Loading Home's 23 apps takes 127 ms beside the first frame; the
 rest of the list still lands at about 0.8 s, as before. With icons saved between starts (same method, the cache filled
@@ -50,7 +50,7 @@ by an earlier start): Home's apps in at 53 ms (was 139), fully drawn 120 ms (was
 
 - **PRF-1 MUST** measure before optimising, and put the before and after numbers in the PR.
   A change behind a closed `FeatureGate` may merge without them only while nothing can reach it: no screen sets it, and
-  no Folio Dev or beta supporter build can turn it on (REL-4a opens gated features to those builds the day they merge).
+  no Twin Dev or beta supporter build can turn it on (REL-4a opens gated features to those builds the day they merge).
   The PR says the numbers are still to come, and they are required in the PR that makes the change reachable. A change
   that supporters can already reach, or that everyone runs, needs them before it merges.
 - **PRF-2 MUST NOT** draw performance conclusions from a debug build. Use the `fast` build (R8, release-like) or
@@ -79,16 +79,16 @@ by an earlier start): Home's apps in at 53 ms (was 139), fully drawn 120 ms (was
 - **PRF-12 MUST** check new animations and gestures for jank on a real 120 Hz device before release.
 - **PRF-13 SHOULD** trace new heavy work with `androidx.tracing` sections so Perfetto shows it by name.
 
-## Where Folio is today
+## Where Twin is today
 
 Good:
 
-- R8 and resource shrinking on release; a `fast` build type that installs as Folio Dev beside the real one.
+- R8 and resource shrinking on release; a `fast` build type that installs as Twin Dev beside the real one.
 - A baseline profile recorded on the Fold (`baselineprofile/`, `StartupProfile.homeAndFirstGestures`: cold start,
   App Library, scroll, back), shipped in the APK.
 - Keyed pagers and most keyed lists; visual transforms mostly in `graphicsLayer`; no per-frame blur.
 - `DuoMotionTrace` logs gesture timing in debug builds (`setprop log.tag.DuoMotion DEBUG`).
-- Trace sections on the layout load and save (`Folio.readState`, `Folio.decodeState`, `Folio.persist`), Home reports
+- Trace sections on the layout load and save (`Twin.readState`, `Twin.decodeState`, `Twin.persist`), Home reports
   fully drawn once the first app list is in, and the `fast` build is profileable, so all of it shows in Perfetto.
 
 Not yet:

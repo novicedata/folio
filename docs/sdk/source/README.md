@@ -1,6 +1,6 @@
 # Example source
 
-These are legacy packages based on Folio's themes and tweaks. CI uses them as examples for the standalone SDK validator.
+These are legacy packages based on Twin's themes and tweaks. CI uses them as examples for the standalone SDK validator.
 The launcher no longer bundles this directory.
 
 ```

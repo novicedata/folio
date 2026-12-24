@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every string a change adds must exist in each language Folio ships, or lint fails the pull request.
+"""Every string a change adds must exist in each language Twin ships, or lint fails the pull request.
 
     python tools/check-translations.py [base-ref]      # default origin/main; only strings this change adds or edits
     python tools/check-translations.py --all           # every string in the tree (main may have older gaps)

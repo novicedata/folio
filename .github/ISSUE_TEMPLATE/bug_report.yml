@@ -1,16 +1,16 @@
 name: Bug report
-description: Something in Folio isn't working right
+description: Something in Twin isn't working right
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! Help › **Report a Bug** in Folio fills in the phone details for you, and can copy diagnostics to paste below.
+        Thanks for reporting! Help › **Report a Bug** in Twin fills in the phone details for you, and can copy diagnostics to paste below.
         Before attaching screenshots or crash reports, check them for notifications, account names, contacts or work data.
   - type: input
     id: version
     attributes:
-      label: Folio version
+      label: Twin version
       description: Settings › Help › What's New
       placeholder: "0.4.0"
     validations:
@@ -68,8 +68,8 @@ body:
     attributes:
       label: Diagnostics
       description: |
-        Folio fills in a short summary here (phone, screen, where Home was, recent events and the top of the latest crash). Keep it.
-        For the full file with Folio's own log, use Settings › Help › Report a Bug › **Email a Report** (no account needed), or **Copy Diagnostics** and paste it below the summary. Check it before posting.
+        Twin fills in a short summary here (phone, screen, where Home was, recent events and the top of the latest crash). Keep it.
+        For the full file with Twin's own log, use Settings › Help › Report a Bug › **Email a Report** (no account needed), or **Copy Diagnostics** and paste it below the summary. Check it before posting.
       render: text
     validations:
       required: false

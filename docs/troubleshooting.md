@@ -1,12 +1,12 @@
-# Troubleshooting Folio
+# Troubleshooting Twin
 
-Folio is still in development. Phone makers, Android updates, the Google app and widget apps can all change how
+Twin is still in development. Phone makers, Android updates, the Google app and widget apps can all change how
 things behave, so here's what to try when something's off.
 
-## Folio isn't my Home
+## Twin isn't my Home
 
-Press Home and pick Folio, or open Folio and tap **Choose Home App** / **Set as home app**. To switch away, use
-**Change home app** in Folio Settings or Android's **Settings › Apps › Default apps › Home app**.
+Press Home and pick Twin, or open Twin and tap **Choose Home App** / **Set as home app**. To switch away, use
+**Change home app** in Twin Settings or Android's **Settings › Apps › Default apps › Home app**.
 
 ## An update won't install
 
@@ -14,12 +14,12 @@ Android only updates an app when the new APK is signed with the same key. The de
 different keys, so one can't install over another.
 
 Don't uninstall just to try a different build. That wipes your layout, wallpaper and widget connections. Save a backup
-first (**Folio Settings › Backup › Save Backup…**), and expect widgets from other apps to need **Reconnect** afterwards.
+first (**Twin Settings › Backup › Save Backup…**), and expect widgets from other apps to need **Reconnect** afterwards.
 
 ## Pull-down gestures don't open Notification or Control Center
 
-Those need Folio's accessibility service. Open **Folio Settings › Privacy & Permissions** and turn it on in Android's
-Accessibility settings. Folio never turns it on by itself. If it just started, swipe down again.
+Those need Twin's accessibility service. Open **Twin Settings › Privacy & Permissions** and turn it on in Android's
+Accessibility settings. Twin never turns it on by itself. If it just started, swipe down again.
 
 - Top left opens Notification Center, top right opens Control Center, lower on Home opens Spotlight.
 - A dock that's already scrolled keeps the downward swipe for itself.
@@ -27,17 +27,17 @@ Accessibility settings. Folio never turns it on by itself. If it just started, s
 ## Xiaomi, HyperOS and other phones that restrict other launchers
 
 Some phone makers set their own rules for an app that replaces their launcher. These come from reports by people using
-Folio on Xiaomi phones with HyperOS. What happens depends on the phone and its software version, and the rules belong to the
-phone maker, so Folio can't change them.
+Twin on Xiaomi phones with HyperOS. What happens depends on the phone and its software version, and the rules belong to the
+phone maker, so Twin can't change them.
 
-- **Gesture navigation switches to buttons, or needs extra setup.** After you set Folio as your Home app, check the
+- **Gesture navigation switches to buttons, or needs extra setup.** After you set Twin as your Home app, check the
   navigation mode in Android's settings. Some phone makers only allow their own gesture navigation with their own launcher.
-- **A swipe down from the top sometimes shows the phone's own shade instead of Folio's.** Folio's Notification Center and
+- **A swipe down from the top sometimes shows the phone's own shade instead of Twin's.** Twin's Notification Center and
   Control Center need the accessibility service (see above), and the phone's gesture can take the swipe first. If it keeps
-  happening, choose Android style when you set Folio up, or turn off Folio's Notification Center and Control Center in
-  Folio Settings, and use the phone's own.
+  happening, choose Android style when you set Twin up, or turn off Twin's Notification Center and Control Center in
+  Twin Settings, and use the phone's own.
 - **The phone's gesture handle still takes room at the bottom.** That space comes from the phone's own navigation settings,
-  outside Folio.
+  outside Twin.
 
 If something else looks wrong on a foldable, say which screen you were on and whether you folded or unfolded just before,
 and send the report from **Settings › General › Advanced › Diagnostics › Copy Diagnostics**. See
@@ -45,13 +45,13 @@ and send the report from **Settings › General › Advanced › Diagnostics ›
 
 ## The Today View or Discover is empty
 
-The Today View is Folio's own and works offline. Google Discover needs the Google app and depends on your phone
+The Today View is Twin's own and works offline. Google Discover needs the Google app and depends on your phone
 supporting it. If a recovery card shows up, tap **Retry** or **Open Google**, and use **Back to Home** or Back to
 leave. Google handles swipes inside its own feed, so a short swipe that starts inside the feed may bounce back.
 
 ## Search doesn't open Google
 
-If **Search opens the Google app** is on and the Google app can't open its search screen, Folio uses Spotlight
+If **Search opens the Google app** is on and the Google app can't open its search screen, Twin uses Spotlight
 instead. Turn the setting off to always use Spotlight.
 
 ## A widget won't add or finish setting up
@@ -62,7 +62,7 @@ Android decides whether a widget can be added, and some apps need their own setu
 - **Finish setup**: tap to continue, or cancel to remove the placeholder.
 - **Reconnect**: shown after restoring a backup. Tap it and approve Android's prompt. Use **Replace** if the app isn't installed anymore.
 
-Don't clear Folio's storage or the widget app's data to fix a widget. That breaks the connection for good.
+Don't clear Twin's storage or the widget app's data to fix a widget. That breaks the connection for good.
 
 ## A widget won't move or resize
 
@@ -73,12 +73,12 @@ something, go off the page, or is bigger or smaller than the widget allows.
 ## Work apps are missing
 
 Open the App Library and switch to **Work**. If the work profile is paused, tap **Turn on work apps**. If your IT admin
-keeps it off, Folio can't open those apps or add their widgets.
+keeps it off, Twin can't open those apps or add their widgets.
 
 ## Holding the side key does nothing
 
-1. Make Folio your digital assistant: Settings › Apps › Default apps › Digital assistant app › Folio. If it was already
-   Folio, pick a different app and then Folio again, so Android picks up Folio's assistant service.
+1. Make Twin your digital assistant: Settings › Apps › Default apps › Digital assistant app › Twin. If it was already
+   Twin, pick a different app and then Twin again, so Android picks up Twin's assistant service.
 2. On Samsung, set Side button › Press and hold › Digital assistant.
 3. Using Good Lock's **RegiStar**? Its side key action runs before Android's. Set RegiStar's press-and-hold action to
    Digital assistant, or turn it off.
@@ -88,13 +88,13 @@ keeps it off, Folio can't open those apps or add their widgets.
 Picking a photo shows a preview first. Tap **Apply** to use it; **Cancel** keeps the old one. Backups don't include
 photos.
 
-## Folio keeps crashing
+## Twin keeps crashing
 
-After a few crashes in a row Folio opens in **Safe Mode** with tweaks off. Go to **Help › Safe Mode & crash reports** to
+After a few crashes in a row Twin opens in **Safe Mode** with tweaks off. Go to **Help › Safe Mode & crash reports** to
 see what happened, turn off whatever you changed last, or share the report.
 
 ## Reporting a bug
 
-Include the Folio version (**Help › What's New**), your phone, Android version, whether it was folded or unfolded, and
+Include the Twin version (**Help › What's New**), your phone, Android version, whether it was folded or unfolded, and
 what you did right before it happened. Check screenshots and crash reports before sharing: they can show your apps,
 widgets, notifications or account names.

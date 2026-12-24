@@ -11,7 +11,7 @@ const DAY = 86_400_000
 const NOW = Date.UTC(2026, 8, 20)
 
 /** The key McCal would keep on his Mac, made fresh for each run. */
-async function folioKey() {
+async function twinKey() {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey))
   let binary = ''
@@ -72,19 +72,19 @@ function environment(key, extra = {}) {
   }
 }
 
-/** What Folio sends: the code in an Authorization header, nothing else. */
+/** What Twin sends: the code in an Authorization header, nothing else. */
 const asking = (code, path = '/beta/releases') => ({
   request: new Request(`https://codes.example${path}`, { headers: code ? { Authorization: `Bearer ${code}` } : {} }),
   url: new URL(`https://codes.example${path}`),
 })
 
 test('a code that carries beta access reads the private releases', async () => {
-  const key = await folioKey()
+  const key = await twinKey()
   const env = environment(key)
   const github = globalThis.fetch
   globalThis.fetch = async () => Response.json([
     { tag_name: 'v0.7.0-beta.1', body: 'notes', draft: false, prerelease: true, html_url: 'https://example/r',
-      assets: [{ id: 42, name: 'Folio-0.7.0-beta.1.apk', size: 1234 }] },
+      assets: [{ id: 42, name: 'Twin-0.7.0-beta.1.apk', size: 1234 }] },
     { tag_name: 'v0.7.0-beta.0', draft: true, assets: [] },
   ])
   try {
@@ -100,12 +100,12 @@ test('a code that carries beta access reads the private releases', async () => {
 })
 
 test('a code without beta access is refused, and so is one nobody signed', async () => {
-  const key = await folioKey()
+  const key = await twinKey()
   const env = environment(key)
   const keyboardOnly = await mint(key, { scopes: 0b1000 })
   assert.equal((await checkBetaCode(env, keyboardOnly, NOW)).status, 403)
 
-  const other = await folioKey()
+  const other = await twinKey()
   const fromSomewhereElse = await mint(other)
   assert.equal((await checkBetaCode(env, fromSomewhereElse, NOW)).status, 403)
 
@@ -115,14 +115,14 @@ test('a code without beta access is refused, and so is one nobody signed', async
 })
 
 test('a withdrawn code stops working', async () => {
-  const key = await folioKey()
+  const key = await twinKey()
   const env = environment(key, { WITHDRAWN: '7, 9' })
   assert.equal((await checkBetaCode(env, await mint(key, { serial: 7 }), NOW)).status, 403)
   assert.equal((await checkBetaCode(env, await mint(key, { serial: 8 }), NOW)).ok, true)
 })
 
 test('a code that has run out is refused, and one that still has time is not', async () => {
-  const key = await folioKey()
+  const key = await twinKey()
   const env = environment(key)
   const yesterday = Math.round((NOW - DAY * 2 - Date.UTC(2026, 0, 1)) / DAY)
   const nextYear = Math.round((NOW + DAY * 300 - Date.UTC(2026, 0, 1)) / DAY)
@@ -131,7 +131,7 @@ test('a code that has run out is refused, and one that still has time is not', a
 })
 
 test('a months code runs from the day it is first seen here', async () => {
-  const key = await folioKey()
+  const key = await twinKey()
   const env = environment(key)
   const code = await mint(key, { months: 1, serial: 11 })
   assert.equal((await checkBetaCode(env, code, NOW)).ok, true)
@@ -142,7 +142,7 @@ test('a months code runs from the day it is first seen here', async () => {
 })
 
 test('a download link expires, and a forged one never worked', async () => {
-  const key = await folioKey()
+  const key = await twinKey()
   const env = environment(key)
   const ticket = await makeTicket(env, 42, NOW + 60_000, 7)
   assert.equal(await ticketIsGood(env, 42, ticket, 7, NOW), true)
@@ -158,7 +158,7 @@ test('a download link expires, and a forged one never worked', async () => {
 })
 
 test('a link passed to somebody else is no use without the code', async () => {
-  const key = await folioKey()
+  const key = await twinKey()
   const env = environment(key)
   const code = await mint(key, { serial: 7 })
   const ticket = await makeTicket(env, 42, NOW + 60_000, 7)
@@ -183,7 +183,7 @@ test('a link passed to somebody else is no use without the code', async () => {
 })
 
 test('a good link hands back GitHub own address, never the token', async () => {
-  const key = await folioKey()
+  const key = await twinKey()
   const env = environment(key)
   const code = await mint(key, { serial: 7 })
   const ticket = await makeTicket(env, 42, NOW + 60_000, 7)
@@ -191,19 +191,19 @@ test('a good link hands back GitHub own address, never the token', async () => {
   let sawToken = false
   globalThis.fetch = async (url, options) => {
     sawToken = String(options?.headers?.Authorization ?? '').includes('token')
-    return new Response(null, { status: 302, headers: { location: 'https://objects.github.com/folio.apk?signed' } })
+    return new Response(null, { status: 302, headers: { location: 'https://objects.github.com/twin.apk?signed' } })
   }
   try {
     const url = new URL(`https://codes.example/beta/asset/42?t=${ticket}`)
     const answer = await betaAsset(new Request(url, { headers: { Authorization: `Bearer ${code}` } }), env, url, NOW)
     assert.equal(answer.status, 302)
-    assert.equal(answer.headers.get('location'), 'https://objects.github.com/folio.apk?signed')
+    assert.equal(answer.headers.get('location'), 'https://objects.github.com/twin.apk?signed')
     assert.equal(sawToken, true, 'the worker is the one holding the token')
   } finally { globalThis.fetch = github }
 })
 
 test('the pieces of a code read back the way the app reads them', async () => {
-  const key = await folioKey()
+  const key = await twinKey()
   const code = readCode(decodeCode(await mint(key, { scopes: 0b0101, tier: 3, months: 6, serial: 123456 })))
   assert.equal(code.version, 2)
   assert.equal(code.months, 6)

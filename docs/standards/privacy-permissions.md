@@ -1,6 +1,6 @@
 # Privacy and permissions standard (`PRV`)
 
-One of Folio's strongest decisions is already in [PERMISSIONS.md](../../PERMISSIONS.md) and
+One of Twin's strongest decisions is already in [PERMISSIONS.md](../../PERMISSIONS.md) and
 [PRIVACY.md](../../PRIVACY.md): access is optional, explained where it's used, and Home works with none of it. This
 standard keeps every new capability to that.
 
@@ -8,7 +8,7 @@ standard keeps every new capability to that.
 
 Put the answers in the PR and in PERMISSIONS.md before it ships:
 
-1. Why does Folio need it?
+1. Why does Twin need it?
 2. Is it optional? What still works without it?
 3. When is it asked for, and from which screen?
 4. What happens if it's refused, or taken away later?
@@ -29,15 +29,15 @@ Put the answers in the PR and in PERMISSIONS.md before it ships:
   happens without it, in the same PR that adds it.
 - **PRV-5 MUST** use the narrowest API: coarse location over fine, a system picker over storage access, a query over
   `QUERY_ALL_PACKAGES`.
-- **PRV-6 MUST** keep `<queries>` entries minimal and explained; package visibility decides what Folio can see.
+- **PRV-6 MUST** keep `<queries>` entries minimal and explained; package visibility decides what Twin can see.
 
 ### Data
 
 - **PRV-7 MUST** keep user data on the phone. No analytics, no ads, no tracking, no accounts, no automatic crash
   upload.
 - **PRV-8 MUST** only contact the network for something the user turned on or asked for (updates, the roadmap,
-  the Supporters list, search), with a plain `User-Agent: Folio`, limited frequency and caching (ETags).
-- **PRV-9 MUST** list every host Folio contacts in PRIVACY.md.
+  the Supporters list, search), with a plain `User-Agent: Twin`, limited frequency and caching (ETags).
+- **PRV-9 MUST** list every host Twin contacts in PRIVACY.md.
 - **PRV-10 MUST NOT** persist notification content; hold it in memory only.
 - **PRV-11 MUST** keep cleartext traffic blocked (`networkSecurityConfig`) in all variants.
 - **PRV-12 MUST** let the user see and share diagnostics themselves; nothing is sent for them.
@@ -57,7 +57,7 @@ Put the answers in the PR and in PERMISSIONS.md before it ships:
 - **PRV-18 MUST** keep the accessibility service, notification listener and similar powerful services to what their
   PERMISSIONS.md row says, and explain them plainly, including why some banking apps react to accessibility services.
 
-## Where Folio is today
+## Where Twin is today
 
 Good:
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Records what Android itself says Folio cost over a stretch of time, for comparing with the in-app Performance log.
+# Records what Android itself says Twin cost over a stretch of time, for comparing with the in-app Performance log.
 #
-#   tools/perf-capture.sh [-p com.mccal.folio] [-d SECONDS] [-s ADB_SERIAL] OUTPUT_DIR
+#   tools/perf-capture.sh [-p com.novicedata.twin] [-d SECONDS] [-s ADB_SERIAL] OUTPUT_DIR
 #
-#   -p  package to measure (default com.mccal.folio.dev; use com.mccal.folio for the release app)
+#   -p  package to measure (default com.novicedata.twin.dev; use com.novicedata.twin for the release app)
 #   -d  how long to record, in seconds (default 600)
 #   -s  adb serial, when more than one device is connected
 #
@@ -15,7 +15,7 @@
 # Raw output is saved under OUTPUT_DIR; a short summary is printed and saved there as summary.txt.
 set -u
 
-package="com.mccal.folio.dev"; seconds=600; serial=""
+package="com.novicedata.twin.dev"; seconds=600; serial=""
 while getopts "p:d:s:h" opt; do
   case "$opt" in
     p) package="$OPTARG" ;;
@@ -64,7 +64,7 @@ sh_ getprop ro.product.model > "$out/model.txt"
 
 level() { awk '/level:/{print $2; exit}' "$1"; }
 {
-  echo "Folio performance capture (Android's own account)"
+  echo "Twin performance capture (Android's own account)"
   echo "Package $package, pid ${pid_after:-$pid}, uid ${uid:-unknown}, model $(cat "$out/model.txt")"
   echo "Started $started, recorded $seconds s"
   echo

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Plays the fold effect (Duet) on a foldable emulator and reads back how long it ran, from Folio's own frame trace.
+# Plays the fold effect (Duet) on a foldable emulator and reads back how long it ran, from Twin's own frame trace.
 #
 #   bash tools/emu-fold-test.sh [-s emulator-serial] [-n folds] [-c WxH] [-o out-dir] [-r]
 #     defaults: the only attached emulator, 1 fold and unfold, cover size 984x2184, a new folder under /tmp,
 #     no video. -r also records the inner display with screenrecord (letterboxed once the size changes).
 #
 # What it does, on an emulator only (it refuses a phone, and never touches one):
-#   1. turns on Folio's frame trace (setprop log.tag.FolioFoldTrace DEBUG) and restarts Folio Dev,
+#   1. turns on Twin's frame trace (setprop log.tag.TwinFoldTrace DEBUG) and restarts Twin Dev,
 #   2. folds: hinge 180 -> 90 -> 0 with `adb emu sensor set hinge-angle0`, then `wm size` to the cover size,
 #   3. unfolds: `wm size reset`, hinge 0 -> 90 -> 180,
 #   4. reads the trace and prints the effect value m (0 clean, 1 fully folded) at each step.
@@ -14,8 +14,8 @@
 #
 # Limits: each `adb emu` call takes about a second, so the hinge steps are far slower than a hand and the closing
 # ramp is not a speed test. The display switch is an instant size change, like the real phone's 0/90/180 reports.
-# The stock Home is light and empty, which hides the blur and dim in a video: put Folio's own Moon Hills behind it
-# once (Settings > Wallpaper & Appearance > Folio background). It lives in the AVD's userdata, so it stays.
+# The stock Home is light and empty, which hides the blur and dim in a video: put Twin's own Moon Hills behind it
+# once (Settings > Wallpaper & Appearance > Twin background). It lives in the AVD's userdata, so it stays.
 # See docs/dev-tooling.md.
 set -uo pipefail
 
@@ -36,8 +36,8 @@ case "$serial" in emulator-*) ;; *) echo "$serial is not an emulator. This chang
 export MSYS_NO_PATHCONV=1
 a() { adb -s "$serial" "$@"; }
 py=$(command -v python3 || command -v python) || { echo "python is needed to read the trace" >&2; exit 2; }
-a emu sensor status 2>/dev/null | grep -q "hinge-angle0: enabled" || { echo "$serial has no hinge sensor (a foldable AVD such as Folio_Fold_API_37 does)." >&2; exit 2; }
-pkg=com.mccal.folio.dev
+a emu sensor status 2>/dev/null | grep -q "hinge-angle0: enabled" || { echo "$serial has no hinge sensor (a foldable AVD such as Twin_Fold_API_37 does)." >&2; exit 2; }
+pkg=com.novicedata.twin.dev
 a shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx "package:$pkg" || { echo "$pkg is not installed on $serial (install the fast build first)." >&2; exit 2; }
 [ -n "$out" ] || out="${TMPDIR:-/tmp}/emu-fold-test-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out"
@@ -45,15 +45,15 @@ mkdir -p "$out"
 restore() {
     a emu sensor set hinge-angle0 180 >/dev/null 2>&1
     a shell wm size reset >/dev/null 2>&1
-    a shell setprop log.tag.FolioFoldTrace INFO >/dev/null 2>&1
+    a shell setprop log.tag.TwinFoldTrace INFO >/dev/null 2>&1
 }
 trap restore EXIT
 
 echo "folding $serial x$folds (cover $cover), output in $out"
 a emu sensor set hinge-angle0 180 >/dev/null
-a shell setprop log.tag.FolioFoldTrace DEBUG
+a shell setprop log.tag.TwinFoldTrace DEBUG
 a shell am force-stop "$pkg"
-a shell am start -n "$pkg/com.mccal.folio.MainActivity" >/dev/null 2>&1
+a shell am start -n "$pkg/com.novicedata.twin.MainActivity" >/dev/null 2>&1
 sleep 8
 a shell input keyevent KEYCODE_HOME; sleep 2
 if [ "$record" = 1 ]; then
@@ -70,7 +70,7 @@ for i in $(seq "$folds"); do
     a shell wm size reset; a emu sensor set hinge-angle0 90 >/dev/null; sleep 0.4
     a emu sensor set hinge-angle0 180 >/dev/null; sleep 3
 done
-a logcat -d -s FolioFoldTrace > "$out/trace.txt"
+a logcat -d -s TwinFoldTrace > "$out/trace.txt"
 if [ "$record" = 1 ]; then
     sleep $((folds * 2 + 3))
     a pull /sdcard/emu-fold-test.mp4 "$out/fold.mp4" >/dev/null 2>&1 && echo "video: $out/fold.mp4"
@@ -80,11 +80,11 @@ summarize=$(cat <<'PY'
 import re, sys
 rows = []
 for line in sys.stdin:
-    m = re.search(r"(\d\d):(\d\d):(\d\d\.\d+).*FolioFoldTrace: (.*)", line)
+    m = re.search(r"(\d\d):(\d\d):(\d\d\.\d+).*TwinFoldTrace: (.*)", line)
     if m:
         rows.append((int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]), m[4]))
 if not rows:
-    print("No FolioFoldTrace lines. Is Folio Dev running, and did the trace property apply?"); sys.exit(1)
+    print("No TwinFoldTrace lines. Is Twin Dev running, and did the trace property apply?"); sys.exit(1)
 t0 = rows[0][0]
 frames, events = [], []
 for t, s in rows:

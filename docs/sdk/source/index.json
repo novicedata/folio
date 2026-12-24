@@ -1,39 +1,39 @@
 {
   "$schema": "https://folio.mccal.dev/schema/v1/index.schema.json",
   "format": 1,
-  "name": "Folio",
-  "description": "Folio’s own themes and tweaks. Built into the app, listed here so the Market treats them like any other package.",
-  "icon": "assets/folio-icon.png",
+  "name": "Twin",
+  "description": "Twin’s own themes and tweaks. Built into the app, listed here so the Market treats them like any other package.",
+  "icon": "assets/twin-icon.png",
   "issuesUrl": "https://github.com/McCal-Codes/folio/issues/new",
   "featured": [
     {
-      "package": "com.mccal.folio.theme.clear",
+      "package": "com.novicedata.twin.theme.clear",
       "label": "Theme of the week"
     },
     {
-      "package": "com.mccal.folio.cabinet",
+      "package": "com.novicedata.twin.cabinet",
       "label": "Built-in tweak"
     },
     {
       "package": "com.bunsoootchi.performatively",
-      "label": "From a friend of Folio",
+      "label": "From a friend of Twin",
       "image": "assets/performatively-banner.webp"
     }
   ],
   "packages": [
     {
-      "id": "com.mccal.folio.cabinet",
+      "id": "com.novicedata.twin.cabinet",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.cabinet",
+        "id": "com.novicedata.twin.cabinet",
         "name": "Cabinet",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.6.6",
+        "minTwin": "0.6.6",
         "section": "tweaks",
         "kind": [
           "tweakBundle"
@@ -57,18 +57,18 @@
       }
     },
     {
-      "id": "com.mccal.folio.harborline",
+      "id": "com.novicedata.twin.harborline",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.harborline",
+        "id": "com.novicedata.twin.harborline",
         "name": "Harborline",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.6.6",
+        "minTwin": "0.6.6",
         "section": "tweaks",
         "kind": [
           "tweakBundle"
@@ -92,18 +92,18 @@
       }
     },
     {
-      "id": "com.mccal.folio.roll-call",
+      "id": "com.novicedata.twin.roll-call",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.roll-call",
+        "id": "com.novicedata.twin.roll-call",
         "name": "Roll Call",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.6.6",
+        "minTwin": "0.6.6",
         "section": "tweaks",
         "kind": [
           "tweakBundle"
@@ -127,18 +127,18 @@
       }
     },
     {
-      "id": "com.mccal.folio.palette",
+      "id": "com.novicedata.twin.palette",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.palette",
+        "id": "com.novicedata.twin.palette",
         "name": "Palette",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.6.6",
+        "minTwin": "0.6.6",
         "section": "tweaks",
         "kind": [
           "tweakBundle"
@@ -162,18 +162,18 @@
       }
     },
     {
-      "id": "com.mccal.folio.colored-albums",
+      "id": "com.novicedata.twin.colored-albums",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.colored-albums",
+        "id": "com.novicedata.twin.colored-albums",
         "name": "Afterglow",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.6.6",
+        "minTwin": "0.6.6",
         "section": "tweaks",
         "kind": [
           "tweakBundle"
@@ -197,18 +197,18 @@
       }
     },
     {
-      "id": "com.mccal.folio.flipbook",
+      "id": "com.novicedata.twin.flipbook",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.flipbook",
+        "id": "com.novicedata.twin.flipbook",
         "name": "Flipbook",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.6.7",
+        "minTwin": "0.6.7",
         "section": "tweaks",
         "kind": [
           "tweakBundle"
@@ -232,18 +232,18 @@
       }
     },
     {
-      "id": "com.mccal.folio.duet",
+      "id": "com.novicedata.twin.duet",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.duet",
+        "id": "com.novicedata.twin.duet",
         "name": "Duet",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.6.8",
+        "minTwin": "0.6.8",
         "section": "tweaks",
         "kind": [
           "tweakBundle"
@@ -267,18 +267,18 @@
       }
     },
     {
-      "id": "com.mccal.folio.standby-2",
+      "id": "com.novicedata.twin.standby-2",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.standby-2",
+        "id": "com.novicedata.twin.standby-2",
         "name": "StandBy 2",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.7.0",
+        "minTwin": "0.7.0",
         "section": "tweaks",
         "kind": [
           "tweakBundle"
@@ -312,7 +312,7 @@
         "author": {
           "name": "bunsoootchi"
         },
-        "minFolio": "0.7.0",
+        "minTwin": "0.7.0",
         "section": "apps",
           "icon": "assets/icons/performatively.png",
         "kind": [
@@ -334,18 +334,18 @@
       }
     },
     {
-      "id": "com.mccal.folio.theme.classic",
+      "id": "com.novicedata.twin.theme.classic",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.theme.classic",
+        "id": "com.novicedata.twin.theme.classic",
         "name": "Classic theme",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.6.6",
+        "minTwin": "0.6.6",
         "section": "themes",
         "kind": [
           "theme"
@@ -361,7 +361,7 @@
         "icon": "assets/icons/theme-classic.png",
         "depiction": "depiction.json",
         "license": "MIT",
-        "description": "Folio’s standard look: rounded icons, iOS badges and tinted glass.",
+        "description": "Twin’s standard look: rounded icons, iOS badges and tinted glass.",
         "requires": {
           "features": [
             "theme"
@@ -370,18 +370,18 @@
       }
     },
     {
-      "id": "com.mccal.folio.theme.dark",
+      "id": "com.novicedata.twin.theme.dark",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.theme.dark",
+        "id": "com.novicedata.twin.theme.dark",
         "name": "Dark theme",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.6.6",
+        "minTwin": "0.6.6",
         "section": "themes",
         "kind": [
           "theme"
@@ -406,18 +406,18 @@
       }
     },
     {
-      "id": "com.mccal.folio.theme.tinted",
+      "id": "com.novicedata.twin.theme.tinted",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.theme.tinted",
+        "id": "com.novicedata.twin.theme.tinted",
         "name": "Tinted theme",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.6.6",
+        "minTwin": "0.6.6",
         "section": "themes",
         "kind": [
           "theme"
@@ -442,18 +442,18 @@
       }
     },
     {
-      "id": "com.mccal.folio.theme.clear",
+      "id": "com.novicedata.twin.theme.clear",
       "version": "1.0.0",
       "manifest": {
         "format": 1,
-        "id": "com.mccal.folio.theme.clear",
+        "id": "com.novicedata.twin.theme.clear",
         "name": "Clear theme",
         "version": "1.0.0",
         "author": {
-          "name": "Folio",
+          "name": "Twin",
           "url": "https://github.com/McCal-Codes/folio"
         },
-        "minFolio": "0.6.6",
+        "minTwin": "0.6.6",
         "section": "themes",
         "kind": [
           "theme"

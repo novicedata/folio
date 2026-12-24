@@ -8,7 +8,7 @@ body:
       label: Language
       options:
         - Simplified Chinese (简体中文)
-        - A language Folio doesn't have yet
+        - A language Twin doesn't have yet
     validations:
       required: true
   - type: input

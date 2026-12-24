@@ -5,7 +5,7 @@
  *   node tools/stamp-issues.mjs --dry-run     # print what it would do, change nothing
  *   node tools/stamp-issues.mjs               # do it
  *
- * Mr Folio (tools/folio-bot/issuesync.mjs) reads the milestone to tell the person who reported it, in the Discord post,
+ * Mr Twin (tools/twin-bot/issuesync.mjs) reads the milestone to tell the person who reported it, in the Discord post,
  * which release or beta fixed it. This is the one moment that knows: a `fixed-in-main` label means "fixed on main",
  * and the release is what carries main out.
  *
@@ -47,7 +47,7 @@ async function main() {
   const api = async (method, path, body) => {
     const response = await fetch(`https://api.github.com/repos/${repo}${path}`, {
       method,
-      headers: { accept: 'application/vnd.github+json', 'user-agent': 'folio-stamp-issues', ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json' },
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'twin-stamp-issues', ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
     })
     if (!response.ok) throw new Error(`${method} ${path} said ${response.status}`)

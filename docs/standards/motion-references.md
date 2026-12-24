@@ -7,7 +7,7 @@ needs a good example.
 **Where it came from.** McCal's notes of 7 Oct 2026, taken from an answer by an outside assistant and kept as given. The
 links had tracking parameters, which are removed below. Star counts are as reported then and not checked. One link in
 the original pointed at `robertpenner/motion.dev` for Motion, which looks like a mix-up; Motion's own repository is
-`motiondivision/motion`, so that is the one listed. Folio is Kotlin and Jetpack Compose, so these web libraries are
+`motiondivision/motion`, so that is the one listed. Twin is Kotlin and Jetpack Compose, so these web libraries are
 **study material for how motion is built, not dependencies**.
 
 ## The idea
@@ -16,7 +16,7 @@ Apple's feel comes from **continuity**, not from lots of animation. Objects keep
 changes, easing is chosen and consistent, springs are restrained, and timing is precise. Not every object is animated.
 The ones that change are tied to where they came from.
 
-A card on the web, and the same thing as a Folio folder:
+A card on the web, and the same thing as a Twin folder:
 
 ```
 hover / press      scale 1.00 to 1.015, shadow spreads a little, image scale 1.00 to 1.025
@@ -59,7 +59,7 @@ Easing and timing are chosen once and reused, not picked per element. The web ve
 }
 ```
 
-In Folio the same job is done by `FolioMotion` (`Settle`, `Quick`, `Firm`) and `MotionSpeed.spring`, with Reduce Motion
+In Twin the same job is done by `TwinMotion` (`Settle`, `Quick`, `Firm`) and `MotionSpeed.spring`, with Reduce Motion
 through `LocalReduceMotion`.
 
 ## What to study, in the order suggested
@@ -136,11 +136,11 @@ sample with a live preview, a source viewer, adjustable physics, a replay contro
 point it stresses: a reusable reference library, not a pile of impressive demos that are hard to integrate. Its priorities
 were morphing interfaces, elastic controls, magnetic interactions and image transitions.
 
-**Which of this applies to Folio**
+**Which of this applies to Twin**
 
-| Idea | In Folio |
+| Idea | In Twin |
 |---|---|
-| Spring playground with live stiffness, damping and duration | The most useful one. A Mockup Lab scene ("Spring lab") with sliders, a replay button, a Reduce Motion comparison, and a readout in Compose terms (`spring(dampingRatio, stiffness)`, plus Apple's response and bounce). Tuning a feel there, then copying the numbers into `FolioMotion`, is cheaper than rebuilding the app per try. Proposed as MO0 in the 0.6.9 plan. |
+| Spring playground with live stiffness, damping and duration | The most useful one. A Mockup Lab scene ("Spring lab") with sliders, a replay button, a Reduce Motion comparison, and a readout in Compose terms (`spring(dampingRatio, stiffness)`, plus Apple's response and bounce). Tuning a feel there, then copying the numbers into `TwinMotion`, is cheaper than rebuilding the app per try. Proposed as MO0 in the 0.6.9 plan. |
 | Spring toggles and elastic controls | Switch and button press feel. Touch-down scale near 0.96 that returns on a spring (MO8). |
 | Sliding tab indicator, "liquid navigation" | The Market tab bar and the segmented controls: the selected pill moves between items instead of jumping. Cheap and visible. |
 | Morphing dialogs, expanding cards, shared elements | Icon to folder and icon to menu (MO5); the Market card to its package page. |
@@ -149,7 +149,7 @@ were morphing interfaces, elastic controls, magnetic interactions and image tran
 | Number rolling | Battery, unread counts, install progress, the clock. |
 | Floating dock | Dock magnification already exists; check that it costs no recomposition per frame. |
 | Staggered content | A quiet cascade for a screen's first appearance (Market list, onboarding rows), kept short. |
-| Magnetic buttons, cursor attraction, particle trails, liquid distortion, blob physics, 3D image tilt, scroll-velocity effects | Mostly pointer or spectacle effects. Not for a phone launcher's core, apart from a mouse hover on large screens. Page effects (Cube, Carousel, Flipbook) are where Folio already spends its spectacle budget. |
+| Magnetic buttons, cursor attraction, particle trails, liquid distortion, blob physics, 3D image tilt, scroll-velocity effects | Mostly pointer or spectacle effects. Not for a phone launcher's core, apart from a mouse hover on large screens. Page effects (Cube, Carousel, Flipbook) are where Twin already spends its spectacle budget. |
 | Editorial and photography (parallax galleries, reveal masks, cinematic captions) | The foliolauncher.com site and the McCal portfolio, not the app. |
 
 ## A suggested stack, for a web project
@@ -170,12 +170,12 @@ Three.js, only when 3D clearly improves the experience
 
 Each layer is added only when the one above it can't do the job.
 
-## What carries over to Folio
+## What carries over to Twin
 
-| Web idea | Folio, on Android |
+| Web idea | Twin, on Android |
 |---|---|
-| Shared-element transition | An icon grows into its folder or menu from its own bounds (DYN-10). Folio's overlays are `Dialog`s, so Compose's `sharedBounds` doesn't cross them and the bounds are passed by hand. |
-| Spring instead of a duration | `FolioMotion` springs through `MotionSpeed.spring`. Compose `spring()` with stiffness and damping ratio. |
+| Shared-element transition | An icon grows into its folder or menu from its own bounds (DYN-10). Twin's overlays are `Dialog`s, so Compose's `sharedBounds` doesn't cross them and the bounds are passed by hand. |
+| Spring instead of a duration | `TwinMotion` springs through `MotionSpeed.spring`. Compose `spring()` with stiffness and damping ratio. |
 | Layout animation (AutoAnimate) | `Modifier.animateItem()` in lazy lists, `animateContentSize()`, `AnimatedContent`. |
 | Number Flow | `AnimatedContent` per digit, or a vertical slide on the digit that changed. Candidates: battery, unread counts, install progress, the clock. |
 | One easing language | Named springs and durations only. No raw `spring(` outside the tokens (the research found about 40). |

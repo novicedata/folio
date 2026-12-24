@@ -39,16 +39,16 @@ jobs:
         run: python3 tools/check-permissions.py
       # Check the standalone SDK examples against the published schemas.
       - name: Validate the legacy SDK examples
-        run: python3 tools/folio-pkg.py validate docs/sdk/source
+        run: python3 tools/twin-pkg.py validate docs/sdk/source
       # The validator's own rules (the fallback rule above Standard, ADR 0013), checked on cases built to fail.
       - name: The SDK validator's tests
-        run: python3 -m unittest tools/test_folio_pkg.py
+        run: python3 -m unittest tools/test_twin_pkg.py
       # The scripts in tools/ have tests of their own, and nothing ran them: the announce guard that keeps private links
-      # out of public posts, the Ko-fi worker, Mr Folio, dev-builds and test-report. None needs a network or a secret;
+      # out of public posts, the Ko-fi worker, Mr Twin, dev-builds and test-report. None needs a network or a secret;
       # the servers, webhooks and databases are stood in for.
       - name: Tool tests
         run: |
-          node --test tools/*.test.mjs tools/folio-bot/*.test.mjs tools/kofi-worker/*.test.mjs
+          node --test tools/*.test.mjs tools/twin-bot/*.test.mjs tools/kofi-worker/*.test.mjs
           python3 -m unittest discover -s tools -p 'test_*.py'
       # Robolectric downloads the Android jars it runs the unit tests against from Maven Central, on every run. One dropped
       # connection fails every test class at setup with an IOException (26 Oct: the whole build job, with nothing wrong in
@@ -70,7 +70,7 @@ jobs:
       - name: Keep the debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: folio-debug-apk
+          name: twin-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -79,14 +79,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION=$(grep -oP 'val folioVersion = "\K[^"]+' app/build.gradle.kts)
+          VERSION=$(grep -oP 'val twinVersion = "\K[^"]+' app/build.gradle.kts)
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          cp "$APK" twin-beta.apk
+          # The same APK under the old asset name too: installs from before the rename look for
+          # folio-beta.apk, and that is how they are offered this build (it installs beside them).
           cp "$APK" folio-beta.apk
-          sha256sum folio-beta.apk > SHA256SUMS.txt
+          sha256sum twin-beta.apk folio-beta.apk > SHA256SUMS.txt
           if gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release upload "v$VERSION" folio-beta.apk SHA256SUMS.txt --clobber
+            gh release upload "v$VERSION" twin-beta.apk folio-beta.apk SHA256SUMS.txt --clobber
           else
-            gh release create "v$VERSION" folio-beta.apk SHA256SUMS.txt --title "Folio $VERSION" --notes "Beta build from CI." --prerelease
+            gh release create "v$VERSION" twin-beta.apk folio-beta.apk SHA256SUMS.txt --title "Twin $VERSION" --notes "Beta build from CI." --prerelease
           fi
       - name: Keep the unit test reports
         if: failure()

@@ -1,35 +1,35 @@
 # Contributing
 
-Thanks for helping with Folio! Bug reports, ideas, fixes and themes are all welcome.
+Thanks for helping with Twin! Bug reports, ideas, fixes and themes are all welcome.
 
 ## Before you start
 
-- **Bugs:** use Settings › **Report a Bug** in Folio or the [bug form](https://github.com/McCal-Codes/folio/issues/new/choose).
-  Include the Folio version, phone, Android version, folded or unfolded, and the steps.
+- **Bugs:** use Settings › **Report a Bug** in Twin or the [bug form](https://github.com/McCal-Codes/folio/issues/new/choose).
+  Include the Twin version, phone, Android version, folded or unfolded, and the steps.
 - **Bigger changes:** open an issue first for new features or changes to dock geometry, fold layout or Google integration.
 - **Security problems:** report privately, see [SECURITY.md](SECURITY.md).
 - **Themes:** see [themes/README.md](themes/README.md).
-- **Not sure yet?** Ask in [the Folio Discord](https://discord.gg/pxQT9Xj2Ed). An issue is the right place for a bug,
+- **Not sure yet?** Ask in [the Twin Discord](https://discord.gg/pxQT9Xj2Ed). An issue is the right place for a bug,
   but not every question needs one.
 - Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Making changes
 
-Keep changes focused. In the PR, describe what's different for someone using Folio, and how you checked it.
+Keep changes focused. In the PR, describe what's different for someone using Twin, and how you checked it.
 
 Read the [code map](docs/architecture.md) for ownership, persistence and gesture constraints, and the
-[Folio Standards](docs/standards/README.md) for the rules a change follows (cite rule IDs like `ADP-1` in the PR).
-Several people and sessions work on Folio at once, so [docs/in-flight.md](docs/in-flight.md) says which files are
+[Twin Standards](docs/standards/README.md) for the rules a change follows (cite rule IDs like `ADP-1` in the PR).
+Several people and sessions work on Twin at once, so [docs/in-flight.md](docs/in-flight.md) says which files are
 already being changed. Add a row when you start on one, and delete it in the pull request that finishes. The [user guide](docs/user-guide.md)
 and [troubleshooting guide](docs/troubleshooting.md) describe the behavior changes should preserve.
 
-Folio builds with Java 17:
+Twin builds with Java 17:
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-Use `./gradlew :app:assembleFast` to build Folio Dev, which installs alongside a release build.
+Use `./gradlew :app:assembleFast` to build Twin Dev, which installs alongside a release build.
 
 CI runs the same command on every pull request. Use disposable emulators for instrumentation tests. Fixtures that change
 Home selection, profiles, widgets or settings must restore them; never use a personal phone as a fixture.
@@ -42,7 +42,7 @@ adb devices
 ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-A phone kept only for testing needs `-Pfolio.allowPhone=true` as well.
+A phone kept only for testing needs `-Ptwin.allowPhone=true` as well.
 
 Sessions share one clone and one or two real phones. Claim a phone before you install on it or ask someone to fold it
 (`bash tools/device-claim.sh claim <serial>`), and set up your shell with `source tools/dev-env.sh`. The scripts, the
@@ -52,9 +52,9 @@ Preserve one-page-per-swipe behavior, native widget scrolling and long-press pic
 Home-page retention. Keep access optional and explain it where it's used. Layouts follow screen size, not device
 checks. Tests should reproduce failures or protect meaningful behavior.
 
-## Translating Folio
+## Translating Twin
 
-Folio's text lives in `app/src/main/res/values/strings.xml`. Everything in that file can be translated; text still
+Twin's text lives in `app/src/main/res/values/strings.xml`. Everything in that file can be translated; text still
 written into Kotlin can't, and moving more of it across is work in progress — see the update map.
 
 To add a language:
@@ -62,16 +62,16 @@ To add a language:
 1. Copy `app/src/main/res/values/strings.xml` to `app/src/main/res/values-<code>/strings.xml`, where `<code>` is the
    BCP 47 tag Android uses: `values-fr`, `values-pt-rBR`, `values-ar`.
 2. Translate the text between the tags. Leave the `name` attributes alone — they're how the app finds each line.
-3. Keep `%1$s`, `%1$d` and `\n` exactly as they appear; they are values Folio fills in and line breaks.
+3. Keep `%1$s`, `%1$d` and `\n` exactly as they appear; they are values Twin fills in and line breaks.
 4. Keep apostrophes escaped as `\'`, or the build fails.
-5. Leave product names as they are: Folio, Ko-fi, Dynamic Island, Spotlight, Control Center, Notification Center.
+5. Leave product names as they are: Twin, Ko-fi, Dynamic Island, Spotlight, Control Center, Notification Center.
 6. Don't translate a line you aren't sure about — leave it out and English is used for it.
 
 The build picks the language up on its own: AGP generates the locale list from the `values-*` folders, so a new
-folder is all it takes for Folio to appear in Android 13's per-app language picker (Settings › Apps › Folio ›
+folder is all it takes for Twin to appear in Android 13's per-app language picker (Settings › Apps › Twin ›
 Language).
 
-Right-to-left languages are welcome, but Folio hasn't been checked in RTL yet, so expect to find layout problems —
+Right-to-left languages are welcome, but Twin hasn't been checked in RTL yet, so expect to find layout problems —
 please report them rather than working around them in the translation.
 
 ## What not to commit

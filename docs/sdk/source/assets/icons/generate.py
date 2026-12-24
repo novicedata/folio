@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the icon for each of Folio's own packages.
+"""Draws the icon for each of Twin's own packages.
 
 One rounded tile per package, in its section's iOS color, shaded top to bottom, with a white glyph that shows what the
 package does. The
@@ -18,7 +18,7 @@ SIZE = 192
 HERE = pathlib.Path(__file__).parent
 
 # id -> (top color, bottom color, glyph)
-# Colors are the iOS system set Folio uses everywhere else, one hue per package, darker at the bottom.
+# Colors are the iOS system set Twin uses everywhere else, one hue per package, darker at the bottom.
 ICONS = {
     "cabinet": ("#3DA2FF", "#0A6FE0", """
         <rect x="66" y="34" width="60" height="60" rx="16" fill="#fff"/>

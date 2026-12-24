@@ -2,20 +2,20 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.BIND_APPWIDGET" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Only for Software Update (checking and downloading Folio from GitHub Releases, when you ask). -->
+    <!-- Only for Software Update (checking and downloading Twin from GitHub Releases, when you ask). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Delete App: asks Android to uninstall an app; Android always shows its own confirmation. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Unlock before listing hidden apps (Settings › Search & App Library). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <!-- Lets a self-update skip the confirmation once Folio installed the current version itself (Android 12+). -->
+    <!-- Lets a self-update skip the confirmation once Twin installed the current version itself (Android 12+). -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Optional: update notifications (asked for only when turned on in Software Update). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Android gives a Wi-Fi network's name only to apps with precise location. Folio reads just the name, and only after the person taps Show Wi-Fi network name in Settings. -->
+    <!-- Android gives a Wi-Fi network's name only to apps with precise location. Twin reads just the name, and only after the person taps Show Wi-Fi network name in Settings. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- Granted only by the owner, from a computer (adb shell pm grant). Nothing uses it yet; see PERMISSIONS.md. -->
@@ -25,12 +25,12 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
-    <!-- Private While Recording (Android 15+): whether Folio's own windows are in a screen recording or share. A normal permission: no prompt. -->
+    <!-- Private While Recording (Android 15+): whether Twin's own windows are in a screen recording or share. A normal permission: no prompt. -->
     <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
-    <!-- Samsung's badge warehouse: an app's own total unread, the number One UI draws on its icon. Read only — Folio never writes a badge — and only a count is read, never a notification's content (SamsungBadges.kt). If the warehouse stays shut, badges fall back to the shade's tally exactly as before. -->
+    <!-- Samsung's badge warehouse: an app's own total unread, the number One UI draws on its icon. Read only — Twin never writes a badge — and only a count is read, never a notification's content (SamsungBadges.kt). If the warehouse stays shut, badges fall back to the shade's tally exactly as before. -->
     <uses-permission android:name="com.sec.android.provider.badge.permission.READ" />
     <queries>
-        <!-- Whether any mail app can take a bug report, so Folio can offer the share sheet instead of an empty one. It names no
+        <!-- Whether any mail app can take a bug report, so Twin can offer the share sheet instead of an empty one. It names no
              app: Android answers yes or no for this kind of intent. -->
         <intent>
             <action android:name="android.intent.action.SEND" />
@@ -47,11 +47,11 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
-        <!-- Live wallpapers. Folio asks Android whether the wallpaper behind Home is a live one, because a live
+        <!-- Live wallpapers. Twin asks Android whether the wallpaper behind Home is a live one, because a live
              wallpaper draws itself as wide as it likes and can take the full parallax travel while a still picture
              cannot. From API 34 that question is answered with null unless the asker can see the wallpaper's
              package, and a live wallpaper has no launcher icon, so the MAIN/LAUNCHER query above never finds one.
-             Without this, every live wallpaper but Folio's own would be mistaken for a still picture. -->
+             Without this, every live wallpaper but Twin's own would be mistaken for a still picture. -->
         <intent><action android:name="android.service.wallpaper.WallpaperService" /></intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -80,14 +80,14 @@
         <property android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_ALLOW_SYSTEM_OVERRIDE" android:value="false" />
         <activity android:name=".DiscoverActivity" android:exported="false"
             android:theme="@style/Theme.Duo.Discover"
-            android:taskAffinity="com.mccal.folio.discover" android:excludeFromRecents="true"
+            android:taskAffinity="com.novicedata.twin.discover" android:excludeFromRecents="true"
             android:resizeableActivity="true" />
         <activity android:name=".DiscoverFeedActivity" android:theme="@style/Theme.Duo.Discover" android:exported="false" android:resizeableActivity="true" />
         <activity android:name=".LiveDiscoverActivity" android:theme="@style/Theme.Duo.LiveDiscover"
             android:exported="false" android:resizeableActivity="true" />
         <activity android:name=".AssistPickerActivity" android:exported="true"
-            android:theme="@style/Theme.Folio.FoldBridge" android:excludeFromRecents="true"
-            android:taskAffinity="com.mccal.folio.assist" android:launchMode="singleTask"
+            android:theme="@style/Theme.Twin.FoldBridge" android:excludeFromRecents="true"
+            android:taskAffinity="com.novicedata.twin.assist" android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
@@ -97,16 +97,16 @@
         <!-- The shade as an app a phone's own button or gesture action can open: see ShadeShortcutActivity. -->
         <activity android:name=".ShadeShortcutQuickSettings" android:exported="true"
             android:label="@string/shade_shortcut_quick_settings" android:icon="@mipmap/ic_launcher"
-            android:theme="@style/Theme.Folio.FoldBridge" android:excludeFromRecents="true" android:noHistory="true"
-            android:taskAffinity="com.mccal.folio.shade" android:launchMode="singleInstance">
+            android:theme="@style/Theme.Twin.FoldBridge" android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity="com.novicedata.twin.shade" android:launchMode="singleInstance">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
         <activity android:name=".FoldBridgeActivity" android:exported="false"
-            android:theme="@style/Theme.Folio.FoldBridge"
-            android:taskAffinity="com.mccal.folio.foldbridge" android:excludeFromRecents="true"
+            android:theme="@style/Theme.Twin.FoldBridge"
+            android:taskAffinity="com.novicedata.twin.foldbridge" android:excludeFromRecents="true"
             android:noHistory="true" android:resizeableActivity="true"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density" />
         <service android:name=".IslandListenerService" android:label="@string/label_island_listener"
@@ -133,14 +133,14 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- Settings › Apps › Default apps › Home app (gear) and App info › Additional settings open Folio's settings. -->
+            <!-- Settings › Apps › Default apps › Home app (gear) and App info › Additional settings open Twin's settings. -->
             <intent-filter>
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <!-- Folio as an app, like iOS Settings: its icon (in the App Library or another launcher) opens Folio's Settings. -->
-        <activity-alias android:name=".FolioSettingsApp" android:targetActivity=".MainActivity" android:exported="true"
+        <!-- Twin as an app, like iOS Settings: its icon (in the App Library or another launcher) opens Twin's Settings. -->
+        <activity-alias android:name=".TwinSettingsApp" android:targetActivity=".MainActivity" android:exported="true"
             android:label="${appLabel}" android:icon="@mipmap/ic_launcher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -148,26 +148,26 @@
             </intent-filter>
         </activity-alias>
         <!-- The Soft alternate icon (Settings › Wallpaper & Appearance › App Icon); off until chosen. -->
-        <activity-alias android:name=".FolioSettingsAppSoft" android:targetActivity=".MainActivity" android:exported="true"
+        <activity-alias android:name=".TwinSettingsAppSoft" android:targetActivity=".MainActivity" android:exported="true"
             android:label="${appLabel}" android:icon="@mipmap/ic_launcher_soft" android:enabled="false">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- A minimal voice interaction service so the side key's "Digital assistant" can open Folio's picker. -->
-        <service android:name=".FolioVoiceInteractionService" android:exported="true"
+        <!-- A minimal voice interaction service so the side key's "Digital assistant" can open Twin's picker. -->
+        <service android:name=".TwinVoiceInteractionService" android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION">
-            <meta-data android:name="android.voice_interaction" android:resource="@xml/folio_voice_interaction" />
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/twin_voice_interaction" />
             <intent-filter><action android:name="android.service.voice.VoiceInteractionService" /></intent-filter>
         </service>
-        <service android:name=".FolioVoiceSessionService" android:exported="true"
+        <service android:name=".TwinVoiceSessionService" android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
-        <service android:name=".FolioRecognitionService" android:exported="true"
+        <service android:name=".TwinRecognitionService" android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION">
             <intent-filter><action android:name="android.speech.RecognitionService" /></intent-filter>
         </service>
-        <activity-alias android:name=".FolioSettingsAppOlive" android:targetActivity=".MainActivity" android:exported="true"
+        <activity-alias android:name=".TwinSettingsAppOlive" android:targetActivity=".MainActivity" android:exported="true"
             android:label="${appLabel}" android:icon="@mipmap/ic_launcher_olive" android:enabled="false">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -178,10 +178,10 @@
         <receiver android:name=".SoftwareUpdateReceiver" android:exported="false" />
         <service android:name=".SoftwareUpdateJob" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
-        <!-- Share a theme file to Folio: it's validated here, then Home asks before applying it. SEND only, so Folio
+        <!-- Share a theme file to Twin: it's validated here, then Home asks before applying it. SEND only, so Twin
              doesn't show up under "Open with" for every JSON file. -->
         <activity android:name=".ThemeImportActivity" android:exported="true" android:excludeFromRecents="true"
-            android:theme="@style/Theme.Folio.FoldBridge" android:taskAffinity="com.mccal.folio.theme" android:noHistory="true"
+            android:theme="@style/Theme.Twin.FoldBridge" android:taskAffinity="com.novicedata.twin.theme" android:noHistory="true"
             android:label="@string/label_theme_import">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -189,29 +189,32 @@
                 <data android:mimeType="application/json" />
             </intent-filter>
         </activity>
-        <!-- folio://redeem?c=… (and the older folio://early?c=…) from a supporter email: the code is checked on the phone, so a bad link is simply refused. -->
+        <!-- twin://redeem?c=… (and the older twin://early?c=…) from a supporter email: the code is checked on the phone, so a bad link is simply refused.
+             The folio:// spellings stay claimed too: supporter emails sent before the rename carry them. -->
         <activity android:name=".RedeemActivity" android:exported="true" android:excludeFromRecents="true"
-            android:theme="@style/Theme.Folio.FoldBridge" android:taskAffinity="com.mccal.folio.redeem" android:noHistory="true"
+            android:theme="@style/Theme.Twin.FoldBridge" android:taskAffinity="com.novicedata.twin.redeem" android:noHistory="true"
             android:label="@string/label_redeem">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="twin" android:host="redeem" />
+                <data android:scheme="twin" android:host="early" />
                 <data android:scheme="folio" android:host="redeem" />
                 <data android:scheme="folio" android:host="early" />
             </intent-filter>
         </activity>
         <!-- "Add to Home Screen" for widgets an app asks to pin (only delivered to the default Home app). -->
         <activity android:name=".PinWidgetActivity" android:exported="true" android:excludeFromRecents="true"
-            android:theme="@style/Theme.Folio.FoldBridge" android:taskAffinity="com.mccal.folio.pin" android:noHistory="true">
+            android:theme="@style/Theme.Twin.FoldBridge" android:taskAffinity="com.novicedata.twin.pin" android:noHistory="true">
             <intent-filter>
                 <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
                 <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
             </intent-filter>
         </activity>
-        <!-- Opens Folio's settings from Android's screens (Accessibility gear, tile long-press, wallpaper settings). -->
-        <activity android:name=".FolioSettingsActivity" android:exported="true" android:excludeFromRecents="true"
-            android:noHistory="true" android:theme="@style/Theme.Folio.FoldBridge" android:label="@string/label_settings_shortcut">
+        <!-- Opens Twin's settings from Android's screens (Accessibility gear, tile long-press, wallpaper settings). -->
+        <activity android:name=".TwinSettingsActivity" android:exported="true" android:excludeFromRecents="true"
+            android:noHistory="true" android:theme="@style/Theme.Twin.FoldBridge" android:label="@string/label_settings_shortcut">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
@@ -221,7 +224,7 @@
             android:icon="@drawable/ic_tile_search" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
-        <service android:name=".ControlCenterTileService" android:exported="true" android:label="@string/tile_folio_control_center"
+        <service android:name=".ControlCenterTileService" android:exported="true" android:label="@string/tile_twin_control_center"
             android:icon="@drawable/ic_tile_control_center" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
@@ -236,7 +239,7 @@
             android:exported="true"
             android:grantUriPermissions="false" />
         <!-- A bug report is written to a file and handed to the share sheet through this, so an email app can attach
-             it. Not exported: an app reaches a report only when Folio gives it one, and only that one file. -->
+             it. Not exported: an app reaches a report only when Twin gives it one, and only that one file. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.reports"

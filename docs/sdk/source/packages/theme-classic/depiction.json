@@ -4,7 +4,7 @@
   "blocks": [
     {
       "type": "markdown",
-      "text": "Folio as it comes: the icons your apps ship with in their own shape, red dot badges, and glass tinted from what is behind it.\n\nThe status area shows the time, the date and the battery with the ring glyphs. This is the theme to apply to put everything back the way it was.\n\nA built-in Folio theme. Applying it changes how Folio draws your Home screen and nothing else - it never touches other apps, and every setting it changes can be changed back by hand in Settings."
+      "text": "Twin as it comes: the icons your apps ship with in their own shape, red dot badges, and glass tinted from what is behind it.\n\nThe status area shows the time, the date and the battery with the ring glyphs. This is the theme to apply to put everything back the way it was.\n\nA built-in Twin theme. Applying it changes how Twin draws your Home screen and nothing else - it never touches other apps, and every setting it changes can be changed back by hand in Settings."
     },
     {
       "type": "featureList",
@@ -29,13 +29,13 @@
         {
           "version": "1.0.0",
           "date": "2026-09-17",
-          "notes": "The Classic theme becomes a package in the Folio Market. It has shipped with Folio since 0.4.0."
+          "notes": "The Classic theme becomes a package in the Twin Market. It has shipped with Twin since 0.4.0."
         }
       ]
     },
     {
       "type": "link",
-      "title": "Folio on GitHub",
+      "title": "Twin on GitHub",
       "url": "https://github.com/McCal-Codes/folio"
     }
   ]

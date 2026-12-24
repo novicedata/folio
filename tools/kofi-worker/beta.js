@@ -1,8 +1,8 @@
 /**
  * Beta updates for supporters, without making the beta repository public.
  *
- * Folio's updater reads GitHub's releases API directly, which only works on a public repository. The beta builds live
- * in a private one, so Folio asks this worker instead and sends the supporter code as its credential. The worker
+ * Twin's updater reads GitHub's releases API directly, which only works on a public repository. The beta builds live
+ * in a private one, so Twin asks this worker instead and sends the supporter code as its credential. The worker
  * checks the code's signature against McCal's public key — the same check the app makes offline — and only then uses
  * its GitHub token to read the private releases. The token never reaches the phone, and a download link is a
  * short-lived ticket tied to the code that asked for it, so passing it on gets nobody in.
@@ -67,7 +67,7 @@ function base64ToBytes(text) {
 }
 
 /** True when this code was signed by one of the given public keys (SPKI, base64 — the app's BetaKeys). */
-export async function signedByFolio(code, keys) {
+export async function signedByTwin(code, keys) {
   for (const key of keys) {
     const ok = await crypto.subtle
       .importKey('spki', base64ToBytes(key), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
@@ -104,8 +104,8 @@ export async function checkBetaCode(env, text, now = Date.now()) {
   const keys = String(env.SUPPORTER_KEYS ?? '').split(/[,\s]+/).filter(Boolean)
   if (!keys.length) return { ok: false, why: 'no supporter key configured', status: 503 }
   const code = readCode(decodeCode(text))
-  if (!code) return { ok: false, why: 'not a Folio code', status: 400 }
-  if (!(await signedByFolio(code, keys))) return { ok: false, why: 'not signed by Folio', status: 403 }
+  if (!code) return { ok: false, why: 'not a Twin code', status: 400 }
+  if (!(await signedByTwin(code, keys))) return { ok: false, why: 'not signed by Twin', status: 403 }
   if (((code.scopeBits >> SCOPE_BETA) & 1) !== 1) return { ok: false, why: 'this code has no beta access', status: 403 }
   const withdrawn = String(env.WITHDRAWN ?? '').split(/[,\s]+/).filter(Boolean).map(Number)
   if (withdrawn.includes(code.serial)) return { ok: false, why: 'this code has been withdrawn', status: 403 }
@@ -163,7 +163,7 @@ function github(env, path, headers = {}) {
   return fetch(`https://api.github.com/repos/${env.BETA_REPO}${path}`, {
     headers: {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      'User-Agent': 'folio-supporter-codes',
+      'User-Agent': 'twin-supporter-codes',
       Accept: 'application/vnd.github+json',
       ...headers,
     },
@@ -171,7 +171,7 @@ function github(env, path, headers = {}) {
   })
 }
 
-/** The supporter code from the request, as Folio sends it. */
+/** The supporter code from the request, as Twin sends it. */
 export function codeFrom(request) {
   const header = request.headers.get('Authorization') ?? ''
   return header.startsWith('Bearer ') ? header.slice(7).trim() : ''
@@ -205,7 +205,7 @@ export async function betaReleases(request, env, url, now = Date.now()) {
       tag_name: release.tag_name,
       body: release.body ?? '',
       // The release page is in the private repository, so a supporter following it would only find a 404. Empty
-      // tells Folio there's no page to offer, and the notes it shows are the whole body above.
+      // tells Twin there's no page to offer, and the notes it shows are the whole body above.
       html_url: '',
       draft: false,
       prerelease: true,  // everything here is a beta, however it is marked in the repository

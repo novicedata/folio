@@ -8,7 +8,7 @@ const release = {
   html_url: 'https://github.com/McCal-Codes/folio/releases/tag/v0.6.6',
   published_at: '2026-09-21T10:00:00Z',
   body: [
-    '# Folio 0.6.6',
+    '# Twin 0.6.6',
     '',
     'The Market arrives early for supporters.',
     '',
@@ -16,20 +16,20 @@ const release = {
     '',
     'Taken from `CHANGELOG.md`.',
     '',
-    '- **The Folio Market:** the app icon opens a store. Everyone gets it in 0.7.0.',
+    '- **The Twin Market:** the app icon opens a store. Everyone gets it in 0.7.0.',
     '- **Sources you can trust:** add any HTTPS source.',
     '',
     '## Tested',
     '',
     '- 476 app tests, no failures.',
   ].join('\n'),
-  assets: [{ name: 'Folio-0.6.6.apk', size: 5347737, browser_download_url: 'https://example.invalid/Folio-0.6.6.apk' }],
+  assets: [{ name: 'Twin-0.6.6.apk', size: 5347737, browser_download_url: 'https://example.invalid/Twin-0.6.6.apk' }],
 }
 
 test('it opens the way the channel does: app, version linked, kind, then the summary line', () => {
   const { content } = buildMessage({ release })
   const [first, second] = content.split('\n')
-  assert.equal(first, '**[Folio Launcher 0.6.6](https://github.com/McCal-Codes/folio/releases/tag/v0.6.6)** · Update')
+  assert.equal(first, '**[Twin Launcher 0.6.6](https://github.com/McCal-Codes/folio/releases/tag/v0.6.6)** · Update')
   assert.equal(second, 'The Market arrives early for supporters.')
 })
 
@@ -42,7 +42,7 @@ test('the kind comes from what is in the release, not from the version numbers',
 })
 
 test('a release with one list does not get a heading saying so', () => {
-  const one = '# Folio 0.6.7\n\nA summary.\n\n## What\'s new\n\n- **A thing:** it happens.'
+  const one = '# Twin 0.6.7\n\nA summary.\n\n## What\'s new\n\n- **A thing:** it happens.'
   const { content } = buildMessage({ release: { ...release, body: one } })
   assert.doesNotMatch(content, /\*\*What's new\*\*/)
   assert.match(content, /- \*\*A thing:\*\*/)
@@ -50,15 +50,15 @@ test('a release with one list does not get a heading saying so', () => {
 
 test('a feature wall attached to the release is found; other assets are not', () => {
   assert.equal(wallOf(release), undefined)
-  const withWall = { ...release, assets: [...release.assets, { name: 'folio-066-wall.jpg', size: 400000 }] }
-  assert.equal(wallOf(withWall).name, 'folio-066-wall.jpg')
+  const withWall = { ...release, assets: [...release.assets, { name: 'twin-066-wall.jpg', size: 400000 }] }
+  assert.equal(wallOf(withWall).name, 'twin-066-wall.jpg')
   const notAWall = { ...release, assets: [{ name: 'SHA256SUMS.txt', size: 82 }] }
   assert.equal(wallOf(notAWall), undefined)
 })
 
 test('the file, the install page and the changelog page all get a link', () => {
   const { content } = buildMessage({ release })
-  assert.match(content, /\[Download the APK\]\(https:\/\/example\.invalid\/Folio-0\.6\.6\.apk\)/)
+  assert.match(content, /\[Download the APK\]\(https:\/\/example\.invalid\/Twin-0\.6\.6\.apk\)/)
   assert.match(content, /foliolauncher\.com\/download\//)
   assert.match(content, /foliolauncher\.com\/changelog\/0\.6\.6\//)
   assert.match(content, /5\.1 MB · Android 12 and up/)
@@ -71,8 +71,8 @@ test('a heading with no bullets under it is not a section', () => {
 })
 
 test('a bullet is cut to its first sentence, keeping the bold lead', () => {
-  const long = '**The Folio Market:** the app icon opens a store with everything in it. Everyone gets it in 0.7.0.'
-  assert.equal(shorten(long, 90), '**The Folio Market:** the app icon opens a store with everything in it.')
+  const long = '**The Twin Market:** the app icon opens a store with everything in it. Everyone gets it in 0.7.0.'
+  assert.equal(shorten(long, 90), '**The Twin Market:** the app icon opens a store with everything in it.')
   // Under 40 characters there is no sentence worth trusting, so it is a hard cut: a "." that early is usually an
   // abbreviation or a version number.
   assert.equal(shorten('**A:** one. two.', 12), '**A:** one.…')
@@ -81,12 +81,12 @@ test('a bullet is cut to its first sentence, keeping the bold lead', () => {
 })
 
 test("the notes' own title is never the summary line", () => {
-  assert.equal(tagline('# Folio 0.6.6\n\nThe Market arrives.'), 'The Market arrives.')
-  assert.equal(tagline('# Folio 0.6.6\n\n- a bullet'), '')
+  assert.equal(tagline('# Twin 0.6.6\n\nThe Market arrives.'), 'The Market arrives.')
+  assert.equal(tagline('# Twin 0.6.6\n\n- a bullet'), '')
 })
 
 test('a long release is cut to a few bullets, with a link to the rest', () => {
-  const many = ['# Folio 0.9.0', '', 'Lots.', '', '## Added', '']
+  const many = ['# Twin 0.9.0', '', 'Lots.', '', '## Added', '']
     .concat(Array.from({ length: 30 }, (_, i) => `- **Thing ${i}:** it does something useful for you.`))
   const { content } = buildMessage({ release: { ...release, body: many.join('\n') } })
   assert.ok(content.length <= 2000, `was ${content.length}`)
@@ -152,7 +152,7 @@ test('two servers each receive their own ping, and the wall is downloaded once',
       }
       const body = Buffer.concat(chunks).toString('latin1')
       const json = body.match(/name="payload_json"\r\n\r\n([\s\S]*?)\r\n--/)?.[1] ?? body
-      received[path] = { message: JSON.parse(json), hasFile: body.includes('filename="Folio-0.6.6-wall.png"') }
+      received[path] = { message: JSON.parse(json), hasFile: body.includes('filename="Twin-0.6.6-wall.png"') }
       response.writeHead(200, { 'content-type': 'application/json' })
       response.end(JSON.stringify({ id: path }))
     })
@@ -166,7 +166,7 @@ test('two servers each receive their own ping, and the wall is downloaded once',
     release: {
       ...release,
       assets: [...release.assets, {
-        name: 'Folio-0.6.6-wall.png', size: 4, content_type: 'image/png', browser_download_url: `${base}/wall.png`,
+        name: 'Twin-0.6.6-wall.png', size: 4, content_type: 'image/png', browser_download_url: `${base}/wall.png`,
       }],
     },
   }))
@@ -176,7 +176,7 @@ test('two servers each receive their own ping, and the wall is downloaded once',
       env: {
         ...process.env,
         GITHUB_EVENT_PATH: event,
-        DISCORD_WEBHOOK_URL: `${base}/folio,${base}/mmd`,
+        DISCORD_WEBHOOK_URL: `${base}/twin,${base}/mmd`,
         DISCORD_ROLE_ID: '1553093586705449062,999',
       },
       stdio: 'ignore',
@@ -188,10 +188,10 @@ test('two servers each receive their own ping, and the wall is downloaded once',
   assert.equal(code, 0)
   assert.equal(wallFetches, 1, 'the wall should be read once, not once per server')
 
-  const folio = received['/folio']
-  assert.match(folio.message.content, /^<@&1553093586705449062>\n/)
-  assert.deepEqual(folio.message.allowed_mentions.roles, ['1553093586705449062'])
-  assert.ok(folio.hasFile)
+  const twin = received['/twin']
+  assert.match(twin.message.content, /^<@&1553093586705449062>\n/)
+  assert.deepEqual(twin.message.allowed_mentions.roles, ['1553093586705449062'])
+  assert.ok(twin.hasFile)
 
   const mmd = received['/mmd']
   assert.match(mmd.message.content, /^<@&999>\n/)
@@ -202,7 +202,7 @@ test('two servers each receive their own ping, and the wall is downloaded once',
 
 test('a bullet or summary that wraps in the notes is read whole, not cut at the line break', () => {
   const body = [
-    '# Folio 1.0',
+    '# Twin 1.0',
     '',
     'The first line of the summary runs on',
     'to a second line. A second sentence.',
@@ -251,7 +251,7 @@ test('a beta links only to pages the public can open', () => {
   assert.doesNotMatch(content, /github\.com/)
   assert.doesNotMatch(content, /\/changelog\//)
   assert.doesNotMatch(content, /Download the APK/)
-  assert.match(content, /\[Folio Launcher 0\.6\.9-beta\.1\]\(https:\/\/foliolauncher\.com\/download\/\)/)
+  assert.match(content, /\[Twin Launcher 0\.6\.9-beta\.1\]\(https:\/\/foliolauncher\.com\/download\/\)/)
   assert.match(content, /foliolauncher\.com\/roadmap\//)
 })
 
@@ -259,7 +259,7 @@ test('notes that head their list with a bold line read as a feature list, not a 
   const body = [
     'Welcome back, and sorry about the delay! Thanks for waiting.',
     '',
-    '**Folio 0.6.8: Your language, your Home, and Smooth**',
+    '**Twin 0.6.8: Your language, your Home, and Smooth**',
     '',
     '- **A dock that grows to six:** drag an app onto a full dock and another place opens.',
     '- **Edit one app\'s icon:** its own style and shape.',
@@ -268,7 +268,7 @@ test('notes that head their list with a bold line read as a feature list, not a 
     '',
     '**Download and check**',
     '',
-    '- `Folio-0.6.8.apk`, SHA-256 `abc`',
+    '- `Twin-0.6.8.apk`, SHA-256 `abc`',
   ].join('\n')
   assert.equal(tagline(body), 'Your language, your Home, and Smooth')
   const found = sections(body)
@@ -331,7 +331,7 @@ test('a beta never carries a link into the private repo, in the summary or the b
     tag_name: 'v0.6.9-beta.2',
     prerelease: true,
     html_url: 'https://github.com/McCal-Codes/folio-beta/releases/tag/v0.6.9-beta.2',
-    body: `# Folio 0.6.9-beta.2\n\nTry [the new tabs](${private1}) first.\n\n## What's new\n\n- **Tabs:** glide, as shown in [this clip](${private1}).`,
+    body: `# Twin 0.6.9-beta.2\n\nTry [the new tabs](${private1}) first.\n\n## What's new\n\n- **Tabs:** glide, as shown in [this clip](${private1}).`,
   }
   const { content } = buildMessage({ release: beta })
   assert.doesNotMatch(content, /folio-beta/)

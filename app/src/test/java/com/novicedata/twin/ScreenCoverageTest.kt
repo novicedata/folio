@@ -1,0 +1,393 @@
+package com.novicedata.twin
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Screen Coverage v2: Twin supports Android windows, not a list of devices. Named devices live in [ScreenMatrixTest];
+ * this sweeps the whole phone-to-tablet range and the breakpoint edges, checking the rules every Home layout keeps.
+ */
+class ScreenCoverageTest {
+    private val probe = System.getenv("TWIN_COVERAGE_PROBE") != null
+
+    /** The rules for one window, with four app rows and with as many as fit (More rows). Returns what broke. */
+    private fun problems(w: Float, h: Float, preset: LayoutPreset = LayoutPreset(), labels: Boolean = true,
+        labelHeight: Float = 20f, status: Float = 160f, dockSlots: Int = MIN_DOCK_SLOTS): List<String> {
+        val base = homeGeometry(w, h, preset, labels, statusHeight = status, labelHeight = labelHeight, dockSlots = dockSlots)
+        val fit = homeGeometry(w, h, preset, labels, statusHeight = status, labelHeight = labelHeight, appRows = base.fitAppRows,
+            fillSpace = true, dockSlots = dockSlots)
+        if (base.fitAppRows !in BASE_APP_ROWS..MAX_APP_ROWS) return listOf("fit rows ${base.fitAppRows}")
+        // Fewer rows re-center the page but never change the columns or icon size.
+        if (fit.gridWidth != base.gridWidth || fit.iconSize != base.iconSize)
+            return listOf("rows change the columns or icons")
+        return (rules(w, h, preset, base, labels, labelHeight) + rules(w, h, preset, fit, labels, labelHeight)).distinct()
+    }
+
+    private fun rules(w: Float, h: Float, preset: LayoutPreset, g: HomeGeometry, labels: Boolean, labelHeight: Float): List<String> {
+        val out = mutableListOf<String>()
+        val numbers = listOf(g.homeWidth, g.gridWidth, g.iconSize, g.rowHeight, g.widgetHeight, g.contentTop, g.dockTop,
+            g.dockHeight, g.dockRowHeight, g.cellWidth, g.statusTop)
+        if (numbers.any { it.isNaN() || it.isInfinite() || it < 0f }) out += "invalid number"
+        if (g.iconSize < 32f) out += "icon ${g.iconSize}"
+        if (g.rowHeight < 48f) out += "row ${g.rowHeight}"
+        if (g.dockRowHeight < 48f) out += "dock row ${g.dockRowHeight}"
+        if (g.homeWidth > w + .5f) out += "home wider than window"
+        // Breathing room between apps: at least a fifth of each column (and 8 dp).
+        val space = g.cellWidth - g.iconSize
+        if (space < maxOf(8f, g.cellWidth * .19f)) out += "apps only ${space} dp apart"
+        val side = if (g.horizontalDock && !g.dockBesideRail) 0f else preset.sanitized().dockWidth + 28f
+        if (g.gridWidth + side > (if (g.expanded) g.homeWidth + 16f else w) + .5f) out += "grid ${g.gridWidth} too wide"
+        val bottom = 44f + if (g.horizontalDock) g.dockBarHeight + 16f else 0f
+        val page = if (g.splitColumns) maxOf(g.widgetHeight + 18f + 2f * g.rowHeight, 3f * g.rowHeight)
+            else g.widgetHeight + 18f + g.appRows * g.rowHeight
+        // Extra rows only tighten the space under labels down to 4 dp, never into the labels.
+        val labelSpace = if (labels) maxOf(20f, labelHeight) else 20f
+        if (g.rowGap > 0f && g.rowGap < preset.sanitized().rowGap && g.rowHeight - g.iconSize - labelSpace < 4f - .01f) out += "labels crowded"
+        // Four dock apps always fit. With more, the bar is held to the room it has and scrolls (dockBarRoom).
+        if (g.horizontalDock && 4f * g.dockPitch + 16f > (if (g.dockBesideRail) w - preset.sanitized().dockWidth - 12f else w) + .5f) out += "dock bar too wide"
+        // Four apps never scroll: they have always fit, and a bigger dock must not take that away from them.
+        if (g.horizontalDock && 4f * g.dockPitch + 16f > g.dockBarRoom + .5f) out += "four dock apps would scroll"
+        if (g.horizontalDock && g.dockBarRoom > (if (g.dockBesideRail) w - preset.sanitized().dockWidth - 12f else w) + .5f) out += "dock bar room over the window"
+        // Tier A (480 dp or taller, text up to 1.3×): the whole page fits. Shorter windows and larger text scroll the
+        // page instead (HomeWorkspace), like Android asks for, so only the touch-target rules apply there.
+        val mustFit = h >= 480f && labelHeight <= 26f
+        if (mustFit && g.contentTop + page > h - bottom + .5f) out += "page ${g.contentTop + page} under controls at ${h - bottom}"
+        if (!g.horizontalDock && g.dockTop + g.dockHeight > h + .5f) out += "dock off screen"
+        if (g.dockTop < 8f) out += "dock above the top"
+        // Two Home panels need a landscape or square window at least 650 dp wide.
+        if (g.expanded && !(w >= 650f && w >= h)) out += "expanded in a narrow window"
+        return out
+    }
+
+    private fun sweep(label: String, cases: Sequence<Triple<Float, Float, () -> List<String>>>) {
+        val failures = cases.mapNotNull { (w, h, check) -> check().takeIf { it.isNotEmpty() }?.let { "${w.toInt()}×${h.toInt()}: ${it.joinToString()}" } }.toList()
+        if (probe) {
+            println("[$label] ${failures.size} failures")
+            val parsed = failures.flatMap { f ->
+                val (size, rest) = f.split(": ", limit = 2)
+                val (fw, fh) = size.split("×").map { it.toInt() }
+                rest.split(", ").map { Triple(it.takeWhile { c -> !c.isDigit() }.trim(), fw, fh) }
+            }
+            parsed.groupBy { it.first }.forEach { (k, v) ->
+                println("  ${v.size}× '$k' w ${v.minOf { it.second }}..${v.maxOf { it.second }} h ${v.minOf { it.third }}..${v.maxOf { it.third }}")
+                v.groupBy { it.third / 40 * 40 }.toSortedMap().forEach { (hb, vv) -> println("      h≈$hb: w ${vv.minOf { it.second }}..${vv.maxOf { it.second }} (${vv.size})") }
+            }
+        }
+        assertTrue("$label: ${failures.size} windows broke, e.g.\n${failures.take(12).joinToString("\n")}", failures.isEmpty())
+    }
+
+    /** Tier A and B: every window at least 320 dp wide and tall, from small phones to large tablets. */
+    @Test fun `sweep of phone to tablet windows keeps every layout rule`() = sweep("sweep", sequence {
+        for (w in 320..1600 step 8) for (h in 320..1200 step 8) yield(Triple(w.toFloat(), h.toFloat()) { problems(w.toFloat(), h.toFloat()) })
+    })
+
+    @Test fun `options and large text keep the rules across the sweep`() = sweep("options", sequence {
+        val presets = listOf(LayoutPreset(dockPlacement = DockPlacement.BOTTOM), LayoutPreset(dockPlacement = DockPlacement.SIDE),
+            LayoutPreset(statusAlignToGrid = false, statusPosition = 1f), LayoutPreset(pageTop = true), LayoutPreset(dockAlignToGrid = false, dockPosition = 1f),
+            LayoutPreset(iconSize = 40f, rowGap = 28f), LayoutPreset(iconSize = 68f, rowGap = 28f, dockWidth = 84f),
+            // Space between columns, Widget size and Space between dock apps at both ends.
+            LayoutPreset(columnGap = 8f), LayoutPreset(columnGap = 40f), LayoutPreset(widgetScale = .8f), LayoutPreset(widgetScale = 1.25f),
+            LayoutPreset(dockSpacing = 24f), LayoutPreset(dockSpacing = 24f, dockAlignToGrid = false, dockPosition = 1f),
+            LayoutPreset(dockSpacing = 24f, dockPlacement = DockPlacement.BOTTOM, iconSize = 68f, columnGap = 8f, widgetScale = 1.25f))
+        for (w in 320..1600 step 24) for (h in 320..1200 step 24) {
+            for (p in presets) yield(Triple(w.toFloat(), h.toFloat()) { problems(w.toFloat(), h.toFloat(), p) })
+            // Hidden labels, and label text at 1.3×, 1.5× and 2× font scale.
+            for ((labels, lh) in listOf(false to 20f, true to 26f, true to 30f, true to 40f))
+                yield(Triple(w.toFloat(), h.toFloat()) { problems(w.toFloat(), h.toFloat(), labels = labels, labelHeight = lh) })
+            yield(Triple(w.toFloat(), h.toFloat()) { problems(w.toFloat(), h.toFloat(), status = 0f) })
+            // Six dock apps under each dock placement.
+            for (p in presets.take(2)) for (slots in listOf(4, 6))
+                yield(Triple(w.toFloat(), h.toFloat()) { problems(w.toFloat(), h.toFloat(), p, dockSlots = slots) })
+        }
+    })
+
+    /** Both sides of each breakpoint, where a one-dp change flips the layout family. */
+    @Test fun `breakpoint edges keep the rules`() = sweep("edges", sequence {
+        val widths = listOf(319f, 320f, 359f, 360f, 599f, 600f, 601f, 649f, 650f, 651f, 839f, 840f, 841f, 1199f, 1200f, 1201f)
+        val heights = listOf(479f, 480f, 481f, 559f, 560f, 561f, 899f, 900f, 901f)
+        for (w in widths) for (h in heights) {
+            yield(Triple(w, h) { problems(w, h) }); yield(Triple(h, w) { problems(h, w) })
+        }
+    })
+
+    /** Flip phones, book-fold covers and inner screens, and tri-fold-sized windows, in both orientations. */
+    @Test fun `flip, fold and tri-fold windows keep the rules`() = sweep("folds", sequence {
+        val sizes = listOf(
+            // Flip inner screens (tall and narrow).
+            360f to 879f, 384f to 900f, 412f to 915f, 430f to 1000f,
+            // Flip cover screens (square-ish, Tier C below 320).
+            320f to 320f, 360f to 360f, 412f to 412f, 480f to 360f,
+            // Book-fold covers.
+            320f to 780f, 344f to 840f, 360f to 850f, 393f to 900f, 430f to 900f, 475f to 751f,
+            // Book-fold inner screens across the 600 and 840 breakpoints.
+            600f to 700f, 650f to 700f, 700f to 700f, 700f to 840f, 704f to 930f, 800f to 700f, 838f to 945f,
+            840f to 700f, 841f to 701f, 852f to 883f, 932f to 704f, 1000f to 800f,
+            // Tri-folds and other very large unfolded screens.
+            1200f to 900f, 1350f to 900f, 1500f to 1000f,
+            // Galaxy Z TriFold main and Z Fold8 Ultra inner, and their covers (estimated at 420 dpi; see ScreenMatrixTest).
+            823f to 603f, 859f to 954f, 411f to 960f)
+        for ((w, h) in sizes) for (labels in listOf(true, false)) {
+            yield(Triple(w, h) { problems(w, h, labels = labels) }); yield(Triple(h, w) { problems(h, w, labels = labels) })
+        }
+    })
+
+    /** Tier C: micro flip covers still produce a valid layout (touch targets kept, the page scrolls). */
+    @Test fun `the dock ends above the rail buttons under it`() {
+        val bad = mutableListOf<String>()
+        for (w in 320..640 step 8) for (h in 320..900 step 8) for (count in 1..2) {
+            if (isMicroWindow(w.toFloat(), h.toFloat())) continue
+            val g = homeGeometry(w.toFloat(), h.toFloat(), LayoutPreset(), true, statusHeight = 160f, railControls = count, homeRailControls = count)
+            if (g.horizontalDock || g.splitColumns) continue
+            // Each button takes a whole touch target, with TwinSpace.SMALL between them and TwinSpace.SNUG under the last.
+            val stack = count * TwinTouch.MIN + (count - 1) * TwinSpace.SMALL + TwinSpace.SNUG
+            // Four dock places are the least the dock ever shows; a window too short for them and the buttons scrolls instead.
+            if (g.dockHeight > 4f * STANDARD_DOCK_PITCH + 16f + .5f && g.dockTop + g.dockHeight > h - stack + .5f)
+                bad += "${w}x$h count=$count dock ends ${g.dockTop + g.dockHeight}, buttons start ${h - stack}"
+        }
+        assertTrue("dock over its rail buttons, e.g.\n${bad.take(12).joinToString("\n")}", bad.isEmpty())
+    }
+
+    @Test fun `page control glyphs grow on short windows and stay put on tall ones`() {
+        val bad = mutableListOf<String>()
+        for (w in 320..640 step 8) for (h in 320..900 step 8) {
+            if (isMicroWindow(w.toFloat(), h.toFloat())) continue
+            val g = homeGeometry(w.toFloat(), h.toFloat(), LayoutPreset(), true, statusHeight = 160f)
+            val want = if (h < TIER_A_MIN_HEIGHT) PAGE_CONTROL_GLYPH_LEGIBLE else PAGE_CONTROL_GLYPH
+            if (g.controlGlyph != want) bad += "${w}x$h glyph ${g.controlGlyph} != $want"
+            if (g.controlGlyph > TwinTouch.MIN) bad += "${w}x$h glyph past its touch target"
+            // The shelf is there exactly when the page scrolls under the controls.
+            if (g.controlShelf != (h < TIER_A_MIN_HEIGHT)) bad += "${w}x$h shelf ${g.controlShelf}"
+        }
+        assertTrue("page control glyph, e.g.\n${bad.take(12).joinToString("\n")}", bad.isEmpty())
+    }
+
+    @Test fun `micro cover windows stay valid`() = sweep("micro", sequence {
+        for ((w, h) in listOf(240f to 260f, 260f to 240f, 280f to 280f, 300f to 300f))
+            yield(Triple(w, h) { problems(w, h).filter { it.startsWith("invalid") || it.startsWith("dock row") || it.startsWith("row") } })
+    })
+
+    /**
+     * Tier B (under 480 dp high) scrolls instead of shrinking a stacked page's icons to fit: Home's icons stay at MIN_ROW_ICON or what
+     * the column allows, and the dock's at MIN_DOCK_ICON or Home's own size. A flip's cover screen (about 360 x 374 dp) had icons of
+     * 32 dp and a dock of 23.
+     */
+    @Test fun `short windows keep legible icons and scroll instead`() {
+        val bad = mutableListOf<String>()
+        for (w in 320..640 step 4) for (h in 320..476 step 4) for (labels in listOf(true, false)) {
+            if (isMicroWindow(w.toFloat(), h.toFloat())) continue
+            val g = homeGeometry(w.toFloat(), h.toFloat(), LayoutPreset(), labels, statusHeight = 160f)
+            if (g.splitColumns) continue
+            val floor = minOf(MIN_ROW_ICON, g.cellWidth * .8f)
+            if (g.iconSize < floor - .01f) bad += "${w}x$h labels=$labels icon ${g.iconSize} < $floor"
+            if (g.dockIcon < minOf(MIN_DOCK_ICON, g.iconSize * DUO_DOCK_RATIO) - .01f) bad += "${w}x$h dock ${g.dockIcon}"
+        }
+        assertTrue("small icons on a short window, e.g.\n${bad.take(12).joinToString("\n")}", bad.isEmpty())
+    }
+
+    @Test fun `micro cover mode covers only tiny windows and its apps always fit`() {
+        for ((w, h) in listOf(240f to 260f, 260f to 260f, 280f to 280f, 300f to 300f, 320f to 320f, 300f to 420f))
+            org.junit.Assert.assertTrue("${w}×$h", isMicroWindow(w, h))
+        for ((w, h) in listOf(321f to 321f, 360f to 640f, 320f to 640f, 640f to 320f, 475f to 751f, 280f to 480f))
+            org.junit.Assert.assertFalse("${w}×$h", isMicroWindow(w, h))
+        for (w in 200..480) {
+            val n = microAppCount(w.toFloat())
+            org.junit.Assert.assertTrue("$w: $n apps", 2 * 18f + n * 48f + (n - 1).coerceAtLeast(0) * 10f <= w)
+        }
+        org.junit.Assert.assertEquals(4, microAppCount(260f))
+        org.junit.Assert.assertEquals(5, microAppCount(320f))
+    }
+
+    /** Galaxy Z Fold8 (labels on, measured status, default settings): both screens have room for a fifth app row. */
+    @Test fun `fold8 cover and inner screens fit five app rows`() {
+        val cover = homeGeometry(475f, 751f, LayoutPreset(), true, statusHeight = 160f)
+        val inner = homeGeometry(932f, 704f, LayoutPreset(), true, statusHeight = 160f)
+        org.junit.Assert.assertEquals(5, cover.fitAppRows)
+        org.junit.Assert.assertEquals(5, inner.fitAppRows)
+        // Both fit five at the usual spacing: at the Duo sizes the inner screen no longer needs the space
+        // under labels tightened to 4 dp (it did at Twin's old 66 dp icons).
+        org.junit.Assert.assertEquals(8f, homeGeometry(475f, 751f, LayoutPreset(), true, statusHeight = 160f, appRows = 5).rowGap)
+        org.junit.Assert.assertEquals(8f, homeGeometry(932f, 704f, LayoutPreset(), true, statusHeight = 160f, appRows = 5).rowGap)
+        // Four rows keep today's spacing.
+        org.junit.Assert.assertEquals(8f, inner.rowGap)
+        // Split screen halves and short landscape windows stay at four.
+        org.junit.Assert.assertEquals(4, homeGeometry(751f, 475f, LayoutPreset(), true, statusHeight = 160f).fitAppRows)
+    }
+
+    /** Rows picked by hand shrink icons to fit (never under 48 dp); Automatic and Rows › 4 never do, so they scroll as before. */
+    @Test fun `rows picked by hand shrink icons to fit and never below 48 dp`() {
+        fun bottom(g: HomeGeometry, rows: Int) = g.widgetHeight + 18f + rows * g.rowHeight
+        // Fold8 Ultra inner (estimated, upright): at the re-measured Duo size seven rows do not fit at the
+        // usual size here, so hand-picked rows shrink the icons until they do. (The window stood at 954 dp
+        // while the Duo icon was read as 62; at the true 60.5 (27.b.8.4.14) the seven rows fit there on the
+        // tightened gap alone, so the case now stands at 920, where the shrink is still what makes them fit.)
+        val auto = homeGeometry(859f, 920f, LayoutPreset(), true, statusHeight = 160f, appRows = 7)
+        val hand = homeGeometry(859f, 920f, LayoutPreset(), true, statusHeight = 160f, appRows = 7, shrinkIconsForRows = true)
+        org.junit.Assert.assertEquals(60.5f, auto.iconSize)
+        // The shrunk size is struck off the height the rows are fitted against, which carries the upright
+        // dock bar: at its struck 29.3 dp past its apps (27.b.8.7.46, was 28) the bar stands 89.8 tall,
+        // the fit height is 754.2, and the seven rows' pitch lands the icons on 56.028572 (was 56.214287).
+        org.junit.Assert.assertEquals(56.028572f, hand.iconSize)
+        val fitHeight = 920f - 16f - 44f - hand.dockBarHeight - 16f
+        org.junit.Assert.assertTrue("seven rows take ${bottom(hand, 7)} of $fitHeight", bottom(hand, 7) <= fitHeight + 0.5f)
+        org.junit.Assert.assertTrue(bottom(auto, 7) > fitHeight)
+        // A shorter upright window of the same width: six fit at the usual size, seven only with smaller icons.
+        val autoShort = homeGeometry(859f, 880f, LayoutPreset(), true, statusHeight = 160f, appRows = 7)
+        val handShort = homeGeometry(859f, 880f, LayoutPreset(), true, statusHeight = 160f, appRows = 7, shrinkIconsForRows = true)
+        org.junit.Assert.assertEquals(60.5f, autoShort.iconSize)
+        org.junit.Assert.assertTrue("icons ${handShort.iconSize}", handShort.iconSize < autoShort.iconSize && handShort.iconSize >= MIN_ROWS_ICON)
+        val fitHeightShort = 880f - 16f - 44f - handShort.dockBarHeight - 16f
+        org.junit.Assert.assertTrue("seven rows take ${bottom(handShort, 7)} of $fitHeightShort", bottom(handShort, 7) <= fitHeightShort + 0.5f)
+        org.junit.Assert.assertTrue(bottom(autoShort, 7) > fitHeightShort)
+        // Rows that already fit change nothing, with or without the switch.
+        val four = homeGeometry(859f, 954f, LayoutPreset(), true, statusHeight = 160f)
+        org.junit.Assert.assertEquals(four, homeGeometry(859f, 954f, LayoutPreset(), true, statusHeight = 160f, shrinkIconsForRows = true))
+        // Far too many rows for a short window never make icons smaller than that window's own rule already did, then the page scrolls.
+        val base = homeGeometry(475f, 420f, LayoutPreset(), true, statusHeight = 160f)
+        val short = homeGeometry(475f, 420f, LayoutPreset(), true, statusHeight = 160f, appRows = 7, shrinkIconsForRows = true)
+        org.junit.Assert.assertEquals(base.iconSize, short.iconSize)
+    }
+
+    /** Default Space between columns, Widget size and dock spacing lay the Fold8 out as before those settings. */
+    @Test fun `new spacing settings at their defaults keep the fold8 layout`() {
+        // The struck measures are the pinned ones of 27.b.8.7.46: both grids are four struck column
+        // pitches (4 × 87.7 = 350.8, the rail's own struck width no longer read into them), the widget
+        // row is two cells less 5 (2 × 87.7 − 5 = 170.4), and a closer column gap narrows the pinned
+        // cell by the same 8 (87.7 − 8 = 79.7). Before the pin the grids fell out of the window and
+        // the dock (352.3 / 341.4) and these figures stood on that derivation.
+        val cover = homeGeometry(475f, 751f, LayoutPreset(), true, statusHeight = 160f)
+        org.junit.Assert.assertEquals(listOf(350.8f, 87.7f, 60f, 170.4f, 0f), listOf(cover.gridWidth, cover.cellWidth, cover.iconSize, cover.widgetHeight, cover.columnsInset))
+        val inner = homeGeometry(932f, 704f, LayoutPreset(), true, statusHeight = 160f)
+        org.junit.Assert.assertEquals(listOf(350.8f, 87.7f, 60f, 170.4f, 0f), listOf(inner.gridWidth, inner.cellWidth, inner.iconSize, inner.widgetHeight, inner.columnsInset))
+        val upright = homeGeometry(704f, 932f, LayoutPreset(), true, statusHeight = 160f)
+        org.junit.Assert.assertEquals(dockIconSize(upright.iconSize) + 22f, upright.dockPitch)
+        // Closer columns narrow the cells (the grid area stays put); wider ones shrink the icons.
+        val closer = homeGeometry(475f, 751f, LayoutPreset(columnGap = 8f), true, statusHeight = 160f)
+        org.junit.Assert.assertEquals(listOf(350.8f, 79.7f, 60f), listOf(closer.gridWidth, closer.cellWidth, closer.iconSize))
+        val apart = homeGeometry(475f, 751f, LayoutPreset(columnGap = 40f), true, statusHeight = 160f)
+        org.junit.Assert.assertEquals(listOf(87.7f, 40f), listOf(apart.cellWidth, apart.iconSize))
+        // Widget size scales the widget rows; dock spacing makes a free-standing dock taller.
+        org.junit.Assert.assertEquals(136.32f, homeGeometry(475f, 751f, LayoutPreset(widgetScale = .8f), true, statusHeight = 160f).widgetHeight, .01f)
+        val loose = LayoutPreset(dockAlignToGrid = false)
+        org.junit.Assert.assertTrue(homeGeometry(475f, 751f, loose.copy(dockSpacing = 12f), true, statusHeight = 160f).dockHeight >
+            homeGeometry(475f, 751f, loose, true, statusHeight = 160f).dockHeight)
+    }
+
+    /** On the Fold8's three measured windows the Home grid is placed by the struck coordinates themselves. */
+    @Test fun `coordinate mode places the fold8 grids on the struck coordinates`() {
+        // The coordinate table struck on the measuring tool's slots (centre-based: every figure is a
+        // displacement from the window's own centre), with the cover's row pitch re-struck at 98.1 off
+        // the centre-nearest row (-57.6 held, the rest of the chain re-spaced from it; the whole table
+        // re-struck off the slots in 27.b.8.7.58). The widget row
+        // keeps riding the pitch (two pitches less 18), never its own pin. 27.b.8.11.33: the unfolded
+        // row wears the cover's own figures (pitch, first row, rail top), and the upright first row
+        // stands a swipe bar (16 dp) higher on the owner's word, its rail top unmoved.
+        val table = listOf(
+            floatArrayOf(475f, 751f, 98.1f, -253.2f, 87.7f, -44.1f, 91.7f),
+            floatArrayOf(704f, 932f, 116.9f, -376.1f, 105.2f, 0.6f, 61.9f),
+            floatArrayOf(932f, 704f, 98.1f, -253.2f, 87.7f, -41.9f, 68.2f))
+        for (row in table) {
+            val w = row[0]; val h = row[1]; val pitch = row[2]; val firstDy = row[3]; val colPitch = row[4]; val centreDx = row[5]
+            val statusTop = row[6]
+            val g = homeGeometry(w, h, LayoutPreset(), true,
+                statusHeight = if (fitsRegularHomeLayout(w, h)) 180f else 160f,
+                widgetsFillRows = true, fillSpace = true, duoSpacing = true,
+                controlsSpace = homeControlsSpace(true, 0f))
+            val tag = "${w}x$h"
+            org.junit.Assert.assertTrue("$tag coordinate mode", g.coordinateMode)
+            org.junit.Assert.assertEquals("$tag pitch", pitch, g.rowHeight, 0.01f)
+            org.junit.Assert.assertEquals("$tag cell", colPitch, g.cellWidth, 0.01f)
+            org.junit.Assert.assertEquals("$tag centre", centreDx, g.contentCenterDx, 0.01f)
+            // The rail column's placed top: the table's status top for the window, restruck in
+            // 27.b.8.7.65 off fresh scans of the Duo's captures so the ring's centre lands on
+            // the Duo's measured centre displacement, and restruck again in 27.b.8.11.20 off the
+            // owner's clean stills (the .65 readings stood on recordings, whose mark pushed every
+            // top down), which raised every top here by the stills' differences. 27.b.8.11.24, on
+            // the owner's judgement on his device: the upright and unfolded tops stand at the
+            // .65 figures again, and the cover's top is struck so the enlarged mode mark's top
+            // edge stands on the first row's top edge.
+            org.junit.Assert.assertEquals("$tag status top", statusTop, g.statusTop, 0.01f)
+            org.junit.Assert.assertEquals("$tag widget rides the pitch", 2f * pitch - 18f, g.widgetHeight, 0.01f)
+            for (k in 0..5) {
+                // The slots are the rows' icon centres: the tool struck the icons' middles, and the
+                // tile lays the icon at its slot's top edge, an icon's half below the slot's top.
+                val dy = g.contentTop + k * g.rowHeight + g.iconSize / 2f - h / 2f
+                org.junit.Assert.assertEquals("$tag slot $k", firstDy + k * pitch, dy, 0.1f)
+            }
+        }
+        // The device never hands over the bare window: the box arrives padded by its bars and the bars
+        // come back as insets, at the label height the caller actually builds — 20 dp, the 14 dp line
+        // and its 6 dp of air at the person's text size. At that height the smaller box's own fit
+        // still clears five rows on all three windows, so the capped / upright flags stand and the
+        // coordinates fire on the device's own road too, every slot's icon centre on its struck
+        // displacement from the window's centre. (27.b.8.7.50 struck the flags out of the asking on
+        // a 26 dp label that never occurs, and let the coordinates fire on pages whose row count
+        // was not the struck four; 27.b.8.7.51 strikes the asking back.)
+        // (window w, window h, top inset, bottom inset, left inset, pitch, first row dy, status top)
+        val boxed = listOf(
+            floatArrayOf(475f, 751f, 38f, 24f, 0f, 98.1f, -253.2f, 53.7f),
+            floatArrayOf(704f, 932f, 37f, 20f, 0f, 116.9f, -376.1f, 24.9f),
+            floatArrayOf(932f, 704f, 24f, 0f, 37f, 98.1f, -253.2f, 44.2f))
+        for (row in boxed) {
+            val w = row[0]; val h = row[1]; val top = row[2]; val bottom = row[3]; val left = row[4]
+            val pitch = row[5]; val firstDy = row[6]; val statusTop = row[7]
+            val g = homeGeometry(w - left, h - top - bottom, LayoutPreset(), true,
+                statusHeight = if (fitsRegularHomeLayout(w, h)) 180f else 160f, labelHeight = 20f,
+                widgetsFillRows = true, fillSpace = true, duoSpacing = true,
+                controlsSpace = homeControlsSpace(true, 0f),
+                topInset = top, bottomInset = bottom, leftInset = left)
+            val tag = "boxed ${w}x$h"
+            org.junit.Assert.assertTrue("$tag coordinate mode", g.coordinateMode)
+            org.junit.Assert.assertEquals("$tag pitch", pitch, g.rowHeight, 0.01f)
+            org.junit.Assert.assertEquals("$tag status top", statusTop, g.statusTop, 0.01f)
+            for (k in 0..5) {
+                val dy = top + g.contentTop + k * g.rowHeight + g.iconSize / 2f - h / 2f
+                org.junit.Assert.assertEquals("$tag slot $k", firstDy + k * pitch, dy, 0.1f)
+            }
+        }
+        // Off the measured windows the same switches keep the fit: no coordinates, no movement.
+        val other = homeGeometry(411f, 891f, LayoutPreset(), true, statusHeight = 160f,
+            widgetsFillRows = true, fillSpace = true, duoSpacing = true)
+        org.junit.Assert.assertFalse(other.coordinateMode)
+        val noFill = homeGeometry(475f, 751f, LayoutPreset(), true, statusHeight = 160f,
+            widgetsFillRows = true, duoSpacing = true)
+        org.junit.Assert.assertFalse(noFill.coordinateMode)
+    }
+
+    /** Switching Rows between Automatic and 4 (or the other screen fitting fewer) never moves the dock or the apps. */
+    @Test fun `more rows keep the columns, icons and dock size and only re-center the page`() {
+        for ((w, h) in listOf(475f to 751f, 932f to 704f, 704f to 932f, 412f to 915f, 1200f to 900f, 800f to 1280f)) {
+            val g = homeGeometry(w, h, LayoutPreset(), true, statusHeight = 160f)
+            for (rows in BASE_APP_ROWS..g.fitAppRows) {
+                val shown = homeGeometry(w, h, LayoutPreset(), true, statusHeight = 160f, appRows = rows)
+                val tag = "${w}×$h $rows rows"
+                org.junit.Assert.assertEquals(tag, g.gridWidth, shown.gridWidth)
+                org.junit.Assert.assertEquals(tag, g.iconSize, shown.iconSize)
+                org.junit.Assert.assertEquals(tag, g.dockWidthOrBar(), shown.dockWidthOrBar())
+                // Every row that was shown keeps its spacing from the widgets (apps never change cells).
+                val a = HomeCellLayout.forPage(g, listOf(0 to 2)); val b = HomeCellLayout.forPage(shown, listOf(0 to 2))
+                org.junit.Assert.assertEquals(tag, a.y(3) - a.y(2), b.y(3) - b.y(2), 4.01f)
+            }
+        }
+    }
+    private fun HomeGeometry.dockWidthOrBar() = if (horizontalDock) dockBarHeight else dockRowHeight.coerceAtLeast(48f).let { 0f }
+
+    /** A book-style hinge anywhere across a tall page: rows under it move below it, and a widget is never split. */
+    @Test fun `a hinge anywhere across the page moves whole rows below it`() {
+        for ((w, h) in listOf(704f to 930f, 600f to 900f, 852f to 1100f, 700f to 1200f)) {
+            val g = homeGeometry(w, h, LayoutPreset(), true)
+            val widgets = listOf(0 to 2)
+            val cells = HomeCellLayout.forPage(g, widgets)
+            val top = g.contentTop
+            var hinge = top
+            while (hinge < top + cells.height(GRID_ROWS)) {
+                val result = foldDisplacement(cells, GRID_ROWS, top, hinge, hinge + 24f, widgets)
+                if (result != null) {
+                    val (row, shift) = result
+                    assertTrue("${w}×$h hinge $hinge: row $row lands below", top + cells.y(row) + shift >= hinge + 24f - .5f)
+                    assertTrue("${w}×$h hinge $hinge: widget split", row == 0 || row >= 2)
+                }
+                hinge += 6f
+            }
+        }
+    }
+}

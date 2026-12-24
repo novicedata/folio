@@ -57,7 +57,7 @@ what they were testing. Every rule below is aimed at that shape of mistake.
   in branch names, commit messages, pull request text or code comments.
 - **REL-6 MUST** check [docs/in-flight.md](../in-flight.md), the other worktrees and the open pull requests before
   editing a file more than one change is likely to touch, and add a row there when starting on one: `CHANGELOG.md`, `app/src/main/assets/roadmap.json`, `strings.xml`, `app/build.gradle.kts`.
-  Several sessions work on Folio at once.
+  Several sessions work on Twin at once.
 - **REL-6a SHOULD** run `bash tools/check-branches.sh` at the start and the end of a working session: at the start to
   see what is already open before adding to it, at the end to delete the branches and worktrees that have landed.
 
@@ -73,7 +73,7 @@ what they were testing. Every rule below is aimed at that shape of mistake.
 
 ### Versions
 
-- **REL-11 MUST** follow semver in `folioVersion`, and derive `versionCode` from it rather than writing it by hand,
+- **REL-11 MUST** follow semver in `twinVersion`, and derive `versionCode` from it rather than writing it by hand,
   with REL-12's formula. Every new code must be larger than the last, whatever the formula was when the last one
   shipped.
 - **REL-12** A fix on top of a release is a four-part version, `x.y.z.n`, and `versionCode` leaves eight slots per
@@ -95,14 +95,14 @@ what they were testing. Every rule below is aimed at that shape of mistake.
 - **REL-17 MUST** cut betas from `main`, tagged `vX.Y.Z-beta.N`, published as pre-releases on the private
   `McCal-Codes/folio-beta` repository. A beta is a tag, never a branch.
 - **REL-17a** Betas are not on a calendar: one goes out when there is something worth testing. That means anything
-  touching how Folio updates, installs or checks a supporter code, since those paths cannot be tested any other way,
+  touching how Twin updates, installs or checks a supporter code, since those paths cannot be tested any other way,
   and any feature a supporter would want to try (McCal, 23 Sep 2026).
 - **REL-18 MUST** sign every build, beta included, with the release keystore. A different signer does not install
   over what is already on the phone, and Android's message for that says almost nothing useful.
 - **REL-19** `versionCode` is the same across `beta.1`, `beta.2` and the stable, because neither the patch number nor
   the hotfix digit has changed. That is fine: Android refuses only a *lower* versionCode, and `SoftwareUpdate.isNewer` orders by the
   version name, so `beta.1 < beta.2 < x.y.z`.
-- **REL-20 MUST** ship a beta first for anything that changes how Folio updates, installs or checks a supporter
+- **REL-20 MUST** ship a beta first for anything that changes how Twin updates, installs or checks a supporter
   code, and let it sit with supporters for at least a day. Those paths cannot be tested any other way.
 - **REL-20a** A hotfix cannot wait a day in a beta, so for one that touches an update or supporter path REL-20 is met
   by the same fix riding the next beta from `main`. Keep such a hotfix to what the person is told where it can be,
@@ -112,7 +112,7 @@ what they were testing. Every rule below is aimed at that shape of mistake.
 
 ### Updating
 
-- **REL-33 MUST** make an update or supporter check say why when it leaves something out. "Folio is up to date" is
+- **REL-33 MUST** make an update or supporter check say why when it leaves something out. "Twin is up to date" is
   only true when nothing was left out: an ended or unrecognized code, Early access or Beta Updates off, and a beta
   server that refused or could not be reached each get their own line, and a test covers every outcome (0.6.9.1, where
   all of them read as "up to date").
@@ -120,7 +120,7 @@ what they were testing. Every rule below is aimed at that shape of mistake.
   build is republished under a higher version (REL-16 still holds: the number means that one build), and the app
   lists it under Software Update › Older versions, never as an update, after offering a backup. A rollback build takes the top `versionCode` of the
   release family it is installed into (7009 in 0.7.x), so the hotfix digit runs 1 to 8 and 9 is reserved for it. It also
-  means a hotfix or the final release of that family cannot install over a rollback: Folio offers only a release with a
+  means a hotfix or the final release of that family cannot install over a rollback: Twin offers only a release with a
   higher `versionCode`, which is the next family (`SoftwareUpdate.offerable`). The steps are in [the rollback runbook](../releases/rollback.md).
 - **REL-35 MUST** open each line under Added in the Unreleased changelog with a bold title of 40 characters or fewer: What's New
   shows the title as the line. `WhatsNewTest` fails the build otherwise.
@@ -135,7 +135,7 @@ Learned shipping 0.7.0-beta.4 on 14 Nov 2026, where several of these each cost a
 order is chosen so the release notes are written and checked once, before anything is tagged, and nothing after the
 tag edits a file in the repository:
 
-1. **Land the work.** The feature pull request keeps `folioVersion` at the previous beta (REL-13 fails a pull request
+1. **Land the work.** The feature pull request keeps `twinVersion` at the previous beta (REL-13 fails a pull request
    that moves it and changes code) and adds its changelog line (REL-7). `main` squashes every pull request.
 2. **Write and check the notes before the bump.** Open a docs pull request with `docs/releases/<version>.md` and its row
    in `docs/releases/README.md` (REL-13 keeps the catalog out of the bump). Check every claim against
@@ -148,7 +148,7 @@ tag edits a file in the repository:
    whose lead words appear nowhere in the changelog, the signature of the invented claims in beta 4's first draft.
 3. **Bump in its own one-line pull request.** Run `tools/launch-check-fast.sh emulator-5554` from the merge commit
    (REL-32), then tag that commit `vX.Y.Z-beta.N` (annotated) and push the tag.
-4. **Make the release checkout with `git worktree add --detach C:/Users/<you>/dev/folio-<version> v<version>`.** Do not
+4. **Make the release checkout with `git worktree add --detach C:/Users/<you>/dev/twin-<version> v<version>`.** Do not
    remove it with `git worktree remove --force` after a Gradle build: on Windows that can fail halfway, leave a
    folder that is no longer a worktree, and every git command in it then runs against the repository above it (the
    release script reads the wrong tag and the wrong tree). Check `git rev-parse --show-toplevel` before trusting any
@@ -159,13 +159,13 @@ tag edits a file in the repository:
    compares the APK's certificate with the one every release carries.
 6. **Publish with `./scripts/publish-beta.ps1`, dry run first.** It checks the APK against `SHA256SUMS.txt`, the
    certificate and the `versionCode` it reads out of the APK, refuses notes that still say DRAFT, and writes
-   `dist/Folio-<version>/release-body.md`. Read that page, then run it again with `-Publish` and type `publish`: it
+   `dist/Twin-<version>/release-body.md`. Read that page, then run it again with `-Publish` and type `publish`: it
    creates the pre-release on `McCal-Codes/folio-beta`, downloads the APK back and compares the hash, and prints the
    catalog row. The date in the notes and the catalog was planned in step 2; if the release slips a day, fix the date
    in a docs pull request.
-7. **The keystore is `~/folio-release.jks`, alias `folio`, certificate SHA-256
-   `bad8e099557b70c690e71a3fffe13561c8662c20612047ce1e2559a1c14d8441`.** `~/folio-release-2026.jks` was 0.6.5's wrong
-   signer; an APK signed with it does not install over Folio (REL-18).
+7. **The keystore is `~/twin-release.jks`, alias `twin`, certificate SHA-256
+   `bad8e099557b70c690e71a3fffe13561c8662c20612047ce1e2559a1c14d8441`.** `~/twin-release-2026.jks` was 0.6.5's wrong
+   signer; an APK signed with it does not install over Twin (REL-18).
 8. **`tools/launch-check-fast.sh` needs `MSYS_NO_PATHCONV` unset in Git Bash**, or adb and python receive `/c/...`
    paths they cannot open.
 
@@ -184,18 +184,18 @@ considered on 14 Nov 2026 and not done.
   to whoever reported the bug.
 - **REL-26 SHOULD** keep a runbook per release in `docs/releases/`, written before the build, not after.
 - **REL-29 MUST** treat a layout change as invalidating published pictures. When a change alters something visible
-  in a screenshot that is already out (the site, `~/dev/folio-marketing`, a Ko-fi post, a store listing), list those
+  in a screenshot that is already out (the site, `~/dev/twin-marketing`, a Ko-fi post, a store listing), list those
   pictures in the release's runbook and re-take them **when that release ships**, not when the change merges.
   Published pictures document what people can download, and the repository runs ahead of that.
 - **REL-30 MUST** take a published screenshot from the build being released, or from the Mockup Lab matching it.
   The lab follows `main`, so a lab render is only fit to publish once `main`'s behaviour is the behaviour people have.
 - **REL-32 MUST** start the optimized build on an emulator once before tagging, beta or stable, from the commit being
   tagged: `bash tools/launch-check-fast.sh emulator-5554`. It builds `:app:assembleFast` (R8, like the release),
-  runs `tools/check-dex-registers.py` on it, installs it as Folio Dev, starts it and fails on a crash or when the
+  runs `tools/check-dex-registers.py` on it, installs it as Twin Dev, starts it and fails on a crash or when the
   process is gone. Debug builds and unit tests never run R8, so a fault R8 writes only shows when the optimized build
   starts: on 24 and 27 Oct 2026 the fast build died at launch with a `VerifyError` in Home's content lambda, which had
   grown past 256 Dalvik registers. `scripts/release-signed.sh` runs the register check on the release APK as well and
-  stops when a Folio method crosses 256 that is not on the script's known list. A method that fails is split
+  stops when a Twin method crosses 256 that is not on the script's known list. A method that fails is split
   (`OwnMethod` in `LauncherScreen.kt`), never added to that list.
 
 
@@ -207,7 +207,7 @@ considered on 14 Nov 2026 and not done.
 - **REL-28 MUST** bump the Android Gradle plugins together. `com.android.application` and `com.android.library` are
   pinned in the root `build.gradle.kts` and want the same version.
 
-## Where Folio is today
+## Where Twin is today
 
 - `main` is protected by CI (build, tests, lint) and every merge is a squash, so the history reads one change per
   line. Good.
@@ -254,5 +254,5 @@ considered on 14 Nov 2026 and not done.
   `MarketAccess.isOpen` asks the gate now.
 - REL-10, REL-16 and a reproducibility check are enforced by `scripts/release-signed.sh`, which refuses to build when
   the version's tag already exists on a different commit (building the tagged commit itself is fine), when the changelog has no section for the version, when a **stable** version's section
-  still says `Unreleased` (a beta may be built undated), or when the working tree is dirty. `FOLIO_SKIP_RELEASE_CHECKS=1`
+  still says `Unreleased` (a beta may be built undated), or when the working tree is dirty. `TWIN_SKIP_RELEASE_CHECKS=1`
   is the way out for a build that will never be published.

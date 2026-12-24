@@ -22,7 +22,7 @@
 #           request. Notes written later, or on a branch of their own, are how one version ends up meaning two
 #           different things.
 #   REL-13  The version bump is its own commit and touches only the version, the notes, the roadmap and the release
-#           doc. A pull request that moves folioVersion and changes code at the same time hides the release in a
+#           doc. A pull request that moves twinVersion and changes code at the same time hides the release in a
 #           feature diff.
 #
 # REL-7, REL-13 and REL-4b can be waived by labelling the pull request, so the escape hatch is visible in the pull
@@ -52,7 +52,7 @@ fi
 
 merge_base=$(git merge-base "$base" HEAD)
 
-# REL-5: no AI attribution in commits, the branch name or the pull request. Narrow on purpose: Folio has an "Ask
+# REL-5: no AI attribution in commits, the branch name or the pull request. Narrow on purpose: Twin has an "Ask
 # Claude" search button, so the name alone is fine; a credit line, a co-author or an agent-named branch is not.
 # No label waives this one.
 ai_credit='co-authored-by:.*(anthropic|openai|claude|copilot|codex|chatgpt|gemini|cursor)|generated (with|by) \[?(claude|chatgpt|copilot|codex|cursor|gemini)|claude\.com/claude-code|claude\.ai/code|🤖'
@@ -95,7 +95,7 @@ has_unreleased() {
 }
 
 version_at() {
-    git show "$1:app/build.gradle.kts" 2>/dev/null | sed -n 's/^val folioVersion = "\(.*\)"$/\1/p'
+    git show "$1:app/build.gradle.kts" 2>/dev/null | sed -n 's/^val twinVersion = "\(.*\)"$/\1/p'
 }
 
 old_version=$(version_at "$merge_base")
@@ -103,7 +103,7 @@ new_version=$(version_at HEAD)
 version_changed=no
 [[ -n "$new_version" && "$old_version" != "$new_version" ]] && version_changed=yes
 
-# REL-7: what ships gets a line. The roadmap is a list of plans rather than a change to what Folio does, and it is
+# REL-7: what ships gets a line. The roadmap is a list of plans rather than a change to what Twin does, and it is
 # edited whenever a plan moves, so it does not count as shipping something; REL-14 is what governs it.
 ships=$(echo "$changed" | grep -E '^app/src/main/' | grep -v '^app/src/main/assets/roadmap\.json$' || true)
 if [[ -z "$ships" ]]; then
@@ -129,7 +129,7 @@ fi
 
 # REL-13: the version bump is its own commit.
 if [[ "$version_changed" != yes ]]; then
-    skip "REL-13 folioVersion is unchanged ($old_version)"
+    skip "REL-13 twinVersion is unchanged ($old_version)"
 elif has_label release-exception; then
     skip "REL-13 waived by the release-exception label"
 else
@@ -137,7 +137,7 @@ else
     if [[ -z "$stray" ]]; then
         pass "REL-13 version bump $old_version to $new_version, and nothing else"
     else
-        fail "REL-13 folioVersion moves to $new_version in a pull request that also changes:
+        fail "REL-13 twinVersion moves to $new_version in a pull request that also changes:
 $(echo "$stray" | head -5 | sed 's/^/          /')
         Land the change first, then bump the version on its own, so the release is one reviewable diff."
     fi
@@ -192,7 +192,7 @@ else
             | grep -vE '^(app/build\.gradle\.kts|app/src/main/assets/roadmap\.json)$' || true)
         # The app's build file may differ from the beta's only in the version line.
         build_lines=$(git diff -U0 "$last_beta" HEAD -- app/build.gradle.kts | grep -E '^[+-][^+-]' || true)
-        if [[ -n "$build_lines" ]] && grep -qvE '^[+-]val folioVersion = ' <<< "$build_lines"; then
+        if [[ -n "$build_lines" ]] && grep -qvE '^[+-]val twinVersion = ' <<< "$build_lines"; then
             moved=$(printf '%s\n%s' "$moved" "app/build.gradle.kts, beyond the version" | sed '/^$/d')
         fi
         if [[ -z "$moved" ]]; then

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { commentFor, milestoneTitle, planStamp } from './stamp-issues.mjs'
 
-const release = { tag_name: 'v0.6.9-beta.2', name: 'Folio 0.6.9 beta 2', html_url: 'https://example.invalid/r', prerelease: true }
+const release = { tag_name: 'v0.6.9-beta.2', name: 'Twin 0.6.9 beta 2', html_url: 'https://example.invalid/r', prerelease: true }
 const open = (number, extra = {}) => ({ number, state: 'open', ...extra })
 
 test('the milestone is the tag without its v', () => {
@@ -29,5 +29,5 @@ test('pull requests, closed issues, issues already in a milestone, and drafts ar
 })
 
 test('the comment links to the release', () => {
-  assert.equal(commentFor(release), 'Shipped in [Folio 0.6.9 beta 2](https://example.invalid/r).')
+  assert.equal(commentFor(release), 'Shipped in [Twin 0.6.9 beta 2](https://example.invalid/r).')
 })

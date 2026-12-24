@@ -2,8 +2,8 @@
 
 > **Available space decides the layout. Device identity doesn't.**
 
-Folio's README already promises this: it lays out by how much room there is, not what device it is. This standard
-makes that enforceable, and it's why Folio can be ready for tri-folds and flip covers without a branch for each.
+Twin's README already promises this: it lays out by how much room there is, not what device it is. This standard
+makes that enforceable, and it's why Twin can be ready for tri-folds and flip covers without a branch for each.
 
 ## Rules
 
@@ -20,12 +20,12 @@ makes that enforceable, and it's why Folio can be ready for tri-folds and flip c
   |---|---|---|
   | Android width classes | < 600, 600 to 839, 840 to 1199, 1200 to 1599, 1600+ dp | Android |
   | Android height classes | < 480, 480 to 899, 900+ dp | Android |
-  | `fitsRegularHomeLayout` | width ≥ 600 and height ≥ 560 | Folio fit (560 is Folio's own, not Android's) |
-  | Expanded two-panel Home | regular, width ≥ 650, not taller than wide | Folio fit |
-  | `isMicroWindow` | short side ≤ 320 and long side < 480 | Folio tier C |
-  | Settings columns | 1 below 700 wide, 3 at ≥ 920 when nested and off the fold, else 2 | Folio fit |
+  | `fitsRegularHomeLayout` | width ≥ 600 and height ≥ 560 | Twin fit (560 is Twin's own, not Android's) |
+  | Expanded two-panel Home | regular, width ≥ 650, not taller than wide | Twin fit |
+  | `isMicroWindow` | short side ≤ 320 and long side < 480 | Twin tier C |
+  | Settings columns | 1 below 700 wide, 3 at ≥ 920 when nested and off the fold, else 2 | Twin fit |
 
-  Android classes and Folio fit rules stay separate; a Folio rule's KDoc says why its number is what it is.
+  Android classes and Twin fit rules stay separate; a Twin rule's KDoc says why its number is what it is.
 - **ADP-4 SHOULD** compare width with height only through a named helper (`isLandscapeShaped`), not inline.
 
 ### The support envelope
@@ -66,7 +66,7 @@ makes that enforceable, and it's why Folio can be ready for tri-folds and flip c
 ### Insets
 
 - **ADP-16 MUST** draw backgrounds and wallpapers edge to edge, and keep foreground and interactive content inside
-  `safeDrawing` (plus the cutout and hidden-camera insets through `folioSafeTop`).
+  `safeDrawing` (plus the cutout and hidden-camera insets through `twinSafeTop`).
 - **ADP-17 MUST** handle each inset side independently. A bar may be on the left in split view or landscape.
 - **ADP-18 MUST** respect the IME inset in anything with a text field.
 - **ADP-18a MUST** add the keyboard back before reading a breakpoint. A size class describes the window; the IME
@@ -93,7 +93,7 @@ makes that enforceable, and it's why Folio can be ready for tri-folds and flip c
 - [ ] Nothing interactive on the hinge when half open
 - [ ] Mockup Lab scene passes its window checks
 
-## Where Folio is today
+## Where Twin is today
 
 Good:
 

@@ -1,6 +1,6 @@
 # Site and docs standard (`WEB`)
 
-How foliolauncher.com and Folio's public pages are written and kept true: the claims they make, the words they use,
+How foliolauncher.com and Twin's public pages are written and kept true: the claims they make, the words they use,
 the pictures on them, and what stops them rotting. The site lives in [McCal-Codes/folio-site](https://github.com/McCal-Codes/folio-site);
 these rules apply to it, to the README and to anything else the project says to the public.
 
@@ -12,7 +12,7 @@ The short version:
 This standard exists because the site drifted in the places nobody was looking. On 1 Oct 2026 an audit found the live
 site a release behind (0.6.7 while 0.6.7.3 was out) because the deploy skipped quietly without its token; a roadmap
 that would have listed unreleased work as shipped; a privacy claim ("two things leave the phone, one of them a crash
-report") that `PRIVACY.md` contradicts, since Folio sends no crash reports; a promise of a VirusTotal link on every
+report") that `PRIVACY.md` contradicts, since Twin sends no crash reports; a promise of a VirusTotal link on every
 release that 0.6.6, 0.6.7 and 0.6.7.3 did not carry; and help pages that could never be flagged as stale. Every rule below is aimed at
 that shape of mistake.
 
@@ -34,8 +34,8 @@ that shape of mistake.
   `signing-certificate.txt` is covered by an explicit fallback that logs it, and a blank or non-hex checksum or signer
   fails the build.
 - **WEB-5 MUST NOT** invent content: no testimonials, ratings, download counts, compatibility claims, comparison
-  tables about other products, or "verified" and "official" badges Folio did not earn ([MKT-13](market.md)).
-  Compatibility claims come from what Folio is tested on ([ADP](adaptive-layout.md), the screen matrix).
+  tables about other products, or "verified" and "official" badges Twin did not earn ([MKT-13](market.md)).
+  Compatibility claims come from what Twin is tested on ([ADP](adaptive-layout.md), the screen matrix).
 - **WEB-6 MUST** credit what a thing is inspired by wherever it is described, as the app does. A tweak's page names
   the person who made the idea, taken from the package's own depiction.
 
@@ -48,7 +48,7 @@ that shape of mistake.
   drafter's own phrasing, and does not ship until the owner has read and approved the wording.
 - **WEB-9 SHOULD** name the thing the way someone would say the problem: "An update will not install", not
   "Signature mismatch". The answer comes in the first paragraph.
-- **WEB-10 MUST NOT** claim that Folio, a download or an update is "safe". Quoting a visitor's own question ("Is
+- **WEB-10 MUST NOT** claim that Twin, a download or an update is "safe". Quoting a visitor's own question ("Is
   sideloading it safe?") is fine and is answered with what is true and checkable: "signed with the same key as every
   release", "asks for no permissions".
 
@@ -56,7 +56,7 @@ that shape of mistake.
 
 - **WEB-11 MUST** use real screenshots, taken in Screenshot Mode (9:41, no personal notifications, no private device
   names or calendar data), or label the image "Design preview, not final". A mockup never looks like a shipped
-  feature, and AI-generated phone screens never stand in for Folio's.
+  feature, and AI-generated phone screens never stand in for Twin's.
 - **WEB-12 MUST** give every image useful alt text and declared dimensions. An image wider than three times its slot is
   wasted bytes.
 - **WEB-13 MUST** attach a screenshot to a release or a feature only when it really shows it. A stop with no matching
@@ -108,15 +108,15 @@ that shape of mistake.
 - **WEB-27 SHOULD** show the work before it is committed: screenshots or a preview of any visible change, and what was
   and was not checked in the pull request. Say what you could not check.
 
-## Where Folio is today
+## Where Twin is today
 
-Measured on 1 and 2 Oct 2026, against folio-site `main`.
+Measured on 1 and 2 Oct 2026, against twin-site `main`.
 
 - **Truth (WEB-1, 2, 4).** `scripts/fetch-release.mjs` reads the latest release, then the changelog, roadmap, tweak
   packages (manifest, depiction, icon) and screen matrix at that release's tag. It fails the build on a failed fetch, an
   empty list or a blank checksum. `roadmap.astro` counts a section as shipped only if it is a dated changelog entry.
   `check.mjs` fails if the download version has no dated changelog entry and page.
-- **Claims (WEB-3).** Partly enforced. `src/data/claims.json` in folio-site ties eight claims about privacy, permissions
+- **Claims (WEB-3).** Partly enforced. `src/data/claims.json` in twin-site ties eight claims about privacy, permissions
   and signing to the phrase in `PRIVACY.md`, `PERMISSIONS.md` or Keyd's README that supports each, and `check.mjs`
   fails the build when a page makes a claim whose phrase is gone, or repeats a phrase the documents contradict. It is a
   tripwire: it only recognizes the phrasings listed, and it proves the documents say something, not that the app does.
@@ -133,7 +133,7 @@ Measured on 1 and 2 Oct 2026, against folio-site `main`.
   server. It is not in the sitemap and is `noindex`. Every other built page carries no script tag other than JSON-LD
   data. `public/_headers` sets the CSP, HSTS, nosniff, Referrer-Policy and Permissions-Policy, and
   they appear on HTML responses served through the Worker. `workers_dev` is off. `script-src` was `'self'
-  'unsafe-inline'` until folio-site#17, which tightened it to `'self'` and added the check (deployed 2 Oct 2026).
+  'unsafe-inline'` until twin-site#17, which tightened it to `'self'` and added the check (deployed 2 Oct 2026).
 - **Accessibility and performance (WEB-19 to 23).** 258 page and width combinations (43 pages, six widths from 320 to
   2560) have no horizontal overflow. A contrast sweep of nine pages found no failures in light or dark. Lighthouse in CI
   (`.github/workflows/lighthouse.yml`) measures six pages: LCP 1.1 to 1.9 s, layout shift 0.000, every category 100.
@@ -146,7 +146,7 @@ Measured on 1 and 2 Oct 2026, against folio-site `main`.
 | | What it takes | Size |
 |---|---|---|
 | 1 | ~~A check that the site's privacy, permissions and signing sentences match `PRIVACY.md` and `PERMISSIONS.md`~~ (done as a tripwire, see Claims above) | M |
-| 1a | ~~Check the claims against the code instead of prose~~ (done for permissions: `tools/check-permissions.py` runs in the app's CI and compares the manifest with `PERMISSIONS.md` in both directions; Keyd's `tools/check-no-permissions.py` reads its merged manifest in `folio-keyd`'s CI). Descriptive claims, such as "Market packages get no Android permissions", are still held by review | M |
+| 1a | ~~Check the claims against the code instead of prose~~ (done for permissions: `tools/check-permissions.py` runs in the app's CI and compares the manifest with `PERMISSIONS.md` in both directions; Keyd's `tools/check-no-permissions.py` reads its merged manifest in `twin-keyd`'s CI). Descriptive claims, such as "Market packages get no Android permissions", are still held by review | M |
 | 1b | Flag any sentence on a page that makes a privacy or safety claim ("never", "no tracking", "safe") and is not in the registry, so a person reviews new phrasings | S |
 | 2 | A lint for em dashes and banned words in `src/` (WEB-7) | S |
 | 3 | Lighthouse over every page type, not six (WEB-22), and a test that a failing page really turns the run red | S |
@@ -154,7 +154,7 @@ Measured on 1 and 2 Oct 2026, against folio-site `main`.
 | 5 | The release workflow attaches `signing-certificate.txt` every time, so the fallback in WEB-4 is never used | S |
 | 6 | Confirm the `site.yml` dispatch fires on the next real release (WEB-26) | S |
 | 7 | Tab order through the interactive pages with a real keyboard and a screen reader (WEB-19) | S |
-| 8 | ~~`download.astro` called the signing certificate what "makes future updates safe"~~ (done: folio-site#18 reworded it to what Android checks) | S |
+| 8 | ~~`download.astro` called the signing certificate what "makes future updates safe"~~ (done: twin-site#18 reworded it to what Android checks) | S |
 | 9 | Drop `'unsafe-inline'` from `style-src` by moving Astro's scoped styles to external CSS or hashing them, then remove the exception below (WEB-16) | M |
 
 ## Recorded exceptions

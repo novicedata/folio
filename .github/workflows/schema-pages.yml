@@ -1,15 +1,15 @@
 name: Schemas
 
-# Publishes the Folio SDK schemas to https://folio.mccal.dev/schema/v1/.
+# Publishes the Twin SDK schemas to https://folio.mccal.dev/schema/v1/.
 #
-# Every source Folio reads declares `"$schema": "https://folio.mccal.dev/schema/v1/index.schema.json"`,
+# Every source Twin reads declares `"$schema": "https://folio.mccal.dev/schema/v1/index.schema.json"`,
 # and each schema's own `$id` says the same. Those URLs are already in published sources, so they
 # have to resolve: an author's editor cannot offer autocomplete against a 404, and a validator
-# cannot follow a `$ref` to one. Folio itself never fetches them. This is for the people writing
+# cannot follow a `$ref` to one. Twin itself never fetches them. This is for the people writing
 # packages, not for the app.
 #
 # Only `docs/sdk/schema/` is published. `docs/sdk/source/` is the worked example from the SDK
-# docs and is unsigned. Folio refuses an unsigned source, so serving it from a host that looks
+# docs and is unsigned. Twin refuses an unsigned source, so serving it from a host that looks
 # authoritative would only invite someone to try adding it and get an error they cannot explain.
 
 on:
@@ -77,11 +77,11 @@ jobs:
             echo '<!doctype html>'
             echo '<html lang="en"><head><meta charset="utf-8">'
             echo '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            echo '<title>Folio SDK schemas</title>'
+            echo '<title>Twin SDK schemas</title>'
             echo '<style>body{margin:0;min-height:100svh;padding:2rem;background:#0b0b10;color:#f4f3f8;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:44rem;margin:0 auto}h1{font-size:1.25rem}code,a{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}a{color:#cfc8f5}li{margin:.25rem 0}p{color:#8f8ca6}</style>'
             echo '</head><body><main>'
-            echo '<h1>Folio SDK schemas</h1>'
-            echo '<p>JSON Schema for the files a Folio source is made of. Reference one from a package with <code>$schema</code> and your editor will complete and check it as you type.</p>'
+            echo '<h1>Twin SDK schemas</h1>'
+            echo '<p>JSON Schema for the files a Twin source is made of. Reference one from a package with <code>$schema</code> and your editor will complete and check it as you type.</p>'
             echo '<ul>'
             for file in out/schema/v1/*.json; do
               name="$(basename "$file")"

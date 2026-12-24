@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Builds the release video out of the Mockup Lab's renders.
 
-    python3 tools/make-video.py                       # -> ~/Downloads/folio-070.mp4
+    python3 tools/make-video.py                       # -> ~/Downloads/twin-070.mp4
     python3 tools/make-video.py --music track.mp3     # the same, with music under it
     python3 tools/make-video.py --draft               # 30 fps and a quick encode, for checking the cut
 
 1920x1080 at 60 fps, the same shape as the 0.6.0 video. Each shot is a screen from `docs/mockups/lab/walls/0.7.0/`
-laid on Folio's gradient with a caption, held for a few seconds with a slow push in, and cross-faded into the next.
+laid on Twin's gradient with a caption, held for a few seconds with a slow push in, and cross-faded into the next.
 It carries the same "Preview · Coming in 0.7.0" badge the shop image does, because these are lab renders rather than
 a phone.
 
@@ -27,12 +27,12 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHOTS = ROOT / "docs/mockups/lab/walls/0.7.0"
-OUT = pathlib.Path.home() / "Downloads/folio-070.mp4"
+OUT = pathlib.Path.home() / "Downloads/twin-070.mp4"
 VERSION = "0.7.0"
 
 # The block in the corner of the end card, the way 0.6.0 credited its icons and its music.
 CREDITS = [
-    "Screens are design previews from the Folio Mockup Lab, not final.",
+    "Screens are design previews from the Twin Mockup Lab, not final.",
     "Music: Vivaldi, Spring (Allegro) — John Harrison with the Wichita State University Chamber Players, "
     "CC BY-SA 3.0, trimmed for this video.",
     "Not affiliated with Apple or Samsung. iOS is a trademark of Apple Inc.",
@@ -56,7 +56,7 @@ PILL = "#2E5E66"
 BEZEL = 13             # the dark frame around a screen, so it reads as a device
 BEZEL_COLOUR = "#0B0B0C"
 
-# Measured off folio-060-v7.mp4 rather than guessed: the screen fills x 546-1855, y 42-1038, and the words sit in
+# Measured off twin-060-v7.mp4 rather than guessed: the screen fills x 546-1855, y 42-1038, and the words sit in
 # the 430 px left of it, starting at x=80. The screen is the picture; the words are a label on it.
 TEXT_X = 80
 TEXT_W = 430
@@ -68,9 +68,9 @@ SUB_POINTS = 25
 # The order they appear: the screen, the heading, the line under it, and the small pill above it.
 SHOTS_IN_ORDER = [
     # Headings are the name of the thing, the way 0.6.0 says "Spotlight" and "Control Center" - not a sentence.
-    ("market-featured-inner.webp", "Folio Market", "Themes and tweaks,\nfrom sources you choose", "New in 0.7.0"),
+    ("market-featured-inner.webp", "Twin Market", "Themes and tweaks,\nfrom sources you choose", "New in 0.7.0"),
     ("market-featured-cover.webp", "On the cover screen", "The same store, one\npane at a time", None),
-    ("market-packages.webp", "Packages", "Folio's own themes and\ntweaks, with a page each", None),
+    ("market-packages.webp", "Packages", "Twin's own themes and\ntweaks, with a page each", None),
     ("market-package.webp", "Privacy label", "What it changes, and what\nit can never reach", None),
     ("market-install-sheet.webp", "Get asks first", "Nothing is applied\nuntil you say so", None),
     ("market-sources.webp", "Sources", "Pinned to their key, and\nshown to you first", None),
@@ -190,7 +190,7 @@ def shot_frame(image: pathlib.Path, heading: str, sub: str, tag: str | None, out
         args += [str(head), "-geometry", f"+{TEXT_X}+{top + tag_h + tag_gap}", "-composite",
                  str(line), "-geometry", f"+{TEXT_X}+{top + tag_h + tag_gap + hh + 22}", "-composite",
                  "-gravity", "southwest", "-fill", FAINT, "-font", "Helvetica", "-pointsize", "20",
-                 "-annotate", f"+{TEXT_X}+42", f"Folio {version} · design preview",
+                 "-annotate", f"+{TEXT_X}+42", f"Twin {version} · design preview",
                  "+repage", str(out)]
         run(args)
 
@@ -199,11 +199,11 @@ def title_frame(out: pathlib.Path, bg: pathlib.Path, icon: pathlib.Path, version
     run(["magick", str(bg),
          "(", str(icon), "-resize", "168x168", ")", "-gravity", "center", "-geometry", "+0-150", "-composite",
          "-gravity", "center", "-fill", INK, "-font", "Helvetica-Bold", "-pointsize", "108",
-         "-annotate", "+0+20", "Folio Market",
+         "-annotate", "+0+20", "Twin Market",
          "-font", "Helvetica", "-pointsize", "38", "-fill", MUTED,
          "-annotate", "+0+110", "Themes and tweaks you can get, from sources you choose",
          "-pointsize", "26", "-fill", FAINT,
-         "-annotate", "+0+190", f"Folio {version} · screens are design previews",
+         "-annotate", "+0+190", f"Twin {version} · screens are design previews",
          str(out)])
 
 
@@ -211,7 +211,7 @@ def end_frame(out: pathlib.Path, bg: pathlib.Path, icon: pathlib.Path, credits: 
     args = ["magick", str(bg),
             "(", str(icon), "-resize", "150x150", ")", "-gravity", "center", "-geometry", "+0-170", "-composite",
             "-gravity", "center", "-fill", INK, "-font", "Helvetica-Bold", "-pointsize", "96",
-            "-annotate", "+0+0", "Folio",
+            "-annotate", "+0+0", "Twin",
             "-font", "Helvetica", "-pointsize", "38", "-fill", MUTED,
             "-annotate", "+0+80", "Free and open source. No root, no ads.",
             "-pointsize", "36", "-fill", LINK,
@@ -237,7 +237,7 @@ def build(music: pathlib.Path | None, draft: bool = False) -> None:
         work = pathlib.Path(tmp)
         bg = work / "bg.png"
         background(bg)
-        icon = SHOTS / "folio-icon.png"
+        icon = SHOTS / "twin-icon.png"
 
         frames: list[tuple[pathlib.Path, float]] = []
         title = work / "00-title.png"

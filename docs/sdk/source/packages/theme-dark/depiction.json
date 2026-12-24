@@ -4,7 +4,7 @@
   "blocks": [
     {
       "type": "markdown",
-      "text": "Every icon darkened, badges in softer colors, and a heavier rail behind the status area, for a Home screen that sits back at night.\n\nIcons are darkened by Folio, so apps that never shipped a dark icon get one too. Everything else - the shape of the icons, the date, the live clock - stays where Classic left it.\n\nA built-in Folio theme. Applying it changes how Folio draws your Home screen and nothing else - it never touches other apps, and every setting it changes can be changed back by hand in Settings."
+      "text": "Every icon darkened, badges in softer colors, and a heavier rail behind the status area, for a Home screen that sits back at night.\n\nIcons are darkened by Twin, so apps that never shipped a dark icon get one too. Everything else - the shape of the icons, the date, the live clock - stays where Classic left it.\n\nA built-in Twin theme. Applying it changes how Twin draws your Home screen and nothing else - it never touches other apps, and every setting it changes can be changed back by hand in Settings."
     },
     {
       "type": "featureList",
@@ -28,13 +28,13 @@
         {
           "version": "1.0.0",
           "date": "2026-09-17",
-          "notes": "The Dark theme becomes a package in the Folio Market. It has shipped with Folio since 0.4.0."
+          "notes": "The Dark theme becomes a package in the Twin Market. It has shipped with Twin since 0.4.0."
         }
       ]
     },
     {
       "type": "link",
-      "title": "Folio on GitHub",
+      "title": "Twin on GitHub",
       "url": "https://github.com/McCal-Codes/folio"
     }
   ]

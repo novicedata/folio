@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.mccal.folio.baselineprofile"
+    namespace = "com.novicedata.twin.baselineprofile"
     compileSdk = 37
 
     defaultConfig {
@@ -24,7 +24,7 @@ android {
 }
 
 baselineProfile {
-    // Run against whatever phone is plugged in rather than a managed emulator: Folio's startup is
+    // Run against whatever phone is plugged in rather than a managed emulator: Twin's startup is
     // worth measuring on a fold, and a Gradle-managed device can't unfold.
     useConnectedDevices = true
 }

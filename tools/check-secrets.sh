@@ -4,9 +4,9 @@
 #   bash tools/check-secrets.sh
 #
 # .gitignore already covers *.pem, *.key and the keystores, but ignoring a file doesn't stop `git add -f`, a rename,
-# or a key pasted into a document. This looks at what is actually tracked. Folio's supporter key and the key that
-# signs a package source are the only two things that make Folio's signatures worth anything: with one of them,
-# anyone can mint supporter codes or publish packages as Folio.
+# or a key pasted into a document. This looks at what is actually tracked. Twin's supporter key and the key that
+# signs a package source are the only two things that make Twin's signatures worth anything: with one of them,
+# anyone can mint supporter codes or publish packages as Twin.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 

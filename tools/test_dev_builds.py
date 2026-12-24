@@ -21,7 +21,7 @@ class DevBuildsTest(unittest.TestCase):
         self.assertEqual(db.slug("///"), "build")
 
     def test_reads_this_checkouts_version(self):
-        self.assertRegex(db.folio_version(), r"^\d+\.b\.\d{1,2}\.\d{1,2}\.\d{1,2}$")
+        self.assertRegex(db.twin_version(), r"^\d+\.b\.\d{1,2}\.\d{1,2}\.\d{1,2}$")
 
     def test_phones_are_read_from_adb_mdns(self):
         out = ("List of discovered mdns services\n"
@@ -39,10 +39,10 @@ class DevBuildsTest(unittest.TestCase):
 
     def test_a_tool_off_the_path_is_found_where_it_usually_sits(self):
         with tempfile.TemporaryDirectory() as folder:
-            exe = pathlib.Path(folder) / "folio-test-tool.exe"
+            exe = pathlib.Path(folder) / "twin-test-tool.exe"
             exe.write_bytes(b"")
-            self.assertEqual(db.tool("folio-test-tool", pathlib.Path(folder)), str(exe))
-        self.assertEqual(db.tool("folio-test-tool-missing"), "folio-test-tool-missing")
+            self.assertEqual(db.tool("twin-test-tool", pathlib.Path(folder)), str(exe))
+        self.assertEqual(db.tool("twin-test-tool-missing"), "twin-test-tool-missing")
 
     def test_only_a_jdk_17_counts_as_17(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -61,18 +61,18 @@ class DriveTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         root = pathlib.Path(self.tmp.name)
-        self.saved = (db.STORE, os.environ.get("FOLIO_DRIVE_BUILDS"))
+        self.saved = (db.STORE, os.environ.get("TWIN_DRIVE_BUILDS"))
         db.STORE = root / "store"
         self.drive = root / "Dev Builds"
         self.drive.mkdir()
-        os.environ["FOLIO_DRIVE_BUILDS"] = str(self.drive)
+        os.environ["TWIN_DRIVE_BUILDS"] = str(self.drive)
 
     def tearDown(self):
         db.STORE = self.saved[0]
         if self.saved[1] is None:
-            os.environ.pop("FOLIO_DRIVE_BUILDS", None)
+            os.environ.pop("TWIN_DRIVE_BUILDS", None)
         else:
-            os.environ["FOLIO_DRIVE_BUILDS"] = self.saved[1]
+            os.environ["TWIN_DRIVE_BUILDS"] = self.saved[1]
         self.tmp.cleanup()
 
     def keep_fake(self, dirty=False):
@@ -103,13 +103,13 @@ class DriveTest(unittest.TestCase):
 
     def test_names_follow_the_dev_builds_readme(self):
         entry = self.keep_fake()
-        self.assertEqual(db.drive_stem(entry, "2026-10-11"), "2026-10-11_Folio-Dev_0.6.9-beta.2_spike-open-beside_e9f6515")
+        self.assertEqual(db.drive_stem(entry, "2026-10-11"), "2026-10-11_Twin-Dev_0.6.9-beta.2_spike-open-beside_e9f6515")
         self.assertTrue(db.drive_stem(dict(entry, dirty=True), "2026-10-11").endswith("_e9f6515-dirty"))
 
     def test_the_note_says_what_it_is_how_to_check_it_and_what_to_test(self):
         entry = self.keep_fake()
         note = db.drive_note(entry, "PC session 3", "1. Open Settings", pr="#365", today=datetime.date(2026, 10, 2))
-        self.assertTrue(note.startswith("Folio Dev 0.6.9-beta.2 (versionCode 6090), debug build, package com.mccal.folio.dev\n"))
+        self.assertTrue(note.startswith("Twin Dev 0.6.9-beta.2 (versionCode 6090), debug build, package com.novicedata.twin.dev\n"))
         self.assertIn(f"SHA-256: {entry['sha256']}", note)
         self.assertIn("Branch: spike-open-beside (PR #365), commit e9f6515", note)
         self.assertIn("Uploaded by: PC session 3, 2 Oct 2026", note)

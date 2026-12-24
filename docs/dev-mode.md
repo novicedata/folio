@@ -1,35 +1,35 @@
 # The developer's own switches
 
 One build, three faces: what a stranger sees, what a supporter sees, and what the developer sees. It exists so a
-gated feature can be checked without three phones and three codes, and so a bug reported against an older Folio can
-be reproduced without installing that older Folio.
+gated feature can be checked without three phones and three codes, and so a bug reported against an older Twin can
+be reproduced without installing that older Twin.
 
 **It cannot be reached from a build anyone else has.** Two locks, both of which have to be open:
 
 1. The package id ends in `.dev`. A release build's doesn't.
 2. `BetaKeys.TEST` holds a development public key, and a code signed with its private half has been pasted in
-   Settings › Supporter. The private half lives in `~/.folio/folio-dev-key.pem`, mode 600, never committed.
+   Settings › Supporter. The private half lives in `~/.twin/twin-dev-key.pem`, mode 600, never committed.
 
-A release build refuses the development key outright: the check is on the package name, so `com.mccal.folio` will not
+A release build refuses the development key outright: the check is on the package name, so `com.novicedata.twin` will not
 open these switches whatever code is pasted into it.
 
-## Which Folio is on the phone
+## Which Twin is on the phone
 
 Three builds, and the phone should never leave you guessing which one you are looking at.
 
 | Build | App id | Name on the phone | Icon |
 |---|---|---|---|
-| `release` | `com.mccal.folio` | Folio | teal |
-| `fast` | `com.mccal.folio.dev` | Folio Dev | amber |
-| `debug` | `com.mccal.folio.dev` | Folio Debug | amber |
+| `release` | `com.novicedata.twin` | Twin | teal |
+| `fast` | `com.novicedata.twin.dev` | Twin Dev | amber |
+| `debug` | `com.novicedata.twin.dev` | Twin Debug | amber |
 
 `fast` and `debug` share the app id on purpose, so installing one over the other keeps the layout and settings you
 have been testing with. Only the name differs, and it has to: a debug build is far slower than `fast`, so a frame
 measurement taken on one means nothing beside a number from the other.
 
 **One id for dev builds, always.** Never mint a new package for a one-off test build. On 23 Sep 2026 the phone had
-five Folios on it (`com.mccal.folio`, `.dev`, `.fix067`, `.profile`, `.baselineprofile`), the `.dev` one was running
-`0.7.0-beta.1` from a line that had been abandoned, and that number read as *newer* than the real Folio's 0.6.6. The
+five Twins on it (`com.novicedata.twin`, `.dev`, `.fix067`, `.profile`, `.baselineprofile`), the `.dev` one was running
+`0.7.0-beta.1` from a line that had been abandoned, and that number read as *newer* than the real Twin's 0.6.6. The
 throwaway ids were deleted and the rule is this table.
 
 The baseline profile is the one exception: `:baselineprofile` needs its own id to drive the app under test. Uninstall
@@ -38,25 +38,25 @@ it when a run is finished, since it is rebuilt whenever the next run needs it.
 ## Making the key, once
 
 ```bash
-mkdir -p ~/.folio && cd ~/.folio
-python3 ~/dev/duo-fold-launcher/scripts/beta-code.py newkey --key folio-dev-key.pem
+mkdir -p ~/.twin && cd ~/.twin
+python3 ~/dev/duo-fold-launcher/scripts/beta-code.py newkey --key twin-dev-key.pem
 ```
 
-It prints the public half. Paste that into `BetaKeys.TEST` (`app/src/main/java/com/mccal/folio/Supporter.kt`). A new
+It prints the public half. Paste that into `BetaKeys.TEST` (`app/src/main/java/com/novicedata/twin/Supporter.kt`). A new
 key stops every development code already minted, which matters to nobody but you.
 
 ## Minting codes for yourself
 
 ```bash
-cd ~/.folio
+cd ~/.twin
 # the unlock: the dev scope, plus every supporter scope so one code does everything
-python3 ~/dev/duo-fold-launcher/scripts/beta-code.py mint --key folio-dev-key.pem --scopes dev,beta,look,power,keys --tier 2
+python3 ~/dev/duo-fold-launcher/scripts/beta-code.py mint --key twin-dev-key.pem --scopes dev,beta,look,power,keys --tier 2
 
 # a supporter code to test redeeming, exactly as a supporter's behaves
-python3 ~/dev/duo-fold-launcher/scripts/beta-code.py mint --key folio-dev-key.pem --scopes beta,look,power,keys --tier 2
+python3 ~/dev/duo-fold-launcher/scripts/beta-code.py mint --key twin-dev-key.pem --scopes beta,look,power,keys --tier 2
 
 # the same, but one month from the day it is redeemed
-python3 ~/dev/duo-fold-launcher/scripts/beta-code.py mint --key folio-dev-key.pem --scopes beta,look,power,keys --tier 2 --months 1
+python3 ~/dev/duo-fold-launcher/scripts/beta-code.py mint --key twin-dev-key.pem --scopes beta,look,power,keys --tier 2 --months 1
 ```
 
 The supporter-signed codes in `supporter-codes*.txt` are **not** accepted as an unlock: the dev scope is checked, and
@@ -71,7 +71,7 @@ In Settings › Supporter, on a development build:
   way they do for a real supporter, so the gate is tested rather than bypassed.
 - **Update channel** — *The Beta Updates switch* leaves that switch in charge; *Stable only* and *Betas too* aim
   Software Update regardless of it, so the update path can be walked as a stranger sees it.
-- **Features** — each of this release's features can be turned off to see how Folio behaved before it arrived.
+- **Features** — each of this release's features can be turned off to see how Twin behaved before it arrived.
 
 **Lock and forget the switches** removes all of it: the unlock, the face, the channel and every feature flag. The
 build then behaves exactly like anyone else's.

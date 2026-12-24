@@ -5,11 +5,11 @@ plugins {
 }
 
 // Connected tests run on every attached device and then uninstall the app under test, which deletes its saved data. That
-// wiped a personal phone's Folio Dev layout on 20 Nov 2026, so they refuse to start unless ANDROID_SERIAL names one device,
-// and that device must be an emulator. Pass -Pfolio.allowPhone=true only for a phone kept for testing.
+// wiped a personal phone's Twin Dev layout on 20 Nov 2026, so they refuse to start unless ANDROID_SERIAL names one device,
+// and that device must be an emulator. Pass -Ptwin.allowPhone=true only for a phone kept for testing.
 subprojects {
     val serial = providers.environmentVariable("ANDROID_SERIAL").orElse("")
-    val allowPhone = providers.gradleProperty("folio.allowPhone").orElse("false")
+    val allowPhone = providers.gradleProperty("twin.allowPhone").orElse("false")
     tasks.configureEach {
         if (name.startsWith("connected") && name.endsWith("AndroidTest")) {
             doFirst {
@@ -20,7 +20,7 @@ subprojects {
                 )
                 if (!device.startsWith("emulator-") && allowPhone.get() != "true") throw GradleException(
                     "ANDROID_SERIAL=$device is not an emulator, and $path uninstalls the app from it, deleting its saved data.\n" +
-                        "Use an emulator, or pass -Pfolio.allowPhone=true for a phone kept only for testing. See CONTRIBUTING.md."
+                        "Use an emulator, or pass -Ptwin.allowPhone=true for a phone kept only for testing. See CONTRIBUTING.md."
                 )
             }
         }

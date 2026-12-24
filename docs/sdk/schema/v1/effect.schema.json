@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://folio.mccal.dev/schema/v1/effect.schema.json",
-  "title": "Folio page effect",
-  "description": "effect.json in a pageEffect package: how Home's pages move as you swipe. Folio clamps every number to the range its engine draws well, so a number out of range is a folio-pkg warning, not an error here.",
+  "title": "Twin page effect",
+  "description": "effect.json in a pageEffect package: how Home's pages move as you swipe. Twin clamps every number to the range its engine draws well, so a number out of range is a twin-pkg warning, not an error here.",
   "type": "object",
   "required": [
     "maxRotation",
@@ -16,7 +16,7 @@
       "type": "string"
     },
     "maxRotation": {
-      "description": "Degrees a page turns around its vertical axis at one full page out. Folio holds it to -90 to 90.",
+      "description": "Degrees a page turns around its vertical axis at one full page out. Twin holds it to -90 to 90.",
       "type": "number"
     },
     "pivot": {
@@ -27,41 +27,41 @@
       ]
     },
     "shrink": {
-      "description": "How much smaller a page is at one full page out. Folio holds it to 0 to 0.3.",
+      "description": "How much smaller a page is at one full page out. Twin holds it to 0 to 0.3.",
       "type": "number"
     },
     "cameraWidths": {
-      "description": "How far the camera sits, in page widths. Folio holds it to 1.5 to 4.",
+      "description": "How far the camera sits, in page widths. Twin holds it to 1.5 to 4.",
       "type": "number"
     },
     "channels": {
-      "description": "Since 0.7.0: curves that replace the four numbers one channel at a time. A package using it needs tweaks.pageEffects.channels in requires.features and minFolio 0.7.0, so an older Folio says it needs a newer Folio instead of drawing only the four numbers.",
+      "description": "Since 0.7.0: curves that replace the four numbers one channel at a time. A package using it needs tweaks.pageEffects.channels in requires.features and minTwin 0.7.0, so an older Twin says it needs a newer Twin instead of drawing only the four numbers.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": false,
       "properties": {
         "rotationY": {
-          "description": "Degrees around the vertical axis, mirrored for a page on the left. Folio holds it to -90 to 90.",
+          "description": "Degrees around the vertical axis, mirrored for a page on the left. Twin holds it to -90 to 90.",
           "$ref": "#/$defs/curve"
         },
         "rotationZ": {
-          "description": "Degrees in the page's own plane, clockwise for a page on the right, mirrored on the left. Folio holds it to -45 to 45.",
+          "description": "Degrees in the page's own plane, clockwise for a page on the right, mirrored on the left. Twin holds it to -45 to 45.",
           "$ref": "#/$defs/curve"
         },
         "translateX": {
-          "description": "A sideways shift as a share of the page's travel, outward for a page on the right, mirrored on the left. -1 keeps a page where it is. Folio holds it to -1 to 1.",
+          "description": "A sideways shift as a share of the page's travel, outward for a page on the right, mirrored on the left. -1 keeps a page where it is. Twin holds it to -1 to 1.",
           "$ref": "#/$defs/curve"
         },
         "translateY": {
-          "description": "A drop in page heights, the same on both sides. Folio holds it to 0 to 0.25.",
+          "description": "A drop in page heights, the same on both sides. Twin holds it to 0 to 0.25.",
           "$ref": "#/$defs/curve"
         },
         "scale": {
-          "description": "The page's size, the same on both sides. Folio holds it to 0.6 to 1.",
+          "description": "The page's size, the same on both sides. Twin holds it to 0.6 to 1.",
           "$ref": "#/$defs/curve"
         },
         "pivotX": {
-          "description": "Where the page turns: seam, center, outer, or a share from the seam edge (0) to the outer edge (1). Replaces pivot. Folio holds a number to 0 to 1.",
+          "description": "Where the page turns: seam, center, outer, or a share from the seam edge (0) to the outer edge (1). Replaces pivot. Twin holds a number to 0 to 1.",
           "anyOf": [
             {
               "enum": [
@@ -76,13 +76,13 @@
           ]
         },
         "pivotY": {
-          "description": "Where the turn's axis crosses the page vertically, in page heights from the top; 0.5 is the middle, above 1 is below the page. Folio holds it to 0 to 2.",
+          "description": "Where the turn's axis crosses the page vertically, in page heights from the top; 0.5 is the middle, above 1 is below the page. Twin holds it to 0 to 2.",
           "type": "number"
         }
       }
     },
     "icons": {
-      "description": "Reserved for effects on each icon. Folio refuses a package that uses it until a newer format defines it.",
+      "description": "Reserved for effects on each icon. Twin refuses a package that uses it until a newer format defines it.",
       "not": {}
     }
   },

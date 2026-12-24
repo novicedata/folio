@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Folio's supporter code admin: a page on this Mac for handing out codes.
+"""Twin's supporter code admin: a page on this Mac for handing out codes.
 
     ./scripts/code-admin.py                 # opens the page in your browser
     ./scripts/code-admin.py --no-open       # prints the address instead
 
 Drop in the Ko-fi CSV export (Ko-fi › Transactions › Export) and the page shows who has a code and who still needs
 one, with the months their payments are worth. One click hands out a code: a ready one from the trackers if there is
-one of the right length, or a freshly minted one. The code, its folio://redeem link and a draft message are there to
+one of the right length, or a freshly minted one. The code, its twin://redeem link and a draft message are there to
 copy; nothing is sent from here.
 
-Why a page on this Mac and nowhere else: whoever holds supporter-key.pem can mint codes every copy of Folio accepts,
-and Folio checks them offline, so a leaked key can't be taken back. The server listens on 127.0.0.1 only, every
+Why a page on this Mac and nowhere else: whoever holds supporter-key.pem can mint codes every copy of Twin accepts,
+and Twin checks them offline, so a leaked key can't be taken back. The server listens on 127.0.0.1 only, every
 launch gets a fresh token that each request has to carry, and the key never leaves the machine. The Ko-fi worker
-and Folio Dev only ever get codes minted here in advance.
+and Twin Dev only ever get codes minted here in advance.
 
 Everything the page knows is in supporter-ledger.json next to the key (gitignored, 0600). It holds real codes and
 email addresses, so it never gets committed, pasted or screenshotted. On first run the ledger picks up the codes
@@ -223,7 +223,7 @@ class Worker:
                                          # 1010), so the page says who it is.
                                          headers={"Authorization": "Bearer " + self.settings["token"],
                                                   "Content-Type": "application/json",
-                                                  "User-Agent": "folio-code-admin"})
+                                                  "User-Agent": "twin-code-admin"})
         try:
             with urllib.request.urlopen(request, timeout=20) as response:
                 return json.load(response)
@@ -273,14 +273,14 @@ def message(entry):
     else:
         lasts = "It doesn't run out."
     paragraphs = [
-        "Subject: Your Folio supporter code",
+        "Subject: Your Twin supporter code",
         f"Hi {first_name(entry['name']) or 'there'},",
-        "Thank you for supporting Folio.",
+        "Thank you for supporting Twin.",
         "Your code:",
         entry["code"],
-        "To use it: Folio › Settings › Supporter › Redeem a Code, then paste it. You need Folio 0.6.6 (or 0.6.5). "
+        "To use it: Twin › Settings › Supporter › Redeem a Code, then paste it. You need Twin 0.6.6 (or 0.6.5). "
         f"Or tap this on your phone: {redeem_link(entry)}",
-        "It's checked on your phone against a key inside Folio, so it works offline and tells me nothing about who "
+        "It's checked on your phone against a key inside Twin, so it works offline and tells me nothing about who "
         f"redeemed it. {lasts}",
         "Your code opens Beta Features, which arrive a release or two early with more bugs "
         "than usual. You can turn Beta Features off in Settings › Supporter whenever you like.",
@@ -292,7 +292,7 @@ def message(entry):
 
 
 def redeem_link(entry):
-    return "folio://redeem?c=" + entry["code"]
+    return "twin://redeem?c=" + entry["code"]
 
 
 class Admin:
@@ -313,7 +313,7 @@ class Admin:
         self.public_pem = bc.run(["openssl", "ec", "-in", self.key, "-pubout"] + self.signing)
 
     def signed_here(self, code):
-        """Whether a code carries this key's signature: the same check Folio makes, done with openssl."""
+        """Whether a code carries this key's signature: the same check Twin makes, done with openssl."""
         info = bc.describe(code)
         value, bits = 0, 0
         for ch in code.replace("-", ""):
@@ -376,7 +376,7 @@ class Admin:
         signed = [self.signed_here(s["code"]) for s in h["samples"]]
         if h["samples"]:
             add("good" if all(signed) else "bad", f"{sum(signed)} of {len(signed)} sample codes carry your key's signature"
-                if all(signed) else f"{len(signed) - sum(signed)} sample codes aren't signed by your key: Folio will refuse them")
+                if all(signed) else f"{len(signed) - sum(signed)} sample codes aren't signed by your key: Twin will refuse them")
             known = {c["code"] for c in self.ledger.codes}
             strangers = [s for s in h["samples"] if s["code"] not in known]
             if strangers:
@@ -409,7 +409,7 @@ class Admin:
                 entry.update(status="sent" if row["emailed"] else "given", name=row["from_name"] or entry["name"],
                              payments=[row["transaction_id"]] if row["transaction_id"] else [],
                              given=row["at"][:10], sent=row["at"][:10] if row["emailed"] else None,
-                             how="Ko-fi worker" if not row["by_hand"] else "by hand (Folio Dev)")
+                             how="Ko-fi worker" if not row["by_hand"] else "by hand (Twin Dev)")
                 updated += 1
         firsts = [row["at"] for row in handled if not row["by_hand"]]
         if firsts:
@@ -537,7 +537,7 @@ def handler(admin, token, port):
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class Handler(http.server.BaseHTTPRequestHandler):
-        server_version = "FolioCodeAdmin"
+        server_version = "TwinCodeAdmin"
 
         def log_message(self, fmt, *args):
             pass  # requests carry codes; keep them off the terminal
@@ -901,7 +901,7 @@ function show(c) {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.copy) return copy(b.dataset.copy === "serial" ? c.serial + "L" : c[b.dataset.copy], {code: "Code", link: "Link", message: "Message", serial: "Serial"}[b.dataset.copy]);
     if (b.dataset.mark) {
-      if (b.dataset.mark === "withdrawn" && !confirm("Withdraw this code? Folio refuses it once its serial is in a release.")) return;
+      if (b.dataset.mark === "withdrawn" && !confirm("Withdraw this code? Twin refuses it once its serial is in a release.")) return;
       try { const r = await call("/api/mark", {serial: c.serial, status: b.dataset.mark, how: b.dataset.how}); show(r.shown); } catch (err) { toast(err.message); }
     }
   };

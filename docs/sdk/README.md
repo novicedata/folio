@@ -1,11 +1,11 @@
-# Folio SDK
+# Twin SDK
 
 This directory documents the legacy package format. As of 27.b.8.13.7 the launcher no longer bundles the example
 source or reads package files. The standalone validator and schemas remain available for existing files.
 
 | Page | What it covers |
 |---|---|
-| [Package format v1](format-v1.md) | `.foliopkg` files, sources, permissions, links |
+| [Package format v1](format-v1.md) | `.twinpkg` files, sources, permissions, links |
 | [JSON Schemas](schema/v1/) | Manifest, page, index, entry, revocation list, tweak bundle, settings page |
 | [Example source](source/) | Sample themes and tweaks for the validator |
 | [ADR 0002: signing](../adr/0002-signing.md) | Why ECDSA P-256, and how keys are pinned |
@@ -16,10 +16,10 @@ source or reads package files. The standalone validator and schemas remain avail
 ## Checking existing files
 
 The validator needs only Python 3. From the repository root, run the following command with a source directory,
-a package directory or a `.foliopkg` file.
+a package directory or a `.twinpkg` file.
 
 ```bash
-python3 tools/folio-pkg.py validate docs/sdk/source
+python3 tools/twin-pkg.py validate docs/sdk/source
 ```
 
 It checks files against the schemas, verifies references between files and checks format limits.
@@ -31,6 +31,6 @@ It checks files against the schemas, verifies references between files and check
 - **Credit and licensing:** credit anything that inspired you, and don't include GPL code.
 - **Made with AI:** if something helped make your package, set `aiAssisted` in the manifest and keep it on updates and
   forks, so the page can say so beside your name.
-- **Look, read and fit like Folio:** contrast, screens, real screenshots and testing are in the template's
-  [STANDARDS.md](https://github.com/McCal-Codes/folio-source-template/blob/main/STANDARDS.md), drawn from Folio's
+- **Look, read and fit like Twin:** contrast, screens, real screenshots and testing are in the template's
+  [STANDARDS.md](https://github.com/McCal-Codes/folio-source-template/blob/main/STANDARDS.md), drawn from Twin's
   [standards](../standards/README.md).

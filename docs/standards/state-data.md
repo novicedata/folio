@@ -1,6 +1,6 @@
 # State and data standard (`STA`)
 
-Folio has many kinds of state: installed apps, layout, widgets, appearance, Focus modes, tweaks, Market packages,
+Twin has many kinds of state: installed apps, layout, widgets, appearance, Focus modes, tweaks, Market packages,
 system status, and a lot of short-lived interaction state. The rule that holds them together is **one owner per piece
 of state**, with every change flowing through that owner.
 
@@ -14,24 +14,24 @@ Every new piece of state gets a row here (or in its feature's KDoc) before it's 
 | Open folder, open Settings page, search query | Screen UI (`rememberSaveable`) | Saved instance state | Rotation, fold, process death |
 | Installed-app catalog | `LauncherModel` (from `PackageManager` / `LauncherApps`) | `app_catalog` prefs as a cache | Rebuilt from the system |
 | Home layout, dock, folders, widget placements | `LauncherModel` | `launcher/state` JSON, schema 11 when Hide in Landscape is also set for the unfolded screen, 10 when icon actions are set and 9 otherwise (`stateSchemaFor`), with migration backups | Everything; exported by Layout Backup |
-| Widget bindings | Android (`AppWidgetHost`) + Folio's slot mapping | System + layout JSON | Reconnected on import, not copied |
+| Widget bindings | Android (`AppWidgetHost`) + Twin's slot mapping | System + layout JSON | Reconnected on import, not copied |
 | Icon actions (a swipe up, swipe down or double tap per app) | `LauncherModel` | `launcher/state` JSON, key `iconActions`, only when some are set | Everything; exported by Layout Backup |
 | Appearance | `AppearanceStore` | `appearance` prefs | Everything; not in Layout Backup |
 | What is behind Home | `LauncherModel` (see Gap below: three owners today) | `launcher/state` JSON, mirrored to `launcher_background` prefs for the wallpaper service | Everything; the picked photo itself stays out of Layout Backup |
 | Focus modes and rules | `FocusController` | `focus_rules` prefs | Everything |
 | Screenshot Mode's swap list (apps shown as the phone's own apps) | `ScreenshotSwap` | `screenshot_swap` prefs, key `rules`, only when some are set; not in `launcher/state`, so no schema change | Everything; not in Layout Backup (the list is private) |
-| Private While Recording (switch) | `PrivateRecording` | `launcher` prefs, boolean `privateWhileRecording`, only the switch; beside `state`, not in it, so no schema change and an older Folio ignores it | Everything; not in Layout Backup |
-| Private view (on while Folio's windows are in a recording) | `PrivateRecording` (from the Android 15 recording callback) | None, in memory only, so a crash cannot leave it on | Nothing; read again when Folio starts |
-| Dock places beyond six | `LauncherModel` | `launcher` prefs, key `dockMirror` (JSON `head` and `extra`), only when the dock holds more than six; the state's own dock holds six, so no schema change and an older Folio keeps a whole dock and ignores the key. A newer Folio uses it only if the first six are unchanged (`mergeDockMirror`) | Everything; in Layout Backup with the dock |
-| Suggestions cutoff (Clear Suggestions History) | `SuggestionsHistory` | `launcher` prefs, long `suggestionsClearedAt`, only after a clear; beside `state`, not in it, so no schema change and an older Folio ignores it | Everything; never moves back; not in Layout Backup |
-| Launch log and recent apps (feed Suggestions) | `RecentApps` | `folio` prefs, keys `launch_log` and `recent_apps`; emptied by Clear Suggestions History | Everything; not in Layout Backup |
+| Private While Recording (switch) | `PrivateRecording` | `launcher` prefs, boolean `privateWhileRecording`, only the switch; beside `state`, not in it, so no schema change and an older Twin ignores it | Everything; not in Layout Backup |
+| Private view (on while Twin's windows are in a recording) | `PrivateRecording` (from the Android 15 recording callback) | None, in memory only, so a crash cannot leave it on | Nothing; read again when Twin starts |
+| Dock places beyond six | `LauncherModel` | `launcher` prefs, key `dockMirror` (JSON `head` and `extra`), only when the dock holds more than six; the state's own dock holds six, so no schema change and an older Twin keeps a whole dock and ignores the key. A newer Twin uses it only if the first six are unchanged (`mergeDockMirror`) | Everything; in Layout Backup with the dock |
+| Suggestions cutoff (Clear Suggestions History) | `SuggestionsHistory` | `launcher` prefs, long `suggestionsClearedAt`, only after a clear; beside `state`, not in it, so no schema change and an older Twin ignores it | Everything; never moves back; not in Layout Backup |
+| Launch log and recent apps (feed Suggestions) | `RecentApps` | `twin` prefs, keys `launch_log` and `recent_apps`; emptied by Clear Suggestions History | Everything; not in Layout Backup |
 | Market packages | Market repository | `filesDir/market` + records in layout JSON | Backup keeps records, reapplies changes |
 | Hinge posture, window size | WindowManager (`LocalHinge`) | None | Recomputed |
 | Battery, signal, ringer | `DeviceStatus` | None | Recomputed on start |
 | Control Center volume (music stream) and brightness sliders | `SystemLevels` reads the system, one `LiveLevel` per slider shows it; the system stays the source of truth | None | Read again when the panel opens; observed only while it is composed |
 | Island activity | `Island` / `IslandEvents` | None | Recomputed |
 | Crash reports | `CrashLog` | `filesDir/crashes`, last 5 | Until shared or rotated |
-| Supporter code, early-access switch, badge, Renew automatically switch and the day the worker was last asked | `Supporter` (and `SupporterRenewal` for the ask) | `folio` prefs, keys `supporter_code`, `supporter_beta_on`, `supporter_badge_since`, `supporter_auto_renew` (off by default, cleared with the code) and `supporter_renewal_asked`; the code is checked on the phone, so no account exists | Everything; removed together by Remove code; not in Layout Backup |
+| Supporter code, early-access switch, badge, Renew automatically switch and the day the worker was last asked | `Supporter` (and `SupporterRenewal` for the ask) | `twin` prefs, keys `supporter_code`, `supporter_beta_on`, `supporter_badge_since`, `supporter_auto_renew` (off by default, cleared with the code) and `supporter_renewal_asked`; the code is checked on the phone, so no account exists | Everything; removed together by Remove code; not in Layout Backup |
 
 ## Rules
 
@@ -46,10 +46,10 @@ Every new piece of state gets a row here (or in its feature's KDoc) before it's 
 
 ### Persistence
 
-- **STA-5 MUST** version every saved format (`STATE_SCHEMA`, `LAYOUT_BACKUP_VERSION`, `"folioTheme": 1`) and migrate
+- **STA-5 MUST** version every saved format (`STATE_SCHEMA`, `LAYOUT_BACKUP_VERSION`, `"twinTheme": 1`) and migrate
   forward with a one-time backup of the old data before the first write.
-  A new optional key needs no version bump in a file Folio imports and does not rewrite from its own fields, such as
-  Layout Backup, when an older build simply ignores it. In a file Folio rewrites whole, such as `launcher/state`, an older
+  A new optional key needs no version bump in a file Twin imports and does not rewrite from its own fields, such as
+  Layout Backup, when an older build simply ignores it. In a file Twin rewrites whole, such as `launcher/state`, an older
   build would drop a key it does not know on its next save and lose it without a word, so a save that contains the key is
   written with a newer schema number, and a save without it keeps the old one. An older build then refuses the newer file
   visibly (STA-6) and a phone that does not use the feature stays readable by every older build (`stateSchemaFor`). Both
@@ -74,7 +74,7 @@ Every new piece of state gets a row here (or in its feature's KDoc) before it's 
 - **STA-13 MUST** include the Android profile in an app's identity, and use the address helpers in `HomeEditing.kt`
   for cells (negative indices are real addresses: the leading workspace and Discover).
 
-## Where Folio is today
+## Where Twin is today
 
 Good:
 
@@ -86,16 +86,16 @@ Good:
 
 Not yet:
 
-- 18 preference files, many named by string literal (`"folio"` 12 times), 68 `getSharedPreferences` calls in 30 files.
+- 18 preference files, many named by string literal (`"twin"` 12 times), 68 `getSharedPreferences` calls in 30 files.
 - The layout loads on the main thread during model init (`LauncherModel.kt:227-235`).
 - `LauncherState` is one object with about 76 fields.
-- Services reach the model through a global weak reference (`FolioTiles.kt:19`).
+- Services reach the model through a global weak reference (`TwinTiles.kt:19`).
 
 ## Gaps
 
 | # | Work | Size |
 |---|---|---|
-| 1 | One `FolioPrefs` accessor with named files and keys | S |
+| 1 | One `TwinPrefs` accessor with named files and keys | S |
 | 2 | Load the layout off the main thread, with a placeholder frame (ties to the Doherty target in [PRF](performance.md)) | M |
 | 3 | Consider DataStore for new settings (not a migration of the layout JSON, which works) | M |
 | 4 | Split `LauncherState` (shared with CMP gap 1) | L |

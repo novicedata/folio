@@ -1,4 +1,4 @@
-# Folio's editor settings. Kotlin follows the official style (gradle.properties: kotlin.code.style=official).
+# Twin's editor settings. Kotlin follows the official style (gradle.properties: kotlin.code.style=official).
 # No max_line_length here on purpose: the code runs to about 160 columns, and a limit nothing enforces would only
 # make every editor complain. A formatter that enforces one is a separate decision (compose.md, gap 5).
 root = true
