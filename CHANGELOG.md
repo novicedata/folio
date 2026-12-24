@@ -12,6 +12,7 @@ Twin shows the newest section on the phone after an update, and every version un
 ## [1.0.0] - 2026-12-24
 
 ### Added
+- **Roadmap:** The roadmap reads past sixteen sections, so the 1.0.0 section at the end is not dropped. <!-- beta 1 -->
 - **Twin 1.0.0:** Twin starts its own version line at 1.0.0, separate from Folio and from the 27.b builds before it. Updates now come from the renamed novicedata/twin repository, and this build installs over 27.b.8.14.2. <!-- beta 0 -->
 
 ## [27.b.8.14] - Unreleased
