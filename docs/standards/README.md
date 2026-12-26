@@ -1,20 +1,20 @@
-# Folio Standards
+# Twin Standards
 
-[architecture.md](../architecture.md) says how Folio works. These standards say how Folio should be built. When you
+[architecture.md](../architecture.md) says how Twin works. These standards say how Twin should be built. When you
 add or change anything, the change follows these rules, or it records why it doesn't.
 
 They are written from the code as it is on 22 Sep 2026 (0.6.6), checked against current Android, Compose, Apple HIG
 and WCAG guidance. Each standard has three parts:
 
 1. **Rules**, numbered so a PR or review can cite them (`ADP-3`, `DYN-7`).
-2. **Where Folio is today**: measured facts with file references, good and bad.
+2. **Where Twin is today**: measured facts with file references, good and bad.
 3. **Gaps**: what it takes to meet the rules, ranked, with a size (S / M / L).
 
 ## The governing principle
 
-> **Folio adapts its behaviour without fragmenting its identity.**
+> **Twin adapts its behaviour without fragmenting its identity.**
 >
-> Folio is the same launcher on a flip cover, a phone, a foldable, a tablet and a resizable window. Layout may change
+> Twin is the same launcher on a flip cover, a phone, a foldable, a tablet and a resizable window. Layout may change
 > a lot as available space, posture, input or system capability changes. The interaction model, the state, the words
 > and the visual language stay the same.
 >
@@ -50,7 +50,7 @@ Nobody has to fix the whole tree before shipping a feature.
 | [Interaction](interaction.md) | `INT` | Gestures, priority, cancellation, haptics, keyboard and pointer |
 | [Panels](panels.md) | `PNL` | Control Center and Notification Center: fit, readability, backdrop, truth, controls, privacy |
 | [Adaptive layout](adaptive-layout.md) | `ADP` | Window size, folds and hinges, insets, multi-window |
-| [Compose](compose.md) | `CMP` | How Folio's Kotlin and Compose code is written |
+| [Compose](compose.md) | `CMP` | How Twin's Kotlin and Compose code is written |
 | [State and data](state-data.md) | `STA` | Who owns each piece of state, persistence, migrations |
 | [Performance](performance.md) | `PRF` | Critical journeys, budgets, measuring |
 | [Accessibility](accessibility.md) | `A11Y` | TalkBack, targets, contrast, text size, Reduce Motion, RTL |
@@ -64,13 +64,13 @@ Where standards overlap, the more specific one wins: Dynamic UI over Design for 
 contrast and size, Privacy over everything for what leaves the phone, and Privacy over Market for anything a package
 or a bridge can reach. Releases owns anything about how a change reaches a phone.
 
-## What "Folio quality" means
+## What "Twin quality" means
 
-A change is Folio quality when:
+A change is Twin quality when:
 
 1. It works on every window in the support envelope ([ADP](adaptive-layout.md)), folded and unfolded, both
    orientations, with a hinge half open.
-2. It uses Folio's tokens and components, so it looks like it was always there ([DES](design.md)).
+2. It uses Twin's tokens and components, so it looks like it was always there ([DES](design.md)).
 3. Its state has one owner, and it survives rotation, folding and process death where that matters ([STA](state-data.md)).
 4. Its motion can be interrupted and it is correct with animations off ([DYN](dynamic-ui.md)).
 5. TalkBack can reach and operate it, and it holds up at 200% text ([A11Y](accessibility.md)).
@@ -92,7 +92,7 @@ narrow, versioned, and they fall back to normal behaviour.
 ## Changing a standard
 
 Standards change by PR like code. A change that loosens a MUST, or adds a new one, also gets an ADR. Keep "Where
-Folio is today" current when a Gap item lands, the same way the update map is kept current.
+Twin is today" current when a Gap item lands, the same way the update map is kept current.
 
 Read this file, then only the standards your change touches. Cite rule IDs in commit messages and PR descriptions when
 a rule shaped the change ("keeps ADP-1: branches on window width, not model"). Don't mark work done until the

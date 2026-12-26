@@ -9,18 +9,18 @@
 #   bash tools/device-claim.sh run     <serial> -- <cmd>  run cmd only if you hold it, e.g. -- adb -s SERIAL install -r app.apk
 #   bash tools/device-claim.sh force-release <serial>     the user's override, for a holder that is gone
 #
-# The holder is FOLIO_CLAIM_OWNER, or the name of the worktree you are standing in, so every session has its own.
-# A claim expires after FOLIO_CLAIM_TTL seconds (default 7200) so a session that ended without releasing does not
+# The holder is TWIN_CLAIM_OWNER, or the name of the worktree you are standing in, so every session has its own.
+# A claim expires after TWIN_CLAIM_TTL seconds (default 7200) so a session that ended without releasing does not
 # block the phone for ever. Claims live in the shared git directory, so every worktree of this clone sees them.
 # Emulators need no claim: ANDROID_SERIAL names one, and a disposable emulator is nobody's phone.
 set -uo pipefail
 
-top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "run this inside the Folio clone" >&2; exit 2; }
+top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "run this inside the Twin clone" >&2; exit 2; }
 common=$(git -C "$top" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || git -C "$top" rev-parse --git-common-dir)
 case "$common" in /*|[A-Za-z]:*) ;; *) common="$top/$common" ;; esac
-root="$common/folio-device-claims"
-ttl=${FOLIO_CLAIM_TTL:-7200}
-me=${FOLIO_CLAIM_OWNER:-$(basename "$top")}
+root="$common/twin-device-claims"
+ttl=${TWIN_CLAIM_TTL:-7200}
+me=${TWIN_CLAIM_OWNER:-$(basename "$top")}
 now=$(date +%s)
 
 dir_for() { printf '%s/%s' "$root" "$(printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_')"; }

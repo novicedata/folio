@@ -30,7 +30,5 @@ supporter-ledger*.json
 supporter-worker*.json
 **/pool-*.sql
 
-# Jazzer's generated corpus (seeds live in market/src/test/resources)
-.cifuzz-corpus/
 # Claude Code's parallel-session worktrees, which live inside the repository.
 .claude/worktrees/

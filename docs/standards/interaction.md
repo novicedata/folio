@@ -48,7 +48,7 @@ widget", "pick up this icon" or "open Spotlight". This standard keeps those mean
 
 ### Thresholds
 
-- **INT-12 MUST** express thresholds in dp or as a fraction of the page, never pixels. Folio's current values are the
+- **INT-12 MUST** express thresholds in dp or as a fraction of the page, never pixels. Twin's current values are the
   reference: page release at 250dp/s or min(20% page, 72dp); icon swipes at 28dp with a 0.6 axis ratio; edge paging
   at 30dp with a 650 ms hold; Discover dismiss at min(72dp, 25% width).
 - **INT-13 SHOULD** keep one page per swipe (`PageGestureLimits`) in every layout, paired or single.
@@ -98,7 +98,7 @@ widget", "pick up this icon" or "open Spotlight". This standard keeps those mean
   on, so a search result scrolls to it. A row added without one is invisible to search. `SettingsSearchCoverageTest` lists
   the rows that are missing an entry and fails the build. (Found 11 Nov 2026, when a new row failed it.)
 
-## Where Folio is today
+## Where Twin is today
 
 Good:
 
@@ -113,7 +113,7 @@ Good:
 
 Not yet:
 
-- 29 haptic calls pick their type locally; there's no `FolioHaptics`. Jiggle remove uses `ContextClick` where `Reject`
+- 29 haptic calls pick their type locally; there's no `TwinHaptics`. Jiggle remove uses `ContextClick` where `Reject`
   fits (`Jiggle.kt:98`).
 - No hover, right-click, scroll wheel or pointer icon support; no focus rings.
 - About 15 plain `BackHandler`s without predictive progress.
@@ -124,7 +124,7 @@ Not yet:
 
 | # | Work | Size |
 |---|---|---|
-| 1 | ~~One haptic vocabulary~~ (done: `FolioHaptic` and `haptic.perform(meaning)`; all 17 call sites moved, and removing an app in jiggle mode refuses rather than clicks) | S |
+| 1 | ~~One haptic vocabulary~~ (done: `TwinHaptic` and `haptic.perform(meaning)`; all 17 call sites moved, and removing an app in jiggle mode refuses rather than clicks) | S |
 | 2 | Keyboard focus and focus rings across Home, the dock, folders and Settings | M |
 | 3 | Pointer support: hover, right-click menu, wheel paging | M |
 | 4 | Remaining `BackHandler`s onto `PredictiveBack` where there's something to animate | S |

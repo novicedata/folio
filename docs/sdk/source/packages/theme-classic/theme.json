@@ -1,12 +1,12 @@
 {
-  "folioTheme": 1,
+  "twinTheme": 1,
   "name": "Classic",
   "iconStyle": "DEFAULT",
   "iconTint": 4294947648,
   "iconTintFromWallpaper": false,
   "iconShape": "DEFAULT",
   "iconPack": null,
-  "badgeStyle": "DOT",
+  "badgeStyle": "COUNT",
   "badgeColor": "RED",
   "liveIcons": true,
   "homeInk": "AUTO",
@@ -18,7 +18,7 @@
     "showBatteryPercent": true,
     "glyph": "GAUGE",
     "colorfulBattery": true,
-    "railGlass": 0.26,
+    "railGlass": 0.33,
     "showSilent": true,
     "background": true,
     "compactSpacing": false

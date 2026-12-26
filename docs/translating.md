@@ -1,7 +1,7 @@
-# Translating Folio
+# Translating Twin
 
-Folio follows your phone's language. On Android 13 and later you can also pick Folio's language on its own, in
-Android Settings › Apps › Folio › Language. Every word Folio shows lives in one file per language, so a translation
+Twin follows your phone's language. On Android 13 and later you can also pick Twin's language on its own, in
+Android Settings › Apps › Twin › Language. Every word Twin shows lives in one file per language, so a translation
 is a single file.
 
 | Language | File | State |
@@ -22,9 +22,9 @@ Open an issue with the **Translation / correction** form, or send a pull request
    within a sentence. `\n` is a line break.
 4. Escape an apostrophe as `\'` and a straight double quote as `\"`. Curly quotes (“ ” 「 」) need nothing.
 5. A plural has one `<item>` per form the language uses. Chinese and Japanese use only `other`.
-6. Leave product names as they are: Folio, Market, Keyd, and the tweak names (Cabinet, Harborline, Roll Call, Palette,
+6. Leave product names as they are: Twin, Market, Keyd, and the tweak names (Cabinet, Harborline, Roll Call, Palette,
    Colored Albums).
 
 The build checks that every placeholder in a translation matches the English, so a slip there fails before it ships.
-Where Folio borrows an iOS idea, follow Apple's own wording in that language; the Simplified Chinese file says which
+Where Twin borrows an iOS idea, follow Apple's own wording in that language; the Simplified Chinese file says which
 terms it uses at the top.

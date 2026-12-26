@@ -1,13 +1,13 @@
 {
   "$schema": "https://folio.mccal.dev/schema/v1/manifest.schema.json",
   "format": 1,
-  "id": "com.mccal.folio.wallpaper.wooded-hilly-landscape",
+  "id": "com.novicedata.twin.wallpaper.wooded-hilly-landscape",
   "name": "Wooded Hilly Landscape",
   "version": "1.0.0",
   "author": {
     "name": "Abraham Pether"
   },
-  "minFolio": "0.6.8",
+  "minTwin": "0.6.8",
   "section": "wallpapers",
   "kind": [
     "wallpaper"

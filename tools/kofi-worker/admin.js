@@ -1,5 +1,5 @@
 /**
- * The worker's admin side, for McCal's Mac (scripts/code-admin.py) and, later, Folio Dev.
+ * The worker's admin side, for McCal's Mac (scripts/code-admin.py) and, later, Twin Dev.
  *
  * Every route needs `Authorization: Bearer <ADMIN_TOKEN>`. With no ADMIN_TOKEN set the whole of /admin/ answers 503,
  * for the same reason the webhook refuses to run without KOFI_TOKEN: two empty strings compare equal.
@@ -8,7 +8,7 @@
  *   GET  /admin/recent        the codes handed out, newest first, with who and which Ko-fi transaction
  *   POST /admin/pool          {pool, codes: [...]}: add codes minted on the Mac (never minted here)
  *   POST /admin/test          run a pretend payment through the real pipeline and put everything back
- *   POST /admin/claim         {pool, name}: hand one code out by hand (Folio Dev's "Hand out a code")
+ *   POST /admin/claim         {pool, name}: hand one code out by hand (Twin Dev's "Hand out a code")
  *
  * Nothing here can make a code. The signing key stays on the Mac; the worker only ever holds codes made there.
  */
@@ -101,7 +101,7 @@ async function addToPool(env, { pool, codes }) {
   if (!POOL.test(String(pool ?? ''))) throw new Error('pool names are lowercase letters, digits, + _ -')
   if (!Array.isArray(codes) || codes.length === 0 || codes.length > 1000) throw new Error('send 1 to 1000 codes')
   const bad = codes.filter((code) => !CODE.test(String(code)))
-  if (bad.length) throw new Error(`${bad.length} of those aren't Folio codes`)
+  if (bad.length) throw new Error(`${bad.length} of those aren't Twin codes`)
   let added = 0
   for (const code of codes) {
     const done = await env.DB.prepare('INSERT OR IGNORE INTO codes (code, pool) VALUES (?, ?)').bind(code, pool).run()
@@ -119,7 +119,7 @@ async function addToPool(env, { pool, codes }) {
 async function testPayment(env, { type = 'Tip', amount = '5.00', currency = 'USD', tier_name, email }, pipeline) {
   const data = {
     message_id: `admin-test-${crypto.randomUUID()}`, type, amount, currency, tier_name,
-    from_name: 'Folio test', email: email ?? '', kofi_transaction_id: 'admin-test',
+    from_name: 'Twin test', email: email ?? '', kofi_transaction_id: 'admin-test',
   }
   const steps = []
   const pool = pipeline.poolFor(data, env)

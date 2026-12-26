@@ -1,14 +1,14 @@
 {
   "$schema": "https://folio.mccal.dev/schema/v1/manifest.schema.json",
   "format": 1,
-  "id": "com.mccal.folio.duet",
+  "id": "com.novicedata.twin.duet",
   "name": "Duet",
   "version": "1.0.0",
   "author": {
-    "name": "Folio",
+    "name": "Twin",
     "url": "https://github.com/McCal-Codes/folio"
   },
-  "minFolio": "0.6.8",
+  "minTwin": "0.6.8",
   "section": "tweaks",
   "kind": [
     "tweakBundle"

@@ -13,11 +13,11 @@
  *     200 {"code": "..."}   a newer code for the same member
  *     204                   nothing newer: the code is already the latest, or no payment has come since
  *     404                   this code was not earned by a membership payment, so there is nothing to renew
- *     400/403               not a Folio code / not signed by Folio / withdrawn
+ *     400/403               not a Twin code / not signed by Twin / withdrawn
  *
  * An ended code is welcome here: the member whose phone was off for a month is exactly who this is for.
  */
-import { codeFrom, decodeCode, readCode, signedByFolio } from './beta.js'
+import { codeFrom, decodeCode, readCode, signedByTwin } from './beta.js'
 
 /** A code as the database holds it, however the phone wrote it: no dashes or spaces, Crockford's look-alikes folded. */
 export function canonical(text) {
@@ -48,8 +48,8 @@ export async function renew(request, env) {
 
   const asked = codeFrom(request)
   const code = readCode(decodeCode(asked))
-  if (!code) return text('not a Folio code', 400)
-  if (!(await signedByFolio(code, keys))) return text('not signed by Folio', 403)
+  if (!code) return text('not a Twin code', 400)
+  if (!(await signedByTwin(code, keys))) return text('not signed by Twin', 403)
   const withdrawn = String(env.WITHDRAWN ?? '').split(/[,\s]+/).filter(Boolean).map(Number)
   if (withdrawn.includes(code.serial)) return text('this code has been withdrawn', 403)
 

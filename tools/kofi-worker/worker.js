@@ -1,5 +1,5 @@
 /**
- * Ko-fi → Folio supporter code.
+ * Ko-fi → Twin supporter code.
  *
  * Ko-fi posts here when a payment completes. The worker checks the payment really came from Ko-fi, takes the next
  * unused code out of a pool that was minted on McCal's Mac, and emails it. The signing key never comes near the
@@ -26,13 +26,13 @@ const isKofiTest = (data) => data.kofi_transaction_id === KOFI_TEST_TRANSACTION 
 
 export default {
   async fetch(request, env) {
-    // Supporters' beta builds: Folio asks here rather than GitHub, because that repository is private.
+    // Supporters' beta builds: Twin asks here rather than GitHub, because that repository is private.
     const url = new URL(request.url)
     if (request.method === 'GET' && url.pathname === '/beta/releases') return betaReleases(request, env, url)
     if (request.method === 'GET' && url.pathname.startsWith('/beta/asset/')) return betaAsset(request, env, url)
     if (request.method === 'GET' && url.pathname === '/renew') return renew(request, env)
     if (url.pathname.startsWith('/admin/')) return admin(request, env, url, { poolFor, claimCode, email })
-    if (request.method !== 'POST') return new Response('Folio supporter codes', { status: 200 })
+    if (request.method !== 'POST') return new Response('Twin supporter codes', { status: 200 })
 
     const payment = await readPayment(request, env)
     if (!payment.ok) return new Response(payment.why, { status: payment.status })

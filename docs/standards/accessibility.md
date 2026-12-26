@@ -30,7 +30,7 @@ guidelines, WCAG 2.2 AA and Apple's HIG.
 ### Seeing
 
 - **A11Y-9 MUST** meet contrast of 4.5:1 for normal text and 3:1 for large text, icons and control boundaries,
-  including over a bright wallpaper. `FolioColors.SecondaryLabel` (white at .6) and white at .55 need a scrim or a
+  including over a bright wallpaper. `TwinColors.SecondaryLabel` (white at .6) and white at .55 need a scrim or a
   stronger value on light backgrounds.
 - **A11Y-10 MUST NOT** use color as the only signal (a red dot also has a shape or label; an active Focus also has
   text).
@@ -52,7 +52,7 @@ guidelines, WCAG 2.2 AA and Apple's HIG.
 
 - **A11Y-16 MUST** keep every user-visible string translatable, with plurals as plurals ([DES-21](design.md)).
 - **A11Y-17 SHOULD** work right to left: use `start` / `end`, AutoMirrored icons, and never hard-code
-  `LayoutDirection.Ltr` except for drawing that really is direction-free. Folio's left-handed mode is a separate choice
+  `LayoutDirection.Ltr` except for drawing that really is direction-free. Twin's left-handed mode is a separate choice
   and must not replace RTL.
 
 ### Input
@@ -70,7 +70,7 @@ guidelines, WCAG 2.2 AA and Apple's HIG.
 - [ ] Reduce Transparency / high contrast
 - [ ] Keyboard only
 
-## Where Folio is today
+## Where Twin is today
 
 Good:
 
@@ -82,7 +82,7 @@ Good:
 Not yet:
 
 - Two targets are fixed: the widget options close draws a 32 dp circle inside a 48 dp tap, and the search field's
-  clear is as wide as the row is tall (40 x 48), since that row's height is fixed by design. `FolioTouch.MIN` names the minimum.
+  clear is as wide as the row is tall (40 x 48), since that row's height is fixed by design. `TwinTouch.MIN` names the minimum.
 - All six are fixed, in two shapes. Where a row of small things would space apart, the strip takes the tap and the
   things keep their size and spacing: the page dots (a 48 dp strip, one 28 dp slice per dot) and the folder swatches
   (40 x 48 each, the gap counted in). Where one control stands alone, it draws the same circle inside a 48 dp box:
@@ -91,7 +91,7 @@ Not yet:
   48, the widget picker's header by 8, and an app panel's media row by 14. Nothing changed size on screen.
 - Widget picker secondary text scores 2.59:1 (`WidgetPicker.kt:228`).
 - 51 ellipses and 68 `maxLines = 1`; no 200% pass yet, except Home: its app labels and the built-in widget cards follow the font scale only to
-  130% (A11Y-13, `glanceFontFactor` in `FolioTokens.kt`), the Preview bar measures its close button first, Spotlight's web chips wrap, and
+  130% (A11Y-13, `glanceFontFactor` in `TwinTokens.kt`), the Preview bar measures its close button first, Spotlight's web chips wrap, and
   App Library category names take two lines (27 Oct sweep, F04 to F08). The Market sidebar grows with its tab names (180 dp up to 234 dp, `marketSidebarWidthDp`), a folder's name on Home takes its line height from the Home label cap like an app's, and `IosSegmented` grows with its labels (27 Oct, Fold 8 inner screen).
 - 3 live regions; no focus rings; no RTL check; `Role.Switch` used once.
 

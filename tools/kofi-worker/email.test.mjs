@@ -1,6 +1,6 @@
 /**
  * The supporter email: McCal's words kept as written, the HTML safe to build from a name anyone can type on Ko-fi, and
- * the button's link to the redeem page on foliolauncher.com, which hands the code to Folio's RedeemActivity.
+ * the button's link to the redeem page on foliolauncher.com, which hands the code to Twin's RedeemActivity.
  * Run with `node --test email.test.mjs`; no network.
  */
 import assert from 'node:assert/strict'
@@ -19,10 +19,10 @@ test('the code is set out four groups to a line and joins back to the same code'
 
 test('the plain text keeps the words as they were, without the old dash before the name', () => {
   const { text, subject } = supporterEmail({ name: 'Alex', code: CODE, pool: 'm1' })
-  assert.equal(subject, 'Your Folio supporter code')
-  assert.ok(text.startsWith('Thank you, Alex.\n\nHere is your Folio supporter code:\n\n    ' + CODE))
-  assert.ok(text.includes('In Folio: Settings › Supporter › Redeem a Code, and paste it in. It is checked on your phone, so it works'))
-  assert.ok(text.includes('Folio stays free and open source. Thank you for keeping it going.\nMcCal'))
+  assert.equal(subject, 'Your Twin supporter code')
+  assert.ok(text.startsWith('Thank you, Alex.\n\nHere is your Twin supporter code:\n\n    ' + CODE))
+  assert.ok(text.includes('In Twin: Settings › Supporter › Redeem a Code, and paste it in. It is checked on your phone, so it works'))
+  assert.ok(text.includes('Twin stays free and open source. Thank you for keeping it going.\nMcCal'))
   assert.ok(!text.includes('—'), 'no em dash')
 })
 
@@ -44,7 +44,7 @@ test('a name is escaped, so nothing a supporter types becomes markup', () => {
   assert.equal(escapeHtml(undefined), '')
 })
 
-test('the HTML has no script, no javascript: link, and reaches out to nowhere but Folio and its repository', () => {
+test('the HTML has no script, no javascript: link, and reaches out to nowhere but Twin and its repository', () => {
   const { html } = supporterEmail({ name: 'Alex', code: CODE, pool: 'beta' })
   assert.ok(!/<script/i.test(html))
   assert.ok(!/javascript:/i.test(html))
@@ -59,8 +59,8 @@ test('the button opens the redeem page on the site, with the code after the # so
   const { html, text } = supporterEmail({ code: CODE, pool: 'm1' })
   assert.ok(html.includes(`href="${link}"`))
   assert.ok(text.includes(link))
-  assert.ok(!html.includes('folio://') && !text.includes('folio://'), 'Gmail does nothing with a custom scheme')
-  // The page (folio-site public/redeem.js) takes letters, digits and hyphens, 20 to 200 of them, from the fragment.
+  assert.ok(!html.includes('twin://') && !text.includes('twin://'), 'Gmail does nothing with a custom scheme')
+  // The page (twin-site public/redeem.js) takes letters, digits and hyphens, 20 to 200 of them, from the fragment.
   const fragment = decodeURIComponent(link.split('#')[1])
   assert.ok(/^[A-Za-z0-9-]{20,200}$/.test(fragment))
   assert.equal(fragment, CODE)

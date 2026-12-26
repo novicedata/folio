@@ -8,8 +8,6 @@ on:
   # `edited` for the same reason: REL-5 reads the description, so fixing the description has to rerun it.
   pull_request:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
-  schedule:
-    - cron: '17 4 * * 1' # weekly fuzzing
   workflow_dispatch:
 
 permissions:
@@ -22,6 +20,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -37,19 +37,18 @@ jobs:
       # document cannot go on promising a list the app no longer matches (docs/standards/site.md, WEB-3).
       - name: PERMISSIONS.md lists exactly the permissions the manifest declares
         run: python3 tools/check-permissions.py
-      # Folio's own packages are the SDK's worked examples, so they have to pass the validator authors are told to
-      # run. The Kotlin parser and the published schemas are separate lists, and this is what keeps them agreeing.
-      - name: Folio's own packages pass the SDK validator
-        run: python3 tools/folio-pkg.py validate docs/sdk/source
+      # Check the standalone SDK examples against the published schemas.
+      - name: Validate the legacy SDK examples
+        run: python3 tools/twin-pkg.py validate docs/sdk/source
       # The validator's own rules (the fallback rule above Standard, ADR 0013), checked on cases built to fail.
       - name: The SDK validator's tests
-        run: python3 -m unittest tools/test_folio_pkg.py
+        run: python3 -m unittest tools/test_twin_pkg.py
       # The scripts in tools/ have tests of their own, and nothing ran them: the announce guard that keeps private links
-      # out of public posts, the Ko-fi worker, Mr Folio, dev-builds and test-report. None needs a network or a secret;
+      # out of public posts, the Ko-fi worker, Mr Twin, dev-builds and test-report. None needs a network or a secret;
       # the servers, webhooks and databases are stood in for.
       - name: Tool tests
         run: |
-          node --test tools/*.test.mjs tools/folio-bot/*.test.mjs tools/kofi-worker/*.test.mjs
+          node --test tools/*.test.mjs tools/twin-bot/*.test.mjs tools/kofi-worker/*.test.mjs
           python3 -m unittest discover -s tools -p 'test_*.py'
       # Robolectric downloads the Android jars it runs the unit tests against from Maven Central, on every run. One dropped
       # connection fails every test class at setup with an IOException (26 Oct: the whole build job, with nothing wrong in
@@ -67,8 +66,31 @@ jobs:
           mkdir -p ~/.android
           echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
       - name: Unit tests, lint and debug build
-        run: ./gradlew :app:testDebugUnitTest :market:testDebugUnitTest :app:lintDebug :market:lintDebug :app:assembleDebug
-      # A red unit test run is easier to read from the HTML report than from the log, so keep both modules' reports.
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Keep the debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: twin-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish the beta release
+        if: github.event_name == 'pull_request' && github.head_ref == 'liquid-floating-rail'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP 'val twinVersion = "\K[^"]+' app/build.gradle.kts)
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          cp "$APK" twin-beta.apk
+          # The same APK under the old asset name too: installs from before the rename look for
+          # folio-beta.apk, and that is how they are offered this build (it installs beside them).
+          cp "$APK" folio-beta.apk
+          sha256sum twin-beta.apk folio-beta.apk > SHA256SUMS.txt
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" twin-beta.apk folio-beta.apk SHA256SUMS.txt --clobber
+          else
+            gh release create "v$VERSION" twin-beta.apk folio-beta.apk SHA256SUMS.txt --title "Twin $VERSION" --notes "Beta build from CI." --prerelease
+          fi
       - name: Keep the unit test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -77,8 +99,6 @@ jobs:
           path: |
             app/build/reports/tests/**
             app/build/test-results/**
-            market/build/reports/tests/**
-            market/build/test-results/**
           if-no-files-found: ignore
           retention-days: 14
       # The instrumented tests only run on a device, so nothing else compiles them; from 0.6.8 to #381 they didn't build
@@ -103,30 +123,3 @@ jobs:
           PR_BRANCH: ${{ github.head_ref }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: bash tools/check-release-rules.sh "origin/${{ github.base_ref }}"
-
-  # Fuzzes every package parser for five minutes each (Jazzer). Not on every push: it's slow.
-  fuzz:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Fuzz the parsers
-        env:
-          JAZZER_FUZZ: 1
-        run: |
-          for target in manifest depiction entry index revoked archive tweaks jsonGuard versions localizedText authorSignature authorPayload; do
-            ./gradlew :market:testDebugUnitTest --tests "*ParserFuzzTest.$target"
-          done
-      - name: Keep any input that failed
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: fuzz-findings
-          path: |
-            market/src/test/resources/com/mccal/folio/market/ParserFuzzTestInputs/**
-            market/build/reports/tests/**

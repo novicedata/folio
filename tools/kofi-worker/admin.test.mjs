@@ -56,7 +56,7 @@ test('admin routes are off without a token, and refuse a wrong one', async () =>
   assert.equal((await worker.fetch(call('/admin/health'), env(DB))).status, 200)
 })
 
-test('a refill adds codes once, and refuses anything that is not a Folio code', async () => {
+test('a refill adds codes once, and refuses anything that is not a Twin code', async () => {
   const DB = d1()
   const first = await (await worker.fetch(call('/admin/pool', { method: 'POST', body: { pool: 'm1', codes: [code(1), code(2)] } }), env(DB))).json()
   assert.deepEqual(first, { added: 2, skipped: 0 })
@@ -70,7 +70,7 @@ test('a refill adds codes once, and refuses anything that is not a Folio code', 
 test('health reports configuration, stock against the pools the rules want, and samples', async () => {
   const DB = d1()
   await worker.fetch(call('/admin/pool', { method: 'POST', body: { pool: 'm1', codes: [code(1), code(2)] } }), env(DB))
-  const h = await (await worker.fetch(call('/admin/health'), env(DB, { MAIL_FROM: 'Folio <folio@example.com>' }))).json()
+  const h = await (await worker.fetch(call('/admin/health'), env(DB, { MAIL_FROM: 'Twin <twin@example.com>' }))).json()
   assert.equal(h.configured.kofiToken, true)
   assert.equal(h.configured.resendKey, false)
   assert.equal(h.configured.mailFrom, false, 'the placeholder address does not count')
@@ -140,7 +140,7 @@ test('a database missing the newer columns is reported, and strands no code', as
   assert.equal(await stock(DB), 1, 'the code goes back when recording it fails')
 })
 
-test('a hand-out from Folio Dev is recorded as by hand', async () => {
+test('a hand-out from Twin Dev is recorded as by hand', async () => {
   const DB = d1()
   await worker.fetch(call('/admin/pool', { method: 'POST', body: { pool: 'm1', codes: [code(1)] } }), env(DB))
   const got = await (await worker.fetch(call('/admin/claim', { method: 'POST', body: { pool: 'm1', name: 'Sam' } }), env(DB))).json()

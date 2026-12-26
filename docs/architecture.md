@@ -1,12 +1,12 @@
 # Contributor code map
 
-This page says how Folio works. The [Folio Standards](standards/README.md) say how changes to it should be built.
+This page says how Twin works. The [Twin Standards](standards/README.md) say how changes to it should be built.
 
-Folio is a Kotlin/Jetpack Compose Android Home application with one normal app module. It owns its Home content, dock, editing UI and widget hosts. Android owns the secure lock screen, recents, notification panels and system app transitions. Google owns the content and input inside its Discover feed.
+Twin is a Kotlin/Jetpack Compose Android Home application with one normal app module. It owns its Home content, dock, editing UI and widget hosts. Android owns the secure lock screen, recents, notification panels and system app transitions. Google owns the content and input inside its Discover feed.
 
 ## Where to start
 
-All paths below are relative to `app/src/main/java/com/mccal/folio/`.
+All paths below are relative to `app/src/main/java/com/novicedata/twin/`.
 
 | Area | Entry points | Responsibility |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Each ordinary Home page has a four-column, six-row grid. Apps occupy cells; widg
 
 Unfolded navigation uses overlapping pairs: leading workspace + Home 1, Home 1 + Home 2, and so on. The leading workspace has separate `leadingSlots` and durable widget page `-1`; it disappears from the cover view without deleting its contents. **Pager page `-1` separately means Discover.** Use the address helpers in `HomeEditing.kt` rather than treating negative cell indices as missing values.
 
-Saved layouts use explicit JSON fields with migration backups. Layout export is a portable description, not a copy of Android's widget capabilities: an import must reconnect widgets, and cross-installation work profiles may require manual correction. Photo files are outside the layout backup; Market packages are inside it, as records and the changes they made, never as the snapshots of what they replaced - those describe the phone the backup came from, so a restore applies each package's recorded changes again over the layout it has just put back.
+Saved layouts use explicit JSON fields with migration backups. An import must reconnect widgets, and cross-installation work profiles may require manual correction. Layout backups omit photo files. Restore ignores unknown fields in earlier backups and keeps the phone's current tweak settings.
 
 ## Native widgets and gestures
 

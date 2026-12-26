@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Fails when an R8 build holds a Folio method that needs more than 256 Dalvik registers.
+"""Fails when an R8 build holds a Twin method that needs more than 256 Dalvik registers.
 
 Instructions in a dex file can only name registers v0 to v255 directly; a method that needs more has to move values
 down before using them, and R8 writes those moves. In October 2026 it twice wrote one wrong in Home's content lambda
 (`LauncherScreen`, 98 captured values): `register v1 has type MainActivity but expected Integer`, a VerifyError when
 the optimized build launches, while debug builds and every unit test pass. Whether a build hits it depends on how
 R8 lays out that one method, so any change can bring it back. This check makes it depend on a number instead: no
-Folio method may cross 256 registers, unless it is in KNOWN below. It reads the APK and R8's mapping file, so it needs
+Twin method may cross 256 registers, unless it is in KNOWN below. It reads the APK and R8's mapping file, so it needs
 no device. tools/launch-check-fast.sh runs it before installing, and scripts/release-signed.sh after building.
 
     python3 tools/check-dex-registers.py                  # the fast build's APK and mapping
@@ -32,17 +32,17 @@ ROOT = Path(__file__).resolve().parent.parent
 LIMIT = 256
 # Close enough to the limit that the next change may cross it. Warned, not failed.
 HEADROOM = 240
-APP_PACKAGE = "com.mccal.folio."
+APP_PACKAGE = "com.novicedata.twin."
 # Over the limit before this check existed, and verified by nobody method by method: they launch, but R8 could
 # misplace a move in any of them on a later build. Matched as prefixes of the original name. Split them rather than
 # adding more; never add LauncherScreen here.
 KNOWN = (
-    "com.mccal.folio.LauncherModelKt.decodeLauncherState",
-    "com.mccal.folio.LauncherState.<init>",
-    "com.mccal.folio.BackupController$applyImport$",
-    "com.mccal.folio.CustomizationSheetKt.HomeLayoutSettings$lambda$",
-    "com.mccal.folio.CustomizationSheetKt$CustomizationSheet$",
-    "com.mccal.folio.CustomizationSheetKt.<clinit>",
+    "com.novicedata.twin.LauncherModelKt.decodeLauncherState",
+    "com.novicedata.twin.LauncherState.<init>",
+    "com.novicedata.twin.BackupController$applyImport$",
+    "com.novicedata.twin.CustomizationSheetKt.HomeLayoutSettings$lambda$",
+    "com.novicedata.twin.CustomizationSheetKt$CustomizationSheet$",
+    "com.novicedata.twin.CustomizationSheetKt.<clinit>",
 )
 
 CLASS_LINE = re.compile(r"^(\S+) -> (\S+):$")
@@ -174,10 +174,10 @@ def main():
     for registers, original, residual in failures:
         print(f"FAIL    {registers:4d} registers  {original}  ({residual})", file=sys.stderr)
     if failures:
-        print(f"\n{len(failures)} Folio method(s) need more than {LIMIT} registers, where R8 has written broken moves "
+        print(f"\n{len(failures)} Twin method(s) need more than {LIMIT} registers, where R8 has written broken moves "
               f"(VerifyError at launch). Split them; see the top of tools/check-dex-registers.py.", file=sys.stderr)
         return 1
-    print(f"OK: no new Folio method over {LIMIT} registers in {apk.name} ({len(methods)} methods read).")
+    print(f"OK: no new Twin method over {LIMIT} registers in {apk.name} ({len(methods)} methods read).")
     return 0
 
 

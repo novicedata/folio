@@ -1,6 +1,6 @@
 # In flight
 
-Who is holding which files right now. Several sessions work on Folio at once, and the three-way edits to the
+Who is holding which files right now. Several sessions work on Twin at once, and the three-way edits to the
 changelog, the roadmap and `strings.xml` that produced [the releases standard](standards/releases.md) all came from
 nobody knowing what else was open (REL-6).
 
@@ -36,9 +36,9 @@ Dependabot's open bumps are left out: they touch only `gradle/libs` or `build.gr
 ## Worth knowing without a row
 
 - **The Mockup Lab** (`docs/mockups/lab/`) is git-excluded from this repository and has its own private one,
-  `folio-mockups`, cloned only inside the `folio-0.7.0` checkout. Commit lab work there the day it is made; its rules
+  `twin-mockups`, cloned only inside the `twin-0.7.0` checkout. Commit lab work there the day it is made; its rules
   are in the lab's `STANDARDS.md` (`LAB-1` and on). The parity tests (`LabParityTest`, `LabSettingsParityTest`) skip
-  unless Gradle's `folio.labDir` property points at the lab.
+  unless Gradle's `twin.labDir` property points at the lab.
 - **`docs/update-map.md`, `docs/plan.md` and `CLAUDE.md`** are excluded too, and have no history to fall back on: check
   the file times before you edit and back a file up first.
 - **A squash merge changes patch ids**, so `git branch --merged` and `git cherry` both lie about whether a branch

@@ -1,7 +1,7 @@
 # When a release or beta is published, closes the issues it carries and records which release fixed them.
 #
 # Every open issue labelled fixed-in-main gets the release as its milestone, a "Shipped in" comment, and is closed as
-# completed. Mr Folio reads the milestone to tell the person who reported it, in the Discord post, which release fixed it.
+# completed. Mr Twin reads the milestone to tell the person who reported it, in the Discord post, which release fixed it.
 #
 # Off until the repository variable STAMP_ISSUES is set to "on", so the first release after this lands changes nothing.
 # A manual run is a dry run unless "dry_run" is switched off, and prints what it would do.

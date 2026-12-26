@@ -5,9 +5,8 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "Folio"
+rootProject.name = "Twin"
 include(":app")
-include(":market")
 include(":baselineprofile")
 
 // Optional isolated experiment; excluded from ordinary launcher builds.

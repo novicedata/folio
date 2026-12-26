@@ -3,7 +3,7 @@ main = "worker.js"
 account_id = "2ac16bbf295c2dacf6e2d7c135c8ebdb"   # the McCal account
 compatibility_date = "2026-09-01"
 
-# The worker answers on Folio's own domain as well as workers.dev: Ko-fi's webhook, the admin page and Folio Dev all
+# The worker answers on Twin's own domain as well as workers.dev: Ko-fi's webhook, the admin page and Twin Dev all
 # point here, and the address doesn't give away the Cloudflare account's name.
 routes = [{ pattern = "admin.foliolauncher.com", custom_domain = true }]
 # Adding a custom domain turns the workers.dev address off, and Ko-fi's webhook still points at it. Keep both alive
@@ -29,7 +29,7 @@ database_id = "a878ea66-ca8b-426a-8ed9-ecdcf0c5e9ed"
 # purchase. The shop item goes here too once it exists.
 #
 # The badge is built now (#89), so $15 or more earns it again (McCal, 23 Sep). Nothing here lasts for ever: a
-# `thanks` code runs out like any other, and all it does on the way in is have Folio write down the month, which is
+# `thanks` code runs out like any other, and all it does on the way in is have Twin write down the month, which is
 # what the badge shows. So there is no serial to withdraw later, which was the worry when it was dropped.
 # Builder is $15 a month, so it draws from `m2thanks`: two months, like every other tier, on a code that carries
 # the badge. A one-off of $15 or more draws from `thanks`: one month, as one-offs are, with the badge.
@@ -41,16 +41,16 @@ POOLS = '{"tiers":{"*":"m2","Builder":"m2thanks"},"shop":{},"tipBands":[{"from":
 # The address has to be on the domain verified with Resend, and that is the subdomain (McCal, 23 Sep): a From on
 # foliolauncher.com is refused outright. Sending from a subdomain is also Resend's own advice, so a spam complaint
 # lands there rather than on the domain the site is served from.
-MAIL_FROM = "Folio <admin@send.foliolauncher.com>"
+MAIL_FROM = "Twin <admin@send.foliolauncher.com>"
 # Replies go to a mailbox that exists. Without this a supporter's answer would bounce off a send-only address.
 REPLY_TO = "contact@mcc-cal.com"
 
 # Secrets, set with `wrangler secret put NAME` (never in this file):
 #   KOFI_TOKEN   the verification token from Ko-fi's Webhooks page
 #   RESEND_KEY   optional; without it codes are still claimed and recorded, just not emailed
-#   ADMIN_TOKEN  a long random string shared with scripts/code-admin.py (and Folio Dev); /admin/ is off without it
+#   ADMIN_TOKEN  a long random string shared with scripts/code-admin.py (and Twin Dev); /admin/ is off without it
 
-# Supporters' beta builds. The worker reads a private repository with its own token and hands Folio a short-lived
+# Supporters' beta builds. The worker reads a private repository with its own token and hands Twin a short-lived
 # download link; see the README. Leave BETA_REPO empty to turn the beta broker off.
 BETA_REPO = "McCal-Codes/folio-beta"
 SUPPORTER_KEYS = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEM4vVq0D/ZzqkVWlyQYMTFN3TTbdqRgKdt2a30T88NkeQhDEWnujFjfyXyKtPIVBKMSiRVXeY/OcC0+TaB6eypg=="   # BetaKeys.SUPPORTER

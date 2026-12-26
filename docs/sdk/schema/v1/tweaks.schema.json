@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://folio.mccal.dev/schema/v1/tweaks.schema.json",
-  "title": "Folio tweak bundle",
+  "title": "Twin tweak bundle",
   "type": "object",
   "required": [
     "format",
@@ -55,7 +55,7 @@
             }
           },
           "options": {
-            "description": "The tweak's own settings. Only Duet takes options today; Folio ignores options it does not know.",
+            "description": "The tweak's own settings. Only Duet takes options today; Twin ignores options it does not know.",
             "type": "object",
             "additionalProperties": false,
             "properties": {

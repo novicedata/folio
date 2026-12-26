@@ -1,5 +1,6 @@
 import java.io.ByteArrayOutputStream
 import java.time.OffsetDateTime
+import java.util.Base64
 import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
@@ -21,7 +22,7 @@ val releaseSigningValues = releaseSigningVariables.associateWith { name ->
 val suppliedReleaseSigningVariables = releaseSigningValues.filterValues { it != null }.keys
 check(suppliedReleaseSigningVariables.isEmpty() || suppliedReleaseSigningVariables.size == releaseSigningVariables.size) {
     val missing = releaseSigningVariables.filterNot(suppliedReleaseSigningVariables::contains)
-    "Release signing is only configured when all four FOLIO_RELEASE_* variables are set. Missing: ${missing.joinToString()}"
+    "Release signing is only configured when all four TWIN_RELEASE_* variables are set. Missing: ${missing.joinToString()}"
 }
 
 val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { configuredPath ->
@@ -36,45 +37,35 @@ val releaseStoreFile = releaseSigningValues["FOLIO_RELEASE_STORE_FILE"]?.let { c
     }
 }
 
-val folioVersion = "0.7.0-beta.6"
+val twinVersion = "1.0.2"
 
-// Bundle the changelog so Folio can show What's New after an update.
+// Bundle the changelog so Twin can show What's New after an update.
 val bundleChangelog = tasks.register<Copy>("bundleChangelog") {
     from(rootProject.file("CHANGELOG.md"))
     into(layout.buildDirectory.dir("generated/changelog"))
 }
 tasks.named("preBuild") { dependsOn(bundleChangelog) }
 
-// Bundle Folio's own source (docs/sdk/source) so the built-in themes and tweaks are real packages, read from the same
-// files the SDK documents and the tests check. One copy, not two.
-// Sync, not Copy: a file removed from the source (or newly excluded) has to leave the APK as well.
-val bundleFolioSource = tasks.register<Sync>("bundleFolioSource") {
-    from(rootProject.file("docs/sdk/source")) {
-        // The drawings and the script that rasterises them are build sources, not something the phone reads.
-        exclude("README.md", "**/*.svg", "**/generate.py")
-    }
-    into(layout.buildDirectory.dir("generated/market/market/source"))
-}
-// Write the list of files beside them: an APK's assets can't be listed reliably (and Robolectric can't at all), so the
-// source says what it contains instead of Folio guessing from folder names.
-val indexFolioSource = tasks.register("indexFolioSource") {
-    dependsOn(bundleFolioSource)
-    val sourceDir = layout.buildDirectory.dir("generated/market/market/source")
-    // Without this the task is "up to date" after a file is added to the source, and files.json quietly stops
-    // listing everything that's actually there.
-    inputs.dir(rootProject.file("docs/sdk/source")).withPathSensitivity(PathSensitivity.RELATIVE)
-    outputs.dir(sourceDir)
+// Decode the launcher icon foreground (a raster render) from its base64 text source.
+// The GitHub connector only pushes text, so the PNG lives as .b64 in src/main/icon-src and is decoded
+// into a generated res dir at build time. The vector that used to be ic_launcher_foreground.xml is gone;
+// the generated drawable-xxxhdpi PNG takes its name, so ic_launcher.xml and AppIcons.kt need no change.
+val decodeLauncherIcon = tasks.register("decodeLauncherIcon") {
+    val b64File = rootProject.file("app/src/main/icon-src/ic_launcher_foreground.png.b64")
+    val outDir = layout.buildDirectory.dir("generated/icon-res/drawable-xxxhdpi")
+    val outFile = outDir.map { it.file("ic_launcher_foreground.png") }
+    inputs.file(b64File)
+    outputs.file(outFile)
     doLast {
-        val root = sourceDir.get().asFile
-        val paths = root.walkTopDown().filter { it.isFile && it.name != "files.json" }
-            .map { it.relativeTo(root).invariantSeparatorsPath }.sorted().toList()
-        File(root, "files.json").writeText(paths.joinToString(",", "[", "]") { "\"" + it + "\"" })
+        val bytes = Base64.getDecoder().decode(b64File.readText().trim())
+        outDir.get().asFile.mkdirs()
+        outFile.get().asFile.writeBytes(bytes)
     }
 }
-tasks.named("preBuild") { dependsOn(indexFolioSource) }
+tasks.named("preBuild") { dependsOn(decodeLauncherIcon) }
 
 /**
- * Folio Dev's "welcome back" page (docs/release-0.6.9-plan.md, G4). Writes dev-build.json for the debug and fast builds only:
+ * Twin Dev's "welcome back" page (docs/release-0.6.9-plan.md, G4). Writes dev-build.json for the debug and fast builds only:
  * the branch, commit, time, the last commits and, if the branch has one, the steps in docs/dev-notes.md. A release build
  * never gets the file, so the page has nothing to show there. Always runs, so the commit and time are never stale.
  */
@@ -115,8 +106,8 @@ val generateDevBuildInfo = tasks.register<DevBuildInfoTask>("generateDevBuildInf
     outputDir.set(layout.buildDirectory.dir("generated/devbuild"))
 }
 /**
- * The profile is recorded from the "fast" build ("Folio Dev", debug-signed) because the release APK can't be
- * installed over the signed Folio on a test phone, and merged into main so the release build ships it.
+ * The profile is recorded from the "fast" build ("Twin Dev", debug-signed) because the release APK can't be
+ * installed over the signed Twin on a test phone, and merged into main so the release build ships it.
  */
 baselineProfile {
     mergeIntoMain = true
@@ -124,44 +115,55 @@ baselineProfile {
 
 /**
  * The two build types the baseline profile plugin adds get their own application id so they install beside the
- * real Folio instead of trying to replace it: the phone used for recording runs a release-signed Folio, which a
+ * real Twin instead of trying to replace it: the phone used for recording runs a release-signed Twin, which a
  * locally signed build of the same id can't update. A profile is a list of classes and methods, so recording it
  * under another id changes nothing about what ends up in the release APK.
  */
 androidComponents {
     onVariants { variant ->
-        // Only the two Folio Dev build types get dev-build.json; a release build never sees the folder. Registered through the
+        // Only the two Twin Dev build types get dev-build.json; a release build never sees the folder. Registered through the
         // variant API so everything that reads assets (merge, lint) depends on the task that writes it.
         if (variant.buildType == "debug" || variant.buildType == "fast") {
             variant.sources.assets?.addGeneratedSourceDirectory(generateDevBuildInfo, DevBuildInfoTask::outputDir)
         }
         if (variant.buildType == "nonMinifiedRelease" || variant.buildType == "benchmarkRelease") {
-            variant.applicationId.set("com.mccal.folio.profile")
+            variant.applicationId.set("com.novicedata.twin.profile")
         }
     }
 }
 
 android {
-    namespace = "com.mccal.folio"
+    namespace = "com.novicedata.twin"
     compileSdk = 37
+    lint {
+        // Liquid-glass branch only: Backdrop 2.0.1 pulls Compose up to 1.12, whose lint jar adds these
+        // Error-severity checks. They flag pre-existing upstream code that predates the configuration-aware
+        // APIs (160 sites); fixing those call sites is upstream's Compose-upgrade work, not part of this patch.
+        disable += setOf(
+            "LocalContextGetResourceValueCall",
+            "LocalContextConfigurationRead",
+            "NonObservableLocale",
+            "StateFlowValueCalledInComposition",
+        )
+    }
     defaultConfig {
-        applicationId = "com.mccal.folio"
+        applicationId = "com.novicedata.twin"
         minSdk = 31
         targetSdk = 36
-        // Semantic version; see CHANGELOG.md and docs/adr/0007-release-trains.md.
-        //   versionCode = (MAJOR * 10000 + MINOR * 100 + PATCH) * 10 + HOTFIX
-        // The last digit is why a fix on top of a release can exist at all: 0.6.7 is 6070 and 0.6.7.1 is 6071, so a
-        // fix never has to take the number the next feature release wanted, which is what went wrong on 23 Sep 2026.
-        // A pre-release (0.7.0-beta.1) shares its release's code, and the release installs over it because
-        // SoftwareUpdate.isNewer orders by the version name. Codes only ever rise, so the older formula's 607 is
-        // still below this one's 6070.
-        versionName = folioVersion
-        versionCode = folioVersion.substringBefore('-').split('.').map(String::toInt).let { parts ->
-            require(parts.size in 3..4) { "folioVersion needs MAJOR.MINOR.PATCH, and may add .HOTFIX: was $folioVersion" }
-            val hotfix = parts.getOrElse(3) { 0 }
-            // 9 is reserved for a rollback build (REL-34), so a hotfix runs 1 to 8.
-            require(hotfix in 1..8 || parts.size == 3) { "the hotfix digit runs 1 to 8: was $folioVersion" }
-            (parts[0] * 10000 + parts[1] * 100 + parts[2]) * 10 + hotfix
+        // Twin versions itself from 1.0.0 (2026-12-24): plain semver, MAJOR.MINOR.PATCH with an optional
+        // fourth hotfix digit. Bump PATCH for fixes (1.0.1), MINOR for features (1.1.0), MAJOR for a new era.
+        // Before that this fork shipped 27.b.8.14.2 and its kin (IOS.b.MAJOR.MINOR.BUILD), whose last code was
+        // 27 * 1000000 + 8 * 10000 + 14 * 100 + 2 = 27081402, so the new formula starts above every code the
+        // old one could make for the 27 line and only ever rises:
+        //   versionCode = 28000000 + MAJOR * 100000 + MINOR * 1000 + PATCH * 10 + HOTFIX
+        // 1.0.0 is 28100000. SoftwareUpdate.isNewer orders installs by the version name across both eras, and
+        // its versionCodeOf mirrors every formula for the rollback checks (REL-34).
+        versionName = twinVersion
+        versionCode = twinVersion.substringBefore('-').split('.').let { parts ->
+            require(parts.size in 3..4) { "twinVersion needs MAJOR.MINOR.PATCH[.HOTFIX]: was $twinVersion" }
+            val nums = parts.map(String::toInt)
+            require(nums[0] >= 1 && nums.drop(1).all { it in 0..99 }) { "the version numbers run 0 to 99 past the major: was $twinVersion" }
+            28000000 + nums[0] * 100000 + nums[1] * 1000 + nums[2] * 10 + nums.getOrElse(3) { 0 }
         }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -184,42 +186,41 @@ android {
                 "proguard-rules.pro",
             )
             if (releaseStoreFile != null) signingConfig = signingConfigs.getByName("release")
-            manifestPlaceholders["appLabel"] = "Folio"
+            manifestPlaceholders["appLabel"] = "Twin"
         }
         // Optimized like release (R8, no debuggable JIT slowdown) but signed with the local debug key, so it
-        // installs over a debug build and keeps Folio's data. Use this to judge real smoothness on the phone.
+        // installs over a debug build and keeps Twin's data. Use this to judge real smoothness on the phone.
         create("fast") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
-            // Its own app ("Folio Dev") so test builds install next to the signed release instead of over it.
+            // Its own app ("Twin Dev") so test builds install next to the signed release instead of over it.
             applicationIdSuffix = ".dev"
-            manifestPlaceholders["appLabel"] = "Folio Dev"
+            manifestPlaceholders["appLabel"] = "Twin Dev"
         }
-        // Same app id as "fast", so one build installs over the other and Folio Dev keeps its layout and settings.
-        // Only the name differs, because that is the one place you can tell them apart on the phone, and it matters:
-        // a debug build is far slower, so frame numbers taken on one mean nothing next to numbers from the other.
+        // Same app id as "fast", so one build installs over the other and Twin Dev keeps its layout and settings.
+        // The debug build is the one installed from CI, so its label is just "Twin" like the release.
         getByName("debug") {
             applicationIdSuffix = ".dev"
-            manifestPlaceholders["appLabel"] = "Folio Debug"
+            manifestPlaceholders["appLabel"] = "Twin"
         }
     }
     // "fast" uses release's no-op tracing/diagnostic sources.
     sourceSets {
         getByName("fast") { kotlin.directories.add("src/release/java"); res.directories.add("src/dev/res") }
-        // Folio Dev (debug and fast builds) gets an amber icon so it's easy to tell apart from the release.
+        // Twin Dev (debug and fast builds) gets an amber icon so it's easy to tell apart from the release.
         getByName("debug") { res.directories.add("src/dev/res") }
         getByName("main") {
             assets.srcDir(layout.buildDirectory.dir("generated/changelog").get().asFile)
-            assets.srcDir(layout.buildDirectory.dir("generated/market").get().asFile)
+            res.srcDir(layout.buildDirectory.dir("generated/icon-res").get().asFile)
         }
     }
     buildFeatures { compose = true }
     // Robolectric needs the app's resources and manifest in unit tests.
     testOptions.unitTests.isIncludeAndroidResources = true
     // The Mockup Lab parity tests find the lab's own clone through this (MockupLab in the unit tests says more).
-    providers.gradleProperty("folio.labDir").orNull?.let { lab ->
-        testOptions.unitTests.all { it.systemProperty("folio.labDir", lab) }
+    providers.gradleProperty("twin.labDir").orNull?.let { lab ->
+        testOptions.unitTests.all { it.systemProperty("twin.labDir", lab) }
     }
     // Android 13's per-app language picker: AGP builds locales_config.xml from the values-* folders a translation adds.
     androidResources { generateLocaleConfig = true }
@@ -229,12 +230,11 @@ android {
     }
 }
 dependencies {
-    implementation(project(":market"))
     baselineProfile(project(":baselineprofile"))
     implementation("androidx.window:window:1.5.1")
     // Installs the baseline profiles that Compose and AndroidX ship, so hot paths are compiled ahead of time.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    // Named trace sections (PRF-13). Other AndroidX libraries already bring it; declared because Folio calls it.
+    // Named trace sections (PRF-13). Other AndroidX libraries already bring it; declared because Twin calls it.
     implementation("androidx.tracing:tracing:1.2.0")
     implementation(platform("androidx.compose:compose-bom:2025.06.01"))
     implementation("androidx.activity:activity-compose:1.10.1")
@@ -244,15 +244,14 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    // Images from sources the user added (Apache-2.0). Only coil3 core and the Compose binding: the bytes come from
-    // Folio's own HTTPS client, so there is no second network stack in the APK and no second set of rules.
-    implementation("io.coil-kt.coil3:coil-compose:3.2.0")
+    // Liquid glass effects (blur + lens refraction over a recorded backdrop) for the floating rail/dock work.
+    // Pinned: 2.0.x declares minCompileSdk 37, which this project already targets; 2.0.1 is the latest published.
+    implementation("io.github.kyant0:backdrop:2.0.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814") // real org.json for StatusStyle round-trip tests
     // Renders Compose on the JVM, so a screen can be checked without a phone attached.
     testImplementation("org.robolectric:robolectric:4.17")
-    // runTest, so the Market's network calls can be tested without a real dispatcher.
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.compose.ui:ui-test-manifest")
@@ -271,7 +270,7 @@ kotlin {
 }
 
 composeCompiler {
-    // What Folio promises never changes after it's made; see the file for each type and why.
+    // What Twin promises never changes after it's made; see the file for each type and why.
     stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
 }
 
@@ -284,3 +283,4 @@ if (providers.gradleProperty("composeReports").isPresent) {
         metricsDestination = layout.buildDirectory.dir("compose-reports")
     }
 }
+

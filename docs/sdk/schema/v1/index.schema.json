@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://folio.mccal.dev/schema/v1/index.schema.json",
-  "title": "Folio source index",
+  "title": "Twin source index",
   "type": "object",
   "required": [
     "format",
@@ -201,7 +201,7 @@
           },
           "signedBy": {
             "type": "object",
-            "description": "The author's signature over folio-pkg:<id>:<version>:<sha256>, base64. Separate from the source's signature: it says who wrote the package, not who is handing it out.",
+            "description": "The author's signature over twin-pkg:<id>:<version>:<sha256>, base64. Separate from the source's signature: it says who wrote the package, not who is handing it out.",
             "additionalProperties": false,
             "required": [
               "key",

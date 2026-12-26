@@ -1,6 +1,6 @@
 # Privacy and permissions standard (`PRV`)
 
-One of Folio's strongest decisions is already in [PERMISSIONS.md](../../PERMISSIONS.md) and
+One of Twin's strongest decisions is already in [PERMISSIONS.md](../../PERMISSIONS.md) and
 [PRIVACY.md](../../PRIVACY.md): access is optional, explained where it's used, and Home works with none of it. This
 standard keeps every new capability to that.
 
@@ -8,7 +8,7 @@ standard keeps every new capability to that.
 
 Put the answers in the PR and in PERMISSIONS.md before it ships:
 
-1. Why does Folio need it?
+1. Why does Twin need it?
 2. Is it optional? What still works without it?
 3. When is it asked for, and from which screen?
 4. What happens if it's refused, or taken away later?
@@ -29,28 +29,25 @@ Put the answers in the PR and in PERMISSIONS.md before it ships:
   happens without it, in the same PR that adds it.
 - **PRV-5 MUST** use the narrowest API: coarse location over fine, a system picker over storage access, a query over
   `QUERY_ALL_PACKAGES`.
-- **PRV-6 MUST** keep `<queries>` entries minimal and explained; package visibility decides what Folio can see.
+- **PRV-6 MUST** keep `<queries>` entries minimal and explained; package visibility decides what Twin can see.
 
 ### Data
 
 - **PRV-7 MUST** keep user data on the phone. No analytics, no ads, no tracking, no accounts, no automatic crash
   upload.
-- **PRV-8 MUST** only contact the network for something the user turned on or asked for (updates, the roadmap, Market
-  sources, search), with a plain `User-Agent: Folio`, limited frequency and caching (ETags). Background refresh is off
-  by default.
-- **PRV-9 MUST** list every host Folio contacts in PRIVACY.md.
+- **PRV-8 MUST** only contact the network for something the user turned on or asked for (updates, the roadmap,
+  the Supporters list, search), with a plain `User-Agent: Twin`, limited frequency and caching (ETags).
+- **PRV-9 MUST** list every host Twin contacts in PRIVACY.md.
 - **PRV-10 MUST NOT** persist notification content; hold it in memory only.
-- **PRV-11 MUST** keep cleartext traffic blocked (`networkSecurityConfig`); only the dev variant may reach localhost.
+- **PRV-11 MUST** keep cleartext traffic blocked (`networkSecurityConfig`) in all variants.
 - **PRV-12 MUST** let the user see and share diagnostics themselves; nothing is sent for them.
 
-### Packages and code
+### Imports and code
 
 - **PRV-13 MUST NOT** download or run executable code: no DEX, JAR or native libraries ([ADR 0004](../adr/0004-declarative-first.md)).
-  Market packages are data applied through Folio's own APIs.
-- **PRV-14 MUST** verify Market sources by signature and pinned key ([ADR 0001](../adr/0001-repo-format.md),
+- **PRV-14** retired with the Market source reader ([ADR 0001](../adr/0001-repo-format.md),
   [0002](../adr/0002-signing.md)).
-- **PRV-15 MUST** treat imported files (themes, layouts, packages) as untrusted input: validate, bound sizes, and fuzz
-  the parser.
+- **PRV-15 MUST** validate imported themes and layouts, bound file sizes and fuzz the parsers.
 - **PRV-16 MUST** accept widget pin and other system requests only from the system.
 
 ### Tiers
@@ -60,7 +57,7 @@ Put the answers in the PR and in PERMISSIONS.md before it ships:
 - **PRV-18 MUST** keep the accessibility service, notification listener and similar powerful services to what their
   PERMISSIONS.md row says, and explain them plainly, including why some banking apps react to accessibility services.
 
-## Where Folio is today
+## Where Twin is today
 
 Good:
 
@@ -68,8 +65,7 @@ Good:
 - Runtime requests use `ActivityResultContracts.RequestPermission` from the screen that needs them; special access
   opens the matching Settings page; Settings lists each permission's purpose (`CustomizationSheet.kt:1136`).
 - No analytics or crash SDKs; `CrashLog` is local (last 5 reports) and shared by hand.
-- Network only for updates (checked daily by default, with the supporter worker for supporters' betas, and for a new code when the supporter has turned on Renew automatically), the roadmap, the Supporters list and added Market sources; cleartext blocked; `allowBackup="false"`.
-- Market packages are declarative, signed and pinned; `:market` has Jazzer fuzz targets and a weekly fuzz job.
+- Network access covers software updates, automatic supporter renewals when enabled, the roadmap and the Supporters list. Cleartext is blocked and `allowBackup="false"`.
 
 ## Gaps
 

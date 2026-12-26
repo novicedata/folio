@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
-# Builds a signed Folio release: dist/Folio-<version>/ with the APK, SHA256SUMS.txt, the signing certificate and
-# the release's feature wall if there is one (FOLIO_WALL, or folio-marketing/walls/<version>/).
+# Builds a signed Twin release: dist/Twin-<version>/ with the APK, SHA256SUMS.txt, the signing certificate and
+# the release's feature wall if there is one (TWIN_WALL, or twin-marketing/walls/<version>/).
 # Needs FOLIO_RELEASE_STORE_FILE (outside the repo), FOLIO_RELEASE_STORE_PASSWORD, FOLIO_RELEASE_KEY_ALIAS and
 # FOLIO_RELEASE_KEY_PASSWORD in the environment. GitHub attaches the source code to every release on its own.
 set -euo pipefail
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd -P)
-version=$(sed -n 's/^val folioVersion = "\(.*\)"$/\1/p' "$repository_root/app/build.gradle.kts")
+version=$(sed -n 's/^val twinVersion = "\(.*\)"$/\1/p' "$repository_root/app/build.gradle.kts")
 if [[ -z "$version" ]]; then
-    echo "Could not read folioVersion from app/build.gradle.kts." >&2
+    echo "Could not read twinVersion from app/build.gradle.kts." >&2
     exit 1
 fi
-output_dir=${1:-"$repository_root/dist/Folio-$version"}
+output_dir=${1:-"$repository_root/dist/Twin-$version"}
 
 # REL-10, REL-15, REL-16 (docs/standards/releases.md): a version number means one build. Refuse to make a second one
 # under a number that has already been published, and refuse to build a stable release whose notes still say they
-# are unwritten. Set FOLIO_SKIP_RELEASE_CHECKS=1 to build anyway, for a test build that will never be published.
-if [[ "${FOLIO_SKIP_RELEASE_CHECKS:-}" != 1 ]]; then
+# are unwritten. Set TWIN_SKIP_RELEASE_CHECKS=1 to build anyway, for a test build that will never be published.
+if [[ "${TWIN_SKIP_RELEASE_CHECKS:-}" != 1 ]]; then
     # A tag on this very commit is fine: the bump is tagged when it merges, and building from that tag is the build
     # the tag names. A tag anywhere else means the number already means a different build.
     if tagged=$(git -C "$repository_root" rev-parse --verify --quiet "refs/tags/v$version^{commit}"); then
         if [[ "$tagged" != "$(git -C "$repository_root" rev-parse HEAD)" ]]; then
             echo "Tag v$version already exists on ${tagged:0:7}, not on this commit, so the number means another build." >&2
-            echo "Build from that tag, or move folioVersion on (REL-16)." >&2
+            echo "Build from that tag, or move twinVersion on (REL-16)." >&2
             exit 1
         fi
     fi
@@ -38,7 +38,7 @@ if [[ "${FOLIO_SKIP_RELEASE_CHECKS:-}" != 1 ]]; then
     fi
     if [[ -n "$(git -C "$repository_root" status --porcelain)" ]]; then
         echo "The working tree has uncommitted changes, so nobody could rebuild this APK from a commit." >&2
-        echo "Commit or stash them first, or set FOLIO_SKIP_RELEASE_CHECKS=1 for a build you will not publish." >&2
+        echo "Commit or stash them first, or set TWIN_SKIP_RELEASE_CHECKS=1 for a build you will not publish." >&2
         exit 1
     fi
 fi
@@ -104,13 +104,13 @@ ANDROID_HOME="$sdk_dir" "$python" "$repository_root/tools/check-dex-registers.py
 
 output_parent=$(dirname "$output_dir")
 mkdir -p "$output_parent"
-staging_dir=$(mktemp -d "$output_parent/.folio-release.XXXXXX")
+staging_dir=$(mktemp -d "$output_parent/.twin-release.XXXXXX")
 cleanup() { rm -rf "$staging_dir"; }
 trap cleanup EXIT
 
 package_dir="$staging_dir/$(basename "$output_dir")"
 mkdir -p "$package_dir"
-apk_name="Folio-$version.apk"
+apk_name="Twin-$version.apk"
 cp -p "$apk_source" "$package_dir/$apk_name"
 
 # Fails if the APK isn't properly signed; the certificate digest lets people check updates come from the same key.
@@ -137,17 +137,17 @@ fi
 
 # The release's feature wall, if one has been made. It travels with the build because REL-30 says a published
 # picture comes from the release it describes, and because tools/announce-release.mjs uploads whatever asset here
-# has "wall" in its name. Set FOLIO_WALL to point at one directly, or keep them in folio-marketing/walls/<version>/.
-wall_source=${FOLIO_WALL:-}
+# has "wall" in its name. Set TWIN_WALL to point at one directly, or keep them in twin-marketing/walls/<version>/.
+wall_source=${TWIN_WALL:-}
 if [[ -z "$wall_source" ]]; then
-    walls_dir=${FOLIO_MARKETING_DIR:-"$repository_root/../folio-marketing"}/walls/$version
+    walls_dir=${TWIN_MARKETING_DIR:-"$repository_root/../twin-marketing"}/walls/$version
     if [[ -d "$walls_dir" ]]; then
         wall_source=$(find "$walls_dir" -maxdepth 1 -type f \
             \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | sort | head -1)
     fi
 fi
 if [[ -n "$wall_source" && -f "$wall_source" ]]; then
-    wall_name="Folio-$version-wall.${wall_source##*.}"
+    wall_name="Twin-$version-wall.${wall_source##*.}"
     cp -p "$wall_source" "$package_dir/$wall_name"
     wall_bytes=$(wc -c < "$package_dir/$wall_name" | tr -d ' ')
     echo "Feature wall: $wall_name ($((wall_bytes / 1024)) KB), from $wall_source"
@@ -156,7 +156,7 @@ if [[ -n "$wall_source" && -f "$wall_source" ]]; then
         echo "  Warning: over 8 MB, so the Discord announcement will post without it." >&2
     fi
 else
-    echo "No feature wall for $version, so the release will carry none (looked in ${FOLIO_WALL:-$walls_dir})."
+    echo "No feature wall for $version, so the release will carry none (looked in ${TWIN_WALL:-$walls_dir})."
 fi
 
 mv "$package_dir" "$output_dir"

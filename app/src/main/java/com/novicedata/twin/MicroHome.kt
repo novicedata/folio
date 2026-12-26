@@ -1,0 +1,118 @@
+package com.novicedata.twin
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Tier C: tiny, square-ish windows (flip-phone cover screens) where a full Home would shrink below tappable sizes. */
+fun isMicroWindow(widthDp: Float, heightDp: Float) = minOf(widthDp, heightDp) <= 320f && maxOf(widthDp, heightDp) < 480f
+
+/** How many 48 dp app icons fit in a row of [widthDp], with [MICRO_SIDE] margins and [MICRO_GAP] between them. */
+fun microAppCount(widthDp: Float): Int =
+    ((widthDp - 2 * MICRO_SIDE + MICRO_GAP) / (MICRO_ICON + MICRO_GAP)).toInt().coerceIn(0, 6)
+
+private const val MICRO_ICON = 48f
+private const val MICRO_GAP = 10f
+private const val MICRO_SIDE = 18f
+
+/**
+ * A focused Home for tiny cover screens: the time, your first dock apps, and ways into the phone's notifications
+ * and Spotlight. Same apps and look as the full Home, just fewer things at once.
+ */
+@Composable
+internal fun MicroHome(apps: List<AppEntry>, status: DeviceStatus, width: Dp, height: Dp,
+    onLaunch: (AppEntry) -> Unit, onNotifications: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit) {
+    val context = LocalContext.current
+    // The shared minute tick rather than a loop of its own (DYN-14).
+    val now by rememberMinuteTick()
+    val roomy = minOf(width, height) >= 300.dp
+    val notifications = IslandListenerService.notifications.collectAsStateWithLifecycle().value.size
+    // Like the iOS Lock Screen: no AM/PM, so the time always fits one line.
+    val time = android.text.format.DateFormat.format(
+        if (android.text.format.DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", now).toString()
+    val timeSize = minOf(if (roomy) 52f else 44f, (width.value - 2 * MICRO_SIDE) / 3.2f)
+    val date = android.text.format.DateFormat.format(stringResource(R.string.eee_mmm_d_2), now).toString() +
+        (status.battery?.let { " · $it%" } ?: "")
+    val shown = apps.take(microAppCount(width.value))
+    Column(Modifier.fillMaxSize().padding(horizontal = MICRO_SIDE.dp, vertical = TwinSpace.COMFY.dp).testTagMicro(),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+        // Tap the time for Notification Center; hold it for Twin's settings.
+        Column(Modifier.clip(RoundedCornerShape(TwinRadius.GROUP.dp))
+            .combinedClickable(onClickLabel = stringResource(R.string.notification_center), onLongClickLabel = stringResource(R.string.twin_settings),
+                onLongClick = onSettings, onClick = onNotifications)
+            .padding(horizontal = TwinSpace.COMPACT.dp, vertical = TwinSpace.HAIR.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(time, color = Color.White, fontSize = timeSize.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, softWrap = false, modifier = Modifier.semantics { heading() })
+            Text(date, color = Color.White.copy(alpha = .75f), fontSize = TwinType.FOOTNOTE.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (shown.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(MICRO_GAP.dp)) {
+            shown.forEach { app ->
+                Box(Modifier.size(MICRO_ICON.dp).clickable(onClickLabel = stringResource(R.string.open_named, app.label)) { onLaunch(app) }) {
+                    AppIcon(app, app.label, Modifier.size(MICRO_ICON.dp), shape = TileIconShape)
+                }
+            }
+        }
+        if (roomy) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            MicroChip(androidx.compose.ui.res.pluralStringResource(R.plurals.text_1_d_notifications, notifications, notifications), null, onNotifications)
+            MicroChip(stringResource(R.string.search), Icons.Rounded.Search, onSearch)
+        }
+    }
+}
+
+@Composable
+private fun MicroChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, onClick: () -> Unit) {
+    Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(TwinRadius.PANEL.dp)).clickable(onClick = onClick)
+        .padding(horizontal = TwinSpace.TINY.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clip(RoundedCornerShape(TwinRadius.CARD.dp)).background(Color.White.copy(alpha = .14f)).padding(horizontal = TwinSpace.COMPACT.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            icon?.let { Icon(it, null, tint = Color.White, modifier = Modifier.size(14.dp)); Spacer(Modifier.size(4.dp)) }
+            Text(label, color = Color.White, fontSize = TwinType.GROUP_LABEL.sp, maxLines = 1)
+        }
+    }
+}
+
+private fun Modifier.testTagMicro() = then(Modifier.testTag("micro-home"))

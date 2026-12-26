@@ -11,14 +11,14 @@ spec.loader.exec_module(dr)
 MAPPING = """\
 # compiler: R8
 kotlinx.coroutines.CoroutineContextKt -> q20:
-    1:1:kotlin.Unit com.mccal.folio.LauncherScreenKt.LauncherScreen$lambda$173$8$0$7$5(boolean,int):780:780 -> p
+    1:1:kotlin.Unit com.novicedata.twin.LauncherScreenKt.LauncherScreen$lambda$173$8$0$7$5(boolean,int):780:780 -> p
     1:1:Unit CoroutineContextKt.LauncherScreen$lambda$173$8$0$7$5(boolean,int):0 -> p
       # {"id":"com.android.tools.r8.synthesized"}
-    2:2:kotlin.Unit com.mccal.folio.LauncherScreenKt.LauncherScreen$lambda$173$8$0$7$5(boolean,int):783:783 -> p
-    3:3:void com.mccal.folio.HomeKt.inlined(int):12:12 -> p
-    3:3:kotlin.Unit com.mccal.folio.LauncherScreenKt.LauncherScreen$lambda$173$8$0$7$5(boolean,int):790:790 -> p
+    2:2:kotlin.Unit com.novicedata.twin.LauncherScreenKt.LauncherScreen$lambda$173$8$0$7$5(boolean,int):783:783 -> p
+    3:3:void com.novicedata.twin.HomeKt.inlined(int):12:12 -> p
+    3:3:kotlin.Unit com.novicedata.twin.LauncherScreenKt.LauncherScreen$lambda$173$8$0$7$5(boolean,int):790:790 -> p
     4:4:java.lang.Object kotlinx.coroutines.CoroutineContextKt.other():5:5 -> q
-com.mccal.folio.LauncherState -> ho1:
+com.novicedata.twin.LauncherState -> ho1:
     1:9:void <init>(java.lang.String):20:28 -> <init>
 """
 
@@ -57,16 +57,16 @@ class DexRegistersTest(unittest.TestCase):
 
     def test_names_the_method_itself_not_what_it_inlined(self):
         top = self.originals[("q20", "p")].most_common(1)[0][0]
-        self.assertEqual(top, "com.mccal.folio.LauncherScreenKt.LauncherScreen$lambda$173$8$0$7$5")
+        self.assertEqual(top, "com.novicedata.twin.LauncherScreenKt.LauncherScreen$lambda$173$8$0$7$5")
         self.assertNotIn("CoroutineContextKt.LauncherScreen$lambda$173$8$0$7$5", self.originals[("q20", "p")])
 
     def test_unqualified_names_take_the_class(self):
-        self.assertIn("com.mccal.folio.LauncherState.<init>", self.originals[("ho1", "<init>")])
+        self.assertIn("com.novicedata.twin.LauncherState.<init>", self.originals[("ho1", "<init>")])
 
     def test_home_lambda_over_the_limit_fails_known_and_library_methods_do_not(self):
         failures, warnings, tolerated = dr.judge(self.methods, self.originals)
-        self.assertEqual([f[1] for f in failures], ["com.mccal.folio.LauncherScreenKt.LauncherScreen$lambda$173$8$0$7$5"])
-        self.assertEqual([t[1] for t in tolerated], ["com.mccal.folio.LauncherState.<init>"])
+        self.assertEqual([f[1] for f in failures], ["com.novicedata.twin.LauncherScreenKt.LauncherScreen$lambda$173$8$0$7$5"])
+        self.assertEqual([t[1] for t in tolerated], ["com.novicedata.twin.LauncherState.<init>"])
         self.assertEqual(warnings, [])
 
     def test_close_to_the_limit_warns(self):

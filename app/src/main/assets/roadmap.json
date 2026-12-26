@@ -1,6 +1,6 @@
 {
   "roadmap": 1,
-  "note": "Where Folio is headed. Plans can change with feedback, and Android doesn't allow everything iOS does.",
+  "note": "Where Twin is headed. Plans can change with feedback, and Android doesn't allow everything iOS does.",
   "sections": [
     {
       "release": "0.6.8",
@@ -31,7 +31,7 @@
           "icon": "pages",
           "color": "#32ADE6",
           "title": "Flipbook",
-          "detail": "Home pages turn in 3D as you swipe, inspired by Barrel. Supporters have it in the Market now, and everyone gets it in 0.6.8.",
+          "detail": "Home pages turn in 3D as you swipe, inspired by Barrel.",
           "status": "done"
         },
         {
@@ -52,14 +52,14 @@
           "icon": "language",
           "color": "#0A84FF",
           "title": "Language in Settings",
-          "detail": "Choose Folio's language in Settings › General, with more of Folio in Korean and Chinese.",
+          "detail": "Choose Twin's language in Settings › General, with more of Twin in Korean and Chinese.",
           "status": "done"
         },
         {
           "icon": "tune",
           "color": "#8E8E93",
           "title": "A shorter Settings list",
-          "detail": "Ten fewer rows on the first screen: a General page for what you open once, and one Support Folio row.",
+          "detail": "Ten fewer rows on the first screen: a General page for what you open once, and one Support Twin row.",
           "status": "done"
         },
         {
@@ -72,8 +72,8 @@
         {
           "icon": "speed",
           "color": "#FF9F0A",
-          "title": "Faster Folio",
-          "detail": "Home and the App Library are ready sooner after Folio starts.",
+          "title": "Faster Twin",
+          "detail": "Home and the App Library are ready sooner after Twin starts.",
           "status": "done"
         },
         {
@@ -92,21 +92,14 @@
           "icon": "person",
           "color": "#FF375F",
           "title": "Supporters, and a badge that lasts",
-          "detail": "Back Folio with $15 or more for a Folio Supporter badge that stays, and your name in Settings › Supporters if you want it.",
-          "status": "done"
-        },
-        {
-          "icon": "update",
-          "color": "#FF9F0A",
-          "title": "Folio Beta in the Market",
-          "detail": "Supporters update Folio to the newest beta from the Market, checked against Folio's signing key.",
+          "detail": "Back Twin with $15 or more for a Twin Supporter badge that stays, and your name in Settings › Supporters if you want it.",
           "status": "done"
         },
         {
           "icon": "grid",
           "color": "#0A84FF",
           "title": "Panes that fit the screen",
-          "detail": "The Market and Settings use two panes on a Fold's inner screen, like iPad, and never leave one empty.",
+          "detail": "Settings uses two panes on a Fold's inner screen, like iPad, and never leaves one empty.",
           "status": "done"
         },
         {
@@ -148,13 +141,13 @@
           "icon": "brush",
           "color": "#BF5AF2",
           "title": "Real art behind Home",
-          "detail": "Two Hiroshige prints ship with Folio, and Wallpaper & Appearance is one grid of your photo, Folio's art and the art you install, each with its artist and license.",
+          "detail": "Two Hiroshige prints ship with Twin, and Wallpaper & Appearance is one grid of your photo and Twin's art, each with its artist and license.",
           "status": "done"
         },
         {
           "icon": "language",
           "color": "#0A84FF",
-          "title": "Folio speaks Korean",
+          "title": "Twin speaks Korean",
           "detail": "A community translation, in beta until a native speaker reviews it.",
           "status": "done"
         },
@@ -171,45 +164,17 @@
       "release": "0.6.6",
       "items": [
         {
-          "icon": "store",
-          "color": "#0A84FF",
-          "title": "Folio Market",
-          "detail": "A Sileo-style store for themes, tweaks and layouts, with Featured, Sources, Packages, Installed and Settings.",
-          "status": "done"
-        },
-        {
-          "icon": "palette",
-          "color": "#FF375F",
-          "title": "Community sources",
-          "detail": "Add sources from GitHub. Every source is signed, and nothing is downloaded unless you add it.",
-          "status": "done"
-        },
-        {
-          "icon": "lock",
-          "color": "#30D158",
-          "title": "Privacy labels",
-          "detail": "See what a package can use before you get it.",
-          "status": "done"
-        },
-        {
-          "icon": "extension",
-          "color": "#BF5AF2",
-          "title": "Make your own tweaks",
-          "detail": "A package format, sample and tools so anyone can publish themes and tweaks.",
-          "status": "done"
-        },
-        {
           "icon": "language",
           "color": "#0A84FF",
           "title": "Your language",
-          "detail": "Folio follows your phone's language, and on Android 13 and later you can pick one just for Folio.",
+          "detail": "Twin follows your phone's language, and on Android 13 and later you can pick one just for Twin.",
           "status": "done"
         },
         {
           "icon": "language",
           "color": "#FF3B30",
           "title": "Simplified Chinese",
-          "detail": "Folio in 简体中文, from setup to the Market, with Traditional Chinese to follow.",
+          "detail": "Twin in 简体中文, from setup to Settings, with Traditional Chinese to follow.",
           "status": "done"
         },
         {
@@ -235,7 +200,7 @@
           "icon": "bug",
           "color": "#FF453A",
           "title": "Better bug reports",
-          "detail": "Folio notes freezes and unexpected restarts, and Report a Bug can copy diagnostics for you.",
+          "detail": "Twin notes freezes and unexpected restarts, and Report a Bug can copy diagnostics for you.",
           "status": "done"
         },
         {
@@ -290,8 +255,8 @@
         {
           "icon": "tap",
           "color": "#0A84FF",
-          "title": "Try Folio first",
-          "detail": "Open Folio from your current Home Screen to try it before making it your Home app.",
+          "title": "Try Twin first",
+          "detail": "Open Twin from your current Home Screen to try it before making it your Home app.",
           "status": "done"
         },
         {
@@ -338,7 +303,7 @@
           "icon": "update",
           "color": "#8E8E93",
           "title": "Software Update",
-          "detail": "Update Folio from GitHub, with optional notifications.",
+          "detail": "Update Twin from GitHub, with optional notifications.",
           "status": "done"
         },
         {
@@ -428,7 +393,7 @@
           "icon": "tune",
           "color": "#8E8E93",
           "title": "Settings in three groups",
-          "detail": "General and Accessibility first, then Launcher, then Extensions. Privacy & Permissions and Support Folio now live in General.",
+          "detail": "General and Accessibility first, then Launcher, then Extensions. Privacy & Permissions and Support Twin now live in General.",
           "status": "done"
         },
         {
@@ -462,7 +427,7 @@
         {
           "icon": "apps",
           "color": "#FF453A",
-          "title": "Delete apps from Folio",
+          "title": "Delete apps from Twin",
           "detail": "Remove App on Home and Delete App in the App Library, with Android's own confirmation.",
           "status": "done"
         },
@@ -474,13 +439,6 @@
           "status": "done"
         },
         {
-          "icon": "notifications",
-          "color": "#0A84FF",
-          "title": "Notices with Undo",
-          "detail": "Notices that fit their text and stay clear of the camera and fold, and Undo from the update notice.",
-          "status": "done"
-        },
-        {
           "icon": "speed",
           "color": "#32ADE6",
           "title": "Smoother swiping",
@@ -488,16 +446,9 @@
           "status": "done"
         },
         {
-          "icon": "store",
-          "color": "#FF375F",
-          "title": "The Market keeps itself current",
-          "detail": "Add a source from a GitHub address, and refresh, notices and automatic updates, all off until you turn them on, with Undo and an Updated recently list.",
-          "status": "done"
-        },
-        {
           "icon": "history",
           "color": "#30D158",
-          "title": "What Folio can use, and what it did",
+          "title": "What Twin can use, and what it did",
           "detail": "Capabilities and Recent Activity in Settings › General › Advanced, and Copy Diagnostics.",
           "status": "done"
         },
@@ -526,7 +477,7 @@
           "icon": "grid",
           "color": "#30D158",
           "title": "Pick your Home apps in Setup",
-          "detail": "A Setup page that asks which apps belong on Home, with Use Folio now to skip the rest.",
+          "detail": "A Setup page that asks which apps belong on Home, with Use Twin now to skip the rest.",
           "status": "done"
         },
         {
@@ -575,7 +526,6 @@
     },
     {
       "release": "0.7.0",
-      "subtitle": "The Market for everyone",
       "items": [
         {
           "icon": "tap",
@@ -586,38 +536,10 @@
           "beta": true
         },
         {
-          "icon": "store",
-          "color": "#0A84FF",
-          "title": "The Market for everyone",
-          "detail": "Packages say what they may change, and anything unknown is held back until you allow it.",
-          "status": "planned"
-        },
-        {
-          "icon": "bug",
-          "color": "#8E8E93",
-          "title": "A record of what packages did",
-          "detail": "An audit list on your phone, with package health and a quarantine for ones that misbehave.",
-          "status": "planned"
-        },
-        {
-          "icon": "pages",
-          "color": "#32ADE6",
-          "title": "Page effects from the Market",
-          "detail": "New Flipbook effects arrive as packages.",
-          "status": "planned"
-        },
-        {
-          "icon": "extension",
-          "color": "#BF5AF2",
-          "title": "Community Tweaks built in",
-          "detail": "Folio's own tweaks come from the Market too, so they update like any package.",
-          "status": "planned"
-        },
-        {
           "icon": "clock",
           "color": "#FF9F0A",
           "title": "StandBy 2",
-          "detail": "Folio's own StandBy for a phone charging on its side or half folded: a night clock, widgets, photos and Now Playing.",
+          "detail": "Twin's own StandBy for a phone charging on its side or half folded: a night clock, widgets, photos and Now Playing.",
           "status": "building",
           "beta": true
         },
@@ -690,7 +612,7 @@
           "icon": "sensor",
           "color": "#32ADE6",
           "title": "AirPods battery",
-          "detail": "Left, right and case battery for your AirPods, with Bluetooth scanning or with root. For supporters and Folio Dev first.",
+          "detail": "Left, right and case battery for your AirPods, with Bluetooth scanning or with root. For supporters and Twin Dev first.",
           "status": "planned"
         },
         {
@@ -726,14 +648,14 @@
           "icon": "extension",
           "color": "#FF9F0A",
           "title": "Root tools and a clearer System Bridge",
-          "detail": "Root, Shizuku and System integration get one clearer page that says what each needs. Root tools become an optional Market package.",
+          "detail": "Root, Shizuku and System integration get one clearer page that says what each needs.",
           "status": "planned"
         },
         {
           "icon": "apps",
           "color": "#8E8E93",
           "title": "Desktop, keyboard and mouse",
-          "detail": "Research on Folio in Samsung DeX with a keyboard and a mouse. Nothing is built yet.",
+          "detail": "Research on Twin in Samsung DeX with a keyboard and a mouse. Nothing is built yet.",
           "status": "exploring"
         }
       ]
@@ -787,7 +709,7 @@
           "icon": "accessibility",
           "color": "#0A84FF",
           "title": "Experience presets",
-          "detail": "Folio, Balanced, Android and Simple set how much of Folio you see, all on the same Home.",
+          "detail": "Twin, Balanced, Android and Simple set how much of Twin you see, all on the same Home.",
           "status": "planned"
         },
         {
@@ -806,7 +728,7 @@
           "icon": "weather",
           "color": "#32ADE6",
           "title": "Weather and Maps widgets",
-          "detail": "Folio's own glass widgets for the hourly forecast and a map. Off until you turn them on, since they need a service.",
+          "detail": "Twin's own glass widgets for the hourly forecast and a map. Off until you turn them on, since they need a service.",
           "status": "planned"
         },
         {
@@ -868,29 +790,15 @@
         {
           "icon": "globe",
           "color": "#32ADE6",
-          "title": "Folio website",
-          "detail": "Downloads, docs, the Market and the roadmap on the web.",
+          "title": "Twin website",
+          "detail": "Downloads, docs and the roadmap on the web.",
           "status": "planned"
         },
         {
           "icon": "person",
           "color": "#8E8E93",
-          "title": "Folio account",
+          "title": "Twin account",
           "detail": "Optional, never required: sign in to keep supporter perks, Discord and Google in one place.",
-          "status": "planned"
-        },
-        {
-          "icon": "store",
-          "color": "#30D158",
-          "title": "Apps in the Market",
-          "detail": "Icon packs and themes from Play Store, F-Droid and Obtainium, plus layouts from other launchers, all from the Folio Market.",
-          "status": "planned"
-        },
-        {
-          "icon": "store",
-          "color": "#0A84FF",
-          "title": "The Folio app",
-          "detail": "A Sileo-style app for tweaks, themes and updates, with Settings as one tab. The Tweak Library is the first piece.",
           "status": "planned"
         },
         {
@@ -931,20 +839,20 @@
           "icon": "keyboard",
           "color": "#8E8E93",
           "title": "Keyd",
-          "detail": "A keyboard that reads the window: it splits around the crease of a fold, every key can answer a swipe, and it asks for no internet permission. Supporters with a keyboard code see it first.",
+          "detail": "A keyboard that reads the window: it splits around the crease of a fold, every key can answer a swipe, and it asks for no internet permission.",
           "status": "exploring"
         },
         {
           "icon": "palette",
           "color": "#FF375F",
           "title": "Community themes",
-          "detail": "Browse and add themes shared on GitHub, right from Folio.",
+          "detail": "Browse and add themes shared on GitHub, right from Twin.",
           "status": "exploring"
         },
         {
           "icon": "extension",
           "color": "#BF5AF2",
-          "title": "Folio Tweaks",
+          "title": "Twin Tweaks",
           "detail": "Tweaks made by the community, if it can be done safely.",
           "status": "exploring"
         },
@@ -952,29 +860,132 @@
           "icon": "video",
           "color": "#8E8E93",
           "title": "Apple services",
-          "detail": "Join FaceTime links and open Find Devices from Folio. Deeper options only as optional integrations.",
+          "detail": "Join FaceTime links and open Find Devices from Twin. Deeper options only as optional integrations.",
           "status": "exploring"
         },
         {
           "icon": "grid",
           "color": "#FF9F0A",
           "title": "Home Assistant in Control Center",
-          "detail": "A page in Control Center for your smart home, the way Apple's Home controls sit there: lights, switches and scenes from a Home Assistant server you run, as tiles you tap. Early thinking only. Nothing is built yet, and how Folio would sign in to your server safely is still open.",
+          "detail": "A page in Control Center for your smart home, the way Apple's Home controls sit there: lights, switches and scenes from a Home Assistant server you run, as tiles you tap. Early thinking only. Nothing is built yet, and how Twin would sign in to your server safely is still open.",
           "status": "exploring"
         },
         {
           "icon": "clock",
           "color": "#30B0C7",
           "title": "Watch support",
-          "detail": "Folio on your wrist. Apple does not support pairing an Apple Watch with an Android phone, but community projects are trying it. They are early: they need a rooted phone and work on one phone model, and calls and health data do not work. So the realistic path is a Wear OS watch, such as a Galaxy Watch, with Folio's notifications and a few Control Center toggles on it, while Apple Watch is watched from a distance. Early thinking only. Nothing is built yet, and whether it is worth a separate watch app is still open.",
+          "detail": "Twin on your wrist. Apple does not support pairing an Apple Watch with an Android phone, but community projects are trying it. They are early: they need a rooted phone and work on one phone model, and calls and health data do not work. So the realistic path is a Wear OS watch, such as a Galaxy Watch, with Twin's notifications and a few Control Center toggles on it, while Apple Watch is watched from a distance. Early thinking only. Nothing is built yet, and whether it is worth a separate watch app is still open.",
           "status": "exploring"
         },
         {
           "icon": "headphones",
           "color": "#0A84FF",
-          "title": "AirPods in Folio",
+          "title": "AirPods in Twin",
           "detail": "Battery for each AirPod and the case, read from the AirPods' own Bluetooth signal with no root, is in the beta for supporters. Noise Control is still being explored.",
           "status": "exploring"
+        }
+      ]
+    },
+    {
+      "release": "27.b.1",
+      "subtitle": "Duo geometry, matched pass by pass",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Duo geometry match",
+          "detail": "Icon and dock sizes, row pitch, group gaps and dock corners follow the iPhone Duo's measurements, pass by pass.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "release": "27.b.2",
+      "subtitle": "One corner rule, and a finished App Library",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Corners unified, library finished",
+          "detail": "The rail, capsule and tiles share the Duo's corner proportions, and the App Library takes the Duo's shape, entry and search.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "release": "27.b.6",
+      "subtitle": "The background, per screen",
+      "items": [
+        {
+          "icon": "pages",
+          "color": "#64D2FF",
+          "title": "A wallpaper copy per screen",
+          "detail": "The cover and the inner screen each keep their own copy of the system wallpaper, so neither ends up wearing the other's picture.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "release": "27.b.7",
+      "subtitle": "Icons, one shape",
+      "items": [
+        {
+          "icon": "pages",
+          "color": "#64D2FF",
+          "title": "Every icon, the same tile",
+          "detail": "Icons are normalised to one size, one corner and the iOS glass light, whatever shape the app shipped.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "release": "27.b.8",
+      "subtitle": "Motion, measured",
+      "items": [
+        {
+          "icon": "speed",
+          "color": "#30D158",
+          "title": "Pages settle like the Duo",
+          "detail": "Every page landing runs on the one spring measured on the real thing: damping .87, stiffness 185, no visible overshoot.",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "release": "1.0.0",
+      "subtitle": "Twin on its own",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Twin 1.0.0",
+          "detail": "Twin starts its own version line at 1.0.0, with its own repository and updates that install over the 27.b builds.",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "release": "1.0.1",
+      "items": [
+        {
+          "icon": "apps",
+          "color": "#64D2FF",
+          "title": "Icon fill · 아이콘 채우기 · 图标填充",
+          "detail": "Twin enlarges new app icons from the centre before adding glass highlights, keeping whites bright. 새 앱 아이콘을 중앙에서 확대한 뒤 유리 광택을 더해 흰색을 밝게 유지합니다. 新安装的应用图标会从中心放大，再添加玻璃高光，保持白色明亮。",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "release": "1.0.2",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Updates are found again",
+          "detail": "The update check reads the releases page too, so a stale feed cannot hide a newer Twin.",
+          "status": "building",
+          "beta": true
         }
       ]
     }

@@ -1,13 +1,13 @@
 {
   "$schema": "https://folio.mccal.dev/schema/v1/manifest.schema.json",
   "format": 1,
-  "id": "com.mccal.folio.effect.tilt",
+  "id": "com.novicedata.twin.effect.tilt",
   "name": "Tilt",
   "version": "1.0.0",
   "author": {
     "name": "McCal"
   },
-  "minFolio": "0.6.8",
+  "minTwin": "0.6.8",
   "section": "tweaks",
   "kind": [
     "pageEffect"

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://folio.mccal.dev/schema/v1/revoked.schema.json",
-  "title": "Folio revocation list (signed)",
+  "title": "Twin revocation list (signed)",
   "type": "object",
   "required": [
     "format",
@@ -79,7 +79,7 @@
       "maxItems": 5000
     },
     "incompatible": {
-      "description": "Versions that don't work with a range of Folio releases, found after publishing (ADR 0013). A source lists only its own packages.",
+      "description": "Versions that don't work with a range of Twin releases, found after publishing (ADR 0013). A source lists only its own packages.",
       "type": "array",
       "maxItems": 5000,
       "items": {
@@ -87,7 +87,7 @@
         "required": [
           "id",
           "versions",
-          "folio",
+          "twin",
           "reason"
         ],
         "additionalProperties": false,
@@ -107,7 +107,7 @@
             },
             "maxItems": 64
           },
-          "folio": {
+          "twin": {
             "type": "string",
             "pattern": "^\\((<<|<=|=|>=|>>) [0-9]{1,9}\\.[0-9]{1,9}(\\.[0-9]{1,9})?\\)$",
             "maxLength": 40

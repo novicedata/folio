@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Turn Gradle's JUnit XML results into one small JSON report a release can carry.
 
-The site and the README should not retype how many tests Folio has: the number goes stale the week after, and a number
+The site and the README should not retype how many tests Twin has: the number goes stale the week after, and a number
 nobody measured is worth nothing. This reads the results Gradle just wrote (TEST-*.xml) and counts them, so the report
 is a measurement and not a sentence.
 
     python3 tools/test-report.py --version 0.6.8 --commit <sha> \\
-        --module app=app/build/test-results/testDebugUnitTest \\
-        --module market=market/build/test-results/testDebugUnitTest --out test-report.json
+        --module app=app/build/test-results/testDebugUnitTest --out test-report.json
 
 Point each module at ONE variant's results. It counts everything under the directory it is given, so passing the parent
 (`app/build/test-results`) would count the debug and fast variants both and report each test twice.

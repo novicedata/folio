@@ -4,14 +4,14 @@
 # never taps, installs or changes a setting, so it is safe next to anyone else on the phone.
 #
 #   bash tools/fold-log.sh [-s serial] [-t seconds] [-o out-dir] [-p package] [-e every-n-seconds]
-#     defaults: the only attached device, 600 seconds, a new folder under /tmp, com.mccal.folio.dev, 5
+#     defaults: the only attached device, 600 seconds, a new folder under /tmp, com.novicedata.twin.dev, 5
 #
 # Writes states.txt (time, fold state, focused window), PNGs named HHMMSS-<display>.png, logcat.txt and summary.txt.
 # A real phone's fold states come from the hinge. The foldable emulators we have do not report any (see
 # docs/dev-tooling.md), so on those the log says "DEFAULT" throughout and the summary says no fold was seen.
 set -uo pipefail
 
-serial=""; secs=600; out=""; pkg="com.mccal.folio.dev"; every=5
+serial=""; secs=600; out=""; pkg="com.novicedata.twin.dev"; every=5
 while getopts "s:t:o:p:e:" o; do
     case $o in s) serial=$OPTARG ;; t) secs=$OPTARG ;; o) out=$OPTARG ;; p) pkg=$OPTARG ;; e) every=$OPTARG ;; *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;; esac
 done

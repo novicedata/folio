@@ -1,7 +1,7 @@
 # Dynamic UI standard (`DYN`)
 
 A launcher is mostly live surfaces: the island, the Side Bar, live icons, badges, install rings, Smart Stacks, jiggle
-mode, dock magnification, folds. A normal app could skip a standard like this. Folio can't.
+mode, dock magnification, folds. A normal app could skip a standard like this. Twin can't.
 
 > **State decides, motion explains.** Dynamic behaviour is driven by meaningful state. Animation shows the change.
 > Animation never owns the state.
@@ -23,7 +23,7 @@ animation / transition  (optional; can be skipped entirely)
 ```
 
 Example: `DeviceStatus` gets a battery broadcast → `battery = 23, charging = true` → a low-and-charging gauge with its
-content description → the gauge animates over `FolioMotion.GAUGE_MS`, or snaps when Reduce Motion is on.
+content description → the gauge animates over `TwinMotion.GAUGE_MS`, or snaps when Reduce Motion is on.
 
 The wrong shape is the reverse: a frame callback or an animation end listener setting `charging = true`.
 
@@ -31,7 +31,7 @@ The wrong shape is the reverse: a frame callback or an animation end listener se
 
 Every dynamic feature declares one class in its KDoc or PR. The class sets which rules matter most.
 
-| Class | What changes it | Folio examples |
+| Class | What changes it | Twin examples |
 |---|---|---|
 | **D1 Reactive** | A value changes; little or no spatial motion | Battery and signal, badge counts, calendar date, theme colors |
 | **D2 Transitional** | One UI state becomes another | Folder open, sheets, island expand, Control Center, context menus |
@@ -68,8 +68,8 @@ Animation owner: HomeTiles dock row
 - **DYN-5 MUST** have a reason to move: causality (the icon travels into the folder), continuity (the island is one
   object growing), hierarchy (a sheet rises over its source), feedback (a switch settles), or state (the gauge fills).
   Decoration alone isn't a reason.
-- **DYN-6 MUST** take springs from `FolioMotion` and apply `MotionSpeed` (new code). A new motion need gets a new named
-  spring in `FolioTokens.kt` with a one-line comment on what it's for; call sites don't pick numbers.
+- **DYN-6 MUST** take springs from `TwinMotion` and apply `MotionSpeed` (new code). A new motion need gets a new named
+  spring in `TwinTokens.kt` with a one-line comment on what it's for; call sites don't pick numbers.
 - **DYN-7 SHOULD** prefer springs over `tween` for anything spatial. `tween` is for opacity, color, and fixed-length
   loops (jiggle, the offline sweep).
 - **DYN-8 MUST** be interruptible: a new target retargets the running animation. Nothing waits for an animation to
@@ -124,7 +124,7 @@ Animation owner: HomeTiles dock row
 - [ ] Touch target stable while moving
 - [ ] Testable without real time
 
-## Where Folio is today
+## Where Twin is today
 
 Good:
 
@@ -138,9 +138,9 @@ Good:
 
 Not yet:
 
-- `FolioMotion` is used 4 times. About 40 other springs pick their own numbers: 13 damping ratios and 11 stiffness
+- `TwinMotion` is used 4 times. About 40 other springs pick their own numbers: 13 damping ratios and 11 stiffness
   values, plus 12 tweens.
-- The Settings page slide in `FolioSheet.kt` is already a spring (`rememberEntrance(stiffness = 500f)`, line 149). The tween at line 161 is only the 250 ms opacity fade of the Settings peek, which is fine. The gap is that entrances use raw numbers (500/1.0, 520/1.0, 600/.82, 900/.85) instead of one `FolioMotion` token. (Corrected 8 Oct 2026; this line used to say the sheet used a tween.)
+- The Settings page slide in `TwinSheet.kt` is already a spring (`rememberEntrance(stiffness = 500f)`, line 149). The tween at line 161 is only the 250 ms opacity fade of the Settings peek, which is fine. The gap is that entrances use raw numbers (500/1.0, 520/1.0, 600/.82, 900/.85) instead of one `TwinMotion` token. (Corrected 8 Oct 2026; this line used to say the sheet used a tween.)
 - Page settle (`PageGestures.kt:212`) drops the previous settle's velocity when a new drag starts.
 - Private loops: `EverywhereOverlay.kt:184` still polls every 600 ms for a full-screen app. The Smart Stack rotation
   runs under `repeatOnLifecycle(RESUMED)` now, and `StatusRail` and `MicroHome` take the shared minute tick.
@@ -153,7 +153,7 @@ Not yet:
 
 | # | Work | Size |
 |---|---|---|
-| 1 | Name the springs Folio actually needs (`Settle`, `Quick`, `Firm`, plus `Sheet`, `Menu`, `Bounce` for switches) and move call sites onto them | M |
+| 1 | Name the springs Twin actually needs (`Settle`, `Quick`, `Firm`, plus `Sheet`, `Menu`, `Bounce` for switches) and move call sites onto them | M |
 | 2 | Sheet motion on a spring, growing from the source, with detents | M |
 | 3 | ~~Smart Stack rotation behind `repeatOnLifecycle`; `StatusRail` and `MicroHome` clocks onto `Ticker`~~ (done) | S |
 | 4 | ~~`collectAsState` → `collectAsStateWithLifecycle`~~ (done everywhere, 13 Nov 2026) | S |

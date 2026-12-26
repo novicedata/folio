@@ -2,11 +2,11 @@
 
 27 Oct 2026. The second AirPods slice, stacked on the root tier ([airpods-root-tier.md](airpods-root-tier.md)). Built behind
 `FeatureGate.AIRPODS_BLE` (closed since 2026-10-27, opens in 0.7.0 with `OPEN_IN_0_7_0`; supporters with early access and
-Folio Dev see it now).
+Twin Dev see it now).
 
 Labels: **[read]** read on a page or in source this session, **[unverified]** taken from how open decoders behave, not from a
 primary source, and implemented defensively, **[assumed]** inference. Nothing here was checked with real AirPods, a real
-advertisement or a phone. The background research is `folio-handoff/pc/research-airpods-compatibility-2026-10-27.md` (§2).
+advertisement or a phone. The background research is `twin-handoff/pc/research-airpods-compatibility-2026-10-27.md` (§2).
 
 ## Why
 
@@ -38,11 +38,11 @@ All of these, checked when a scan would start and every 500 ms while it runs:
 And one surface is on screen: the headphones card on Home (only for an Apple-named device), the AirPods battery card in
 Settings › Dynamic Island (while resumed) or the System Bridge AirPods card (while resumed). A scan starts when a surface appears
 or the person taps Refresh, lasts at most 5 s (`WINDOW_MS`), and the next may start 30 s after the last start (`MIN_INTERVAL_MS`,
-which also keeps Folio far under Android's five starts per 30 s). It stops at once when the last surface hides or any condition
+which also keeps Twin far under Android's five starts per 30 s). It stops at once when the last surface hides or any condition
 fails. No foreground service, no background scan, no receiver, no alarm, nothing on a timer outside a running scan.
 
 Scan settings: one `ScanFilter` with manufacturer id 0x004C and data `07 19` under mask `FF FF`, so only proximity-pairing
-messages of the expected length reach Folio; `SCAN_MODE_LOW_LATENCY`; report delay 0.
+messages of the expected length reach Twin; `SCAN_MODE_LOW_LATENCY`; report delay 0.
 
 ### Why the card lives in Settings › Dynamic Island
 
@@ -58,7 +58,7 @@ and now shows the best reading and its source.
 - `BLUETOOTH_CONNECT` is not declared and not needed: the connected device comes from the audio list by name, scan results'
   addresses are read without it, and the device's Device ID (vendor 0x004C) record is not public API. The cost is that a pair
   renamed without "AirPods" or "Beats" in its name is not recognized.
-- `<uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />` keeps Folio installable on devices
+- `<uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />` keeps Twin installable on devices
   without Bluetooth LE.
 - Limit of `neverForLocation`: Android may filter some beacon advertisements from such scans [read: research §1.3]. CAPod ships
   with the same flag and reads AirPods [read: CAPod manifest via research]; on One UI 9 it is [unverified].
@@ -67,7 +67,7 @@ and now shows the best reading and its source.
 
 Android's `ScanRecord.getManufacturerSpecificData(0x004C)` returns the bytes after the company id. Offsets below are into that.
 
-| Offset | Field | How Folio reads it | Label |
+| Offset | Field | How Twin reads it | Label |
 |---|---|---|---|
 | 0 | Type | must be 0x07 (proximity pairing) | [read: continuity] |
 | 1 | Length | must be 0x19 (25): 9 field bytes and the 16-byte encrypted tail; the array must hold at least 27 bytes, extra trailing bytes are ignored | [read: continuity field list]; that every model sends 25 is [unverified] |
@@ -85,7 +85,7 @@ Nibble values: 0 to 10 are 0% to 100%; 15 is "unknown"; 11 to 14 are treated as 
 open decoders]. A charging flag is only reported for a part with a level. The decoder never throws (20,000 random arrays in the
 tests) and returns null for anything else. `ProximityDecoder.VERSION = 1` is printed in every report.
 
-What Folio shows: left, right and case in 10% steps, charging as a static glyph and the word "charging". In-ear and lid are
+What Twin shows: left, right and case in 10% steps, charging as a static glyph and the word "charging". In-ear and lid are
 decoded (and appear in the report marked unverified) but not shown until a real capture confirms them.
 
 ## Privacy: choosing the person's own AirPods
@@ -106,7 +106,7 @@ A scan hears every AirPods nearby, and their rotating addresses do not make the 
 - Nothing is persisted except the switch. Nothing is logged or sent. Copy AirPods report holds the outcome, the model, the
   decoded values and how long ago they were read: no address, key or raw bytes (unit-tested).
 
-Limits: with another pair held as close as the person's own, Folio says so instead of answering; a stranger's pair much closer
+Limits: with another pair held as close as the person's own, Twin says so instead of answering; a stranger's pair much closer
 than the person's own could be read as theirs while their AirPods are connected [assumed rare at -60 dBm, which is roughly
 arm's length]. Keys from the case (what CAPod uses for certainty) are out of scope.
 
@@ -120,7 +120,7 @@ arm's length]. Keys from the case (what CAPod uses for certainty) are out of sco
 ## What the person sees
 
 Settings › Dynamic Island › AirPods battery (gate open): a note, the switch, a one-line permission note with Allow Nearby
-devices (after Android stops asking, the button opens Folio's page in Android Settings), Now, Source, Last read, Refresh and Copy
+devices (after Android stops asking, the button opens Twin's page in Android Settings), Now, Source, Last read, Refresh and Copy
 AirPods report. Words for every state: Off; Needs the Nearby devices permission; Bluetooth is off; No AirPods connected; Looking
 for your AirPods; No AirPods battery heard nearby; Several AirPods are nearby; Your AirPods sent no battery numbers; Android could
 not start the Bluetooth scan; No recent reading. The System Bridge card shows the best reading and a Source row ("Bluetooth
@@ -152,5 +152,5 @@ open. Nothing animates: text changes in place, the charging glyph is static (WCA
 
 The byte layout comes from furiousMAC/continuity's `proximity_pairing.md` (GPL-2.0, read for facts). LibrePods (kavishdevar,
 GPL-3.0), CAPod (d4rken-org, GPL-3.0) and OpenPods (GPL-3.0) were read through the research note for behavior; none of their
-code is in Folio and the decoder was written from the documented layout. AirPods and Beats are trademarks of Apple Inc. Folio
+code is in Twin and the decoder was written from the documented layout. AirPods and Beats are trademarks of Apple Inc. Twin
 uses the names only to say what it reads, with a generic headphones icon and no Apple artwork.

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Launches an optimized (R8) Folio build on an emulator and fails if it does not stay up.
+# Launches an optimized (R8) Twin build on an emulator and fails if it does not stay up.
 #
 #   tools/launch-check-fast.sh [-a APK] [-m MAPPING] [-p PACKAGE] [-w SECONDS] EMULATOR_SERIAL
 #
 #   -a  APK to check (default: build :app:assembleFast and use app/build/outputs/apk/fast/app-fast.apk)
 #   -m  R8 mapping for that APK (default: the fast build's; for a release APK, app/build/outputs/mapping/release)
-#   -p  package the APK installs as (default com.mccal.folio.dev; com.mccal.folio for a release APK)
+#   -p  package the APK installs as (default com.novicedata.twin.dev; com.novicedata.twin for a release APK)
 #   -w  seconds to wait after launch before judging (default 10)
 #
 # Debug builds and unit tests never run R8, so a fault R8 writes into the optimized code only shows when that build
@@ -14,12 +14,12 @@
 # the package on the emulator, starts MainActivity, waits, and fails if the crash buffer holds a crash for the package
 # or the process is gone.
 #
-# It installs, so it refuses anything but an emulator serial (emulator-NNNN). FOLIO_LAUNCH_CHECK_ANY_DEVICE=1 lifts
+# It installs, so it refuses anything but an emulator serial (emulator-NNNN). TWIN_LAUNCH_CHECK_ANY_DEVICE=1 lifts
 # that, for a device you mean to install on.
 set -euo pipefail
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd -P)
-apk=""; mapping=""; package="com.mccal.folio.dev"; wait_seconds=10
+apk=""; mapping=""; package="com.novicedata.twin.dev"; wait_seconds=10
 while getopts "a:m:p:w:h" opt; do
     case "$opt" in
         a) apk="$OPTARG" ;;
@@ -33,8 +33,8 @@ shift $((OPTIND - 1))
 serial="${1:-}"
 [[ -n "$serial" ]] || { echo "Give the emulator's adb serial (adb devices), e.g. emulator-5554. -h for usage." >&2; exit 2; }
 case "$wait_seconds" in ''|*[!0-9]*) echo "-w needs a whole number of seconds." >&2; exit 2 ;; esac
-if [[ "$serial" != emulator-* && "${FOLIO_LAUNCH_CHECK_ANY_DEVICE:-}" != 1 ]]; then
-    echo "$serial is not an emulator. This installs over $package there; set FOLIO_LAUNCH_CHECK_ANY_DEVICE=1 if you mean it." >&2
+if [[ "$serial" != emulator-* && "${TWIN_LAUNCH_CHECK_ANY_DEVICE:-}" != 1 ]]; then
+    echo "$serial is not an emulator. This installs over $package there; set TWIN_LAUNCH_CHECK_ANY_DEVICE=1 if you mean it." >&2
     exit 2
 fi
 
@@ -61,7 +61,7 @@ if [[ -z "$apk" ]]; then
 fi
 [[ -f "$apk" ]] || { echo "APK not found: $apk" >&2; exit 1; }
 
-# 1. Without a device: no Folio method may need more registers than R8 handles reliably. A failure here still goes on
+# 1. Without a device: no Twin method may need more registers than R8 handles reliably. A failure here still goes on
 # to the launch, so the report says whether this build actually crashes too.
 registers_ok=1
 if [[ -n "$mapping" ]]; then
@@ -76,7 +76,7 @@ echo "Installing $(basename "$apk") on $serial as $package"
 adb_ install -r "$apk" >/dev/null
 adb_ logcat -b crash -c
 adb_ shell am force-stop "$package"
-adb_ shell am start -W -n "$package/com.mccal.folio.MainActivity" | tr -d '\r' | grep -E '^(Status|Activity|Error)' || true
+adb_ shell am start -W -n "$package/com.novicedata.twin.MainActivity" | tr -d '\r' | grep -E '^(Status|Activity|Error)' || true
 sleep "$wait_seconds"
 
 pid=$(sh_ pidof "$package" || true)
