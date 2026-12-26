@@ -9,11 +9,6 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
-## [1.0.1] - Unreleased
-
-### Added
-- **Icons:** An adaptive icon's glyph is measured on its own and scaled until it fills the tile, so a new install no longer sits small inside its background with empty space around it; the glass light is unchanged. <!-- beta 2 -->
-
 ## [1.0.0] - 2026-12-24
 
 ### Added
