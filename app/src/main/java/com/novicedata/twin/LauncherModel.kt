@@ -8,6 +8,7 @@ import android.content.pm.ShortcutInfo
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -38,6 +39,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.BreakIterator
 import java.text.Collator
+import kotlin.math.pow
 
 data class AppEntry(
     val id: String,
@@ -1834,31 +1836,69 @@ class LauncherModel(application: Application, private val readOnly: Boolean) : A
  * one corner baked in — the tile's own radius, so a clipped tile and a bare bitmap agree on the shape. Drawing it
  * differently needs [SavedIcons.FORMAT] bumped, or starts keep showing icons saved the old way.
  */
-private fun launcherIcon(drawable: Drawable, zoom: Float = DEFAULT_ICON_ZOOM): Bitmap {
-    // Baked at 288: the Fold's screens draw a tile at 160-odd physical pixels, so a 144 bake is drawn
-    // larger than itself and smears — the swapped-in iOS tiles have been 288 all along for this reason.
-    // Cropped at a high alpha threshold, like the substituted tiles: a legacy icon's own soft shadow halo
-    // otherwise counts as picture, and the tile inside it lands small with a dark rim. The threshold raise
-    // (.90) turned out to be the wrong path for Claude — its icon is adaptive, not legacy, so the legacy
-    // branch never ran for it and the tile did not move at all (orange 150px before, 153px after: noise).
-    //
-    // The zoom an icon's editor sets is applied here, to the artwork alone, before the squircle and the
-    // glass light are baked: fillTile has already normalised the artwork to the tile, so scaling it now
-    // grows or shrinks only the picture, and tileClip and bakeGlassLight then lay the squircle and the
-    // light at the tile's own fixed size. The .92 draw-time scale did it the other way round — it scaled
-    // the finished bitmap, light and squircle included — so the squircle and the light grew with the icon.
-    if (drawable !is AdaptiveIconDrawable) return bakeGlassLight(tileClip(scaleArtwork(fillTile(drawable.toBitmap(288, 288), 128), zoom)))
-    val bitmap = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    drawable.setBounds(0, 0, 288, 288)
-    drawable.background?.draw(canvas)
-    drawable.foreground?.draw(canvas)
-    // The layers are drawn full-bleed, but an adaptive icon whose background is transparent and whose
-    // foreground is the tile itself — Claude's orange rounded square, drawn for the safe zone, about half
-    // the layer — arrives inset, the orange only ~150px of a 260px tile. A normal adaptive icon's opaque
-    // background already fills the canvas, so this passes through untouched; only an inset foreground is
-    // scaled up to fill, the way a legacy icon's artwork already is. (.91)
-    return bakeGlassLight(tileClip(scaleArtwork(fillTile(bitmap, 128), zoom)))
+internal fun launcherIcon(drawable: Drawable, zoom: Float = DEFAULT_ICON_ZOOM): Bitmap {
+    val size = 288
+    val artwork: Bitmap
+    val fill: Float
+    if (drawable is AdaptiveIconDrawable) {
+        // setBounds gives both layers Android's overscan. Measure the foreground before the
+        // opaque background hides its margins, then scale the layers together to keep them aligned.
+        drawable.setBounds(0, 0, size, size)
+        val foreground = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        drawable.foreground?.draw(Canvas(foreground))
+        artwork = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(artwork)
+        drawable.background?.draw(canvas)
+        canvas.drawBitmap(foreground, 0f, 0f, null)
+        fill = artworkFill(foreground) ?: artworkFill(artwork) ?: 1f
+    } else {
+        artwork = drawable.toBitmap(size, size)
+        fill = artworkFill(artwork) ?: 1f
+    }
+    // Resample once. The editor adjusts the automatic fit, never the tile outline or its light.
+    return bakeGlassLight(tileClip(scaleArtwork(artwork, fill * zoom)))
+}
+
+// Maximum x + y on the centred unit tile. At the diagonal of a superellipse corner,
+// both coordinates relative to the corner centre are tangent * (1/2)^(1/exponent).
+private val tileDiagonal = 1f - 2f * TILE_ICON_TANGENT_FRACTION * (1f - .5f.pow(1f / TILE_ICON_EXPONENT))
+
+/** Uniform zoom about the centre of a square layer. An empty foreground defers to the background. */
+private fun artworkFill(bitmap: Bitmap): Float? {
+    val size = bitmap.width
+    val pixels = IntArray(size * size)
+    bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
+    val mid = size / 2
+    // A flattened icon can carry its own solid padding. Only discount a colour shared by
+    // all four sides. Never replace it in the artwork (e.g. the gaps inside a letter).
+    val edge = pixels[mid]
+    val tangent = (size * TILE_ICON_TANGENT_FRACTION).toInt()
+    val flat = edge ushr 24 == 255 && (tangent until size - tangent).all { i ->
+        pixels[i] == edge && pixels[pixels.size - size + i] == edge &&
+            pixels[i * size] == edge && pixels[i * size + size - 1] == edge
+    }
+    var reachX = 0
+    var reachY = 0
+    var diagonal = 0
+    for (y in 0 until size) {
+        val dy = mid - minOf(y, size - 1 - y)
+        for (x in 0 until size) {
+            val pixel = pixels[y * size + x]
+            if (pixel ushr 24 <= 128 || (flat && pixel == edge)) continue
+            val dx = mid - minOf(x, size - 1 - x)
+            reachX = maxOf(reachX, dx)
+            reachY = maxOf(reachY, dy)
+            diagonal = maxOf(diagonal, dx + dy)
+        }
+    }
+    if (diagonal == 0) return if (flat) 1f else null
+    // A single line or speck has no usable area to enlarge.
+    if (minOf(reachX, reachY) <= 1) return 1f
+    // A circle fitted just to the axes leaves crescents in the squircle's corners.
+    // Include its diagonal reach, allowing a pixel for filtering along the curved edge.
+    val sideScale = mid.toFloat() / minOf(reachX, reachY)
+    val cornerScale = size * tileDiagonal / (diagonal - 1)
+    return maxOf(1f, sideScale, cornerScale)
 }
 
 /**
@@ -1988,9 +2028,12 @@ private fun bakeGlassLight(bitmap: Bitmap): Bitmap {
     }
     canvas.save()
     canvas.clipPath(superellipseAndroidPath(0f, 0f, w, h, TILE_ICON_EXPONENT, tangent))
-    // The body's own shading: lifts toward the top, settles toward the bottom.
-    canvas.drawRect(0f, 0f, w, h, gradient(0f, h,
-        intArrayOf(white(.16f), white(0f), black(0f), black(.085f)), floatArrayOf(0f, .55f, .55f, 1f)))
+    // Overlay keeps white white and saturated channels intact under the body ramp.
+    // The specular highlights and rim below still reflect white over the artwork.
+    val body = gradient(0f, h,
+        intArrayOf(white(.16f), white(0f), black(0f), black(.085f)), floatArrayOf(0f, .55f, .55f, 1f))
+    body.blendMode = BlendMode.OVERLAY
+    canvas.drawRect(0f, 0f, w, h, body)
     // The specular band across the top.
     val glossH = h * .07f
     canvas.drawRect(0f, 0f, w, glossH, gradient(0f, glossH,

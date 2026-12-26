@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.1] - 2026-12-26
+
+### Added
+- **Icon fill · 아이콘 채우기 · 图标填充** Twin enlarges new app icons from the centre before adding glass highlights, keeping whites bright. 새 앱 아이콘을 중앙에서 확대한 뒤 유리 광택을 더해 흰색을 밝게 유지합니다. 新安装的应用图标会从中心放大，再添加玻璃高光，保持白色明亮。 <!-- beta 0 -->
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

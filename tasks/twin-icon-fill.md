@@ -1,3 +1,9 @@
+---
+id: twin-icon-fill
+status: done
+created: 2026-12-26
+branch: liquid-floating-rail
+---
 # Twin icon fill on install
 
 ## Problem (owner's words, 2026-12-26)
