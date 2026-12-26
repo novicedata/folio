@@ -356,9 +356,22 @@ internal object SoftwareUpdate {
      * download time, so nothing here is trusted that wasn't verified before.
      */
     private fun publicReleases(): List<JSONObject> {
-        val feed = open(RELEASES_FEED, null, 15_000).inputStream.bufferedReader().use { it.readText() }
-        return Regex("<id>tag:github\\.com,2008:Repository/\\d+/(v[^<]+)</id>").findAll(feed)
-            .map { match -> match.groupValues[1] }.toList().map { tag ->
+        // The atom feed stopped naming new releases after the repository was renamed and left its fork
+        // network (verified 2026-12-26: its newest entry was 27.b.8.14.2, with 1.0.0 and 1.0.1 absent),
+        // so the releases page itself is read as well and the tags from both are merged. Either source
+        // failing alone still leaves the other; both failing is a failed check.
+        val feedTags = runCatching {
+            val feed = open(RELEASES_FEED, null, 15_000).inputStream.bufferedReader().use { it.readText() }
+            Regex("<id>tag:github\\.com,2008:Repository/\\d+/(v[^<]+)</id>").findAll(feed)
+                .map { match -> match.groupValues[1] }.toList()
+        }.getOrNull()
+        val pageTags = runCatching {
+            val page = open(RELEASES, null, 15_000).inputStream.bufferedReader().use { it.readText() }
+            Regex("/novicedata/twin/releases/tag/(v[^\"]+)").findAll(page)
+                .map { match -> match.groupValues[1] }.toList()
+        }.getOrNull()
+        if (feedTags == null && pageTags == null) error("no release list")
+        return (pageTags.orEmpty() + feedTags.orEmpty()).distinct().map { tag ->
                 JSONObject().apply {
                     put("tag_name", tag)
                     put("html_url", "$RELEASES/tag/$tag")
@@ -531,7 +544,9 @@ internal object SoftwareUpdate {
                     if (betas == null && public == null) error(context.getString(R.string.no_release_has_an_apk))
                     betas.orEmpty() + public.orEmpty()
                 } else {
-                    publicReleases().take(1)
+                    // Not just the first entry: the merged sources are not in version order, and a stale
+                    // feed's first entry once hid a newer release from the stable channel entirely.
+                    publicReleases()
                 }
                 val newest = newestOf(candidates) ?: error(context.getString(R.string.no_release_has_an_apk))
                 betaNote.value = betaNoteFor(codeStanding(context),

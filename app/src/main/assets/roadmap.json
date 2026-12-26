@@ -975,6 +975,19 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "release": "1.0.2",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Updates are found again",
+          "detail": "The update check reads the releases page too, so a stale feed cannot hide a newer Twin.",
+          "status": "building",
+          "beta": true
+        }
+      ]
     }
   ]
 }

@@ -9,6 +9,11 @@ from 27.b.1.4.3 this fork numbered its builds IOS.b.MAJOR.MINOR.BUILD. This file
 release sorts correctly and installs over the one before it.
 Twin shows the newest section on the phone after an update, and every version under Settings › What's New › Version History.
 
+## [1.0.2] - Unreleased
+
+### Added
+- **Software Update:** The update check reads the releases page as well as the release feed, so a stale feed no longer hides a newer Twin. <!-- beta 0 -->
+
 ## [1.0.1] - 2026-12-26
 
 ### Added
