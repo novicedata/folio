@@ -963,6 +963,19 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "release": "1.0.1",
+      "items": [
+        {
+          "icon": "dock",
+          "color": "#30D158",
+          "title": "Icons fill their tile",
+          "detail": "A new app's glyph is scaled until it fills the tile instead of sitting small inside its background.",
+          "status": "building",
+          "beta": true
+        }
+      ]
     }
   ]
 }

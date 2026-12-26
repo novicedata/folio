@@ -1852,13 +1852,15 @@ private fun launcherIcon(drawable: Drawable, zoom: Float = DEFAULT_ICON_ZOOM): B
     val canvas = Canvas(bitmap)
     drawable.setBounds(0, 0, 288, 288)
     drawable.background?.draw(canvas)
-    drawable.foreground?.draw(canvas)
-    // The layers are drawn full-bleed, but an adaptive icon whose background is transparent and whose
-    // foreground is the tile itself — Claude's orange rounded square, drawn for the safe zone, about half
-    // the layer — arrives inset, the orange only ~150px of a 260px tile. A normal adaptive icon's opaque
-    // background already fills the canvas, so this passes through untouched; only an inset foreground is
-    // scaled up to fill, the way a legacy icon's artwork already is. (.91)
-    return bakeGlassLight(tileClip(scaleArtwork(fillTile(bitmap, 128), zoom)))
+    val foreground = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888)
+    drawable.foreground?.draw(Canvas(foreground))
+    canvas.drawBitmap(foreground, 0f, 0f, null)
+    // The foreground is measured on its own, not as part of the composite: an opaque background
+    // (Spotify's black, Muse's white) fills the canvas, so the composite has no transparent margin
+    // for fillTile to remove and the glyph stayed inset with empty space around it. Scaling the
+    // composite until the foreground's own bounds fill the tile removes that empty space; the
+    // background is cropped by the same scale, which a flat or gradient background survives.
+    return bakeGlassLight(tileClip(scaleArtwork(fillForeground(bitmap, foreground), zoom)))
 }
 
 /**
@@ -1882,6 +1884,38 @@ private fun fillTile(bitmap: Bitmap, alphaThreshold: Int = 8): Bitmap {
     if (right < 0 || (left == 0 && top == 0 && right == w - 1 && bottom == h - 1)) return bitmap
     val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     Canvas(out).drawBitmap(bitmap, Rect(left, top, right + 1, bottom + 1), Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+    return out
+}
+
+/**
+ * Scales [composite] around the centre of [foreground]'s visible bounds until those bounds fill the
+ * tile, so a glyph drawn for the adaptive safe zone does not sit small inside its own background.
+ * A foreground that already fills the tile, or one too small to trust (a speck would blow up past
+ * recognition), passes through [fillTile] instead.
+ */
+private fun fillForeground(composite: Bitmap, foreground: Bitmap): Bitmap {
+    val w = foreground.width; val h = foreground.height
+    val pixels = IntArray(w * h)
+    foreground.getPixels(pixels, 0, w, 0, 0, w, h)
+    var left = w; var top = h; var right = -1; var bottom = -1
+    for (y in 0 until h) for (x in 0 until w) {
+        if (pixels[y * w + x] ushr 24 > 128) {
+            if (x < left) left = x
+            if (x > right) right = x
+            if (y < top) top = y
+            if (y > bottom) bottom = y
+        }
+    }
+    if (right < 0) return fillTile(composite, 128)
+    val boundsW = right - left + 1; val boundsH = bottom - top + 1
+    val scale = minOf(w.toFloat() / boundsW, h.toFloat() / boundsH)
+    if (scale <= 1.02f || scale > 1.8f) return fillTile(composite, 128)
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val matrix = Matrix().apply {
+        setScale(scale, scale, (left + right) / 2f, (top + bottom) / 2f)
+        postTranslate(w / 2f - (left + right) / 2f, h / 2f - (top + bottom) / 2f)
+    }
+    Canvas(out).drawBitmap(composite, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
     return out
 }
 
@@ -1990,7 +2024,7 @@ private fun bakeGlassLight(bitmap: Bitmap): Bitmap {
     canvas.clipPath(superellipseAndroidPath(0f, 0f, w, h, TILE_ICON_EXPONENT, tangent))
     // The body's own shading: lifts toward the top, settles toward the bottom.
     canvas.drawRect(0f, 0f, w, h, gradient(0f, h,
-        intArrayOf(white(.16f), white(0f), black(0f), black(.085f)), floatArrayOf(0f, .55f, .55f, 1f)))
+        intArrayOf(white(.16f), white(0f), black(0f), black(.04f)), floatArrayOf(0f, .55f, .55f, 1f)))
     // The specular band across the top.
     val glossH = h * .07f
     canvas.drawRect(0f, 0f, w, glossH, gradient(0f, glossH,
