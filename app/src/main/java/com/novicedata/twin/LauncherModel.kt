@@ -2024,7 +2024,7 @@ private fun bakeGlassLight(bitmap: Bitmap): Bitmap {
     canvas.clipPath(superellipseAndroidPath(0f, 0f, w, h, TILE_ICON_EXPONENT, tangent))
     // The body's own shading: lifts toward the top, settles toward the bottom.
     canvas.drawRect(0f, 0f, w, h, gradient(0f, h,
-        intArrayOf(white(.16f), white(0f), black(0f), black(.04f)), floatArrayOf(0f, .55f, .55f, 1f)))
+        intArrayOf(white(.16f), white(0f), black(0f), black(.085f)), floatArrayOf(0f, .55f, .55f, 1f)))
     // The specular band across the top.
     val glossH = h * .07f
     canvas.drawRect(0f, 0f, w, glossH, gradient(0f, glossH,
