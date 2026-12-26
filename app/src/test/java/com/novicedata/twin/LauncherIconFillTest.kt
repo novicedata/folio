@@ -39,7 +39,8 @@ class LauncherIconFillTest {
             for (left in listOf(72f, 128f, 184f)) drawRect(left, 72f, left + 32f, 216f, blue)
         })
         val tile = launcherIcon(icon)
-        assertEquals(Color.BLUE, tile.getPixel(16, 240))
+        // At 2x the left stroke spans x = 0..63. Sample its centre clear of the curved glass rim.
+        assertEquals(Color.BLUE, tile.getPixel(32, 240))
         assertEquals(Color.WHITE, tile.getPixel(90, 240))
         assertEquals(Color.BLUE, tile.getPixel(144, 240))
     }
