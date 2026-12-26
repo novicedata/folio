@@ -11,8 +11,8 @@ Twin shows the newest section on the phone after an update, and every version un
 
 ## [1.0.1] - Unreleased
 
-### Fixed
-- **Icons:** An adaptive icon's glyph is measured on its own and scaled until it fills the tile, so a new install no longer sits small inside its background with empty space around it; the glass light is unchanged. <!-- beta 1 -->
+### Added
+- **Icons:** An adaptive icon's glyph is measured on its own and scaled until it fills the tile, so a new install no longer sits small inside its background with empty space around it; the glass light is unchanged. <!-- beta 2 -->
 
 ## [1.0.0] - 2026-12-24
 
